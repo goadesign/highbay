@@ -253,7 +253,7 @@ func TestProjectBuildCacheNativeLifecycle(t *testing.T) {
 				beforeStandalone := cacheEntries(t, cache)
 				for _, work := range []string{filepath.Join(t.TempDir(), "absolute-work"), "relative-work"} {
 					flags := []string{"-candidate-repo", workspace, "-candidate-commit", plan.CandidateCommit, "-binary", "app=.", "-suite-repo", workspace, "-suite-commit", commit, "-suite-module", "eval", "-suite-command", ".", "-request-revision", "standalone-cache-fixture", "-work-dir", work, "-report-dir", t.TempDir(), "-timeout", "2m"}
-					require.NoError(t, runVerify(flags))
+					require.NoError(t, testProjectRuntime().runVerify(flags))
 					assert.NotEmpty(t, cacheEntries(t, filepath.Join(work, "gocache")))
 					assert.Equal(t, beforeStandalone, cacheEntries(t, cache), "standalone compilation does not select project storage")
 					if work == "relative-work" {
@@ -266,7 +266,7 @@ func TestProjectBuildCacheNativeLifecycle(t *testing.T) {
 								break
 							}
 						}
-						assert.ErrorContains(t, runVerify(refused), "must be missing or empty")
+						assert.ErrorContains(t, testProjectRuntime().runVerify(refused), "must be missing or empty")
 						assert.NoDirExists(t, filepath.Join(used, "gocache"), "cache creation cannot defeat the fresh-work-dir check")
 					}
 				}

@@ -73,11 +73,8 @@ func TestPublishClearsWhatAnInterruptedPublishLeft(t *testing.T) {
 	}
 }
 
-// TestPublishRecordsWarningsWithoutFailing publishes where the generated
-// folder is replaced but work beside it is not done: a folder stands where
-// the agent guide belongs, and a folder with a staging folder's name holds a
-// file no publication stages. The publication succeeds, the generated folder
-// holds the new files, and the span says what was left.
+// TestPublishRecordsWarningsWithoutFailing keeps the author's unrelated
+// staging-name folder and records its warning after publishing gen.
 func TestPublishRecordsWarningsWithoutFailing(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
@@ -93,7 +90,7 @@ func TestPublishRecordsWarningsWithoutFailing(t *testing.T) {
 
 	ctx, span := provider.Tracer("test").Start(t.Context(), "publish")
 	err = publish(ctx, root, map[string][]byte{
-		"gen/evals/suite.go": []byte("new\n"), "AGENTS_QUICKSTART.md": []byte("guide\n"),
+		"gen/evals/suite.go": []byte("new\n"),
 	})
 	span.End()
 	require.NoError(t, err)
@@ -107,9 +104,8 @@ func TestPublishRecordsWarningsWithoutFailing(t *testing.T) {
 	assert.Equal(t, "the generated folder was written with warnings", spans[0].Events[0].Name)
 	require.Len(t, spans[0].Events[0].Attributes, 1)
 	warnings := spans[0].Events[0].Attributes[0].Value.AsStringSlice()
-	require.Len(t, warnings, 2)
+	require.Len(t, warnings, 1)
 	assert.Contains(t, warnings[0], leftoverStage)
-	assert.Contains(t, warnings[1], "AGENTS_QUICKSTART.md was not")
 }
 
 // TestALeftoverStagingFolderFailsNeitherPrepareNorCheck leaves a staging
@@ -165,6 +161,7 @@ func TestALeftoverStagingFolderFailsNeitherPrepareNorCheck(t *testing.T) {
 func TestALinkWithAStagingFoldersNameIsTheAuthorsFinding(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{
+		"go.mod":                "module example.com/shop\n\ngo 1.24\n",
 		"eval/go.mod":           "module example.com/shop/eval\n\ngo 1.24\n",
 		"eval/design/design.go": "package design\n",
 	}

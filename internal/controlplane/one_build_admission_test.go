@@ -21,20 +21,14 @@ import (
 // start and read consumers, including consent from an obsolete page.
 func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	x := buildableChange(t, cp, "x")
-	y := buildableChange(t, cp, "y")
-	user := asCaller("alice@example.com", CallerUser)
-	effects := 0
-	factory := cp.buildCopyFactory
-	cp.buildCopyFactory = func(ctx context.Context, folder string, layout scaffold.Layout) (buildCopy, error) {
-		effects++
-		return factory(ctx, folder, layout)
-	}
+	repo, _, cp := newStudioBuildHarness(t)
+	x := confirmTwoServiceBuild(t, cp, repo, "x")
+	y := confirmTwoServiceBuild(t, cp, repo, "y")
+	user := asCaller(studioOwner, CallerUser)
 	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: x.RequestRevision})
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, "x")
-	effectsBefore := effects
+	refsBefore := productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/")
 	stale, err := time.Parse(time.RFC3339Nano, first.Build.StartedAt)
 	require.NoError(t, err)
 	cases := []struct {
@@ -58,54 +52,51 @@ func TestOneBuildAdmissionHasNoEffectsWithoutCurrentConsent(t *testing.T) {
 			assert.Equal(t, first.Build.StartedAt, refusal.Build.StartedAt)
 			assert.Equal(t, genhighbay.BuildTakingKindBuilding, refusal.Build.Taking.Kind())
 			assert.Equal(t, before, readBuildFile(t, cp, "x"))
-			assert.Equal(t, effectsBefore, effects, "refusal must precede working-copy effects")
+			assert.Equal(t, refsBefore, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"),
+				"refusal must precede publishing any new refs")
 		})
 	}
 	other, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "y"})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuildKindNotStarted, other.Build.Kind())
-	makeBuildFixtureBuilderCopy(t, cp)
-	assignments, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
+	assignments, err := cp.ListBuilderAssignments(asCaller(studioOwner, CallerBuilder))
 	require.NoError(t, err)
 	require.Len(t, assignments.Assignments, 1)
 	assert.Equal(t, "x", assignments.Assignments[0].ChangeID)
 }
 
-// TestOneBuildRestartKeepsItsNumberAndBase proves a fresh start does not reuse
-// an old read or renumber the same open build, including without run storage.
-func TestOneBuildRestartKeepsItsNumberAndBase(t *testing.T) {
+// TestOneBuildRestartUsesFreshNumberAtSameBase proves that restarting the
+// same revision clears the previous assignment read and preserves the
+// project base, including when no run directory is configured.
+func TestOneBuildRestartUsesFreshNumberAtSameBase(t *testing.T) {
 	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	cp.runsDir = ""
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
-	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
+	repo, _, cp := newStudioBuildHarness(t)
+	card := confirmTwoServiceBuild(t, cp, repo, "x")
+	user := asCaller(studioOwner, CallerUser)
+	builder := asCaller(studioOwner, CallerBuilder)
+	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
 	require.NoError(t, err)
-	cp.mu.RLock()
-	old, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
+	assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
-	require.True(t, found)
-	makeBuildFixtureBuilderCopy(t, cp)
-	_, err = cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "x"})
-	require.NoError(t, err)
+	require.True(t, assignment.Read)
+	old := mustOpenBuildFile(t, cp)
 	restarted, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID: "x", RequestRevision: card.RequestRevision,
-		Replaces: &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: first.Build.StartedAt},
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Replaces: &genhighbay.ReplacedBuild{ChangeID: card.ChangeID, StartedAt: first.Build.StartedAt},
 	})
 	require.NoError(t, err)
 	assert.False(t, restarted.Build.Builder.Read)
 	assert.False(t, restarted.Build.TestWriter.Read)
 	assert.NotEqual(t, first.Build.StartedAt, restarted.Build.StartedAt)
-	cp.mu.RLock()
-	current, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, old.Number, current.Number)
+	current := mustOpenBuildFile(t, cp)
+	assert.Greater(t, current.Number, old.Number)
+	assert.NotEqual(t, old.AttemptID, current.AttemptID)
+	assert.False(t, current.Slices[0].Read)
 	assert.Equal(t, old.Base, current.Base)
 	assert.Equal(t, old.MadeFrom, current.MadeFrom)
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
+	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
 	var refusal *genhighbay.OpenBuildRefusal
 	require.True(t, errors.As(err, &refusal))
 	assert.Equal(t, "unfinished_build_open", refusal.Name)
@@ -190,20 +181,14 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 
 	for _, tc := range refusals {
 		t.Run(tc.name, func(t *testing.T) {
-			team := &teamServiceFixture{
-				start: func(context.Context) (*genhighbay.ProjectTeam, error) {
-					return nil, tc.refusal
-				},
-				send: func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
-					return nil, fmt.Errorf("start the guide: %w", tc.refusal)
-				},
-				restartErr: fmt.Errorf("restart the role: %w", tc.refusal),
+			repo, team, cp := newStudioBuildHarness(t)
+			team.start = func(context.Context) (*genhighbay.ProjectTeam, error) { return nil, tc.refusal }
+			team.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+				return nil, fmt.Errorf("start the guide: %w", tc.refusal)
 			}
-			cp := newBuildControlPlane(t, Options{
-				Team: &TeamBinding{Owner: "alice@example.com", Service: team},
-			})
-			card := buildableChange(t, cp, "x")
-			user := asCaller("alice@example.com", CallerUser)
+			team.restartErr = fmt.Errorf("restart the role: %w", tc.refusal)
+			card := confirmTwoServiceBuild(t, cp, repo, "x")
+			user := asCaller(studioOwner, CallerUser)
 
 			started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
 				ChangeID:        "x",
@@ -213,7 +198,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			unavailable, ok := started.Team.AsUnavailable()
 			require.True(t, ok, "expected BuildTeamUnavailable outcome")
 			assert.Contains(t, string(unavailable.Step), tc.wantSubstr)
-			assert.Contains(t, string(unavailable.Step), "Team → Start workers on the views page to start the team agents for this saved build")
+			assert.Contains(t, string(unavailable.Step), "Start the agents on the views page to start the team agents for this saved build")
 			assert.NotContains(t, string(unavailable.Step), "The project team could not be prepared.")
 			_, encodeErr := genhighbay.EncodeStartBuildResult(started)
 			require.NoError(t, encodeErr, "BuildStartStep must satisfy 1..512 UTF-8 schema bounds")
@@ -221,14 +206,14 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			_, teamErr := cp.StartTeamAgents(user, &genhighbay.StartTeamAgentsPayload{})
 			assertRefused(t, teamErr, "unprocessable")
 			assert.ErrorContains(t, teamErr, tc.wantSubstr)
-			assert.ErrorContains(t, teamErr, "then choose Start workers again.")
+			assert.ErrorContains(t, teamErr, "then choose Start the agents again.")
 
 			_, sendErr := cp.SendTeamMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Add a refund receipt."})
 			assertRefused(t, sendErr, "unprocessable")
 			assert.ErrorContains(t, sendErr, tc.wantSubstr)
 			if assert.Error(t, sendErr) {
 				assert.True(t, strings.HasSuffix(sendErr.Error(), "then send your message again."), sendErr.Error())
-				assert.NotContains(t, sendErr.Error(), "Start workers")
+				assert.NotContains(t, sendErr.Error(), "Start the agents")
 			}
 
 			restartErr := cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder"})
@@ -260,13 +245,8 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	assertRefused(t, err, "conflict")
 
 	// 2. Start Build A and record a passing candidate commit so Taking == Passed.
-	buildA, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID:        "x",
-		RequestRevision: card.RequestRevision,
-	})
-	require.NoError(t, err)
-	startedA, err := time.Parse(time.RFC3339Nano, buildA.Build.StartedAt)
-	require.NoError(t, err)
+	saveStoredBuildFixture(t, cp, card)
+	startedA := mustOpenBuildFile(t, cp).StartedAt
 	workspace, _, _ := cp.currentWorkspaceTarget()
 	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate-b")
 	require.NoError(t, os.WriteFile(filepath.Join(workspace, "candidate.txt"), []byte("candidate\n"), 0o600))
@@ -276,15 +256,9 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	productionBuildGit(t, workspace, "switch", "--quiet", "-")
 	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("a", 32), startedA.Add(time.Millisecond), true, candidate)
 
-	// Start Build B replacing Passed Build A, and record a passing run on Build B too.
-	buildB, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-		ChangeID:        "x",
-		RequestRevision: card.RequestRevision,
-		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: buildA.Build.StartedAt},
-	})
-	require.NoError(t, err)
-	startedB, err := time.Parse(time.RFC3339Nano, buildB.Build.StartedAt)
-	require.NoError(t, err)
+	// A newer start replaced A and recorded its own passing run.
+	saveStoredBuildFixture(t, cp, card)
+	startedB := mustOpenBuildFile(t, cp).StartedAt
 	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, strings.Repeat("b", 32), startedB.Add(time.Millisecond), true, candidate)
 
 	readPassed, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
@@ -297,7 +271,7 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID:        "x",
 		RequestRevision: card.RequestRevision,
-		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: buildA.Build.StartedAt},
+		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: startedA.Format(time.RFC3339Nano)},
 	})
 	assertRefused(t, err, "conflict")
 
@@ -314,7 +288,7 @@ func TestStartBuildRefusesStaleReplacesAcrossPassedAndMergedBuilds(t *testing.T)
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID:        "x",
 		RequestRevision: card.RequestRevision,
-		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: buildA.Build.StartedAt},
+		Replaces:        &genhighbay.ReplacedBuild{ChangeID: "x", StartedAt: startedA.Format(time.RFC3339Nano)},
 	})
 	assertRefused(t, err, "conflict")
 }

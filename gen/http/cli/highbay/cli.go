@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|list-changes|wait-for-changes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification)",
+		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|list-changes|wait-for-changes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|dismiss-skeptic-finding|submit-design-review|save-diagram-layout|write-baseline-layout)",
 	}
 }
 
@@ -182,19 +182,22 @@ func ParseEndpoint(
 		highbayStartTeamAgentsFlags    = flag.NewFlagSet("start-team-agents", flag.ExitOnError)
 		highbayStartTeamAgentsBodyFlag = new(cliStringFlag)
 
-		highbayRestartTeamRoleFlags    = flag.NewFlagSet("restart-team-role", flag.ExitOnError)
-		highbayRestartTeamRoleBodyFlag = new(cliStringFlag)
-		highbayRestartTeamRoleRoleFlag = new(cliStringFlag)
+		highbayRestartTeamRoleFlags          = flag.NewFlagSet("restart-team-role", flag.ExitOnError)
+		highbayRestartTeamRoleBodyFlag       = new(cliStringFlag)
+		highbayRestartTeamRoleRoleFlag       = new(cliStringFlag)
+		highbayRestartTeamRoleServiceKeyFlag = new(cliStringFlag)
 
-		highbayCreateTerminalTicketFlags    = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
-		highbayCreateTerminalTicketRoleFlag = new(cliStringFlag)
+		highbayCreateTerminalTicketFlags          = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
+		highbayCreateTerminalTicketRoleFlag       = new(cliStringFlag)
+		highbayCreateTerminalTicketServiceKeyFlag = new(cliStringFlag)
 
-		highbayAttachRoleTerminalFlags       = flag.NewFlagSet("attach-role-terminal", flag.ExitOnError)
-		highbayAttachRoleTerminalRoleFlag    = new(cliStringFlag)
-		highbayAttachRoleTerminalTicketFlag  = new(cliStringFlag)
-		highbayAttachRoleTerminalColsFlag    = highbayAttachRoleTerminalFlags.String("cols", "100", "")
-		highbayAttachRoleTerminalRowsFlag    = highbayAttachRoleTerminalFlags.String("rows", "30", "")
-		highbayAttachRoleTerminalObserveFlag = highbayAttachRoleTerminalFlags.String("observe", "false", "")
+		highbayAttachRoleTerminalFlags          = flag.NewFlagSet("attach-role-terminal", flag.ExitOnError)
+		highbayAttachRoleTerminalRoleFlag       = new(cliStringFlag)
+		highbayAttachRoleTerminalServiceKeyFlag = new(cliStringFlag)
+		highbayAttachRoleTerminalTicketFlag     = new(cliStringFlag)
+		highbayAttachRoleTerminalColsFlag       = highbayAttachRoleTerminalFlags.String("cols", "100", "")
+		highbayAttachRoleTerminalRowsFlag       = highbayAttachRoleTerminalFlags.String("rows", "30", "")
+		highbayAttachRoleTerminalObserveFlag    = highbayAttachRoleTerminalFlags.String("observe", "false", "")
 
 		highbayListTeamAgentOptionsFlags = flag.NewFlagSet("list-team-agent-options", flag.ExitOnError)
 
@@ -258,6 +261,27 @@ func ParseEndpoint(
 
 		highbayReviewVerificationFlags     = flag.NewFlagSet("review-verification", flag.ExitOnError)
 		highbayReviewVerificationRunIDFlag = new(cliStringFlag)
+
+		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
+		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
+		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
+
+		highbayAnswerDecisionFlags        = flag.NewFlagSet("answer-decision", flag.ExitOnError)
+		highbayAnswerDecisionBodyFlag     = new(cliStringFlag)
+		highbayAnswerDecisionChangeIDFlag = new(cliStringFlag)
+
+		highbayDismissSkepticFindingFlags        = flag.NewFlagSet("dismiss-skeptic-finding", flag.ExitOnError)
+		highbayDismissSkepticFindingBodyFlag     = new(cliStringFlag)
+		highbayDismissSkepticFindingChangeIDFlag = new(cliStringFlag)
+
+		highbaySubmitDesignReviewFlags        = flag.NewFlagSet("submit-design-review", flag.ExitOnError)
+		highbaySubmitDesignReviewBodyFlag     = new(cliStringFlag)
+		highbaySubmitDesignReviewChangeIDFlag = new(cliStringFlag)
+
+		highbaySaveDiagramLayoutFlags    = flag.NewFlagSet("save-diagram-layout", flag.ExitOnError)
+		highbaySaveDiagramLayoutBodyFlag = new(cliStringFlag)
+
+		highbayWriteBaselineLayoutFlags = flag.NewFlagSet("write-baseline-layout", flag.ExitOnError)
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
@@ -286,8 +310,11 @@ func ParseEndpoint(
 	highbayStartTeamAgentsFlags.Var(highbayStartTeamAgentsBodyFlag, "body", "")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleBodyFlag, "body", "")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleRoleFlag, "role", "Registered role whose managed herdr-core terminal is being restarted.")
+	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleServiceKeyFlag, "service-key", "")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketRoleFlag, "role", "Registered role whose terminal is opening.")
+	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketServiceKeyFlag, "service-key", "")
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalRoleFlag, "role", "Registered role whose herdr-core terminal is being attached.")
+	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalServiceKeyFlag, "service-key", "")
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalTicketFlag, "ticket", "")
 	highbayDismissTeamNoticeFlags.Var(highbayDismissTeamNoticeBodyFlag, "body", "")
 	highbayMergeChangeFlags.Var(highbayMergeChangeBodyFlag, "body", "")
@@ -310,6 +337,15 @@ func ParseEndpoint(
 	highbaySetBuildQueueFlags.Var(highbaySetBuildQueueBodyFlag, "body", "")
 	highbaySetBuildPausedFlags.Var(highbaySetBuildPausedBodyFlag, "body", "")
 	highbayReviewVerificationFlags.Var(highbayReviewVerificationRunIDFlag, "run-id", "Verification run identifier returned by verify_change.")
+	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
+	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
+	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionBodyFlag, "body", "")
+	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionChangeIDFlag, "change-id", "Change Card identifier.")
+	highbayDismissSkepticFindingFlags.Var(highbayDismissSkepticFindingBodyFlag, "body", "")
+	highbayDismissSkepticFindingFlags.Var(highbayDismissSkepticFindingChangeIDFlag, "change-id", "Change Card identifier.")
+	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
+	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
+	highbaySaveDiagramLayoutFlags.Var(highbaySaveDiagramLayoutBodyFlag, "body", "")
 
 	projectFlags.Usage = projectUsage
 	projectIdentityFlags.Usage = projectIdentityUsage
@@ -380,6 +416,12 @@ func ParseEndpoint(
 	highbaySetBuildQueueFlags.Usage = highbaySetBuildQueueUsage
 	highbaySetBuildPausedFlags.Usage = highbaySetBuildPausedUsage
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
+	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
+	highbayAnswerDecisionFlags.Usage = highbayAnswerDecisionUsage
+	highbayDismissSkepticFindingFlags.Usage = highbayDismissSkepticFindingUsage
+	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
+	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
+	highbayWriteBaselineLayoutFlags.Usage = highbayWriteBaselineLayoutUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
 		return nil, nil, err
@@ -619,6 +661,24 @@ func ParseEndpoint(
 			case "review-verification":
 				epf = highbayReviewVerificationFlags
 
+			case "get-studio-snapshot":
+				epf = highbayGetStudioSnapshotFlags
+
+			case "answer-decision":
+				epf = highbayAnswerDecisionFlags
+
+			case "dismiss-skeptic-finding":
+				epf = highbayDismissSkepticFindingFlags
+
+			case "submit-design-review":
+				epf = highbaySubmitDesignReviewFlags
+
+			case "save-diagram-layout":
+				epf = highbaySaveDiagramLayoutFlags
+
+			case "write-baseline-layout":
+				epf = highbayWriteBaselineLayoutFlags
+
 			}
 
 		}
@@ -758,13 +818,13 @@ func ParseEndpoint(
 				data, err = highbayc.BuildStartTeamAgentsPayload(highbayStartTeamAgentsBodyFlag.value)
 			case "restart-team-role":
 				endpoint = c.RestartTeamRole()
-				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value)
+				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value, highbayRestartTeamRoleServiceKeyFlag.value)
 			case "create-terminal-ticket":
 				endpoint = c.CreateTerminalTicket()
-				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value)
+				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value, highbayCreateTerminalTicketServiceKeyFlag.value)
 			case "attach-role-terminal":
 				endpoint = c.AttachRoleTerminal()
-				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
+				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalServiceKeyFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
 			case "list-team-agent-options":
 				endpoint = c.ListTeamAgentOptions()
 			case "dismiss-team-notice":
@@ -823,6 +883,23 @@ func ParseEndpoint(
 			case "review-verification":
 				endpoint = c.ReviewVerification()
 				data, err = highbayc.BuildReviewVerificationPayload(highbayReviewVerificationRunIDFlag.value)
+			case "get-studio-snapshot":
+				endpoint = c.GetStudioSnapshot()
+				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
+			case "answer-decision":
+				endpoint = c.AnswerDecision()
+				data, err = highbayc.BuildAnswerDecisionPayload(highbayAnswerDecisionBodyFlag.value, highbayAnswerDecisionChangeIDFlag.value)
+			case "dismiss-skeptic-finding":
+				endpoint = c.DismissSkepticFinding()
+				data, err = highbayc.BuildDismissSkepticFindingPayload(highbayDismissSkepticFindingBodyFlag.value, highbayDismissSkepticFindingChangeIDFlag.value)
+			case "submit-design-review":
+				endpoint = c.SubmitDesignReview()
+				data, err = highbayc.BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBodyFlag.value, highbaySubmitDesignReviewChangeIDFlag.value)
+			case "save-diagram-layout":
+				endpoint = c.SaveDiagramLayout()
+				data, err = highbayc.BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBodyFlag.value)
+			case "write-baseline-layout":
+				endpoint = c.WriteBaselineLayout()
 			}
 		}
 	}
@@ -1023,7 +1100,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `Owns Highbay's software factory lifecycle across Checkpoint 1 intent and Story Change Cards, Checkpoint 2 C4 architecture and guardrail previews, Checkpoint 3 live target prompt overrides, Checkpoint 4 verification runs, Checkpoint 5 promotion approvals and merges, and the browser workspace's team conversation and terminal controls.`)
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] highbay COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
-	fmt.Fprintln(os.Stderr, `    golden-path: Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.`)
+	fmt.Fprintln(os.Stderr, `    golden-path: Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.`)
 	fmt.Fprintln(os.Stderr, `    propose-change: Save a new Checkpoint 1 Change Card from a feature request and the caller's analysis of it. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
 	fmt.Fprintln(os.Stderr, `    revise-change: Save the next revision of an existing Checkpoint 1 Change Card from the change's complete feature request as it now stands, a note saying what this revision changes and why, and the guide's analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision's request_revision when one waits, otherwise the card's. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft's design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user's review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user's recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.`)
 	fmt.Fprintln(os.Stderr, `    confirm-intent: Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.`)
@@ -1034,7 +1111,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    start-live-target: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests: the candidate programs come from candidate_commit and the test program from the accepted tests commit. Written tests require a chosen model; with a direct provider the executor serves an executor-owned loopback model gateway and passes no provider setting to the program. That gateway has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. A target that ends unexpectedly is reported as ended after confirmed cleanup; a server restart leaves none.`)
 	fmt.Fprintln(os.Stderr, `    stop-live-target: Stop this server's live CP3 target, if one runs, and unbind draft_override from it. Stopping when none runs is not an error.`)
 	fmt.Fprintln(os.Stderr, `    get-live-target: Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.`)
-	fmt.Fprintln(os.Stderr, `    verify-change: Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Before any run Highbay checks, with git in the project's repository: the candidate is on the build's branch highbay/build-<n>, descends from the build's base and is not that base, and holds no commit of another build's branch that the base lacks; its design/ files, read by the design walk in gofmt form, are the build's design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's programs from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.`)
+	fmt.Fprintln(os.Stderr, `    verify-change: Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.`)
 	fmt.Fprintln(os.Stderr, `    get-verification: Return the current state of a verification run to the owner who started it: running, completed with the builder view of its report, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.`)
 	fmt.Fprintln(os.Stderr, `    list-verifications: Return all Checkpoint 4 verification runs started by the owner for a Change Card, ordered newest first by accepted_at (tie-broken by run_id), with each run's current state, the Change Card revision it was started for and where its tests came from. Works whether the Change Card is currently confirmed or in needs_confirmation after a later revision. The test writer lists only the runs of a change it has an assignment for.`)
 	fmt.Fprintln(os.Stderr, `    approve-merge: Record Checkpoint 5 approval for the owner's confirmed Change Card revision. The control plane chooses the tests' commit the same way verify_change does (the suite commit in the project's stored verification settings, or the tests Highbay accepted for the change's build at request_revision), loads the verification report by digest, re-derives the report from its evidence with verify.Approve, and records the approval on the card when the report passed for candidate_commit, request_revision, and that tests' commit. When promotion settings are configured with highbay promotion set (or a PromotionTarget is bound), approve_merge also checks that the staged binaries in <release_dir>/<candidate_commit>/ match the report's binary digests and records those digests in artifacts; without promotion settings, no release folder or staged binaries are required and artifacts is empty. The report's suite_id and environment are what the tests at suite_commit declared and are recorded on the approval without a separate comparison. Nothing is merged or deployed. It checks again, with git, that the candidate is on the build's branch, descends from its base and holds no other build's work.`)
@@ -1043,13 +1120,13 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-model-connection: Report the model choice live targets started afterwards receive: none, a direct provider and model name, or a model gateway address. It starts as none. While no model is chosen, a hand_over_model_settings call that holds a provider's settings selects that provider's default model; every accepted configure_model call replaces the choice. It never returns an API key or any other setting value, and it changes nothing. Verification runs do not use this choice.`)
 	fmt.Fprintln(os.Stderr, `    hand-over-model-settings: The highbay command, after it confirms the project server's identity, hands over the request settings of each model provider whose key is set in the shell it runs in: the key and the listed settings that route and authenticate the provider's requests. The project server holds them in memory only and forgets them when it stops. A live target using stored verification settings receives the chosen provider's held settings; a verification with that evaluator receives every held provider's settings. Accepted written tests receive no provider settings in verification or live targets: for a direct live model the executor serves an executor-owned loopback model gateway. It has no authentication: any local process, including another user's, can use it while the target runs without receiving the provider key. The check helper receives none. An absent provider attribute keeps what is held for that provider. A present one replaces everything held for it and must include the provider's key variable; an empty one is refused, because it is neither a way to keep nor a way to forget. A request with neither attribute changes nothing and reports what is held. When no model is chosen and a provider is now held, live targets use that provider's default model, anthropic before openai; any other choice stays. The result names the held variables and the model choice, never a value. Only the highbay command's management credential may call this operation; it is never an MCP tool.`)
 	fmt.Fprintln(os.Stderr, `    init-project: Initialize a new Highbay starter project directory inside the server's bound workspace, generating the candidate Go module, Goa and Goa-AI code, and the eval/ verification harness, creating the initial Git commit, and switching the server's active workspace to that project. The project is blank (a service with no methods and one test that the program starts) unless worked_example is true, which creates Highbay's price-answering worked example instead. When the request includes a progressToken, the tool sends MCP progress updates as starter generation/tests, initial commit creation, and publication start.`)
-	fmt.Fprintln(os.Stderr, `    generate-code: Write the open build's agreed design into the builder's working folder and regenerate its code. Highbay replaces, creates or removes the Go files under the builder's design/ so that design/ holds exactly the build's design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder's go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment's gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user's file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval it regenerates the working folder's eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.`)
-	fmt.Fprintln(os.Stderr, `    check-project: Copy the builder's working folder's live files (uncommitted edits included) into a protected per-operation copy and run go test ./... for every Go module in it (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so), each in a Linux container with no network. Nothing in the working folder changes. Returns passed and a bounded message; read the full output with read_check_output. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.`)
-	fmt.Fprintln(os.Stderr, `    update-dependencies: Run go mod tidy for every Go module of the builder's working folder, its own working copy of the project (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so) in a protected copy inside Linux containers, then write only the changed go.mod, go.sum and go.work.sum files back to the working folder through verified handles. A symlinked manifest or one edited during the call is refused for that module. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.`)
+	fmt.Fprintln(os.Stderr, `    generate-code: Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.`)
+	fmt.Fprintln(os.Stderr, `    check-project: Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.`)
+	fmt.Fprintln(os.Stderr, `    update-dependencies: Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.`)
 	fmt.Fprintln(os.Stderr, `    read-check-output: Return one page of at most 16 KiB of the full output a check_project or update_dependencies operation captured, with a cursor for the next page and the count of bytes not captured.`)
 	fmt.Fprintln(os.Stderr, `    list-traces: Read the project owner's saved operation diagnostics from the control plane's private storage; the user, the guide and the builder act for the owner and read the same history. Return bounded safe summaries newest first, without reading the entire file. Older pages and later refreshes work on the same running server and after restart. Recording is automatic in the project server. Authenticated HTTP/MCP domain calls have a highbay.request.<operation> boundary span, with child domain operations recorded separately. Reads by the user's views page that succeed or are refused (sent with GET, such as the reads the page repeats whenever the project changes) are exported but not added to this private history; such a read that ends with an error status or a panic is added. Waiting reads are never added, whoever sends them; every other agent call and every operation that changes something is added. Requests rejected before authentication or decoding and separate verification processes are absent.`)
-	fmt.Fprintln(os.Stderr, `    refresh-story: Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum and the Go files under design/ in gofmt form, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the design, Stories, architecture, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A design file Go cannot parse, or one that imports a package of the project outside design/, is refused with its file and line.`)
-	fmt.Fprintln(os.Stderr, `    get-story-refresh: Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), snapshot_digest, draft_folder, and the evaluated stories (empty when the design does not load the Story module) or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
+	fmt.Fprintln(os.Stderr, `    refresh-story: Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.`)
+	fmt.Fprintln(os.Stderr, `    get-story-refresh: Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
 	fmt.Fprintln(os.Stderr, `    update-draft: The guide brings design changes made outside Highbay into its draft, before drafting a new change and when told a design file changed in the project folder. Under the draft's lock Highbay compares each design file's draft and live versions over a recorded base. The history base is the latest recorded version present in the project's committed history since the draft's start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A live version equal to the comparison base brings nothing. If the project's committed history gained a recorded version since the last take, Highbay takes and reports the live version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project's go.mod requires at another version or with another replace directive than the draft's, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user's to correct there and the guide never edits it. When the project's commit, the draft, the project's files or the draft's made-from list change while Highbay prepares the update, Highbay brings nothing and answers conflict, and the guide calls update_draft again. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.`)
 	fmt.Fprintln(os.Stderr, `    get-team: Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.`)
 	fmt.Fprintln(os.Stderr, `    get-team-conversation: Read the project's Chorus conversation messages and active pin for the browser workspace. Only the user's browser session may call it; wait_for_changes advances whenever new Chorus messages arrive.`)
@@ -1065,7 +1142,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop and the build queue may start the next change.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The views page opens on this list; agents use it to find a change_id. Reading changes nothing.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current change list's version as soon as it differs from since, the version of the list the caller last read, or after a bounded wait of a few seconds when nothing changed. The version also changes when a card's get_build view changes (including the builder's branch head_commit or latest check), the owner's Story evaluation starts, finishes or is replaced, or a public fact in get_team or get_live_target changes. The views page keeps one such read open and, only when the version changed, calls list_changes again and, while it shows the Story, get_story_refresh. Each call is traced but never saved in the diagnostics history list_traces reads, so an open page does not push real operations out of view.`)
-	fmt.Fprintln(os.Stderr, `    start-build: The user starts building a confirmed change at its agreed revision, the one in force, on the project owner's bound team. A project has one open build. Building another change is refused with previous_change_open until the user has merged a passed run of the open build into the branch checked out in the project folder or dropped it with drop_build. Building the open build's own change again keeps its number and base and replaces its assignments; while no verification of it has passed, replaces must name the open build the page showed, else unfinished_build_open; once that build is merged or dropped, building its change again starts a new build. Highbay first checks, without effects, merge or drop, a revision drafted before a drop, and the agreed design against the project's commit; numbers a new build one more than any highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves it with its base, the project's commit, by one rename. Then it makes a missing working copy (.highbay-build, and .highbay-tests when a test writer is used) on the build's own branch and registers the builder and the test writer in their copies. Build moves no existing copy: each joins the build's branch when its worker first reads the assignment. A refused start saves nothing; after the save, a server stop leaves the build saved, and building again makes a missing copy and registers the roles. After the start's turns are released, bringing the team up has its own 45-second limit. get_build reads the saved build without this start's transient team outcome.`)
+	fmt.Fprintln(os.Stderr, `    start-build: Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.`)
 	fmt.Fprintln(os.Stderr, `    drop-build: The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.`)
 	fmt.Fprintln(os.Stderr, `    get-build: Return a change's build when it is the project's open build, with whether the user has taken it: building, passed with the commits to merge, merged, or dropped. not_started when it is not, including a builder-only build whose stored verification settings were removed; start a new build on the views page. Otherwise return the revision built, when, whether each role read its assignment, the builder's branch, while the build is still building its head_commit once the branch advances past the build's base, and its latest completed check_project verdict, the test writer's state with the number of Highbay's findings (never their text), and whether the build is for the change's revision in force. Reading changes nothing; reading the branch tip and deciding merged read the project's repository.`)
 	fmt.Fprintln(os.Stderr, `    get-test-findings: Return the text of Highbay's findings on the tests of a change's build, which get_build only counts, with the build's revision and start time, the number of the report Highbay checked and when it reached the verdict. A build whose tests do not need changes is refused. Reading changes nothing.`)
@@ -1079,6 +1156,12 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-build-queue: The user replaces the build queue's order on the views page. Highbay builds one change at a time: when no open build holds the queue and the queue is not paused, it starts the first queued change without a last_error at its pinned agreed revision, as start_build does. Confirming a change adds it to the end of the queue, or updates its pinned revision in place, and starting it removes it. Each listed change keeps its pinned revision, or pins its agreed revision when it was not queued; every listed change's last_error is cleared so the queue tries it again. Returns the change list, whose build_queue shows the result.`)
 	fmt.Fprintln(os.Stderr, `    set-build-paused: The user pauses or resumes the build queue on the views page. While paused, Highbay starts no queued change automatically; the open build and its agents keep working unless the user drops the build. Resuming lets the queue start its next change at once when no open build holds it. Returns the change list, whose build_paused shows the result.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
+	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
+	fmt.Fprintln(os.Stderr, `    answer-decision: Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.`)
+	fmt.Fprintln(os.Stderr, `    dismiss-skeptic-finding: Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
+	fmt.Fprintln(os.Stderr, `    submit-design-review: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
+	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
+	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s highbay COMMAND --help\n", os.Args[0])
@@ -1090,7 +1173,7 @@ func highbayGoldenPathUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.`)
+	fmt.Fprintln(os.Stderr, `Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.`)
 
 	// Flags list
 
@@ -1114,7 +1197,7 @@ func highbayProposeChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"𘑧\",\n         \"ui_composition\": \"Sed maiores quas amet enim voluptatum.\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"prompt\": \"Deserunt pariatur distinctio occaecati aliquam.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"𘑧\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"prompt\": \"Deserunt pariatur distinctio occaecati aliquam.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
 }
 
 func highbayReviseChangeUsage() {
@@ -1132,7 +1215,7 @@ func highbayReviseChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay revise-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"\U00055e1a\",\n         \"ui_composition\": \"Aliquid ea quia tempora.\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay revise-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"\U00055e1a\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
 }
 
 func highbayConfirmIntentUsage() {
@@ -1150,7 +1233,7 @@ func highbayConfirmIntentUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-intent --body '{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-intent --body '{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
 }
 
 func highbayGetChangeUsage() {
@@ -1222,7 +1305,7 @@ func highbayDraftOverrideUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay draft-override --body '{\n      \"new_content\": \"Debitis dolorum.\",\n      \"prompt_id\": \"Occaecati praesentium fuga nulla explicabo cupiditate.\",\n      \"target_kind\": \"compiled_rule\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay draft-override --body '{\n      \"new_content\": \"Debitis dolorum.\",\n      \"prompt_id\": \"Occaecati praesentium fuga nulla explicabo cupiditate.\",\n      \"service_key\": \"b\",\n      \"target_kind\": \"compiled_rule\"\n   }'")
 }
 
 func highbayStartLiveTargetUsage() {
@@ -1284,7 +1367,7 @@ func highbayVerifyChangeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Before any run Highbay checks, with git in the project's repository: the candidate is on the build's branch highbay/build-<n>, descends from the build's base and is not that base, and holds no commit of another build's branch that the base lacks; its design/ files, read by the design walk in gofmt form, are the build's design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's programs from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.`)
+	fmt.Fprintln(os.Stderr, `Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -1445,14 +1528,14 @@ func highbayGenerateCodeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Write the open build's agreed design into the builder's working folder and regenerate its code. Highbay replaces, creates or removes the Go files under the builder's design/ so that design/ holds exactly the build's design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder's go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment's gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user's file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval it regenerates the working folder's eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.`)
+	fmt.Fprintln(os.Stderr, `Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay generate-code --body '{\n      \"target\": \"eval\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay generate-code --body {}")
 }
 
 func highbayCheckProjectUsage() {
@@ -1462,7 +1545,7 @@ func highbayCheckProjectUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Copy the builder's working folder's live files (uncommitted edits included) into a protected per-operation copy and run go test ./... for every Go module in it (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so), each in a Linux container with no network. Nothing in the working folder changes. Returns passed and a bounded message; read the full output with read_check_output. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.`)
+	fmt.Fprintln(os.Stderr, `Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.`)
 
 	// Flags list
 
@@ -1478,7 +1561,7 @@ func highbayUpdateDependenciesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Run go mod tidy for every Go module of the builder's working folder, its own working copy of the project (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so) in a protected copy inside Linux containers, then write only the changed go.mod, go.sum and go.work.sum files back to the working folder through verified handles. A symlinked manifest or one edited during the call is refused for that module. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.`)
+	fmt.Fprintln(os.Stderr, `Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.`)
 
 	// Flags list
 
@@ -1534,7 +1617,7 @@ func highbayRefreshStoryUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum and the Go files under design/ in gofmt form, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the design, Stories, architecture, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A design file Go cannot parse, or one that imports a package of the project outside design/, is refused with its file and line.`)
+	fmt.Fprintln(os.Stderr, `Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.`)
 
 	// Flags list
 
@@ -1550,7 +1633,7 @@ func highbayGetStoryRefreshUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), snapshot_digest, draft_folder, and the evaluated stories (empty when the design does not load the Story module) or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
+	fmt.Fprintln(os.Stderr, `Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
 
 	// Flags list
 
@@ -1622,7 +1705,7 @@ func highbaySendTeamMessageUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"text\": \"n9i\",\n      \"to\": \"team\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 }
 
 func highbayStartTeamAgentsUsage() {
@@ -1640,7 +1723,7 @@ func highbayStartTeamAgentsUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"test_writer\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
 }
 
 func highbayRestartTeamRoleUsage() {
@@ -1648,6 +1731,7 @@ func highbayRestartTeamRoleUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay restart-team-role", os.Args[0])
 	fmt.Fprint(os.Stderr, " -body JSON")
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -1657,16 +1741,18 @@ func highbayRestartTeamRoleUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose managed herdr-core terminal is being restarted.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"guide\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\" --service-key \"vml\"")
 }
 
 func highbayCreateTerminalTicketUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay create-terminal-ticket", os.Args[0])
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -1675,16 +1761,18 @@ func highbayCreateTerminalTicketUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose terminal is opening.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_writer\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay create-terminal-ticket --role \"test_writer\" --service-key \"ia2\"")
 }
 
 func highbayAttachRoleTerminalUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay attach-role-terminal", os.Args[0])
 	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
 	fmt.Fprint(os.Stderr, " -ticket STRING")
 	fmt.Fprint(os.Stderr, " -cols INT")
 	fmt.Fprint(os.Stderr, " -rows INT")
@@ -1697,6 +1785,7 @@ func highbayAttachRoleTerminalUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -role STRING: Registered role whose herdr-core terminal is being attached.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
 	fmt.Fprintln(os.Stderr, `    -ticket STRING: `)
 	fmt.Fprintln(os.Stderr, `    -cols INT: `)
 	fmt.Fprintln(os.Stderr, `    -rows INT: `)
@@ -1704,7 +1793,7 @@ func highbayAttachRoleTerminalUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay attach-role-terminal --role \"guide\" --ticket \"e7j\" --cols 195 --rows 130 --observe false")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay attach-role-terminal --role \"test_writer\" --service-key \"wrz\" --ticket \"e7j\" --cols 195 --rows 130 --observe false")
 }
 
 func highbayListTeamAgentOptionsUsage() {
@@ -1840,7 +1929,7 @@ func highbayStartBuildUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `The user starts building a confirmed change at its agreed revision, the one in force, on the project owner's bound team. A project has one open build. Building another change is refused with previous_change_open until the user has merged a passed run of the open build into the branch checked out in the project folder or dropped it with drop_build. Building the open build's own change again keeps its number and base and replaces its assignments; while no verification of it has passed, replaces must name the open build the page showed, else unfinished_build_open; once that build is merged or dropped, building its change again starts a new build. Highbay first checks, without effects, merge or drop, a revision drafted before a drop, and the agreed design against the project's commit; numbers a new build one more than any highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves it with its base, the project's commit, by one rename. Then it makes a missing working copy (.highbay-build, and .highbay-tests when a test writer is used) on the build's own branch and registers the builder and the test writer in their copies. Build moves no existing copy: each joins the build's branch when its worker first reads the assignment. A refused start saves nothing; after the save, a server stop leaves the build saved, and building again makes a missing copy and registers the roles. After the start's turns are released, bringing the team up has its own 45-second limit. get_build reads the saved build without this start's transient team outcome.`)
+	fmt.Fprintln(os.Stderr, `Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2083,4 +2172,118 @@ func highbayReviewVerificationUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay review-verification --run-id \"Sed consequuntur quibusdam consequatur eos.\"")
+}
+
+func highbayGetStudioSnapshotUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-studio-snapshot", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
+	fmt.Fprintln(os.Stderr, `    -request-revision STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\"")
+}
+
+func highbayAnswerDecisionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay answer-decision", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decision --body '{\n      \"answer\": \"\U000b49b8\",\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\",\n      \"seen_revision\": \"6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51\"\n   }' --change-id \"h\"")
+}
+
+func highbayDismissSkepticFindingUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay dismiss-skeptic-finding", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay dismiss-skeptic-finding --body '{\n      \"finding_id\": \"e\",\n      \"reason\": \"pjl\",\n      \"request_revision\": \"57aac3c78b2a84bda6d8f8dbdb40022df4c59cb90301c25050a95eeab7bfa0bc\"\n   }' --change-id \"byr\"")
+}
+
+func highbaySubmitDesignReviewUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-design-review", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Reviewed Change Card identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-design-review --body '{\n      \"findings\": [\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }' --change-id \"mp\"")
+}
+
+func highbaySaveDiagramLayoutUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay save-diagram-layout", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay save-diagram-layout --body '{\n      \"change_id\": \"Voluptas quod quis laborum praesentium repellat qui.\",\n      \"view_key\": \"o\",\n      \"view_layout_json\": \"ldl\"\n   }'")
+}
+
+func highbayWriteBaselineLayoutUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay write-baseline-layout", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay write-baseline-layout")
 }

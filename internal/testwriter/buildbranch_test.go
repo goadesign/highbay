@@ -121,10 +121,22 @@ func TestNextNumber(t *testing.T) {
 			want:     2,
 		},
 		{
-			name:     "G3 highbay/build-2-backup and highbay/build-x are not build branches",
-			branches: []string{"highbay/build-1", "highbay/build-2-backup", "highbay/build-x"},
+			name:     "G3 highbay/build-2-BACKUP and highbay/build-x are not build or slice branches",
+			branches: []string{"highbay/build-1", "highbay/build-2-BACKUP", "highbay/build-x"},
 			saved:    1,
 			want:     2,
+		},
+		{
+			name:     "Studio slice branch highbay/build-4-intake reserves build number 4",
+			branches: []string{"highbay/build-1", "highbay/build-4-intake"},
+			saved:    1,
+			want:     5,
+		},
+		{
+			name:     "Studio base branch highbay/base-3-g0 reserves build number 3",
+			branches: []string{"highbay/build-1", "highbay/base-3-g0"},
+			saved:    1,
+			want:     4,
 		},
 		{
 			name:     "legacy highbay/tests counts as build 0",

@@ -1,0 +1,911 @@
+// This file owns Studio slice check snapshotting (exporting clean immutable
+// commits before running check_project so concurrent edits cannot race the
+// tested tree), slice ownership verification, verified slice proof recording,
+// automatic queued-slice assignment, and Git-tree candidate assembly onto
+// highbay/build-<n>.
+package controlplane
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"go.opentelemetry.io/otel"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/scaffold"
+	"github.com/goadesign/highbay/internal/testwriter"
+)
+
+type (
+	// studioSliceCheckSnapshot captures the pre-check slice copy state so a
+	// sealable clean check runs against Highbay's private immutable export of
+	// commit rather than a live Builder working copy that could change mid-check.
+	studioSliceCheckSnapshot struct {
+		// clean reports that the slice copy was clean on sliceBranch before the
+		// check helper started.
+		clean bool
+		// commit is the sliceBranch commit inspected before the check started.
+		commit string
+		// baseGen and baseCommit record the base generation tested.
+		baseGen    int
+		baseCommit string
+		// prefix is the repository-relative module directory prefix.
+		prefix string
+		// importInventory holds immutable gen/highbay_imports.json bytes from baseCommit.
+		importInventory []byte
+		// baseGoMod holds immutable go.mod bytes from baseCommit so check_project
+		// never runs package type-checking against a tampered working-tree go.mod.
+		baseGoMod []byte
+		// stageDir and treeDir hold the private exported commit tree when clean.
+		stageDir string
+		treeDir  string
+	}
+)
+
+// sliceTestTargets returns the Go package patterns check_project and additive
+// Studio update_dependencies operate on inside modRoot when SliceServiceKey is
+// set, excluding sibling services under services/<other>/, authored DSL
+// packages, and the Tester's eval/ module.
+func sliceTestTargets(modRoot, sliceServiceKey string) []string {
+	if sliceServiceKey == "" {
+		return []string{"./..."}
+	}
+	targets := []string{"./services/" + sliceServiceKey + "/..."}
+	entries, err := os.ReadDir(modRoot)
+	if err != nil {
+		return targets
+	}
+	hasRootGo := false
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() {
+			if strings.HasSuffix(name, ".go") {
+				hasRootGo = true
+			}
+			continue
+		}
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		switch name {
+		case "services", "eval", "design", "diagram", "docs", "skills", "ui":
+			continue
+		default:
+			if dirHasGoFiles(filepath.Join(modRoot, name)) {
+				targets = append(targets, "./"+name+"/...")
+			}
+		}
+	}
+	if hasRootGo {
+		targets = append([]string{"."}, targets...)
+	}
+	return targets
+}
+
+// dirHasGoFiles reports whether dir or any non-hidden descendant directory
+// contains at least one .go source file.
+func dirHasGoFiles(dir string) bool {
+	found := false
+	walkErr := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() && p != dir && strings.HasPrefix(d.Name(), ".") {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(d.Name(), ".go") {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if walkErr != nil {
+		otel.Handle(walkErr)
+	}
+	return found
+}
+
+// createStudioCandidateCommit merges all verified slice commits onto
+// saved.BaseCommits[saved.BaseGeneration] inside the Git object store without
+// updating any branch reference, so c.mu need not be held during tree merges.
+func createStudioCandidateCommit(ctx context.Context, repo string, saved buildFile) (string, error) {
+	baseCommit := saved.BaseCommits[saved.BaseGeneration]
+	sliceCommits := make(map[string]string, len(saved.Slices))
+	for _, sl := range saved.Slices {
+		sliceCommits[sl.ServiceKey] = sl.SliceCommit
+	}
+	msg := fmt.Sprintf("Assemble verified Studio slices for change %s (base g%d)", saved.ChangeID, saved.BaseGeneration)
+	return testwriter.CreateCandidateCommit(ctx, repo, baseCommit, sliceCommits, msg)
+}
+
+// publishStudioCandidateRef atomically updates refs/heads/highbay/build-<n> to
+// candidateOID while c.mu is held.
+func publishStudioCandidateRef(ctx context.Context, repo string, saved buildFile, candidateOID string) error {
+	targetBranch := testwriter.BuilderRole.Branch(saved.Number)
+	expectedOld := saved.AssembledCommit
+	if expectedOld == "" {
+		if tipOut, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+targetBranch+"^{commit}"); err == nil {
+			expectedOld = strings.TrimSpace(string(tipOut))
+		}
+	}
+	return testwriter.PublishBranchRef(ctx, repo, targetBranch, candidateOID, expectedOld)
+}
+
+// assembleStudioCandidate merges all verified slice commits onto
+// saved.BaseCommits[saved.BaseGeneration] and updates refs/heads/highbay/build-<n>.
+func assembleStudioCandidate(ctx context.Context, repo string, saved buildFile) (string, error) {
+	candidateOID, err := createStudioCandidateCommit(ctx, repo, saved)
+	if err != nil {
+		return "", err
+	}
+	if err := publishStudioCandidateRef(ctx, repo, saved, candidateOID); err != nil {
+		return "", err
+	}
+	return candidateOID, nil
+}
+
+// computeSliceProofDigest computes the SHA-256 hex digest binding a checked
+// slice proof to (attemptID, baseGen, serviceKey, sliceCommit, treeDigest, opID).
+func computeSliceProofDigest(attemptID string, baseGen int, serviceKey, sliceCommit, treeDigest, opID string) string {
+	raw, err := json.Marshal(struct {
+		AttemptID      string `json:"attempt_id"`
+		BaseGeneration int    `json:"base_generation"`
+		ServiceKey     string `json:"service_key"`
+		SliceCommit    string `json:"slice_commit"`
+		TreeDigest     string `json:"tree_digest"`
+		OpID           string `json:"op_id"`
+	}{
+		AttemptID:      attemptID,
+		BaseGeneration: baseGen,
+		ServiceKey:     serviceKey,
+		SliceCommit:    sliceCommit,
+		TreeDigest:     treeDigest,
+		OpID:           opID,
+	})
+	if err != nil {
+		otel.Handle(err)
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// studioImportGuardEnv constructs the offline, read-only Go environment for
+// running importguard.CheckService inside a check helper. It pins GOOS=linux
+// so host-side package loading matches the Linux download/test containers. When
+// the download container populated modCacheDir, GOMODCACHE points to it with
+// GOENV=off; otherwise host GOMODCACHE is retained offline (GOPROXY=off) so
+// mocked-container unit tests resolve cached modules without network access.
+func studioImportGuardEnv(modCacheDir, goCacheDir string) []string {
+	useModCache := false
+	if modCacheDir != "" {
+		if info, err := os.Stat(filepath.Join(modCacheDir, "cache", "download")); err == nil && info.IsDir() {
+			useModCache = true
+		}
+	}
+	base := os.Environ()
+	env := make([]string, 0, len(base)+10)
+	for _, entry := range base {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "GOPROXY", "CGO_ENABLED", "GOCACHE", "GOTELEMETRY", "GOWORK", "GOFLAGS", "GOTOOLCHAIN", "GOPACKAGESDRIVER", "GOOS", "GOARCH", "GO111MODULE", "GOEXPERIMENT", "GOENV":
+			continue
+		case "GOMODCACHE":
+			if useModCache {
+				continue
+			}
+		}
+		env = append(env, entry)
+	}
+	env = append(env,
+		"GOOS=linux",
+		"GO111MODULE=on",
+		"GOEXPERIMENT=",
+		"GOPROXY=off",
+		"CGO_ENABLED=0",
+		"GOCACHE="+goCacheDir,
+		"GOTELEMETRY=off",
+	)
+	if useModCache {
+		env = append(env, "GOENV=off", "GOMODCACHE="+modCacheDir)
+	}
+	return env
+}
+
+// scrubCheckGuardText removes check-helper scratch roots (including symlink-
+// resolved variants such as macOS /private/var) and any remaining host absolute
+// paths from importguard diagnostics before writing them to captured output.
+func scrubCheckGuardText(text, modRoot, opDir string) string {
+	clean := text
+	for _, root := range []string{modRoot, opDir} {
+		if root == "" {
+			continue
+		}
+		clean = strings.ReplaceAll(clean, root+string(filepath.Separator), "")
+		clean = strings.ReplaceAll(clean, root, ".")
+		if resolved, err := filepath.EvalSymlinks(root); err == nil && resolved != "" && resolved != root {
+			clean = strings.ReplaceAll(clean, resolved+string(filepath.Separator), "")
+			clean = strings.ReplaceAll(clean, resolved, ".")
+		}
+	}
+	return testwriter.WithoutAbsolutePaths(clean)
+}
+
+// formatImportGuardFinding formats one importguard.Finding for captured check
+// output without leaking host paths.
+func formatImportGuardFinding(f importguard.Finding) string {
+	loc := f.Package
+	if f.File != "" {
+		loc = f.File
+	}
+	if f.Symbol != "" {
+		loc += " (" + f.Symbol + ")"
+	}
+	return fmt.Sprintf("%s: %s", loc, f.Message)
+}
+
+// readStudioBaseCheckInputs reads immutable gen/highbay_imports.json and go.mod
+// from baseCommit and verifies that serviceKey is declared in the inventory.
+func readStudioBaseCheckInputs(
+	ctx context.Context, repo, prefix, baseCommit, serviceKey string,
+) (invBytes, goModBytes []byte, err error) {
+	if baseCommit == "" {
+		return nil, nil, errors.New("Studio build is missing base commit")
+	}
+	cleanPrefix := strings.Trim(filepath.ToSlash(prefix), "/")
+	invPath := path.Join(cleanPrefix, importguard.InventoryPath)
+	invBytes, hasInv, err := readGitBlob(ctx, repo, baseCommit, invPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !hasInv {
+		return nil, nil, fmt.Errorf("Studio base commit %s is missing %s", baseCommit[:min(12, len(baseCommit))], importguard.InventoryPath)
+	}
+	inv, err := importguard.ParseInventory(invBytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("parse Studio base %s: %w", importguard.InventoryPath, err)
+	}
+	if _, ok := inv[serviceKey]; !ok {
+		return nil, nil, fmt.Errorf("Studio base %s does not declare service %q", importguard.InventoryPath, serviceKey)
+	}
+	goModPath := path.Join(cleanPrefix, "go.mod")
+	goModBytes, hasGoMod, err := readGitBlob(ctx, repo, baseCommit, goModPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !hasGoMod {
+		return nil, nil, fmt.Errorf("Studio base commit %s is missing go.mod", baseCommit[:min(12, len(baseCommit))])
+	}
+	return invBytes, goModBytes, nil
+}
+
+// prepareStudioSliceCheckSnapshot inspects ready's slice working copy before
+// launching check_project. It reads immutable gen/highbay_imports.json and
+// go.mod from baseCommit so check_project enforces package boundaries and
+// external client mocks against the agreed base generation in both working-tree
+// and clean-commit modes. When the working copy is clean on sliceBranch, it
+// exports that exact immutable commit into a private scratch directory under
+// c.cards.dir so the check helper tests only the commit that can be sealed.
+func (c *ControlPlane) prepareStudioSliceCheckSnapshot(
+	ctx context.Context, ready builderReadyCopy,
+) (*studioSliceCheckSnapshot, error) {
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	_, prefix, err := resolveStarterRepo(work, c.activeWorkspaceDir)
+	if err != nil {
+		return nil, err
+	}
+	role := testwriter.BuilderSlotRole(ready.slot)
+	wc, hasCopy, err := testwriter.OpenCopy(work, c.activeWorkspaceDir, role)
+	if err != nil {
+		return nil, err
+	}
+	if !hasCopy {
+		return nil, errors.New("Studio slice working copy is missing")
+	}
+	facts, err := wc.Facts(work)
+	if err != nil {
+		return nil, err
+	}
+	svc := ready.sliceServiceKey
+	sliceBranch := testwriter.SliceBranch(ready.build.file.Number, svc)
+	baseGen := ready.build.file.BaseGeneration
+	baseCommit := ready.build.file.BaseCommits[baseGen]
+	invBytes, goModBytes, err := readStudioBaseCheckInputs(work, ready.repo, prefix, baseCommit, svc)
+	if err != nil {
+		return nil, err
+	}
+	tipBytes, err := runGitRead(work, ready.repo, "rev-parse", "--verify", "refs/heads/"+sliceBranch+"^{commit}")
+	if err != nil {
+		return nil, err
+	}
+	headCommit := strings.TrimSpace(string(tipBytes))
+	snap := &studioSliceCheckSnapshot{
+		commit:          headCommit,
+		baseGen:         baseGen,
+		baseCommit:      baseCommit,
+		prefix:          prefix,
+		importInventory: invBytes,
+		baseGoMod:       goModBytes,
+	}
+	if facts.UncommittedCount != 0 || facts.Detached || facts.Branch != sliceBranch || facts.Operation != "none" {
+		return snap, nil
+	}
+	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-check-*")
+	if err != nil {
+		return nil, err
+	}
+	treeDir := filepath.Join(stageDir, "tree")
+	if err := os.MkdirAll(treeDir, 0o700); err != nil {
+		return nil, errors.Join(err, os.RemoveAll(stageDir))
+	}
+	if err := exportCommitToDir(work, ready.repo, headCommit, filepath.Join(stageDir, "check.index"), treeDir); err != nil {
+		return nil, errors.Join(err, os.RemoveAll(stageDir))
+	}
+	snap.clean = true
+	snap.stageDir = stageDir
+	snap.treeDir = treeDir
+	return snap, nil
+}
+
+// recordStudioSliceCheck enforces slice path ownership on committed and
+// uncommitted files, records verified slice proofs only for clean immutable
+// commits tested via snap that still match sliceBranch, assigns any next queued
+// slice to the calling worker slot without overwriting an existing reopened
+// branch, and assembles highbay/build-<n> once all slices pass.
+func (c *ControlPlane) recordStudioSliceCheck(
+	ctx context.Context,
+	ready builderReadyCopy,
+	snap *studioSliceCheckSnapshot,
+	check *genhighbay.CheckProjectResult,
+) error {
+	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" || check == nil {
+		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, check != nil && check.Passed)
+		return nil
+	}
+	if snap == nil {
+		return nil
+	}
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	role := testwriter.BuilderSlotRole(ready.slot)
+	wc, hasCopy, err := testwriter.OpenCopy(work, c.activeWorkspaceDir, role)
+	if err != nil {
+		return err
+	}
+	if !hasCopy {
+		return nil
+	}
+	postFacts, err := wc.Facts(work)
+	if err != nil {
+		return err
+	}
+	svc := ready.sliceServiceKey
+	sliceBranch := testwriter.SliceBranch(ready.build.file.Number, svc)
+	baseGen := snap.baseGen
+	baseCommit := snap.baseCommit
+	prefix := snap.prefix
+
+	tipBytes, err := runGitRead(work, ready.repo, "rev-parse", "--verify", "refs/heads/"+sliceBranch+"^{commit}")
+	if err != nil {
+		return err
+	}
+	postHead := strings.TrimSpace(string(tipBytes))
+	checkedCommit := snap.commit
+
+	descends, err := buildCommitInHistory(work, ready.repo, baseCommit, checkedCommit)
+	if err != nil {
+		return err
+	}
+	if !descends {
+		check.Passed = false
+		check.Message = fmt.Sprintf(
+			"Slice %s branch %s (%s) does not descend from %s (%s). Rebase onto %s and run check_project again.\n%s",
+			svc, sliceBranch, checkedCommit[:12], testwriter.BaseBranch(ready.build.file.Number, baseGen), baseCommit[:12],
+			testwriter.BaseBranch(ready.build.file.Number, baseGen), check.Message,
+		)
+		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1, clipText(strings.TrimSpace(check.Message), 512))
+	}
+
+	_, disallowedCommitted, treeDigest, err := testwriter.CheckSliceOwnedPaths(
+		work, ready.repo, prefix, baseCommit, checkedCommit, svc,
+	)
+	if err != nil {
+		return err
+	}
+	var disallowedDirty []string
+	if !snap.clean || postFacts.UncommittedCount > 0 {
+		disallowedDirty, err = testwriter.CheckSliceWorkingTreePaths(
+			work, ready.repo, ready.copyRoot, prefix, baseCommit, svc,
+		)
+		if err != nil {
+			return err
+		}
+	}
+	allDisallowed := append(slices.Clone(disallowedCommitted), disallowedDirty...)
+	slices.Sort(allDisallowed)
+	allDisallowed = slices.Compact(allDisallowed)
+	if len(allDisallowed) > 0 {
+		check.Passed = false
+		check.Message = fmt.Sprintf(
+			"Slice ownership check failed for service %q: Builder slice %s may modify only handwritten files under services/%s/ (excluding services/%s/design/, services/%s/cmd/%s/main.go, internal generated clients, and *_gen.go). Disallowed modified path(s): %s. Revert those paths to %s and run check_project again.",
+			svc, sliceBranch, svc, svc, svc, svc, strings.Join(allDisallowed, ", "),
+			testwriter.BaseBranch(ready.build.file.Number, baseGen),
+		)
+		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, len(allDisallowed), clipText(strings.TrimSpace(check.Message), 512))
+	}
+
+	if !check.Passed {
+		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1, clipText(strings.TrimSpace(check.Message), 512))
+	}
+
+	// Working-tree checks that began with uncommitted files never seal a proof,
+	// even if files were committed while the check ran; clear any prior findings
+	// and record the passing check verdict so the slice returns to "active".
+	if !snap.clean {
+		if saveErr := c.recordUnsealedPassingSliceCheck(ready.build.file.AttemptID, ready.slot, svc); saveErr != nil {
+			return saveErr
+		}
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Working-tree check passed for slice %s, but uncommitted files were present when check_project started. Commit your changes under services/%s/ on %s and call check_project again on a clean tree so Highbay verifies and seals the immutable commit.",
+			svc, svc, sliceBranch,
+		)
+		return nil
+	}
+	// Refuse sealing if the slice branch moved or became dirty while the
+	// immutable pre-check export was being tested.
+	if postHead != checkedCommit || postFacts.UncommittedCount > 0 || postFacts.Detached || postFacts.Branch != sliceBranch {
+		if saveErr := c.recordUnsealedPassingSliceCheck(ready.build.file.AttemptID, ready.slot, svc); saveErr != nil {
+			return saveErr
+		}
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Slice %s checked immutable commit %s, but %s changed while check_project ran (now %s, %d uncommitted). Call check_project again on a clean tree to verify and seal the latest commit.",
+			svc, checkedCommit[:12], sliceBranch, postHead[:12], postFacts.UncommittedCount,
+		)
+		return nil
+	}
+
+	proof := computeSliceProofDigest(ready.build.file.AttemptID, baseGen, svc, checkedCommit, treeDigest, check.OpID)
+	now := time.Now().UTC()
+	passedTrue := true
+	applyCheckedSlice := func(sl *sliceAssignment) {
+		sl.State = "checked"
+		sl.BaseGeneration = baseGen
+		sl.PendingBaseGen = nil
+		sl.SliceCommit = checkedCommit
+		sl.TreeDigest = treeDigest
+		sl.ProofDigest = proof
+		sl.FindingCount = 0
+		sl.Findings = nil
+		sl.RepairNoticeKind = ""
+		sl.LastCheckPassed = &passedTrue
+		sl.LastCheckAt = &now
+	}
+	ensureQueuedSliceBranchLocked := func(claimed, baseCommit string, buildNum int) error {
+		nextBranch := testwriter.SliceBranch(buildNum, claimed)
+		if !copyBranchExists(work, ready.repo, nextBranch) {
+			zeroOID := strings.Repeat("0", len(baseCommit))
+			if _, refErr := runGitWrite(work, ready.repo, "update-ref", "refs/heads/"+nextBranch, baseCommit, zeroOID); refErr != nil {
+				if !copyBranchExists(work, ready.repo, nextBranch) {
+					return refErr
+				}
+			}
+		}
+		return nil
+	}
+
+	c.mu.Lock()
+	saved, found, loadErr := c.cards.loadOpenBuild()
+	if loadErr != nil {
+		c.mu.Unlock()
+		return loadErr
+	}
+	active, activeErr := c.activeBuildFound(saved, found)
+	if activeErr != nil {
+		c.mu.Unlock()
+		return activeErr
+	}
+	if !active || saved.AttemptID != ready.build.file.AttemptID {
+		c.mu.Unlock()
+		return nil
+	}
+	if saved.BaseGeneration != baseGen || saved.PendingBaseGen != nil {
+		saveErr := c.advanceSlicePendingBaseGenLocked(&saved, ready.slot, svc, check)
+		c.mu.Unlock()
+		return saveErr
+	}
+
+	idx := activeSliceIndexForSlot(saved, ready.slot)
+	if idx < 0 || saved.Slices[idx].ServiceKey != svc {
+		c.mu.Unlock()
+		return nil
+	}
+	workerHandle := saved.Slices[idx].WorkerHandle
+	applyCheckedSlice(&saved.Slices[idx])
+
+	nextClaimed, nextBaseCommit := claimQueuedSliceForSlot(&saved, ready.slot, workerHandle, "")
+	if nextClaimed != "" {
+		if refErr := ensureQueuedSliceBranchLocked(nextClaimed, nextBaseCommit, saved.Number); refErr != nil {
+			c.mu.Unlock()
+			return refErr
+		}
+		if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
+			c.mu.Unlock()
+			return saveErr
+		}
+		c.mu.Unlock()
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Verified slice %s at %s. Assigned next queued slice %q on %s — call get_builder_assignment to switch your working copy.",
+			svc, checkedCommit[:12], nextClaimed, testwriter.SliceBranch(saved.Number, nextClaimed),
+		)
+		return nil
+	}
+
+	needAssemble := allSlicesCheckedAt(saved)
+	if !needAssemble {
+		if saveErr := c.cards.saveOpenBuild(saved); saveErr != nil {
+			c.mu.Unlock()
+			return saveErr
+		}
+		c.mu.Unlock()
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Verified slice %s at %s; waiting for sibling slices to finish before assembling %s.",
+			svc, checkedCommit[:12], testwriter.BuilderRole.Branch(saved.Number),
+		)
+		return nil
+	}
+	c.mu.Unlock()
+
+	// Build the merged candidate commit object outside c.mu so heavy Git tree
+	// merges do not block sibling readers or touch refs if DropBuild runs, then
+	// publish refs/heads/highbay/build-<n> and save build.json atomically under c.mu.
+	assembled, asmErr := createStudioCandidateCommit(work, ready.repo, saved)
+	if asmErr != nil {
+		return fmt.Errorf("assemble Studio candidate after slice %s passed (call check_project again): %w", svc, asmErr)
+	}
+	return c.commitStudioCandidateAssembly(
+		work, ready, saved, svc, workerHandle, baseGen, checkedCommit, assembled,
+		applyCheckedSlice, ensureQueuedSliceBranchLocked, check,
+	)
+}
+
+// commitStudioCandidateAssembly re-acquires c.mu after createStudioCandidateCommit
+// finishes, re-verifies that the build is still active on the same AttemptID and
+// BaseGeneration with unchanged checked sibling commits, and only then publishes
+// refs/heads/highbay/build-<n> and saves build.json.
+func (c *ControlPlane) commitStudioCandidateAssembly(
+	work context.Context,
+	ready builderReadyCopy,
+	saved buildFile,
+	svc, workerHandle string,
+	baseGen int,
+	checkedCommit, assembled string,
+	applyCheckedSlice func(*sliceAssignment),
+	ensureQueuedSliceBranchLocked func(string, string, int) error,
+	check *genhighbay.CheckProjectResult,
+) error {
+	now := time.Now().UTC()
+	passedTrue := true
+
+	c.mu.Lock()
+	latest, latFound, latErr := c.cards.loadOpenBuild()
+	if latErr != nil {
+		c.mu.Unlock()
+		return latErr
+	}
+	latActive, latActErr := c.activeBuildFound(latest, latFound)
+	if latActErr != nil {
+		c.mu.Unlock()
+		return latActErr
+	}
+	if !latActive || latest.AttemptID != saved.AttemptID {
+		c.mu.Unlock()
+		return nil
+	}
+	if latest.BaseGeneration != baseGen || latest.PendingBaseGen != nil {
+		saveErr := c.advanceSlicePendingBaseGenLocked(&latest, ready.slot, svc, check)
+		c.mu.Unlock()
+		return saveErr
+	}
+	latIdx := activeSliceIndexForSlot(latest, ready.slot)
+	if latIdx < 0 || latest.Slices[latIdx].ServiceKey != svc {
+		c.mu.Unlock()
+		return nil
+	}
+	applyCheckedSlice(&latest.Slices[latIdx])
+	latClaimed, latBaseCommit := claimQueuedSliceForSlot(&latest, ready.slot, workerHandle, "")
+	if latClaimed != "" {
+		if refErr := ensureQueuedSliceBranchLocked(latClaimed, latBaseCommit, latest.Number); refErr != nil {
+			c.mu.Unlock()
+			return refErr
+		}
+		if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+			c.mu.Unlock()
+			return saveErr
+		}
+		c.mu.Unlock()
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Verified slice %s at %s. Assigned next queued slice %q on %s — call get_builder_assignment to switch your working copy.",
+			svc, checkedCommit[:12], latClaimed, testwriter.SliceBranch(latest.Number, latClaimed),
+		)
+		return nil
+	}
+	if !allSlicesCheckedAt(latest) {
+		if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+			c.mu.Unlock()
+			return saveErr
+		}
+		c.mu.Unlock()
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Verified slice %s at %s; waiting for sibling slices to finish before assembling %s.",
+			svc, checkedCommit[:12], testwriter.BuilderRole.Branch(latest.Number),
+		)
+		return nil
+	}
+	if !sameCheckedSliceCommits(latest, saved) {
+		c.mu.Unlock()
+		return fmt.Errorf("checked sibling slice commits changed while assembling candidate after slice %s passed; call check_project again", svc)
+	}
+	if pubErr := publishStudioCandidateRef(work, ready.repo, latest, assembled); pubErr != nil {
+		c.mu.Unlock()
+		return fmt.Errorf("assemble Studio candidate after slice %s passed (call check_project again): %w", svc, pubErr)
+	}
+	latest.AssembledCommit = assembled
+	latest.Builder.LastCheckPassed = &passedTrue
+	latest.Builder.LastCheckAt = &now
+	if ready.slot != verifierBuilderSlot(latest) {
+		latest.Builder.Read = false
+	}
+	if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+		c.mu.Unlock()
+		return saveErr
+	}
+	c.mu.Unlock()
+
+	check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+		" Verified slice %s at %s and assembled candidate commit %s on %s.",
+		svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
+	)
+	return nil
+}
+
+// advanceSlicePendingBaseGenLocked marks the active slice on slot as awaiting a
+// rebase onto target's latest BaseGeneration while c.mu is held, and appends
+// the rebase instruction to check.Message.
+func (c *ControlPlane) advanceSlicePendingBaseGenLocked(
+	target *buildFile,
+	slot int,
+	svc string,
+	check *genhighbay.CheckProjectResult,
+) error {
+	nextGen := target.BaseGeneration
+	if target.PendingBaseGen != nil {
+		nextGen = target.PendingBaseGen.Generation
+	}
+	if idx := activeSliceIndexForSlot(*target, slot); idx >= 0 && target.Slices[idx].ServiceKey == svc {
+		target.Slices[idx].PendingBaseGen = &nextGen
+		target.Slices[idx].Read = false
+		if err := c.cards.saveOpenBuild(*target); err != nil {
+			return err
+		}
+	}
+	baseBranch := testwriter.BaseBranch(target.Number, nextGen)
+	check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+		" Studio base generation is advancing to %s while check_project ran; call check_project again to rebase and verify against %s.",
+		baseBranch, baseBranch,
+	)
+	return nil
+}
+
+// recordUnsealedPassingSliceCheck clears stale findings on an active or
+// needs_changes slice and records LastCheckPassed=true when a working-tree
+// check passes without sealing a commit.
+func (c *ControlPlane) recordUnsealedPassingSliceCheck(attemptID string, slot int, svc string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		return err
+	}
+	active, actErr := c.activeBuildFound(saved, found)
+	if actErr != nil || !active || saved.AttemptID != attemptID {
+		return actErr
+	}
+	idx := activeSliceIndexForSlot(saved, slot)
+	if idx < 0 || saved.Slices[idx].ServiceKey != svc {
+		return nil
+	}
+	now := time.Now().UTC()
+	passedTrue := true
+	saved.Slices[idx].State = "active"
+	saved.Slices[idx].FindingCount = 0
+	saved.Slices[idx].Findings = nil
+	saved.Slices[idx].LastCheckPassed = &passedTrue
+	saved.Slices[idx].LastCheckAt = &now
+	return c.cards.saveOpenBuild(saved)
+}
+
+// sameCheckedSliceCommits reports whether latest and expected carry identical
+// checked slice commits across all slices in the build.
+func sameCheckedSliceCommits(latest, expected buildFile) bool {
+	if len(latest.Slices) != len(expected.Slices) {
+		return false
+	}
+	for i := range latest.Slices {
+		if latest.Slices[i].ServiceKey != expected.Slices[i].ServiceKey ||
+			latest.Slices[i].SliceCommit != expected.Slices[i].SliceCommit {
+			return false
+		}
+	}
+	return true
+}
+
+// saveFailedSliceCheck records a failed check_project verdict and finding text
+// on the active slice, transitioning it to needs_changes on the same worker slot.
+func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc string, findingCount int, finding string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		return err
+	}
+	active, actErr := c.activeBuildFound(saved, found)
+	if actErr != nil || !active || saved.AttemptID != attemptID {
+		return actErr
+	}
+	now := time.Now().UTC()
+	passedFalse := false
+	saved.Builder.LastCheckPassed = &passedFalse
+	saved.Builder.LastCheckAt = &now
+	if idx := activeSliceIndexForSlot(saved, slot); idx >= 0 && saved.Slices[idx].ServiceKey == svc {
+		saved.Slices[idx].State = "needs_changes"
+		saved.Slices[idx].FindingCount = max(1, findingCount)
+		saved.Slices[idx].Findings = []string{cmp.Or(finding, "check_project failed; read_check_output has the details.")}
+		saved.Slices[idx].LastCheckPassed = &passedFalse
+		saved.Slices[idx].LastCheckAt = &now
+	}
+	return c.cards.saveOpenBuild(saved)
+}
+
+// preflightStudioSliceRoot checks the copied Studio module snapshot before any
+// download container, Test Writer eval/ filter, or host package loader runs.
+// It verifies that root go.mod is present as a regular file byte-equal to the
+// Studio base generation's go.mod, refuses nested non-eval Go modules, refuses
+// go.work/go.work.sum workspace files, and validates every symbolic link under
+// modRoot via importguard.CheckSymlinks so pre-existing relative in-root
+// fixture or dotfile links continue to work while out-of-root links, loops,
+// and symlinked Go inputs cannot poison containers or leak host files.
+func (op *checkOperation) preflightStudioSliceRoot(
+	ctx context.Context,
+) (_ moduleOutcome, _ bool, retErr error) {
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before Studio preflight: %w", op.checkTimeout, err)
+	}
+	modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(".")))
+	fail := func(msg string) (moduleOutcome, bool, error) {
+		fmt.Fprintf(op.out, "==> importguard .: checking Studio slice root invariants for service %s\n", op.sliceServiceKey)
+		start := op.out.size()
+		fmt.Fprintln(op.out, scrubCheckGuardText(msg, modRoot, op.dir))
+		end := op.out.size()
+		fmt.Fprintln(op.out, "<== importguard .: exit 1")
+		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
+	}
+	if !slices.Contains(op.copy.modules, ".") {
+		return fail("go.mod: missing at Studio module root. Restore go.mod from the Studio base generation before checking again.")
+	}
+	for _, mod := range op.copy.modules {
+		if mod != "." && mod != scaffold.SuiteDir {
+			return fail(fmt.Sprintf("%s/go.mod: nested Go modules are not allowed inside a Studio build. Remove %s/go.mod and manage dependencies in root go.mod via update_dependencies.", mod, mod))
+		}
+	}
+	root, err := os.OpenRoot(modRoot)
+	if err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("open copied Studio module for preflight: %w", err)
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+
+	info, err := root.Lstat("go.mod")
+	if err != nil || !info.Mode().IsRegular() {
+		return fail("go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.")
+	}
+	actualGoMod, err := root.ReadFile("go.mod")
+	if err != nil || !bytes.Equal(actualGoMod, op.studioBaseGoMod) {
+		return fail("go.mod: differs from the Studio base generation. Revert direct go.mod edits or use update_dependencies before checking again.")
+	}
+
+	if err := importguard.CheckSymlinks(ctx, root); err != nil {
+		if ctx.Err() != nil {
+			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during Studio preflight: %w", op.checkTimeout, err)
+		}
+		return fail(fmt.Sprintf("%s. Remove or replace the symbolic link before checking again.", err.Error()))
+	}
+
+	var goWorkPath string
+	walkErr := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() && strings.EqualFold(entry.Name(), ".git") {
+			return fs.SkipDir
+		}
+		if !entry.IsDir() && (strings.EqualFold(entry.Name(), "go.work") || strings.EqualFold(entry.Name(), "go.work.sum")) {
+			goWorkPath = name
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if walkErr != nil {
+		if ctx.Err() != nil {
+			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during Studio preflight: %w", op.checkTimeout, walkErr)
+		}
+		return moduleOutcome{}, false, fmt.Errorf("inspect copied Studio snapshot for go.work: %w", walkErr)
+	}
+	if goWorkPath != "" {
+		return fail(fmt.Sprintf("%s: Go workspace files are not allowed inside a Studio build. Remove %s before checking again.", goWorkPath, goWorkPath))
+	}
+	return moduleOutcome{}, true, nil
+}
+
+// checkStudioImportGuard verifies Studio import boundaries, client signatures,
+// and external client mocks on modRoot inside the check helper's private copy
+// (the exact working-tree or immutable exported commit snapshot that go test
+// runs against). Preflight has already verified base go.mod equality and
+// validated symbolic links via importguard.CheckSymlinks, and this check never
+// writes to modRoot.
+func (op *checkOperation) checkStudioImportGuard(
+	ctx context.Context, modRoot string,
+) (moduleOutcome, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before importguard of .: %w", op.checkTimeout, err)
+	}
+	fmt.Fprintf(op.out, "==> importguard .: checking Studio package boundaries and external client mocks for service %s\n", op.sliceServiceKey)
+	start := op.out.size()
+
+	inv, err := importguard.ParseInventory(op.studioImportInventory)
+	if err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("parse Studio import inventory in check helper: %w", err)
+	}
+	guardCache := op.path("guard-gocache")
+	if err := os.MkdirAll(guardCache, 0o700); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("create importguard build cache: %w", err)
+	}
+	findings, err := importguard.CheckService(ctx, modRoot, studioImportGuardEnv(op.moduleCacheDir, guardCache), inv, op.sliceServiceKey)
+	if err != nil {
+		if ctx.Err() != nil {
+			return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled during importguard of .: %w", op.checkTimeout, err)
+		}
+		fmt.Fprintln(op.out, scrubCheckGuardText(err.Error(), modRoot, op.dir))
+		end := op.out.size()
+		fmt.Fprintln(op.out, "<== importguard .: exit 1")
+		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
+	}
+	if len(findings) > 0 {
+		for _, f := range findings {
+			fmt.Fprintln(op.out, scrubCheckGuardText(formatImportGuardFinding(f), modRoot, op.dir))
+		}
+		end := op.out.size()
+		fmt.Fprintln(op.out, "<== importguard .: exit 1")
+		return moduleOutcome{dir: ".", step: "importguard", exitCode: 1, start: start, end: end}, false, nil
+	}
+	fmt.Fprintln(op.out, "<== importguard .: exit 0")
+	return moduleOutcome{}, true, nil
+}

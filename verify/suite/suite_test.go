@@ -90,6 +90,54 @@ func TestRunReportsASuiteThatCannotBeBuilt(t *testing.T) {
 	assertEmptyDir(t, tmp)
 }
 
+// TestRunRequiresOneSuiteFactory checks invalid commands before either factory
+// can take ownership of the candidate binaries.
+func TestRunRequiresOneSuiteFactory(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		withSetup bool
+	}{
+		{name: "both factories", withSetup: true},
+		{name: "neither factory"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c := testCommand(false)
+			if test.withSetup {
+				c.Setup = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+					panic("an ambiguous command must not start either factory")
+				}
+			} else {
+				c.Suite = nil
+			}
+			var stdout, stderr bytes.Buffer
+			code := runCommand(t.Context(), nil, &stdout, &stderr, c)
+			assert.Equal(t, ExitError, code)
+			assert.Contains(t, stderr.String(), "must set exactly one of Suite or Setup")
+			assert.Empty(t, stdout.String())
+		})
+	}
+}
+
+// TestRunRequiresManagedCleanup checks that a setup can only transfer the
+// run's resources when it supplies the action that releases them.
+func TestRunRequiresManagedCleanup(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "app")
+	require.NoError(t, os.WriteFile(bin, []byte("app binary"), 0o700))
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	c := testCommand(false)
+	c.Suite = nil
+	c.Setup = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		return eval.Suite{}, nil, nil
+	}
+	var stdout, stderr bytes.Buffer
+	code := runCommand(t.Context(), []string{"--artifact", "app=" + bin}, &stdout, &stderr, c)
+	assert.Equal(t, ExitError, code)
+	assert.Contains(t, stderr.String(), "returned no runtime close function")
+	assert.Empty(t, stdout.String())
+	assertEmptyDir(t, tmp)
+}
+
 func TestRunFailsWhenTheArtifactStoreCannotBeRemoved(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores the read-only directory this test relies on")
@@ -117,9 +165,39 @@ func TestRunFailsWhenTheArtifactStoreCannotBeRemoved(t *testing.T) {
 	assert.True(t, report.Passed)
 }
 
+// TestRunStopsTheSuiteBeforeUnpinning checks that suite cleanup owns the run
+// lifetime and can turn a passing scenario report into a failed run.
+func TestRunStopsTheSuiteBeforeUnpinning(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "app")
+	require.NoError(t, os.WriteFile(bin, []byte("app binary"), 0o700))
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	c := testCommand(false)
+	build := c.Suite
+	c.Suite = nil
+	c.Setup = func(_ context.Context, pinned map[string]candidate.Artifact) (eval.Suite, func() error, error) {
+		s, err := build(pinned)
+		return s, func() error {
+			entries, err := os.ReadDir(tmp)
+			assert.NoError(t, err)
+			assert.Len(t, entries, 1, "candidate artifacts are still pinned during runtime cleanup")
+			return errors.New("simulator cleanup failed")
+		}, err
+	}
+	var stdout, stderr bytes.Buffer
+	code := runCommand(t.Context(), []string{"--artifact", "app=" + bin}, &stdout, &stderr, c)
+	assert.Equal(t, ExitError, code)
+	assert.Contains(t, stderr.String(), "simulator cleanup failed")
+	var report eval.Report
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &report))
+	assert.True(t, report.Passed)
+	assertEmptyDir(t, tmp)
+}
+
 func TestRunDescribesTheSuiteWithoutBinaries(t *testing.T) {
 	c := testCommand(false)
-	c.Suite = func(map[string]candidate.Artifact) (eval.Suite, error) {
+	c.Suite = nil
+	c.Setup = func(context.Context, map[string]candidate.Artifact) (eval.Suite, func() error, error) {
 		panic("--describe must not build the runtime suite")
 	}
 	var stdout, stderr bytes.Buffer

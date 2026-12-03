@@ -1,0 +1,896 @@
+// This file tests security, concurrency, and lifecycle invariants of Studio
+// multi-service builds: check-to-seal TOCTOU prevention, dirty-caller
+// update_dependencies handling, failed-transplant demotion with findings and
+// preserved commits, superseded base_generation approval refusal, additive
+// go.mod requirement preservation, executable/symlink mode preservation in g0,
+// and lock-safe TestWriterOnly auto-verification.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+)
+
+// TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
+//  1. A commit added while check_project runs inside the container is NEVER
+//     sealed with the earlier pre-check pass.
+//  2. A dirty caller running update_dependencies stays on prevGen with
+//     PendingBaseGen set until it commits and re-runs check_project.
+func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
+	installFakeDocker(t)
+	var (
+		mu             sync.Mutex
+		pauseCheckOnce bool
+		checkPaused    = make(chan struct{})
+		releaseCheck   = make(chan struct{})
+		mutateGoMod    func(srcDir string)
+	)
+	daemon := newFakeDockerDaemon(t)
+	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+		mu.Lock()
+		pause := pauseCheckOnce && len(c.Args) >= 1 && c.Args[0] == "test"
+		if pause {
+			pauseCheckOnce = false
+		}
+		mut := mutateGoMod
+		mu.Unlock()
+		if pause {
+			close(checkPaused)
+			<-releaseCheck
+		}
+		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && mut != nil {
+			for _, m := range c.Mounts {
+				if !m.ReadOnly && m.Target != containerModCache {
+					mut(m.Source)
+				}
+			}
+		}
+		return "", "", 0
+	}
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, _, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-toctou", head, twoFiles, goMod, twoDeps, twoEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+
+	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	assign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Equal(t, "alpha", *assign.ServiceKey)
+
+	// 1. Check-to-seal TOCTOU: commit impl_before.go, start CheckProject, pause
+	// inside container, commit impl_after.go mid-check -> must NOT seal!
+	commitSliceWork(t, assign.WorkingFolder, "alpha", "before")
+	mu.Lock()
+	pauseCheckOnce = true
+	mu.Unlock()
+
+	type checkOut struct {
+		res *genhighbay.CheckProjectResult
+		err error
+	}
+	done := make(chan checkOut, 1)
+	go func() {
+		res, cErr := cp.CheckProject(builderCtx)
+		done <- checkOut{res: res, err: cErr}
+	}()
+
+	<-checkPaused
+	commitSliceWork(t, assign.WorkingFolder, "alpha", "after")
+	afterCommit := strings.TrimSpace(productionBuildGit(t, assign.WorkingFolder, "rev-parse", "HEAD"))
+	close(releaseCheck)
+
+	out := <-done
+	require.NoError(t, out.err)
+	assert.Contains(t, out.res.Message, "changed while check_project ran")
+
+	midBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	midStarted, ok := midBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "active", midStarted.Slices[0].State, "mid-check commit must NOT be sealed with earlier pass")
+	assert.Nil(t, midStarted.Slices[0].SliceCommit)
+
+	// 2. Dirty-caller UpdateDependencies: add uncommitted file in alpha, advance
+	// g0 -> g1 via UpdateDependencies -> alpha must remain on base_generation 0
+	// with PendingBaseGen so committing and running CheckProject rebases onto g1!
+	wipPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "wip.go")
+	require.NoError(t, os.WriteFile(wipPath, []byte("package alpha\nconst WIP = true\n"), 0o600))
+	mu.Lock()
+	mutateGoMod = func(srcDir string) {
+		modPath := filepath.Join(srcDir, "go.mod")
+		raw, rErr := os.ReadFile(modPath)
+		if rErr == nil {
+			require.NoError(t, os.WriteFile(modPath, append(raw, []byte("\n// dirty caller g1\n")...), 0o600))
+		}
+	}
+	mu.Unlock()
+
+	t.Run("canceled dependency validation preserves live manifests", func(t *testing.T) {
+		before := make(map[string][]byte)
+		for _, name := range []string{"go.mod", "go.sum"} {
+			raw, err := os.ReadFile(filepath.Join(assign.WorkingFolder, name))
+			require.NoError(t, err)
+			before[name] = raw
+		}
+		t.Cleanup(func() {
+			for name, raw := range before {
+				assert.NoError(t, os.WriteFile(filepath.Join(assign.WorkingFolder, name), raw, 0o600))
+			}
+		})
+		realGit, err := exec.LookPath("git")
+		require.NoError(t, err)
+		shimDir := t.TempDir()
+		marker := filepath.Join(shimDir, "validating")
+		require.NoError(t, os.WriteFile(filepath.Join(shimDir, "git"), []byte(`#!/bin/sh
+case "$GIT_INDEX_FILE" in
+    */studio-closure-*/closure.index)
+        touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+        exec sleep 5
+        ;;
+esac
+exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
+`), 0o700))
+		t.Setenv("HIGHBAY_TEST_STUDIO_REAL_GIT", realGit)
+		t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+		t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+		// Stop Git as validation exports the previous base, after the helper
+		// resolved the update and before a new base can be committed.
+		ctx, cancel := context.WithTimeout(builderCtx, 40*time.Second)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			_, err := cp.UpdateDependencies(ctx)
+			done <- err
+		}()
+		require.NoError(t, waitForStudioGitMarker(ctx, marker))
+		for name, expected := range before {
+			raw, err := os.ReadFile(filepath.Join(assign.WorkingFolder, name))
+			require.NoError(t, err)
+			assert.Equal(t, expected, raw, "%s during validation", name)
+		}
+		editedGoMod := []byte(string(before["go.mod"]) + "// saved while Highbay validated dependencies\n")
+		require.NoError(t, os.WriteFile(filepath.Join(assign.WorkingFolder, "go.mod"), editedGoMod, 0o600))
+		cancel()
+		require.Error(t, <-done)
+		for name, expected := range before {
+			if name == "go.mod" {
+				expected = editedGoMod
+			}
+			raw, err := os.ReadFile(filepath.Join(assign.WorkingFolder, name))
+			if assert.NoError(t, err, name) {
+				assert.Equal(t, expected, raw, "%s after cancellation", name)
+			}
+		}
+	})
+
+	updRes, err := cp.UpdateDependencies(builderCtx)
+	mu.Lock()
+	mutateGoMod = nil
+	mu.Unlock()
+	require.NoError(t, err)
+	assert.Contains(t, updRes.Message, "could not rebase automatically")
+	assert.Empty(t, updRes.FilesWritten, "dirty working copy has not received the new base")
+
+	afterUpdBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	afterUpdStarted, ok := afterUpdBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, 1, *afterUpdStarted.BaseGeneration)
+	assert.Equal(t, 0, afterUpdStarted.Slices[0].BaseGeneration, "dirty caller slice must stay on g0 until rebased")
+
+	// Commit wip.go, then CheckProject auto-rebases alpha onto g1 and seals!
+	productionBuildGit(t, assign.WorkingFolder, "add", "services/alpha/wip.go")
+	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit wip")
+	chkAfterCommit, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, chkAfterCommit.Passed)
+
+	sealedBuild, err := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	sealedStarted, ok := sealedBuild.Build.AsStarted()
+	require.True(t, ok)
+	assert.Equal(t, "checked", sealedStarted.Slices[0].State)
+	assert.Equal(t, 1, sealedStarted.Slices[0].BaseGeneration)
+	require.NotNil(t, sealedStarted.Slices[0].SliceCommit)
+	assert.NotEqual(t, afterCommit, *sealedStarted.Slices[0].SliceCommit, "sealed commit must be rebased onto g1")
+}
+
+// TestStudioBaseReplayAfterCanceledRefWrite exercises startup after Git
+// commits a base ref but cancellation prevents the command from confirming it.
+func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
+	repo := t.TempDir()
+	saved := codecOpenBuild()
+	productionBuildGit(t, repo, "init")
+	productionBuildGit(t, repo, "config", "user.name", "Base Replay Test")
+	productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(saved.GoMod), 0o600))
+	productionBuildGit(t, repo, "add", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
+	saved.Base = strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	saved.Answers = []*genhighbay.ConfirmedAnswer{}
+	saved.Examples = []*genhighbay.ExampleItem{}
+	saved.PreservedBehaviors = []string{}
+	saved.StudioBuild = true
+	saved.AttemptID = "replay"
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.Slices = []sliceAssignment{{ServiceKey: "one", State: "active", WorkerSlot: 0}}
+	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+	saved.PendingBaseGen = &pendingBaseGeneration{
+		Generation: 1,
+		GoMod:      saved.GoMod + "// Resolved dependencies\n",
+	}
+	cards, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	require.NoError(t, cards.saveOpenBuild(saved))
+	cp := &ControlPlane{cards: cards, activeWorkspaceDir: repo}
+
+	ref := "refs/heads/" + testwriter.BaseBranch(saved.Number, 1)
+	hooks := t.TempDir()
+	marker := filepath.Join(hooks, "ref-committed")
+	t.Setenv("HIGHBAY_TEST_STUDIO_GIT_MARKER", marker)
+	t.Setenv("HIGHBAY_TEST_STUDIO_BASE_REF", ref)
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, "reference-transaction"), []byte(`#!/bin/sh
+if [ "$1" = committed ]; then
+    while read -r old_oid new_oid ref; do
+        if [ "$ref" = "$HIGHBAY_TEST_STUDIO_BASE_REF" ]; then
+            touch "$HIGHBAY_TEST_STUDIO_GIT_MARKER"
+            exec sleep 2 </dev/null >/dev/null 2>&1
+        fi
+    done
+fi
+`), 0o700))
+	productionBuildGit(t, repo, "config", "core.hooksPath", hooks)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- cp.reconcilePendingBaseGeneration(ctx) }()
+	require.NoError(t, waitForStudioGitMarker(ctx, marker), "Git committed the ref")
+	cancel()
+	require.Error(t, <-done, "the Git command did not confirm the write")
+	committed := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "--verify", ref))
+	require.NotEqual(t, saved.Base, committed)
+
+	require.NoError(t, cp.reconcilePendingBaseGeneration(t.Context()))
+	recovered, found, err := cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Nil(t, recovered.PendingBaseGen)
+	assert.Equal(t, 1, recovered.BaseGeneration)
+	assert.Equal(t, committed, recovered.BaseCommits[1])
+}
+
+// waitForStudioGitMarker waits for a Git test fixture to reach its interruption
+// point. The caller's phase deadline bounds the wait.
+func waitForStudioGitMarker(ctx context.Context, marker string) error {
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+// TestStudioBuildFailedTransplantFindingsSupersededAndModes verifies:
+//  1. commitStagedModuleTree preserves 100755 executable bits and 120000 symlinks.
+//  2. verifyPreservedGoModRequirements rejects removing or downgrading existing
+//     requirements and rejects adding, removing, or altering replace directives.
+//  3. Failed transplant recheck demotes the checked slice with BuilderAssignment.Findings
+//     populated, preserves its prior commits on the slice branch, and invalidates
+//     superseded g0 verification plans in verificationInputsCurrent.
+func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
+	installFakeDocker(t)
+	var (
+		mu          sync.Mutex
+		failS1Test  bool
+		mutateGoMod func(srcDir string)
+	)
+	daemon := newFakeDockerDaemon(t)
+	daemon.onStart = func(c *recordedContainer) (string, string, int) {
+		mu.Lock()
+		failS1 := failS1Test
+		mut := mutateGoMod
+		mu.Unlock()
+		if len(c.Args) >= 2 && c.Args[0] == "list" && c.Args[1] == "-mod=mod" && mut != nil {
+			for _, m := range c.Mounts {
+				if !m.ReadOnly && m.Target != containerModCache {
+					mut(m.Source)
+				}
+			}
+		}
+		if failS1 && len(c.Args) >= 2 && c.Args[0] == "test" {
+			for _, arg := range c.Args[1:] {
+				if strings.Contains(arg, "services/s1/") {
+					return "", "FAIL example.com/studiobuild/services/s1: broken under g1\n", 1
+				}
+			}
+		}
+		return "", "", 0
+	}
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, _, cp := newStudioBuildHarness(t)
+
+	// 1. Add an executable script (100755) to repo HEAD before StartBuild, and
+	// verify commitStagedModuleTree preserves both 100755 executable bits and
+	// 120000 symlinks.
+	scriptPath := filepath.Join(repo, "scripts", "check.sh")
+	require.NoError(t, os.MkdirAll(filepath.Dir(scriptPath), 0o700))
+	require.NoError(t, os.WriteFile(scriptPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	productionBuildGit(t, repo, "add", "scripts/check.sh")
+	productionBuildGit(t, repo, "commit", "-m", "Add executable script")
+
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	// Direct unit proof that commitStagedModuleTree preserves 100755 + 120000 symlinks.
+	modeStageDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(modeStageDir, "scripts"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(modeStageDir, "scripts", "check.sh"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.Symlink("scripts/check.sh", filepath.Join(modeStageDir, "check-link.sh")))
+	modeCommit, err := commitStagedModuleTree(t.Context(), repo, "", head, modeStageDir, filepath.Join(t.TempDir(), "idx"), "Preserve modes and symlinks")
+	require.NoError(t, err)
+	modeTree := productionBuildGit(t, repo, "ls-tree", modeCommit, "scripts/check.sh", "check-link.sh")
+	assert.Contains(t, modeTree, "100755 blob", "commitStagedModuleTree must preserve executable mode")
+	assert.Contains(t, modeTree, "120000 blob", "commitStagedModuleTree must preserve symlinks")
+
+	fiveFiles, fiveEval, fiveDeps, goMod := studioFiveServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-reopen", head, fiveFiles, goMod, fiveDeps, fiveEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	bCtx := func(slot int) context.Context {
+		return WithPrincipal(t.Context(), Principal{
+			ID:       studioOwner,
+			CallerID: fmt.Sprintf("builder-%d", slot),
+			Kind:     CallerBuilder,
+		})
+	}
+
+	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	// Verify g0 preserved 100755 executable mode on scripts/check.sh.
+	g0 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
+	treeInfo := productionBuildGit(t, repo, "ls-tree", g0, "scripts/check.sh")
+	assert.Contains(t, treeInfo, "100755 blob", "g0 must preserve executable file mode")
+
+	// 2. Unit proof of verifyPreservedGoModRequirements rejecting sibling removal/downgrade
+	// and rejecting altered or deleted replace directives.
+	prevMod := []byte("module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n"))
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.1.0\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n"))
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n"), "removing a replace directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace example.com/lib1 => example.com/other v1.2.0\n"), "altering a replace directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace (\n\texample.com/lib1 => example.com/lib1-fork v1.2.0\n\texample.com/lib2 => example.com/hijack v0.1.0\n)\n"), "adding a new replace directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace (\n\texample.com/lib1 => example.com/evil v1.2.0\n\texample.com/lib1 => example.com/lib1-fork v1.2.0\n)\n"), "duplicate replace directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n\nexclude example.com/sibling v1.0.0\n"), "adding exclude directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n\ngodebug default=go1.21\n"), "adding godebug directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire example.com/lib1 v1.2.0\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n\nignore ./services/sibling\n"), "adding ignore directive must be refused")
+	require.Error(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.23\n\nrequire example.com/lib1 v1.2.0\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n"), "downgrading go version must be refused")
+	require.NoError(t, verifyPreservedGoModRequirements(prevMod, "module example.com/x\n\ngo 1.24\n\nrequire (\n\texample.com/lib1 v1.2.0\n\texample.com/lib2 v0.1.0\n)\n\nreplace example.com/lib1 => example.com/lib1-fork v1.2.0\n"))
+
+	// Repeated godebug keys use last-value-wins semantics in Go: reversing order
+	// changes the effective runtime setting and must be refused, while equivalent
+	// effective values (e.g. collapsed duplicate key or reordered distinct keys)
+	// must be accepted.
+	prevDebugMod := []byte("module example.com/x\n\ngo 1.24\n\ngodebug (\n\tpanicnil=0\n\tpanicnil=1\n\tx509sha1=1\n)\n")
+	require.Error(t, verifyPreservedGoModRequirements(prevDebugMod, "module example.com/x\n\ngo 1.24\n\ngodebug (\n\tpanicnil=1\n\tpanicnil=0\n\tx509sha1=1\n)\n"), "reversing repeated godebug keys changes effective value and must be refused")
+	require.NoError(t, verifyPreservedGoModRequirements(prevDebugMod, "module example.com/x\n\ngo 1.24\n\ngodebug (\n\tx509sha1=1\n\tpanicnil=1\n)\n"), "preserving effective godebug values across keys must be accepted")
+
+	// 3. Join slots 1..4, check s1..s5 cleanly on g0 so AssembledCommit is set at g0.
+	assigns := make([]*genhighbay.BuilderAssignment, 5)
+	for slot := 1; slot <= 4; slot++ {
+		a, aErr := cp.GetBuilderAssignment(bCtx(slot), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+		require.NoError(t, aErr)
+		assigns[slot] = a
+	}
+	commitSliceWork(t, assigns[1].WorkingFolder, "s1", "important_work")
+	chk1, err := cp.CheckProject(bCtx(1))
+	require.NoError(t, err)
+	require.True(t, chk1.Passed)
+
+	// Verify verificationInputsCurrent requires exact AssembledCommit on Studio builds.
+	cp.mu.RLock()
+	savedAtG0, found, loadErr := cp.cards.loadOpenBuild()
+	rec, _, recErr := cp.cards.load(card.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.NoError(t, recErr)
+	require.True(t, found)
+	assert.False(t, cp.verificationInputsCurrent(rec, savedAtG0, true, verifyrun.Request{
+		Plan: verify.Plan{
+			RequestRevision: card.RequestRevision,
+			CandidateCommit: g0,
+			Tests:           verify.TestsWritten,
+		},
+	}), "unassembled Studio build must not mark verification inputs current")
+
+	// Trigger g0 -> g1 via slot 3 while s1's containerized recheck FAILS!
+	mu.Lock()
+	failS1Test = true
+	mutateGoMod = func(srcDir string) {
+		modPath := filepath.Join(srcDir, "go.mod")
+		raw, rErr := os.ReadFile(modPath)
+		if rErr == nil {
+			require.NoError(t, os.WriteFile(modPath, append(raw, []byte("\n// g1 breaking s1\n")...), 0o600))
+		}
+	}
+	mu.Unlock()
+	_, err = cp.UpdateDependencies(bCtx(3))
+	mu.Lock()
+	mutateGoMod = nil
+	failS1Test = false
+	mu.Unlock()
+	require.NoError(t, err)
+
+	// s1 must be demoted from checked with FindingCount == 1; after slot 1 finishes s5
+	// and claims reopened s1, GetBuilderAssignment carries Findings AND s1's prior
+	// commit ("important-work") is still present on highbay/build-1-s1!
+	assignS5, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Equal(t, "s5", *assignS5.ServiceKey)
+	commitSliceWork(t, assignS5.WorkingFolder, "s5", "v1")
+	chkS5, err := cp.CheckProject(bCtx(1))
+	require.NoError(t, err)
+	require.True(t, chkS5.Passed)
+	assert.Contains(t, chkS5.Message, `Assigned next queued slice "s1"`)
+
+	reopenedS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "s1", *reopenedS1.ServiceKey)
+	require.NotEmpty(t, reopenedS1.Findings, "reopened slice assignment must expose transplant failure findings")
+	assert.Contains(t, reopenedS1.Findings[0], "broken under g1")
+
+	priorCode, err := os.ReadFile(filepath.Join(reopenedS1.WorkingFolder, "services", "s1", "impl_important_work.go"))
+	require.NoError(t, err, "reopened slice branch must preserve prior commits rather than resetting to empty base")
+	assert.Contains(t, string(priorCode), "package s1")
+}
+
+// TestStudioBuildTestWriterOnlyTriggerVerification verifies that accepting
+// tests on a |S| == 0 TestWriterOnly build releases reportMu/workingCopyTurn
+// and triggers VerifyChange cleanly without deadlocking.
+func TestStudioBuildTestWriterOnlyTriggerVerification(t *testing.T) {
+	t.Parallel()
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+
+	cp, revision := newReportFixture(t, Options{
+		TracerProvider:  provider,
+		RunsDir:         t.TempDir(),
+		WrittenTestRuns: &WrittenTestRuns{Timeout: time.Minute},
+	}, &standInCopy{check: accepting})
+	cp.mu.Lock()
+	saved, found, err := cp.cards.loadOpenBuild()
+	require.NoError(t, err)
+	require.True(t, found)
+	saved.StudioBuild = true
+	saved.TestWriterOnly = true
+	saved.AttemptID = "attempt-tw-only"
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.AssembledCommit = saved.Base
+	saved.Roles = buildRolesTestWriterOnly
+	require.NoError(t, cp.cards.saveOpenBuild(saved))
+	cp.mu.Unlock()
+
+	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	require.NoError(t, err)
+	reportTests(t, cp, revision)
+	waitForTests(t, cp, genhighbay.TestsKindAccepted)
+	span := waitForSpan(t, exporter, "highbay.controlplane.trigger_test_writer_only_verification")
+	assert.Equal(t, "highbay.controlplane.trigger_test_writer_only_verification", span.Name)
+}
+
+// TestStudioSliceGenerateCodeRefreshesExternalMocksOnly verifies end-to-end
+// through ControlPlane.GenerateCode and ControlPlane.CheckProject on a Studio
+// slice copy that:
+//   - generate_code succeeds cleanly without altering gen/,
+//     gen/highbay_manifest.json, or services/<svc>/cmd/<svc>/main.go;
+//   - generate_code reads immutable gen/highbay_imports.json from the build
+//     base commit and regenerates only the assigned service's external client
+//     mocks after the Builder updates services/<svc>/clients/<ext>/client.go;
+//   - check_project rejects a compiling but stale external mock (and forbidden
+//     cross-service imports) in both working-tree and clean-commit modes
+//     without modifying the stale mock or sealing the slice; and
+//   - regenerating via generate_code causes check_project to pass and seal.
+func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+
+	repo, _, cp := newStudioBuildHarness(t)
+	head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	twoFiles, _, _, goMod := studioTwoServiceDesign(t)
+	twoFiles["diagram/model/model.go"] = `package model
+
+import (
+	alphadesign "example.com/studiobuild/services/alpha/design"
+	betadesign "example.com/studiobuild/services/beta/design"
+	. "goa.design/model/dsl"
+)
+
+var _ = Design("Studio Build System", "Minimal 2-service Studio build design with external client.", func() {
+	ledger := SoftwareSystem("Ledger", "External settlement ledger.", func() {
+		Key("ledger")
+		External()
+	})
+	SoftwareSystem("Studio Build System", "Multi-service system.", func() {
+		_ = Container(alphadesign.ServiceDef, "Service alpha", func() {
+			Key("alpha")
+			Uses(ledger, "Reads settlement status")
+		})
+		_ = Container(betadesign.ServiceDef, "Service beta", func() {
+			Key("beta")
+		})
+	})
+	Person("Operator", "Triggers flows.", func() {
+		Uses("Studio Build System/Service alpha", "Sends ping", "HTTPS", func() {
+			Calls("ping")
+		})
+	})
+})
+`
+	goSum, err := os.ReadFile(filepath.Join(repo, "go.sum"))
+	require.NoError(t, err)
+	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), twoFiles, map[string]string{
+		"go.mod": goMod,
+		"go.sum": string(goSum),
+	})
+	require.NoError(t, err)
+	card := confirmStudioChange(t, cp, "chg-ext-mocks", head, twoFiles, goMod, sysEval.DesignDeps, sysEval)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+
+	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	assign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, assign.ServiceKey)
+	require.Equal(t, "alpha", *assign.ServiceKey)
+
+	manifestPath := filepath.Join(assign.WorkingFolder, "gen", "highbay_manifest.json")
+	mainPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "cmd", "alpha", "main.go")
+	clientPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "clients", "ledger", "client.go")
+	mockPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "clients", "ledger", "mocks", "mock_gen.go")
+
+	manifestBefore, err := os.ReadFile(manifestPath)
+	require.NoError(t, err)
+	mainBefore, err := os.ReadFile(mainPath)
+	require.NoError(t, err)
+
+	// 1. Clean slice generate_code must succeed and touch only the slice's external mock.
+	cleanRes, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"services/alpha/clients/ledger/mocks/mock_gen.go"}, cleanRes.FilesWritten)
+
+	// 2. Modify services/alpha/clients/ledger/client.go signature, run generate_code,
+	// verify updated mock + untouched gen/highbay_manifest.json and main.go.
+	updatedClient := `package ledger
+
+import "context"
+
+// Client talks to the external Ledger system.
+type Client interface {
+	Fetch(ctx context.Context, id string) (string, error)
+}
+`
+	require.NoError(t, os.WriteFile(clientPath, []byte(updatedClient), 0o600))
+	genRes, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"services/alpha/clients/ledger/mocks/mock_gen.go"}, genRes.FilesWritten)
+
+	mockAfter, err := os.ReadFile(mockPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(mockAfter), "FetchFunc func(arg0 context.Context, arg1 string) (string, error)")
+
+	manifestAfter, err := os.ReadFile(manifestPath)
+	require.NoError(t, err)
+	assert.Equal(t, manifestBefore, manifestAfter, "gen/highbay_manifest.json must remain untouched")
+	mainAfter, err := os.ReadFile(mainPath)
+	require.NoError(t, err)
+	assert.Equal(t, mainBefore, mainAfter, "services/alpha/cmd/alpha/main.go must remain untouched")
+
+	// 3. Symlink inside external client package is refused before mock generation.
+	outsideFile := filepath.Join(t.TempDir(), "host_secret.go")
+	require.NoError(t, os.WriteFile(outsideFile, []byte("package ledger\n// secret token\n"), 0o600))
+	symlinkPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "clients", "ledger", "leak.go")
+	require.NoError(t, os.Symlink(outsideFile, symlinkPath))
+	_, symErr := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.Error(t, symErr)
+	assert.Equal(t, "unprocessable", goaErrorName(symErr))
+	require.NoError(t, os.Remove(symlinkPath))
+
+	// 4. Handwritten mock_gen.go without provenance header and directory
+	// obstruction at mock_gen.go are refused as unprocessable (422, not 500).
+	savedMock := mockAfter
+	require.NoError(t, os.WriteFile(mockPath, []byte("package mocks\n// handwritten\n"), 0o600))
+	_, hwErr := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.Error(t, hwErr)
+	assert.Equal(t, "unprocessable", goaErrorName(hwErr))
+	require.NoError(t, os.Remove(mockPath))
+	require.NoError(t, os.Mkdir(mockPath, 0o700))
+	_, dirErr := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.Error(t, dirErr)
+	assert.Equal(t, "unprocessable", goaErrorName(dirErr))
+	require.NoError(t, os.Remove(mockPath))
+	require.NoError(t, os.WriteFile(mockPath, savedMock, 0o600))
+
+	// 4b. Invalid external Client interface returns unprocessable with scrubbed paths,
+	// and an unapproved local replace in working-copy go.mod is ignored via base pinning.
+	require.NoError(t, os.WriteFile(clientPath, []byte("package ledger\ntype Client struct{}\n"), 0o600))
+	_, badClientErr := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.Error(t, badClientErr)
+	assert.Equal(t, "unprocessable", goaErrorName(badClientErr))
+	assert.NotContains(t, badClientErr.Error(), "highbay-extmocks-")
+	require.NoError(t, os.WriteFile(clientPath, []byte(updatedClient), 0o600))
+
+	sliceGoModPath := filepath.Join(assign.WorkingFolder, "go.mod")
+	sliceGoModBefore, err := os.ReadFile(sliceGoModPath)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(sliceGoModPath, append(sliceGoModBefore, []byte("\nreplace example.com/probe => /etc\n")...), 0o600))
+	pinnedRes, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.NoError(t, err, "baseCommit go.mod pinning must ignore unapproved local replace in working copy")
+	assert.Equal(t, []string{"services/alpha/clients/ledger/mocks/mock_gen.go"}, pinnedRes.FilesWritten)
+	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
+
+	// 5. Stale compiling external mock (fixed return values instead of forwarding)
+	// must be rejected by check_project in BOTH working-tree mode AND clean-commit
+	// mode while preserving the stale mock bytes untouched and refusing to seal.
+	staleCompilingMock := `// Code generated by highbay; DO NOT EDIT.
+
+package mocks
+
+import (
+	"context"
+	owner "example.com/studiobuild/services/alpha/clients/ledger"
+)
+
+// Client implements the authored external client interface.
+type Client struct {
+	FetchFunc func(arg0 context.Context, arg1 string) (string, error)
+}
+
+var _ owner.Client = (*Client)(nil)
+
+// Fetch returns fixed values instead of forwarding to FetchFunc.
+func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
+	return "fixed", nil
+}
+`
+	require.NoError(t, os.WriteFile(mockPath, []byte(staleCompilingMock), 0o600))
+	wtStaleChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, wtStaleChk.Passed, "working-tree check_project must reject stale compiling mock")
+	assert.Contains(t, wtStaleChk.Message, "external client mock is outdated")
+	preservedStale, err := os.ReadFile(mockPath)
+	require.NoError(t, err)
+	assert.Equal(t, staleCompilingMock, string(preservedStale), "failed check_project must preserve stale mock bytes")
+
+	// Commit the stale compiling mock cleanly and confirm clean-commit mode also
+	// rejects it and refuses to seal alpha.
+	productionBuildGit(t, assign.WorkingFolder, "add",
+		"services/alpha/clients/ledger/client.go",
+		"services/alpha/clients/ledger/mocks/mock_gen.go",
+	)
+	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit stale ledger mock")
+	cleanStaleChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, cleanStaleChk.Passed, "clean-commit check_project must reject stale compiling mock")
+	assert.Contains(t, cleanStaleChk.Message, "external client mock is outdated")
+	stillAlpha, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, stillAlpha.ServiceKey)
+	assert.Equal(t, "alpha", *stillAlpha.ServiceKey, "rejected stale mock must not seal alpha")
+
+	// 5b. Forbidden cross-service import in services/alpha/ is rejected by check_project
+	// in both working-tree mode and clean-commit mode without sealing alpha.
+	leakPath := filepath.Join(assign.WorkingFolder, "services", "alpha", "cross_service_leak.go")
+	require.NoError(t, os.WriteFile(leakPath, []byte("package alpha\n\nimport _ \"example.com/studiobuild/services/beta\"\n"), 0o600))
+	leakChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, leakChk.Passed, "working-tree check_project must reject forbidden cross-service import")
+	assert.Contains(t, leakChk.Message, "from another service")
+
+	// Also commit the cross-service import on a clean tree and confirm clean-commit
+	// mode rejects it without sealing alpha.
+	productionBuildGit(t, assign.WorkingFolder, "add", "services/alpha/cross_service_leak.go")
+	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Commit cross-service import leak")
+	cleanLeakChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, cleanLeakChk.Passed, "clean-commit check_project must reject forbidden cross-service import")
+	assert.Contains(t, cleanLeakChk.Message, "from another service")
+	stillAlphaLeak, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, stillAlphaLeak.ServiceKey)
+	assert.Equal(t, "alpha", *stillAlphaLeak.ServiceKey, "rejected cross-service import must not seal alpha")
+	productionBuildGit(t, assign.WorkingFolder, "rm", "services/alpha/cross_service_leak.go")
+	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Remove cross-service import leak")
+
+	// 5c. Working-tree security preflight runs BEFORE any download/test container:
+	// tampered go.mod, deleted go.mod (even while eval/go.mod exists), and
+	// symlinks outside services/ are all refused with zero new containers and
+	// zero host file content leakage.
+	containerCount := func() int {
+		daemon.mu.Lock()
+		defer daemon.mu.Unlock()
+		return len(daemon.containers)
+	}
+	beforePreflight := containerCount()
+	require.NoError(t, os.WriteFile(sliceGoModPath, append(sliceGoModBefore, []byte("\nreplace example.com/probe => /etc\n")...), 0o600))
+	tamperedModChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, tamperedModChk.Passed)
+	assert.Equal(t, beforePreflight, containerCount(), "tampered working-tree go.mod must fail preflight before running any container")
+	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
+
+	require.NoError(t, os.Remove(sliceGoModPath))
+	deletedModChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, deletedModChk.Passed)
+	assert.Equal(t, beforePreflight, containerCount(), "deleted working-tree go.mod must fail preflight without running eval/ containers")
+	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
+
+	outsideSecret := filepath.Join(t.TempDir(), "host_secret.txt")
+	require.NoError(t, os.WriteFile(outsideSecret, []byte("UNIQUE_HOST_SECRET_DO_NOT_LEAK\n"), 0o600))
+	docsLeakDir := filepath.Join(assign.WorkingFolder, "docs", "leak")
+	require.NoError(t, os.MkdirAll(docsLeakDir, 0o700))
+	require.NoError(t, os.Symlink(outsideSecret, filepath.Join(docsLeakDir, "secret.go")))
+	symlinkChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, symlinkChk.Passed)
+	assert.Equal(t, beforePreflight, containerCount(), "symlink outside services/ must fail preflight before any container or host loader")
+	assert.NotContains(t, symlinkChk.Message, "UNIQUE_HOST_SECRET_DO_NOT_LEAK")
+	require.NoError(t, os.RemoveAll(docsLeakDir))
+
+	// Nested go.mod under services/alpha/sub/ and uncommitted go.work must both
+	// fail preflight with zero new containers; tampered eval/go.mod must never
+	// launch containers for eval/ and must still fail slice ownership.
+	nestedDir := filepath.Join(assign.WorkingFolder, "services", "alpha", "sub")
+	require.NoError(t, os.MkdirAll(nestedDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(nestedDir, "go.mod"), []byte("module example.com/rogue\n\ngo 1.24\n"), 0o600))
+	nestedModChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, nestedModChk.Passed)
+	assert.Contains(t, nestedModChk.Message, "services/alpha/sub/go.mod")
+	nestedOut, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: nestedModChk.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, nestedOut.Text, "nested Go modules are not allowed")
+	assert.Equal(t, beforePreflight, containerCount(), "nested go.mod under services/ must fail preflight with zero containers")
+	assert.False(t, testwriter.IsSliceWritablePath("alpha", "services/alpha/sub/go.mod"))
+	assert.False(t, testwriter.IsSliceWritablePath("alpha", "services/alpha/go.work"))
+	require.NoError(t, os.RemoveAll(nestedDir))
+
+	goWorkPath := filepath.Join(assign.WorkingFolder, "go.work")
+	require.NoError(t, os.WriteFile(goWorkPath, []byte("go 1.24\n\nuse .\n"), 0o600))
+	_, err = cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{
+		ChangeID: assign.ChangeID,
+	})
+	require.NoError(t, err)
+	goWorkChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, goWorkChk.Passed)
+	assert.Contains(t, goWorkChk.Message, "go.work")
+	goWorkOut, err := cp.ReadCheckOutput(builderCtx, &genhighbay.ReadCheckOutputPayload{OpID: goWorkChk.OpID})
+	require.NoError(t, err)
+	assert.Contains(t, goWorkOut.Text, "Go workspace files are not allowed")
+	assert.Equal(t, beforePreflight, containerCount(), "working-tree go.work must fail preflight with zero containers")
+	require.NoError(t, os.Remove(goWorkPath))
+
+	evalGoModPath := filepath.Join(assign.WorkingFolder, "eval", "go.mod")
+	evalGoModBefore, err := os.ReadFile(evalGoModPath)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(evalGoModPath, []byte("module example.com/tampered-eval\n\ngo 1.24\n"), 0o600))
+	beforeEvalTamper := containerCount()
+	tamperedEvalChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.False(t, tamperedEvalChk.Passed)
+	daemon.mu.Lock()
+	for _, c := range daemon.containers[beforeEvalTamper:] {
+		assert.NotContains(t, c.WorkDir, "/eval", "Studio slice check must never execute containers inside eval/")
+		assert.Contains(t, c.Env, "GOWORK=off", "Studio slice containers must enforce GOWORK=off")
+	}
+	daemon.mu.Unlock()
+	require.NoError(t, os.WriteFile(evalGoModPath, evalGoModBefore, 0o600))
+
+	// Unit proof of studioImportGuardEnv (populated vs unpopulated cache) and
+	// scrubCheckGuardText (including symlink-resolved paths).
+	t.Run("studioImportGuardEnv_and_scrub", func(t *testing.T) {
+		populatedCache := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(populatedCache, "cache", "download"), 0o700))
+		guardCacheDir := t.TempDir()
+		t.Setenv("GOOS", "darwin")
+		t.Setenv("GOARCH", "wasm")
+		t.Setenv("GO111MODULE", "off")
+		t.Setenv("GOEXPERIMENT", "rangefunc")
+		popEnv := studioImportGuardEnv(populatedCache, guardCacheDir)
+		assert.Contains(t, popEnv, "GOOS=linux")
+		assert.Contains(t, popEnv, "GO111MODULE=on")
+		assert.Contains(t, popEnv, "GOEXPERIMENT=")
+		assert.Contains(t, popEnv, "GOENV=off")
+		assert.Contains(t, popEnv, "GOMODCACHE="+populatedCache)
+		assert.NotContains(t, popEnv, "GOARCH=wasm")
+		unpopEnv := studioImportGuardEnv(t.TempDir(), guardCacheDir)
+		assert.Contains(t, unpopEnv, "GOOS=linux")
+		assert.Contains(t, unpopEnv, "GO111MODULE=on")
+		assert.Contains(t, unpopEnv, "GOEXPERIMENT=")
+		assert.NotContains(t, unpopEnv, "GOENV=off")
+		realScratch := realTempDir(t)
+		linkScratch := filepath.Join(t.TempDir(), "link-mod")
+		require.NoError(t, os.Symlink(realScratch, linkScratch))
+		scrubbed := scrubCheckGuardText("error in "+filepath.Join(realScratch, "services/alpha/a.go"), linkScratch, t.TempDir())
+		assert.Equal(t, "error in services/alpha/a.go", scrubbed)
+	})
+
+	// 6. Regenerate external mock via generate_code, confirm working-tree
+	// check_project now passes, then commit and confirm clean-commit check_project
+	// passes and seals alpha; finally claim beta (zero ExternalClients) and verify
+	// generate_code succeeds with empty FilesWritten.
+	regenRes, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"services/alpha/clients/ledger/mocks/mock_gen.go"}, regenRes.FilesWritten)
+
+	wtRegenChk, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, wtRegenChk.Passed, "working-tree check_project must pass after mock regeneration: %s", wtRegenChk.Message)
+	assert.Contains(t, wtRegenChk.Message, "uncommitted files were present when check_project started")
+
+	productionBuildGit(t, assign.WorkingFolder, "add",
+		"services/alpha/clients/ledger/mocks/mock_gen.go",
+	)
+	productionBuildGit(t, assign.WorkingFolder, "commit", "-m", "Regenerate ledger external mock")
+	chkRes, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	assert.True(t, chkRes.Passed, "clean-commit check_project must pass and seal after external mock regeneration: %s", chkRes.Message)
+
+	betaAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, betaAssign.ServiceKey)
+	require.Equal(t, "beta", *betaAssign.ServiceKey)
+	betaGen, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.NoError(t, err)
+	assert.Empty(t, betaGen.FilesWritten, "service without external clients writes zero mock files")
+}

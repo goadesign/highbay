@@ -20,6 +20,7 @@ import (
 // Server lists the prompts service endpoint HTTP handlers.
 type Server struct {
 	Mounts         []*MountPoint
+	ListPrompts    http.Handler
 	OverridePrompt http.Handler
 }
 
@@ -50,8 +51,10 @@ func New(
 ) *Server {
 	return &Server{
 		Mounts: []*MountPoint{
+			{"ListPrompts", "GET", "/prompts"},
 			{"OverridePrompt", "PUT", "/prompts/{prompt_id}"},
 		},
+		ListPrompts:    NewListPromptsHandler(e.ListPrompts, mux, decoder, encoder, errhandler, formatter),
 		OverridePrompt: NewOverridePromptHandler(e.OverridePrompt, mux, decoder, encoder, errhandler, formatter),
 	}
 }
@@ -61,6 +64,7 @@ func (s *Server) Service() string { return "prompts" }
 
 // Use wraps the server handlers with the given middleware.
 func (s *Server) Use(m func(http.Handler) http.Handler) {
+	s.ListPrompts = m(s.ListPrompts)
 	s.OverridePrompt = m(s.OverridePrompt)
 }
 
@@ -69,12 +73,66 @@ func (s *Server) MethodNames() []string { return prompts.MethodNames[:] }
 
 // Mount configures the mux to serve the prompts endpoints.
 func Mount(mux goahttp.Muxer, h *Server) {
+	MountListPromptsHandler(mux, h.ListPrompts)
 	MountOverridePromptHandler(mux, h.OverridePrompt)
 }
 
 // Mount configures the mux to serve the prompts endpoints.
 func (s *Server) Mount(mux goahttp.Muxer) {
 	Mount(mux, s)
+}
+
+// MountListPromptsHandler configures the mux to serve the "prompts" service
+// "list_prompts" endpoint.
+func MountListPromptsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/prompts", f)
+}
+
+// NewListPromptsHandler creates a HTTP handler which loads the HTTP request
+// and calls the "prompts" service "list_prompts" endpoint.
+func NewListPromptsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListPromptsRequest(mux, decoder)
+		encodeResponse = EncodeListPromptsResponse(encoder)
+		encodeError    = EncodeListPromptsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_prompts")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "prompts")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
 }
 
 // MountOverridePromptHandler configures the mux to serve the "prompts" service

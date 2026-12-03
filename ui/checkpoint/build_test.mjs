@@ -2,12 +2,13 @@
 // server contract and authored schemas for additional composition cases.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
-import { generateTypesModule } from "./build.mjs";
+import { generateTypesModule, verifyVendoredModelViewer } from "./build.mjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../../gen/http/openapi3.json");
@@ -195,3 +196,28 @@ for (const [operation, name] of [["start_build", "previous_change_open"], ["drop
     assert.equal(generated.ROUTES[operation].decodeFailure(409, { ...body, build: undefined }), false);
   });
 }
+
+test("the vendored model viewer is checked against its manifest and go.mod", () => {
+  const vendored = path.join(dirname, "src/vendor/model-viewer");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "model-viewer-"));
+  try {
+    for (const file of ["model-viewer.js", "LICENSE.elk.txt", "manifest.json"]) {
+      fs.copyFileSync(path.join(vendored, file), path.join(directory, file));
+    }
+    const goMod = path.resolve(dirname, "../../go.mod");
+    // The copy as vendored passes.
+    verifyVendoredModelViewer(directory, goMod);
+
+    // A manifest for another model version does not.
+    const manifestPath = path.join(directory, "manifest.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, modelVersion: "v0.0.0" }));
+    assert.throws(() => verifyVendoredModelViewer(directory, goMod), /does not match go\.mod/);
+
+    // Without a manifest nothing ties the copy to a version: that fails too.
+    fs.rmSync(manifestPath);
+    assert.throws(() => verifyVendoredModelViewer(directory, goMod), /missing .*manifest\.json/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

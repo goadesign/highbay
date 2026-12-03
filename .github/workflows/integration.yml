@@ -60,14 +60,14 @@ jobs:
           go build -o "$RUNNER_TEMP/goa-cache-primer" goa.design/goa/v3/cmd/goa </dev/null
           # Nested modules select their own dependency versions and test
           # profiles. Root ./... never visits these compilation closures.
-          for module in story examples/orders examples/orders-eval; do
+          for module in story examples/incidents examples/incidents/eval; do
             (
               cd "$module"
               bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -run '^$' -- ./... </dev/null
             )
           done
           # The scheduled acceptance owner adds files under its e2e tag.
-          go -C examples/orders-eval test -race -count=1 -run '^$' -tags=e2e ./acceptance </dev/null
+          go -C examples/incidents/eval test -race -count=1 -run '^$' -tags=e2e ./acceptance </dev/null
       - name: Save the prepared module archive
         if: steps.compiler-cache.outputs.modules-hit != 'true'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
@@ -172,7 +172,7 @@ jobs:
             | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
 
   native-small-modules:
-    name: macOS / Story and Orders evaluator
+    name: macOS / Story and Incidents evaluator
     runs-on: macos-latest
     needs: compiler-inputs
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
@@ -193,14 +193,14 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         id: evaluator-go
         with:
-          go-version-file: examples/orders-eval/go.mod
+          go-version-file: examples/incidents/eval/go.mod
           cache: false
-      - name: Run all ordinary Orders evaluator tests
-        working-directory: examples/orders-eval
+      - name: Run all ordinary Incidents evaluator tests
+        working-directory: examples/incidents/eval
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
 
-  native-orders:
-    name: macOS / Orders
+  native-incidents:
+    name: macOS / Incidents
     runs-on: macos-latest
     needs: compiler-inputs
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
@@ -210,13 +210,13 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         id: go
         with:
-          go-version-file: examples/orders/go.mod
+          go-version-file: examples/incidents/go.mod
           cache: false
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
-      - name: Run all ordinary Orders tests
-        working-directory: examples/orders
+      - name: Run all ordinary Incidents tests
+        working-directory: examples/incidents
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
 
   native-generated:
@@ -260,8 +260,8 @@ jobs:
           npm --prefix ui/checkpoint run typecheck </dev/null
           go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design </dev/null
           go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-          (cd examples/orders && go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/examples/orders/design) </dev/null
-          (cd examples/orders-eval && go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/examples/orders-eval/design) </dev/null
+          go run ./cmd/highbay gen -yes -dir examples/incidents </dev/null
+          go run ./cmd/highbay gen -yes -dir examples/incidents/eval </dev/null
           node ui/checkpoint/build.mjs --check </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"
@@ -269,7 +269,7 @@ jobs:
           fi
 
       - name: Test generated page contract consumers
-        run: node --test ui/checkpoint/build_test.mjs </dev/null
+        run: node --test ui/checkpoint/build_test.mjs ui/checkpoint/studio_test.mjs ui/checkpoint/studio_work_test.mjs ui/checkpoint/studio_page_test.mjs ui/checkpoint/flows_test.mjs ui/checkpoint/system_test.mjs </dev/null
 
       - name: Test Highbay npm launcher
         run: node --test npm/highbay/test_cli.mjs </dev/null
@@ -300,6 +300,10 @@ jobs:
         run: |
           go test -race -count=1 -timeout 40m -json -tags=e2e,docker -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null \
             | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+      - name: Run the three-service Studio journey
+        run: |
+          go test -race -count=1 -timeout 25m -json -tags=e2e,docker -run '^TestStudioThreeServiceJourney$' ./cmd/highbay </dev/null \
+            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
       - name: Run the container owner's execution and lifecycle contracts
         # These tagged roots exercise the real engine, not the check helper's
         # stand-ins. The journey above ensures their pinned image is available.
@@ -317,7 +321,7 @@ jobs:
     # Package alarms exclude setup; hosted timings stay visible.
     timeout-minutes: 10
     env:
-      BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestTeamAndBuildAtPhoneWidth|TestBuildTakingAtDesktopAndPhoneWidth|TestTestsReturnedAtDesktopAndPhoneWidth|TestApprovalFrameAndEvidenceAtDesktopAndPhoneWidth|TestAgreementSummaryAtDesktopAndPhoneWidths|TestInlineWorkersAndApprovedMergeInChromium|TestBrowserWorkspaceConversationTerminalAndUpdateInChromium|TestRealBrowserEndsWithItsTest)$'
+      BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest|TestStudioFrameInARealBrowser)$'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -348,9 +352,12 @@ jobs:
           tar -xzf "$herdr_archive" -C "$herdr_bin" herdr-core
           ln -s herdr-core "$herdr_bin/hc"
           echo "$herdr_bin" >> "$GITHUB_PATH"
+      - name: Install the page's build tools
+        # The Studio frame test builds its test page with the page's own
+        # tools; the other browser roots need no npm packages.
+        run: npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
       - name: Run the explicit native browser roots
         # TestRealBrowserEndsWithItsTest invokes its child-only helper itself.
-        # The harness uses Node's built-in modules and needs no npm packages.
         run: |
           go test -race -count=1 -timeout 5m -json -tags browser \
             -run "$BROWSER_TESTS" ./internal/project </dev/null \
@@ -377,34 +384,41 @@ jobs:
         include:
           - suite: verifier
             module: .
-            args: -tags=e2e -run '^Test(RunVerifiesTheOrdersReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedNestedWorkspace|PrepareWrittenSuiteIgnoresBothWorkspaces)$' ./internal/verify
+            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$' ./internal/verify
             test_timeout: 20m
             job_timeout: 25
           - suite: verifier-linux
             os: ubuntu-latest
             module: .
-            args: -tags=e2e -run '^Test(RunVerifiesTheOrdersReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedNestedWorkspace|PrepareWrittenSuiteIgnoresBothWorkspaces)$' ./internal/verify
+            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$' ./internal/verify
             test_timeout: 20m
             job_timeout: 25
           - suite: generation
             module: .
             # Ordinary CLI tests belong to full-root; journey owns its tagged root.
-            args: -tags=e2e -run '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|OrdersLiveCopyAppliesADraftThroughTheProjectServer|ProjectBuildCacheNativeLifecycle)$' ./cmd/highbay
+            args: -tags=e2e -run '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer|ProjectBuildCacheNativeLifecycle)$' ./cmd/highbay
             test_timeout: 60m
             job_timeout: 70
-          - suite: journey
+          - suite: protobuf
             module: .
-            # Three changes through the project server and its team. The first
-            # is built, verified, approved, verified and approved again after
-            # later tests, and merged by the user with git; the second is
-            # refused its build until that merge, then built and dropped; the
-            # third is built after the drop. Two verification runs, three
-            # build starts and five Story evaluations: about 4 minutes on a
-            # developer machine with -race, several times that on this runner.
-            # Its package alarm outlasts the test's own 32-minute wait for one
-            # verification run by 8 minutes, so a hung run ends with the
-            # test's message when the steps before it took less than that.
-            args: -tags=e2e -run '^TestWholeJourneyThroughTheProjectServer$' ./cmd/highbay
+            # Owns the real pinned download and the gRPC and agent evaluator journeys.
+            args: -run '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$' ./internal/designeval ./verify/suite
+            test_timeout: 5m
+            job_timeout: 10
+          - suite: pulse-redis
+            os: ubuntu-latest
+            module: .
+            # Owns real Stream reclaim and Pool dispatch against native Redis.
+            args: -tags=e2e -run '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$' ./internal/pulsedev
+            test_timeout: 2m
+            job_timeout: 8
+          - suite: journey
+            os: ubuntu-latest
+            module: .
+            # Three changes through the project server and its team, plus the
+            # stored-evaluator Studio journey. Studio slice checks use Docker,
+            # and starter agent evaluation uses Temporal.
+            args: -tags=e2e,docker -run '^Test(WholeJourneyThroughTheProjectServer|StudioStoredEvaluatorJourney)$' ./cmd/highbay
             test_timeout: 40m
             job_timeout: 50
           - suite: starter
@@ -412,9 +426,9 @@ jobs:
             args: -tags=scaffold -run '^Test(StarterLiveTargetAppliesADraftToTheNextModelRequest|InitSendsRegisteredPromptReferences|InitBuildsForNamesThatCollideWithTemplatesOrGo|InitCreatesAProjectWhoseSuitePasses)$' ./internal/scaffold
             test_timeout: 60m
             job_timeout: 65
-          - suite: orders-acceptance
-            module: examples/orders-eval
-            args: -tags=e2e -run '^Test(AcceptanceSuite|SeededPayloadBloatFailsTheBudget)$' ./acceptance
+          - suite: incidents-acceptance
+            module: examples/incidents/eval
+            args: -tags=e2e -run '^TestIncidentsAcceptanceSuiteAndLiveTarget$' ./acceptance
             test_timeout: 10m
             job_timeout: 15
     defaults:
@@ -431,9 +445,12 @@ jobs:
         id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+      - name: Check the Docker engine
+        if: matrix.suite == 'journey'
+        run: docker version
       - name: Install the Temporal CLI
-        # The generation suite's Orders live-copy journey starts Temporal too.
-        if: matrix.suite == 'verifier' || matrix.suite == 'verifier-linux' || matrix.suite == 'generation' || matrix.suite == 'orders-acceptance'
+        # The generation and journey suites run starter/Incidents Temporal flows too.
+        if: matrix.suite == 'verifier' || matrix.suite == 'verifier-linux' || matrix.suite == 'generation' || matrix.suite == 'protobuf' || matrix.suite == 'journey' || matrix.suite == 'starter' || matrix.suite == 'incidents-acceptance'
         run: |
           if [ "${RUNNER_OS}" = "Linux" ]; then
             archive="temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
@@ -448,11 +465,24 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin" temporal
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install Redis on Linux
+        if: matrix.suite == 'pulse-redis' || matrix.suite == 'verifier-linux'
+        run: |
+          sudo apt-get update </dev/null
+          sudo apt-get install -y redis-server </dev/null
+      - name: Install Redis on macOS
+        if: matrix.suite == 'protobuf' || matrix.suite == 'verifier' || matrix.suite == 'generation' || matrix.suite == 'incidents-acceptance'
+        run: brew list --versions redis </dev/null || brew install redis </dev/null
       - name: Run the full suite
         env:
           SUITE: ${{ matrix.suite }}
         run: |
           case "$SUITE" in
+            protobuf)
+              export HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS=1
+              go test -race -count=1 -timeout ${{ matrix.test_timeout }} -json ${{ matrix.args }} </dev/null \
+                | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+              ;;
             verifier|verifier-linux)
               # The verifier owns no production goroutines, sync or channels;
               # its supervising and candidate packages retain race coverage.

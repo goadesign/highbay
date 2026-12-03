@@ -413,7 +413,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	assert.Nil(t, got.Approval)
 	require.NotNil(t, got.UnverifiedApproval)
 	assert.Equal(t, &expectedApproval, got.UnverifiedApproval.Approval)
-	assert.Contains(t, got.UnverifiedApproval.Reason, "Check current approval")
+	assert.Contains(t, got.UnverifiedApproval.Reason, "Check again in Verification evidence")
 	assert.Contains(t, got.UnverifiedApproval.Reason, "highbay promotion remove")
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
@@ -481,7 +481,7 @@ func TestSavedCardInTodaysUntaggedFormWithApprovalDecodes(t *testing.T) {
 
 // TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval verifies that cardStore.save
 // saves current card data without response-only UnverifiedApproval, across
-// nil/empty collections and optional Approval/UIComposition fields.
+// nil/empty collections and optional Approval fields.
 func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 	t.Parallel()
 	confirmedBy := "alice@example.com"
@@ -490,7 +490,7 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 		card *genhighbay.ChangeCardResult
 	}{
 		{
-			name: "confirmed with approval, ui_composition, and populated collections",
+			name: "confirmed with approval and populated collections",
 			card: &genhighbay.ChangeCardResult{
 				ChangeID: "chg-full",
 				Status:   StatusConfirmed,
@@ -506,9 +506,6 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 				}},
 				PreservedBehaviors: []string{"Over $50 requires manager."},
 				ConfirmedBy:        &confirmedBy,
-				UIComposition: &genhighbay.UICompositionItem{
-					Program: "root = Stack([])", ComposedForRevision: "rev-placeholder",
-				},
 				Approval: &genhighbay.ApprovalItem{
 					ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("a", 64),
 					CandidateCommit: strings.Repeat("b", 40), SuiteID: "orders",
@@ -542,9 +539,6 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 			rev, err := computeCanonicalRevision(tc.card, "alice@example.com", "package design")
 			require.NoError(t, err)
 			tc.card.RequestRevision = rev
-			if tc.card.UIComposition != nil {
-				tc.card.UIComposition.ComposedForRevision = rev
-			}
 			require.NoError(t, cp.cards.save(storedChangeCard{
 				card: tc.card, owner: "alice@example.com", designSource: "package design",
 			}))

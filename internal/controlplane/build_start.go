@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"path/filepath"
-	"reflect"
 	"strings"
 	"time"
 
@@ -17,7 +15,6 @@ import (
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -62,15 +59,14 @@ func (c *ControlPlane) startBuild(
 		attribute.String("highbay.request_revision", p.RequestRevision),
 	))
 	defer span.End()
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
+	releaseBuilderTurns, gotBuilderTurns := c.acquireAllBuilderSlotTurns()
+	if !gotBuilderTurns {
 		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Another build is starting or the builder is reading its assignment. Start the build again when that has ended."))
 	}
 	builderTurnHeld := true
 	defer func() {
 		if builderTurnHeld {
-			<-c.builderCopyTurn
+			releaseBuilderTurns()
 		}
 	}()
 	select {
@@ -118,7 +114,7 @@ func (c *ControlPlane) startBuild(
 	if !openFound && p.Replaces != nil {
 		return nil, genhighbay.MakeConflict(errors.New("This build is no longer open. Review the current build and try again."))
 	}
-	source, layout, workspace, err := c.projectTestLayout(work)
+	source, _, workspace, err := c.projectTestLayout(work)
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, "", err), "read test source")
 	}
@@ -180,18 +176,13 @@ func (c *ControlPlane) startBuild(
 	if err := checkDesignBase(work, workspace, base, checkedHistory); err != nil {
 		return nil, recordBuildError(span, err, "check the design base")
 	}
-	number := 0
-	if reuseBase {
-		number, base = open.Number, open.Base
-	} else {
-		last := 0
-		if openFound {
-			last = open.Number
-		}
-		number, err = testwriter.NextNumber(work, workspace, last)
-		if err != nil {
-			return nil, recordBuildError(span, err, "number the build")
-		}
+	last := 0
+	if openFound {
+		last = open.Number
+	}
+	number, err := testwriter.NextNumber(work, workspace, last)
+	if err != nil {
+		return nil, recordBuildError(span, err, "number the build")
 	}
 	if source != testSourceStoredEvaluator && source != testSourceStarterLayout {
 		return nil, genhighbay.MakeNoTestLayout(errors.New("This project has neither stored verification settings nor Highbay's test layout. Store verification settings, then build again."))
@@ -203,195 +194,27 @@ func (c *ControlPlane) startBuild(
 	if err := identity(work, workspace); err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "check Git identity")
 	}
-	var (
-		copy           buildCopy
-		builderExisted bool
-		testsExisted   bool
+	if !isStudioBuildCard(record) {
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"The agreed revision has no evaluated system services. Ask your coding agent to refresh the system design and propose a revision, then agree to it before building.",
+		))
+	}
+	finishPreparation := func() {
+		if heldTurn {
+			<-c.workingCopyTurn
+			heldTurn = false
+		}
+		if builderTurnHeld {
+			releaseBuilderTurns()
+			builderTurnHeld = false
+		}
+		cancel()
+	}
+	return c.startStudioBuild(
+		work, accepted, span, team, principal, p, turn, record, checkedHistory,
+		open, openFound, openProgress, source, workspace, repo, prefix, preflightTip,
+		base, number, finishPreparation,
 	)
-	if c.buildCopyFactory != nil {
-		if source != testSourceStoredEvaluator {
-			copy, err = c.openBuildCopy(work, workspace, layout)
-			if err != nil {
-				return nil, recordBuildError(span, buildStartError(work, workspace, err), "open test-writer copy")
-			}
-		}
-	} else {
-		_, builderExisted, err = testwriter.InspectCopy(
-			work, workspace, testwriter.BuilderRole, testwriter.BuilderRole.Branch(number),
-		)
-		if err != nil {
-			return nil, recordBuildError(span, buildStartError(work, workspace, err), "inspect builder copy")
-		}
-		if source != testSourceStoredEvaluator {
-			_, testsExisted, err = testwriter.InspectCopy(
-				work, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(number),
-			)
-			if err != nil {
-				return nil, recordBuildError(span, buildStartError(work, workspace, err), "inspect test-writer copy")
-			}
-		}
-	}
-
-	// Save only after the second agreed-revision check. Clone this snapshot,
-	// never the proposal or the earlier read used by the preflight.
-	c.mu.Lock()
-	if turn != nil {
-		// A queue start saves only on the project commit its preflight read:
-		// after a branch switch, the open build it judged merged may hold the
-		// queue again, so the queue takes a fresh turn instead.
-		err := c.checkQueueTurn(*turn)
-		if err == nil {
-			err = checkProjectTip(work, repo, preflightTip)
-		}
-		if err != nil {
-			c.mu.Unlock()
-			span.AddEvent("queue_turn_changed")
-			return nil, err
-		}
-	}
-	record, err = c.buildableCard(principal, p.ChangeID, p.RequestRevision)
-	if err == nil {
-		err = work.Err()
-	}
-	if err == nil && !reflect.DeepEqual(record.madeFrom, checkedHistory) {
-		err = genhighbay.MakeConflict(errors.New("The agreed revision's saved design provenance changed while this build was being prepared. Read the change and build again."))
-	}
-	if err != nil {
-		c.mu.Unlock()
-		return nil, recordBuildError(span, buildStartError(work, workspace, err), "check change before save")
-	}
-	current, currentFound, err := c.cards.loadOpenBuild()
-	if err != nil {
-		c.mu.Unlock()
-		return nil, recordBuildError(span, err, "check the open build before save")
-	}
-	if currentFound != openFound || currentFound && (current.ChangeID != open.ChangeID || !current.StartedAt.Equal(open.StartedAt)) {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
-	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
-	if draftedBeforeDrop(record, provenance) {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeDraftedBeforeDrop(errors.New("A build was dropped after this revision was drafted. Ask your coding agent to call refresh_story and revise_change, adopt the revision, then build."))
-	}
-	if currentFound && hasProvenance && buildDropped(provenance, current) != (openProgress.Taking.Kind() == genhighbay.BuildTakingKindDropped) {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
-	}
-	if currentFound {
-		currentProgress, err := startedBuild(heldBuild{file: current, inForce: buildInForce(current, record), storedEvaluator: c.storedEvaluator()}, openProgress.Taking)
-		if err != nil {
-			c.mu.Unlock()
-			return nil, err
-		}
-		if err := checkBuildReplacement(p, current, currentProgress); err != nil {
-			c.mu.Unlock()
-			return nil, err
-		}
-	}
-	roles := buildRolesBuilderOnly
-	if source != testSourceStoredEvaluator {
-		roles = buildRolesBuilderAndTestWriter
-	}
-	saved := buildFile{
-		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision, StartedAt: time.Now().UTC(),
-		Number: number, Base: base, GoMod: record.goMod, MadeFrom: *record.madeFrom,
-		Roles: roles, Stories: cloneStorySummaries(record.stories),
-		DesignSource: record.designSource, TestWriter: testWriterAssignment{State: testsAssigned},
-		Answers: confirmedAnswers(record.card), Examples: record.card.Examples,
-		PreservedBehaviors: append([]string{}, record.card.PreservedBehaviors...),
-	}
-	progress, err := startedBuild(heldBuild{
-		file: saved, inForce: true, storedEvaluator: c.storedEvaluator(),
-	}, genhighbay.NewBuildTakingBuilding(&genhighbay.BuildBuilding{}))
-	if err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
-	err = c.cards.saveOpenBuild(saved)
-	if err == nil {
-		// The build is saved; a failed queue update only leaves an entry the
-		// runner removes because the open build already started it.
-		if queueErr := c.dequeueStarted(p.ChangeID); queueErr != nil {
-			span.RecordError(queueErr)
-		}
-	}
-	c.mu.Unlock()
-	if err != nil {
-		return nil, recordBuildError(span, err, "save build")
-	}
-	result := &genhighbay.StartBuildResult{
-		Build: progress,
-	}
-	builderFolder := filepath.Join(workspace, testwriter.BuilderRole.Folder, filepath.FromSlash(prefix))
-	testsFolder := filepath.Join(workspace, testwriter.TestsRole.Folder, filepath.FromSlash(prefix))
-	var makeErr error
-	if c.buildCopyFactory != nil {
-		builderExisted = true
-		if copy != nil {
-			testsExisted = true
-			testsFolder = copy.Project()
-		}
-	} else {
-		builderBranch := testwriter.BuilderRole.Branch(saved.Number)
-		if !builderExisted {
-			bWC, bErr := testwriter.MakeCopy(work, workspace, testwriter.BuilderRole, builderBranch, saved.Base)
-			if bErr != nil {
-				makeErr = bErr
-			} else {
-				builderExisted = true
-				builderFolder = bWC.Project()
-			}
-		}
-		if source != testSourceStoredEvaluator && !testsExisted {
-			testsBranch := testwriter.TestsRole.Branch(saved.Number)
-			tWC, tErr := testwriter.MakeCopy(work, workspace, testwriter.TestsRole, testsBranch, saved.Base)
-			if tErr != nil {
-				if makeErr == nil {
-					makeErr = tErr
-				}
-			} else {
-				testsExisted = true
-				testsFolder = tWC.Project()
-			}
-		}
-	}
-	if builderExisted {
-		var folders BuildFolders = BuilderOnly{BuilderFolder: builderFolder}
-		if source != testSourceStoredEvaluator && testsExisted {
-			folders = BuilderAndTestWriter{BuilderFolder: builderFolder, TestWriterFolder: testsFolder}
-		}
-		// Registration is durable local work and is never starved by a generation
-		// or window deadline. The project owner completes it even after cancellation.
-		if err := team.RegisterBuildRoles(accepted, folders); err != nil {
-			span.RecordError(errors.New("saved build roles could not be registered"))
-			span.SetStatus(codes.Error, "register saved build roles")
-			result.Team = buildAgainTeamOutcome()
-			return result, nil
-		}
-	}
-	if makeErr != nil {
-		span.RecordError(makeErr)
-		span.SetStatus(codes.Error, "make working copy")
-		result.Team = buildAgainTeamOutcome()
-		return result, nil
-	}
-	<-c.workingCopyTurn
-	heldTurn = false
-	<-c.builderCopyTurn
-	builderTurnHeld = false
-	cancel()
-	if accepted.Err() != nil {
-		result.Team = buildAgainTeamOutcome()
-		return result, nil
-	}
-	prepared, err := team.StartAgents(accepted, p.Choices)
-	result.Team = buildTeamOutcome(prepared, err)
-	return result, nil
 }
 
 // saveBuildPreparation preserves a report made while generation ran. A verdict
@@ -492,7 +315,7 @@ func buildStartError(ctx context.Context, workspace string, err error) error {
 	}
 	switch {
 	case errors.Is(err, testwriter.ErrNotRepository), errors.Is(err, errNoRepository):
-		return genhighbay.MakeNotRepository(fmt.Errorf("Project folder %s: %w", shquote.Quote(workspace), err))
+		return genhighbay.MakeNotRepository(fmt.Errorf("Project folder %s: %w", shquote.Quote(workspace), testwriter.ErrNotRepository))
 	case errors.Is(err, testwriter.ErrNoCommit):
 		return genhighbay.MakeNoCommit(fmt.Errorf("Project folder %s: %w", shquote.Quote(workspace), err))
 	case errors.Is(err, testwriter.ErrIdentityMissing):
@@ -562,7 +385,7 @@ func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.Team {
 	if errors.As(err, &policy) {
 		return genhighbay.NewTeamUnavailable(&genhighbay.BuildTeamUnavailable{
 			Step: genhighbay.BuildStartStep(policy.Step(
-				"then use Team → Start workers on the views page to start the team agents for this saved build.",
+				"then choose Start the agents on the views page to start the team agents for this saved build.",
 			)),
 		})
 	}
@@ -577,11 +400,11 @@ func buildTeamOutcome(team *genhighbay.ProjectTeam, err error) genhighbay.Team {
 }
 
 // buildTeamStep is a saved build's step for one team failure cause: what
-// could not be used, its repair, and then Team → Start workers on the views
+// could not be used, its repair, and then Start the agents on the views
 // page, which starts the team for the saved build without building again. An unknown cause, including
 // none, asks for that retry alone. Each step fits BuildStartStep.
 func buildTeamStep(cause string) string {
-	const retry = "then use Team → Start workers on the views page to start the team agents for this saved build."
+	const retry = "then choose Start the agents on the views page to start the team agents for this saved build."
 	switch cause {
 	case "stopping":
 		return "The project server is stopping. Run highbay in the project folder, or ask your coding agent to open Highbay views; " +
@@ -599,7 +422,7 @@ func buildTeamStep(cause string) string {
 		return "A team role's working folder could not be read. Make sure this account can open " +
 			"the project folder and its build working folders, " + retry
 	}
-	return "The project team could not be prepared. Use Team → Start workers on the views page to start the team agents for this saved build."
+	return "The project team could not be prepared. Choose Start the agents on the views page to start the team agents for this saved build."
 }
 
 // checkProjectTip returns errQueueTurnChanged when the project's HEAD is no

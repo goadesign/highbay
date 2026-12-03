@@ -37,6 +37,8 @@ type (
 		evalWorkDir string
 		// buildCacheDir holds compiled packages retained across project operations.
 		buildCacheDir string
+		// toolsDir holds verified compiler and verification tools shared by projects.
+		toolsDir string
 		// checkModuleCacheDir retains trusted dependency inputs for Docker checks.
 		checkModuleCacheDir string
 		// runsDir is the protected verification runs directory.
@@ -98,6 +100,10 @@ func configureProjectWorkspaceWithTimeout(
 	if err := validateWorkspaceDirSeparation("build cache directory", buildCacheDir, protected...); err != nil {
 		return workspaceServeConfig{}, err
 	}
+	toolsDir := filepath.Join(filepath.Dir(state.Dir), "tools")
+	if err := validateWorkspaceDirSeparation("build tools directory", toolsDir, protected...); err != nil {
+		return workspaceServeConfig{}, err
+	}
 	if err := markOperatorPrivateDir(buildCacheDir); err != nil {
 		return workspaceServeConfig{}, err
 	}
@@ -111,6 +117,7 @@ func configureProjectWorkspaceWithTimeout(
 		cardsDir:            state.CardsDir(),
 		runsDir:             filepath.Join(state.Dir, "runs"),
 		buildCacheDir:       buildCacheDir,
+		toolsDir:            toolsDir,
 		checkModuleCacheDir: filepath.Join(state.Dir, "check-modcache"),
 		initStageDir:        filepath.Join(state.Dir, "init-stage"),
 		evalWorkDir:         filepath.Join(state.Dir, "designeval-work"),
@@ -253,12 +260,11 @@ func (runtime projectRuntime) operatorRootCandidate(initialWorkspaceRoot string,
 	if cfgRoot == "" {
 		return "", errors.New("user configuration directory is empty; set HOME, or XDG_CONFIG_HOME on Linux, in the shell that runs highbay")
 	}
-	cand := filepath.Join(cfgRoot, "highbay", "operator")
-	excluded := append([]string{initialWorkspaceRoot}, extraDirs...)
-	phys, err := abspath.EvalMissing(cand)
+	phys, err := physicalOperatorRoot(cfgRoot)
 	if err != nil {
-		return "", fmt.Errorf("resolve operator storage root %s: %w", cand, err)
+		return "", err
 	}
+	excluded := append([]string{initialWorkspaceRoot}, extraDirs...)
 	inside, err := withinAnyDir(phys, excluded)
 	if err != nil {
 		return "", err
@@ -267,6 +273,17 @@ func (runtime projectRuntime) operatorRootCandidate(initialWorkspaceRoot string,
 		return "", fmt.Errorf("operator storage root %s must be outside the workspace (%s)", phys, initialWorkspaceRoot)
 	}
 	return phys, nil
+}
+
+// physicalOperatorRoot resolves the account's storage path, even before the
+// account has installed tools or started its first project.
+func physicalOperatorRoot(configDir string) (string, error) {
+	path := filepath.Join(configDir, "highbay", "operator")
+	root, err := abspath.EvalMissing(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve operator storage root %s: %w", path, err)
+	}
+	return root, nil
 }
 
 // operatorRootError names the operator storage root dir that operatorRoot could not

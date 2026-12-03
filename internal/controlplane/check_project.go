@@ -33,6 +33,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/traceview"
 	"github.com/goadesign/highbay/verify/candidate"
 )
@@ -83,6 +84,15 @@ type (
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
 		storedEvaluator bool
+		// sliceServiceKey scopes root-module check_project targets to the owned
+		// service slice and shared non-service packages on a Studio slice build.
+		sliceServiceKey string
+		// studioImportInventory holds immutable gen/highbay_imports.json bytes
+		// from the active Studio base generation for read-only importguard checks.
+		studioImportInventory []byte
+		// studioBaseGoMod holds immutable go.mod bytes from the active Studio
+		// base generation for verifying working-tree go.mod before package load.
+		studioBaseGoMod []byte
 		// engine is the operation's resolved local Docker engine.
 		engine *candidate.Engine
 		// out captures every container's output.
@@ -97,7 +107,7 @@ type (
 	moduleOutcome struct {
 		// dir is the workspace-relative module directory.
 		dir string
-		// step names what failed: "download", "test" or "tidy".
+		// step names what failed: "download", "importguard", "test", "tidy", or "resolve".
 		step string
 		// exitCode is the failing container's exit code.
 		exitCode int
@@ -368,33 +378,75 @@ func readCheckOperationOwner(dir, id string) (checkOwner, bool, error) {
 }
 
 // checkProject runs check_project's operation inside the check helper: it
-// prepares the operation, leaves out the starter test module eval when the
-// project's tests belong to the test writer, runs go list -deps -test ./...
-// then go test ./... for every remaining module, and finishes the operation
-// directory. Errors are the caller-facing errors, already joined with the
-// output ID by finish.
+// prepares the operation, enforces Studio slice root preflight (base go.mod,
+// no nested modules, no go.work, validated in-root non-Go symlinks) and read-only
+// importguard checks on Studio builds, leaves out the starter test module eval when the project's
+// tests belong to the test writer, runs go list -deps -test then go test for
+// every remaining module with GOWORK=off, and finishes the
+// operation directory. Errors are the caller-facing errors, already joined
+// with the output ID by finish.
 func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckProjectResult, error) {
 	if err := op.start(ctx); err != nil {
 		return nil, err
 	}
-	leftOutTestModule := op.leaveOutStarterTestModule()
-	if leftOutTestModule {
-		fmt.Fprintf(op.out, "note: %s\n", skippedTestModuleNote)
-	}
 	var failures []moduleOutcome
-	for _, mod := range op.copy.modules {
-		// Preparation needs no package listing: it can bury Go's earlier
-		// diagnostics outside the bounded failure message.
-		if f, ok, err := op.runGo(ctx, mod, "download", "bridge", true, op.goProxyEnv, "list", "-deps", "-test", `-f={{""}}`, "./..."); err != nil {
+	var leftOutTestModule bool
+	if op.sliceServiceKey != "" {
+		hadSuite := slices.Contains(op.copy.modules, scaffold.SuiteDir)
+		if f, ok, err := op.preflightStudioSliceRoot(ctx); err != nil {
 			return nil, op.finish(err)
 		} else if !ok {
+			op.copy.modules = []string{"."}
 			failures = append(failures, f)
-			continue
+		} else {
+			// Studio slice checks operate strictly on the pinned root module "."
+			// and never execute eval/ (even if eval/go.mod was tampered with).
+			leftOutTestModule = !op.storedEvaluator && hadSuite
+			op.copy.modules = []string{"."}
+			if leftOutTestModule {
+				fmt.Fprintf(op.out, "note: %s\n", skippedTestModuleNote)
+			}
 		}
-		if f, ok, err := op.runGo(ctx, mod, "test", "none", false, []string{"GOPROXY=off"}, "test", "./..."); err != nil {
-			return nil, op.finish(err)
-		} else if !ok {
-			failures = append(failures, f)
+	} else {
+		leftOutTestModule = op.leaveOutStarterTestModule()
+		if leftOutTestModule {
+			fmt.Fprintf(op.out, "note: %s\n", skippedTestModuleNote)
+		}
+	}
+	if len(failures) == 0 {
+		for _, mod := range op.copy.modules {
+			modRoot := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+			targets := []string{"./..."}
+			downloadEnv := op.goProxyEnv
+			testEnv := []string{"GOPROXY=off"}
+			if op.sliceServiceKey != "" && mod == "." {
+				targets = sliceTestTargets(modRoot, op.sliceServiceKey)
+			}
+			// Preparation needs no package listing: it can bury Go's earlier
+			// diagnostics outside the bounded failure message.
+			listArgs := append([]string{"list", "-deps", "-test", `-f={{""}}`}, targets...)
+			if f, ok, err := op.runGo(ctx, mod, "download", "bridge", true, downloadEnv, listArgs...); err != nil {
+				return nil, op.finish(err)
+			} else if !ok {
+				failures = append(failures, f)
+				continue
+			}
+			// Run read-only Studio import boundary and external mock checks on the
+			// untouched copied snapshot after download and before go test runs.
+			if op.sliceServiceKey != "" && mod == "." {
+				if f, ok, err := op.checkStudioImportGuard(ctx, modRoot); err != nil {
+					return nil, op.finish(err)
+				} else if !ok {
+					failures = append(failures, f)
+					continue
+				}
+			}
+			testArgs := append([]string{"test"}, targets...)
+			if f, ok, err := op.runGo(ctx, mod, "test", "none", false, testEnv, testArgs...); err != nil {
+				return nil, op.finish(err)
+			} else if !ok {
+				failures = append(failures, f)
+			}
 		}
 	}
 	if err := op.finish(nil); err != nil {
@@ -495,6 +547,7 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 		"GOPATH=" + containerWork + "/gopath",
 		"GOMODCACHE=" + containerModCache,
 		"GOTOOLCHAIN=auto",
+		"GOWORK=off",
 		"GOTELEMETRY=off",
 		"PATH=/usr/local/go/bin:/usr/bin:/bin",
 	}, extraEnv...)
@@ -648,7 +701,9 @@ func (op *checkOperation) message(failures []moduleOutcome, leftOutTestModule bo
 	b.WriteString(note)
 	switch f.step {
 	case "download":
-		fmt.Fprintf(&b, ". Dependencies for %s could not be prepared (go list exited %d). If Go reports a missing go.sum or go.work.sum entry, or a go.mod update, call update_dependencies and check again.", f.dir, f.exitCode)
+		fmt.Fprintf(&b, ". Dependencies for %s could not be prepared (go list exited %d). If Go reports a missing go.sum entry, or a go.mod update, call update_dependencies and check again.", f.dir, f.exitCode)
+	case "importguard":
+		fmt.Fprintf(&b, ". %s failed Studio package boundary and external client mock checks.", f.dir)
 	default:
 		fmt.Fprintf(&b, ". %s failed: go %s exited %d.", f.dir, f.step, f.exitCode)
 	}

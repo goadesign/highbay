@@ -365,7 +365,7 @@ func (c *ControlPlane) enterDraftVersion(
 	version := absentDesignVersion
 	if text, ok := design[file]; ok {
 		var err error
-		version, err = c.cards.saveDesignVersion(text)
+		version, err = c.cards.saveDesignVersionForPath(file, text)
 		if err != nil {
 			return "", err
 		}
@@ -424,11 +424,11 @@ func (c *ControlPlane) newestDraftDesign(
 	return storedRevision{}, false, nil
 }
 
-// draftDesignFiles selects only the canonical design entries from ReadDraft.
+// draftDesignFiles selects only the canonical authored design entries from ReadDraft.
 func draftDesignFiles(files map[string]string) map[string]string {
 	design := make(map[string]string)
 	for file, text := range files {
-		if strings.HasPrefix(file, "design/") {
+		if validProvenancePath(file) {
 			design[file] = text
 		}
 	}
@@ -613,10 +613,14 @@ func committedDesignAt(ctx context.Context, dir, repo, prefix, commit string) (m
 	return files, nil
 }
 
-// committedDesignFiles owns the same bounded design walk for strict current
-// snapshots and historical version matching. It preserves raw Go for its consumer.
+// committedDesignFiles owns the same bounded 4-layer design walk for strict
+// current snapshots and historical version matching. It preserves raw text for
+// its consumer.
 func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string) (map[string]string, error) {
-	out, err := runGitRead(ctx, repo, "ls-tree", "-r", "-z", commit, "--", prefix+"design")
+	out, err := runGitRead(
+		ctx, repo, "ls-tree", "-r", "-z", commit, "--",
+		prefix+"design", prefix+"diagram", prefix+"docs/design", prefix+"services",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -633,8 +637,11 @@ func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string)
 	}
 	design := map[string]string{}
 	for _, file := range slices.Sorted(maps.Keys(entries)) {
-		skip := false
 		parts := strings.Split(file, "/")
+		if parts[0] == "services" && (len(parts) < 4 || parts[2] != "design") {
+			continue
+		}
+		skip := false
 		for i := 1; i < len(parts)-1; i++ {
 			folder := strings.Join(parts[:i+1], "/")
 			if strings.HasPrefix(parts[i], ".") || parts[i] == "vendor" || parts[i] == "testdata" || entries[folder+"/go.mod"] != "" {
@@ -648,7 +655,7 @@ func committedDesignFiles(ctx context.Context, dir, repo, prefix, commit string)
 		if entries[file] == "120000" || entries[file] == "160000" {
 			return nil, fmt.Errorf("committed design %s %w", file, errCommittedDesignNotRegular)
 		}
-		if !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
+		if !validProvenancePath(file) {
 			continue
 		}
 		text, found, err := readGitBlob(ctx, repo, commit, prefix+file)

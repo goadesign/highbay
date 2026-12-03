@@ -168,7 +168,8 @@ func (s *Server) Authenticate(r *http.Request) (controlplane.Principal, error) {
 		// A ticket signs one request only: the upgrade that opens its own
 		// role's terminal from the project's page.
 		grant, ok := s.team.tickets.grant(r.URL.Query().Get("ticket"), s.now())
-		if !ok || r.URL.Path != genhighbayserver.AttachRoleTerminalHighbayPath(grant.role) ||
+		if !ok || r.URL.Query().Get("service_key") != grant.serviceKey ||
+			r.URL.Path != genhighbayserver.AttachRoleTerminalHighbayPath(grant.role) ||
 			r.Header.Get("Origin") != s.state.Origin() {
 			return controlplane.Principal{}, errors.New("the terminal ticket is used, expired or not from the project's page")
 		}
@@ -466,30 +467,55 @@ func (s *Server) sessionResult(credential string) *genproject.BrowserSessionResu
 	}
 }
 
-// registerAgent saves one role's current folder, preserving its stable handle and credential.
+// registerAgent saves one singleton role's current folder, preserving its stable handle and credential.
 // The team operation lock serializes admissions; state.mu owns record and credential writes.
 func (s *Server) registerAgent(handle string, agent agentRecord) (string, error) {
+	return s.registerSlotAgent(handle, true, agent)
+}
+
+// registerSlotAgent saves one worker or design role's folder and optional service key.
+// When matchSingleRole is true, an existing single registration of agent.Role keeps its
+// handle and credential; when false, registration targets the exact slot handle.
+func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent agentRecord) (string, error) {
 	if err := validateAgent(handle, agent); err != nil {
 		return "", err
 	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	for existing, registered := range s.state.Record.Agents {
-		if registered.Role != agent.Role {
-			continue
-		}
-		if _, err := readCredential(s.state.AgentFile(existing)); err != nil {
-			return "", &teamStateFailure{path: s.state.AgentFile(existing), err: err}
-		}
-		if registered.Folder == agent.Folder {
+	if matchSingleRole {
+		for existing, registered := range s.state.Record.Agents {
+			if registered.Role != agent.Role {
+				continue
+			}
+			if _, err := readCredential(s.state.AgentFile(existing)); err != nil {
+				return "", &teamStateFailure{path: s.state.AgentFile(existing), err: err}
+			}
+			if registered == agent {
+				return existing, nil
+			}
+			s.state.Record.Agents[existing] = agent
+			if err := s.state.save(); err != nil {
+				s.state.Record.Agents[existing] = registered
+				return "", s.recordWriteFailure(err)
+			}
 			return existing, nil
 		}
-		s.state.Record.Agents[existing] = agent
+	} else if registered, exists := s.state.Record.Agents[handle]; exists {
+		if registered.Role != agent.Role {
+			return "", errors.New("agent handle already owns another role")
+		}
+		if _, err := readCredential(s.state.AgentFile(handle)); err != nil {
+			return "", &teamStateFailure{path: s.state.AgentFile(handle), err: err}
+		}
+		if registered == agent {
+			return handle, nil
+		}
+		s.state.Record.Agents[handle] = agent
 		if err := s.state.save(); err != nil {
-			s.state.Record.Agents[existing] = registered
+			s.state.Record.Agents[handle] = registered
 			return "", s.recordWriteFailure(err)
 		}
-		return existing, nil
+		return handle, nil
 	}
 	if _, exists := s.state.Record.Agents[handle]; exists {
 		return "", errors.New("agent handle already owns another role")

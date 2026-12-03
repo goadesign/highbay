@@ -45,7 +45,7 @@ func TestStorySummariesReadTheRequiredStoryModule(t *testing.T) {
 	})
 	require.NoError(t, eval.RunDSL())
 
-	stories := storySummaries()
+	stories := storySummaries(timelineStepKind)
 	assert.Equal(t, []storySummary{{
 		Name:        "Refunds",
 		Description: "Customers get their money back.",

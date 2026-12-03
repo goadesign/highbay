@@ -101,7 +101,7 @@ func TestBuildTeamOutcomeUsesTypedConditions(t *testing.T) {
 // the server again before the retry.
 func TestBuildTeamOutcomeGivesEachCauseItsStep(t *testing.T) {
 	t.Parallel()
-	const generic = "The project team could not be prepared. Use Team → Start workers on the views page " +
+	const generic = "The project team could not be prepared. Choose Start the agents on the views page " +
 		"to start the team agents for this saved build."
 	for _, tc := range []struct {
 		name, cause string

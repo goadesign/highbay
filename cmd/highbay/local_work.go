@@ -4,21 +4,28 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // newLocalEvaluator constructs a design evaluator whose scratch directory lives
-// under localEvalWorkDir(roots...) and reuses evalBuildCacheDir when bound by
-// the composition root.
+// under localEvalWorkDir(roots...). When evalBuildCacheDir is bound by a test
+// runtime it uses that cache; otherwise it shares the 0o700 operator-private
+// build-cache under runtime.operatorRoot when placement and Git boundary checks
+// succeed, declining persistent reuse in favor of ephemeral per-invocation
+// scratch inside evalWorkDir when they do not.
 func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Evaluator, error) {
 	evalWorkDir, err := runtime.localEvalWorkDir(roots...)
 	if err != nil {
@@ -27,7 +34,125 @@ func (runtime projectRuntime) newLocalEvaluator(roots ...string) (*designeval.Ev
 	if runtime.evalBuildCacheDir != "" {
 		return designeval.NewEvaluatorWithCache(evalWorkDir, runtime.evalBuildCacheDir)
 	}
+	if buildCacheDir, err := runtime.localBuildCacheDir(roots...); err == nil && buildCacheDir != "" {
+		if ev, cacheErr := designeval.NewEvaluatorWithCache(evalWorkDir, buildCacheDir); cacheErr == nil {
+			return ev, nil
+		}
+	}
 	return designeval.NewEvaluatorInDir(evalWorkDir), nil
+}
+
+// protobufResolver binds the CLI's consent to one generation. A server
+// uses the same installed tools with no installation consent.
+func (runtime projectRuntime) protobufResolver(
+	yes bool, output io.Writer, workspace string,
+) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		tools, err := runtime.localBuildToolsDir(workspace)
+		if err != nil {
+			return "", err
+		}
+		opts := depinstall.Options{
+			Input: os.Stdin, Output: output, Yes: yes, Interactive: upInteractive(os.Stdin),
+		}
+		return depinstall.ResolveBuildTools(ctx, tools, depinstall.Protobuf, opts)
+	}
+}
+
+// localBuildToolsDir uses the same account-wide operator root as the project
+// launcher. It checks both the startup and target Git workspaces before
+// resolving an install path. This is read-only until installation is authorized.
+func (runtime projectRuntime) localBuildToolsDir(workspaces ...string) (string, error) {
+	protected, err := localWorkspaceProtectedDirs(workspaces...)
+	if err != nil {
+		return "", err
+	}
+	root, err := runtime.operatorRootCandidate(protected[0], protected[1:]...)
+	if err != nil {
+		return "", err
+	}
+	dir, err := operatorBuildToolsDir(root)
+	if err != nil {
+		return "", err
+	}
+	return dir, validateWorkspaceDirSeparation("build tools directory", dir, protected...)
+}
+
+// localBuildCacheDir provisions and validates the shared 0o700 operator-private
+// Go package cache directly under the account's validated operator root,
+// checking all startup and target enclosing Git workspace boundaries and never
+// deriving cache location from evaluator scratch aliases or TMPDIR fallbacks.
+// Without a user configuration directory, it returns ("", nil) so the command
+// uses ephemeral per-invocation evaluator scratch instead of persistent TMPDIR state.
+func (runtime projectRuntime) localBuildCacheDir(workspaces ...string) (string, error) {
+	configDir, err := runtime.configRoot()
+	if err != nil || configDir == "" {
+		return "", nil
+	}
+	protected, err := localWorkspaceProtectedDirs(workspaces...)
+	if err != nil {
+		return "", err
+	}
+	root, err := runtime.operatorRoot(protected[0], protected[1:]...)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, "build-cache")
+	if err := validateWorkspaceDirSeparation("build cache directory", dir, protected...); err != nil {
+		return "", err
+	}
+	if err := markOperatorPrivateDir(dir); err != nil {
+		return "", err
+	}
+	cache, err := abspath.Eval(dir)
+	if err != nil {
+		return "", err
+	}
+	if err := validateWorkspaceDirSeparation("build cache directory", cache, protected...); err != nil {
+		return "", err
+	}
+	if err := validateOperatorPrivateDir(cache); err != nil {
+		return "", err
+	}
+	return cache, nil
+}
+
+// localWorkspaceProtectedDirs collects physical startup, target, and enclosing
+// Git repository/worktree roots so persistent operator storage stays outside
+// every builder-reachable tree.
+func localWorkspaceProtectedDirs(workspaces ...string) ([]string, error) {
+	startup, err := abspath.Eval(".")
+	if err != nil {
+		return nil, err
+	}
+	protected, err := workspaceProtectedDirs(startup, context.WithTimeout)
+	if err != nil {
+		return nil, err
+	}
+	for _, workspace := range workspaces {
+		physical, err := abspath.Eval(workspace)
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(protected, physical) {
+			continue
+		}
+		roots, err := workspaceProtectedDirs(physical, context.WithTimeout)
+		if err != nil {
+			return nil, err
+		}
+		protected = append(protected, roots...)
+	}
+	return protected, nil
+}
+
+// operatorBuildToolsDir locates the account's tools without creating storage.
+// An existing storage root must be private and owned by this account.
+func operatorBuildToolsDir(root string) (string, error) {
+	if err := validateOperatorPrivateDir(root); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", operatorRootError(root, err)
+	}
+	return filepath.Join(root, "tools"), nil
 }
 
 // localEvalWorkDir chooses a protected parent for a command's evaluator.

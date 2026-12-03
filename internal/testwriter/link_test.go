@@ -26,6 +26,7 @@ import (
 func TestPrepareAndCheckRefuseALinkedFolder(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{
+		"services/shop/go.mod":                "module example.com/shop\n\ngo 1.24\n",
 		"services/shop/eval/go.mod":           "module example.com/shop/eval\n\ngo 1.24\n",
 		"services/shop/eval/design/design.go": "package design\n",
 	}
@@ -162,7 +163,9 @@ func TestPrepareSeparatesFailuresTheAuthorCannotFix(t *testing.T) {
 // the context ended.
 func TestPrepareGivesAPlainErrorWhenTheCallerStopsDuringAModulePhase(t *testing.T) {
 	repo, _ := newProject(t, map[string]string{
-		"eval/go.mod":           "module example.com/shop/eval\n\ngo 1.24\n",
+		"go.mod": "module example.com/shop\n\ngo 1.27.3\n", "go.sum": "",
+		"design/design.go":      "package design\n",
+		"eval/go.mod":           plainEvaluatorMod,
 		"eval/go.sum":           "",
 		"eval/design/design.go": "package design\n",
 	})

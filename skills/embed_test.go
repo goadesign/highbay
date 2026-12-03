@@ -1,0 +1,32 @@
+// This file tests the embedded /highbay agent skill.
+package skills
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// TestSkillAsksSystemChoicesAsDecisions verifies that the /highbay skill
+// routes the user's open questions by whether the project has a system
+// design: Decisions in the Story when it does, Change Card ambiguities only
+// when it does not, as the Golden Path says.
+func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
+	t.Parallel()
+
+	md := string(HighbaySkillMD)
+	assert.Contains(t, md, "as Decisions in the Story when the project has a\n  system design (send `analysis.ambiguities: []`), or in the analysis's\n  `ambiguities` when it has none.")
+	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
+	assert.NotContains(t, md, "integration choice in `ambiguities`")
+	// Only a Change Card ambiguity's answer arrives in pending_answers.
+	assert.Contains(t, md, "When the user answers a Change Card ambiguity with another option or their\n  own words")
+	assert.NotContains(t, md, "When the user chooses another option or writes their own answer")
+	// The skill settles Decision answers the way the Golden Path does.
+	assert.NotContains(t, md, "only for exploratory ideas")
+	assert.NotContains(t, md, "satisfies the declared `Option` delta")
+	assert.NotContains(t, md, "4-layer")
+	assert.Contains(t, md, "Keep `chorus watch <handle> -wait 24h </dev/null` armed")
+	assert.Contains(t, md, "run_in_background: true")
+	assert.Contains(t, md, "write_stdin")
+	assert.NotContains(t, md, "Chorus wakes your terminal")
+}

@@ -23,6 +23,8 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -71,7 +73,8 @@ var (
 // hand-made generated entry point at the path the generator writes it to.
 var shopLayout = map[string]string{
 	"go.mod":                          "module example.com/shop\n\ngo 1.26\n",
-	"cmd/shop/main.go":                "package main\n\nfunc main() {}\n",
+	"services/shop/cmd/shop/main.go":  "package main\n\nfunc main() {}\n",
+	importguard.InventoryPath:         `{"shop":{"service_package":"gen/shop","generated":[],"clients":[]}}`,
 	"eval/go.mod":                     "module example.com/shop/eval\n\ngo 1.26\n",
 	"eval/acceptance/hooks.go":        "package acceptance\n",
 	"eval/gen/cmd/shop-evals/main.go": "package main\n\nfunc main() {}\n",
@@ -135,8 +138,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	assertRefusalSays(t, err, "no_build", "change \"chg\" has no build with a test writer")
 	_, err = first.StartLiveTarget(builder, livePayload)
 	assertRefusalSays(t, err, "no_build", "change \"chg\" has no build with a test writer")
-	_, err = first.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, first, card)
 	readBuilderCandidateFixture(t, first, card, repo.candidate)
 	_, err = first.VerifyChange(builder, verifyPayload)
 	assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is assigned")
@@ -176,6 +178,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, cp.buildCacheDir, string(liveCache), "the control plane passes its own cache to the live child")
 			wantLive := layoutPlan(repo, repo.candidate, repo.tests)
+			wantLive.BaseCommit = repo.tests
 			assert.Empty(t, live.Plan.RequestRevision, "live requests do not persist a verification revision")
 			wantLive.WorkDir = filepath.Join(liveDirs[0], "work")
 			assert.Equal(t, wantLive, withoutReport(live.Plan), "the live copy runs accepted tests, not candidate-owned eval code")
@@ -193,6 +196,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, cp.buildCacheDir, string(runCache), "the control plane passes its own cache to the supervisor")
 			want := layoutPlan(repo, repo.candidate, repo.tests)
+			want.BaseCommit = repo.tests
 			want.RequestRevision = card.RequestRevision
 			want.WorkDir = filepath.Join(runsDir, run.RunID, "work")
 			assert.Equal(t, want, withoutReport(req.Plan), "the run builds the candidate and runs the accepted tests")
@@ -282,7 +286,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		{
 			name: "candidate without its command package", build: accepted, tests: repo.tests, candidate: repo.noProgram,
 			refusal: "no_test_layout",
-			reason:  "commit " + repo.noProgram + " does not have the test layout highbay init makes (it has no folder services/shop/cmd/shop)",
+			reason:  "commit " + repo.noProgram + " does not have the test layout highbay init makes (it has no folder services/shop/services/shop/cmd/shop)",
 			step:    "the builder commits the layout highbay init makes and verifies again",
 		},
 		{
@@ -349,8 +353,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 			}
 			builder := asCaller("alice@example.com", CallerBuilder)
 			if tc.build == assigned || tc.build == accepted {
-				_, err = cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-				require.NoError(t, err)
+				saveAssignedBuildFixture(t, cp, card)
 			}
 			if tc.build == accepted {
 				acceptTests(t, cp, "chg", tc.tests)
@@ -440,8 +443,7 @@ func TestANewAcceptanceChangesOnlyTheTestsCommit(t *testing.T) {
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 	// verifyAfterAccepting accepts the tests at commit, verifies the
 	// candidate and returns the saved plan.
@@ -507,12 +509,11 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 				WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 			})
 			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-			_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 			saveTestWriter(t, cp, "chg", tc.tw)
 			readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
-			_, err = cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
+			_, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
 			})
 			assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is "+tc.want)
@@ -537,8 +538,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	saveTestWriter(t, cp, "chg", testWriterAssignment{State: testsReported, Findings: []string{}})
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
@@ -613,8 +613,7 @@ func TestTestWriterReadsOnlyTheRunsOfAnAssignedChange(t *testing.T) {
 			}
 			testWriter := asCaller("alice@example.com", CallerTestWriter)
 			if tc.build {
-				_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-				require.NoError(t, err)
+				saveAssignedBuildFixture(t, cp, card)
 			}
 			if !tc.stored && tc.build {
 				acceptTests(t, cp, "chg", repo.tests)
@@ -705,8 +704,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	// Change 1 starts from repo.candidate; both workers use this build's
 	// numbered branches in their owner-created linked copies.
 	card1 := saveBuildStoryCard(t, cp, "chg-1", StatusConfirmed, refundStory("Refund over the limit waits"))
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg-1", RequestRevision: card1.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card1)
 	builderProject = readBuilderCandidateFixture(t, cp, card1, repo.candidate)
 	// A marking test-writer read joins its numbered branch. The established
 	// buildCopyFixture owns preparation here, so no generator runs.
@@ -734,12 +732,13 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	t1 := strings.TrimSpace(gitForLayoutTest(t, testsWorktree, "rev-parse", "HEAD"))
 	acceptTests(t, cp, "chg-1", t1)
 
-	// 1. Regenerated files under eval/gen/ and eval/AGENTS_QUICKSTART.md are
-	// allowed, whereas a sibling path eval/genx/notgen.go is refused.
+	// 1. Generated files and their publication records are allowed. A sibling
+	// path eval/genx/notgen.go is refused.
 	regenCommit := commitInBuilder(map[string]string{
-		"cmd/shop/refund.go":              "package main\n\n// Refund v1.\n",
-		"eval/AGENTS_QUICKSTART.md":       "# Quickstart\n",
-		"eval/gen/cmd/shop-evals/main.go": "package main\n\n// Regenerated.\nfunc main() {}\n",
+		"services/shop/cmd/shop/refund.go":       "package main\n\n// Refund v1.\n",
+		"eval/AGENTS_QUICKSTART.md":              "# Quickstart\n",
+		"eval/" + genpublish.PendingManifestPath: "[\"AGENTS_QUICKSTART.md\"]\n",
+		"eval/gen/cmd/shop-evals/main.go":        "package main\n\n// Regenerated.\nfunc main() {}\n",
 	})
 	run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
 		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: regenCommit,
@@ -785,7 +784,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	assert.Equal(t, m1, run.CandidateCommit)
 
 	afterMerge := commitInBuilder(map[string]string{
-		"cmd/shop/refund.go": "package main\n\n// Post-merge service edit.\n",
+		"services/shop/cmd/shop/refund.go": "package main\n\n// Post-merge service edit.\n",
 	})
 	run, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
 		ChangeID: "chg-1", RequestRevision: card1.RequestRevision, CandidateCommit: afterMerge,
@@ -843,8 +842,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	})
 	require.NoError(t, err)
 	record = loadMetadataRecord(t, cp, card2.ChangeID)
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg-2", RequestRevision: card2.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card2)
 	builderProject = readBuilderCandidateFixture(t, cp, card2, m1)
 	writeBuilderDesignFixture(t, builderProject, record.designSource)
 	testsWorktree = readTests(card2)
@@ -864,9 +862,9 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	require.NoError(t, os.Remove(hooksPath))
 	require.NoError(t, os.Symlink("../../go.mod", hooksPath))
 	badCommit := commitInBuilder(map[string]string{
-		"cmd/shop/refund.go":            "package main\n\n// Director approval.\n",
-		"eval/acceptance/story_test.go": "package acceptance\n\n// Builder tampered with story_test.go.\n",
-		"eval/acceptance/helper.go":     "package acceptance\n\n// Builder added helper.go.\n",
+		"services/shop/cmd/shop/refund.go": "package main\n\n// Director approval.\n",
+		"eval/acceptance/story_test.go":    "package acceptance\n\n// Builder tampered with story_test.go.\n",
+		"eval/acceptance/helper.go":        "package acceptance\n\n// Builder added helper.go.\n",
 	})
 	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
 		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: badCommit,
@@ -894,7 +892,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	require.NoError(t, err, "verify_change must succeed after meeting the refusal's recovery goal from the project folder")
 	assert.Equal(t, fixedCommit, run.CandidateCommit)
 	assert.Equal(t, t2, run.SuiteCommit)
-	serviceWork, err := os.ReadFile(filepath.Join(builderProject, "cmd", "shop", "refund.go"))
+	serviceWork, err := os.ReadFile(filepath.Join(builderProject, "services", "shop", "cmd", "shop", "refund.go"))
 	require.NoError(t, err)
 	assert.Contains(t, string(serviceWork), "Director approval.", "recovery preserves the builder's own service work")
 
@@ -924,7 +922,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	squashedRoot := strings.TrimSpace(gitForLayoutTest(t, builderProject, "commit-tree", squashedTree, "-m", "squashed main"))
 	gitForLayoutTest(t, builderProject, "reset", "-q", "--hard", squashedRoot)
 	squashedCandidate := commitInBuilder(map[string]string{
-		"cmd/shop/refund.go": "package main\n\n// Commit on squashed main.\n",
+		"services/shop/cmd/shop/refund.go": "package main\n\n// Commit on squashed main.\n",
 	})
 	_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
 		ChangeID: "chg-2", RequestRevision: card2.RequestRevision, CandidateCommit: squashedCandidate,
@@ -951,11 +949,9 @@ func TestVerifyChangeTestModuleFileLimitBelowAtAndAbove(t *testing.T) {
 				HighbayVersion:  testHighbayVersion,
 				WrittenTestRuns: &WrittenTestRuns{ReportDir: realTempDir(t), Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour},
 			})
-			user := asCaller("alice@example.com", CallerUser)
 			builder := asCaller("alice@example.com", CallerBuilder)
 			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-			_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 			acceptTests(t, cp, "chg", repo.tests)
 			builderProject := readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
@@ -971,7 +967,7 @@ func TestVerifyChangeTestModuleFileLimitBelowAtAndAbove(t *testing.T) {
 			gitForLayoutTest(t, builderProject, "commit", "-q", "-m", "touch test files")
 			badCommit := strings.TrimSpace(gitForLayoutTest(t, builderProject, "rev-parse", "HEAD"))
 
-			_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
+			_, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: badCommit,
 			})
 			var refusal *goa.ServiceError
@@ -1165,7 +1161,7 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 		return layoutRepo{}, err
 	}
 	if repo.candidate, err = commit(func() error {
-		return writeMap(map[string]string{"cmd/shop/refund.go": "package main\n"})
+		return writeMap(map[string]string{"services/shop/cmd/shop/refund.go": "package main\n"})
 	}); err != nil {
 		return layoutRepo{}, err
 	}
@@ -1186,7 +1182,7 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 		return layoutRepo{}, err
 	}
 	if repo.noProgram, err = commit(func() error {
-		return os.RemoveAll(filepath.Join(workspace, "cmd"))
+		return os.RemoveAll(filepath.Join(workspace, "services"))
 	}); err != nil {
 		return layoutRepo{}, err
 	}
@@ -1203,7 +1199,7 @@ func buildLayoutStoryRepoInDir(dir, storySrc string) (layoutRepo, error) {
 		if err := writeMap(map[string]string{"design/build_fixture.go": storySrc}); err != nil {
 			return err
 		}
-		return writeMap(map[string]string{"cmd/shop/refund.go": "package main\n"})
+		return writeMap(map[string]string{"services/shop/cmd/shop/refund.go": "package main\n"})
 	}); err != nil {
 		return layoutRepo{}, err
 	}
@@ -1247,8 +1243,7 @@ func builtWithoutTestWriter(t *testing.T, opts Options) (*ControlPlane, *genhigh
 	}
 	first := newBuildControlPlane(t, stored)
 	card := saveBuildStoryCard(t, first, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-	_, err := first.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, first, card)
 	assert.Equal(t, `"`+buildRolesBuilderOnly+`"`, jsonAt(t, readBuildFile(t, first, "chg"), "roles"), "a stored evaluator's build has no test writer")
 	require.NoError(t, first.Close())
 	return newControlPlane(t, opts), card
@@ -1263,7 +1258,7 @@ func layoutPlan(repo layoutRepo, candidate, tests string) verify.Plan {
 		CandidateRepo:   repoRoot,
 		CandidateCommit: candidate,
 		CandidateModule: "services/shop",
-		Binaries:        map[string]string{"shop": "./cmd/shop"},
+		Binaries:        map[string]string{"shop": "./services/shop/cmd/shop"},
 		SuiteRepo:       repoRoot,
 		SuiteCommit:     tests,
 		SuiteModule:     "services/shop/eval",

@@ -161,7 +161,7 @@ func TestForBuildersExposesNoHoldoutDetail(t *testing.T) {
 			assert.Equal(t, []BuilderScenario{
 				{ID: "a", Outcome: OutcomePassed, Checks: []eval.Check{{Name: "check", Passed: true}}},
 				{ID: "b", Outcome: OutcomePassed, Checks: []eval.Check{{Name: "check", Passed: true}}},
-				{ID: "holdout-1", Outcome: c.want},
+				{ID: "holdout-1", Holdout: true, Outcome: c.want},
 			}, view.Scenarios)
 			serialized, err := json.Marshal(view)
 			require.NoError(t, err)

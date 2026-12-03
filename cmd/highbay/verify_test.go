@@ -23,19 +23,49 @@ import (
 	"github.com/goadesign/highbay/internal/verify"
 )
 
+// TestStandaloneVerifyToolsEnvPreservesShellSelection covers PATH without
+// account configuration, the account tools default, and an explicit directory.
+func TestStandaloneVerifyToolsEnvPreservesShellSelection(t *testing.T) {
+	t.Setenv(verify.BuildToolsDirEnv, "")
+	require.NoError(t, os.Unsetenv(verify.BuildToolsDirEnv))
+	runtime := projectRuntime{configRoot: func() (string, error) {
+		return "", errors.New("no user configuration directory")
+	}}
+	env, err := runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	assert.Empty(t, env)
+
+	runtime.configRoot = func() (string, error) { return t.TempDir(), nil }
+	t.Setenv(verify.BuildToolsDirEnv, "")
+	env, err = runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	require.Len(t, env, 1)
+	assert.Contains(t, env[0], "/highbay/operator/tools")
+
+	t.Setenv(verify.BuildToolsDirEnv, "/explicit/tools")
+	runtime.configRoot = func() (string, error) {
+		t.Fatal("an explicit selection needs no account configuration lookup")
+		return "", nil
+	}
+	env, err = runtime.standaloneVerifyToolsEnv()
+	require.NoError(t, err)
+	assert.Empty(t, env)
+}
+
 // TestParseVerifyFlagsBuildsTheExplicitPlan checks required inputs and every
 // supported spelling of the report-view flag without starting a run.
 func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 	complete := []string{
 		"-candidate-repo", "/repos/candidate",
 		"-candidate-commit", "1111111111111111111111111111111111111111",
-		"-candidate-module", "examples/orders",
-		"-binary", "orders=./cmd/orders",
-		"-binary", "orders-worker=./cmd/orders-worker",
+		"-candidate-module", "examples/incidents",
+		"-binary", "intake=./services/intake/cmd/intake",
+		"-binary", "correlator=./services/correlator/cmd/correlator",
+		"-binary", "commander=./services/commander/cmd/commander",
 		"-suite-repo", "/repos/suite",
 		"-suite-commit", "2222222222222222222222222222222222222222",
-		"-suite-module", "examples/orders-eval",
-		"-suite-command", "./cmd/orders_acceptance-evals",
+		"-suite-module", "examples/incidents/eval",
+		"-suite-command", "./gen/cmd/incidents-evals",
 		"-request-revision", "rev-1",
 		"-work-dir", "/private/work",
 		"-report-dir", "/private/reports",
@@ -43,12 +73,16 @@ func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 	wantPlan := verify.Plan{
 		CandidateRepo:   "/repos/candidate",
 		CandidateCommit: "1111111111111111111111111111111111111111",
-		CandidateModule: "examples/orders",
-		Binaries:        map[string]string{"orders": "./cmd/orders", "orders-worker": "./cmd/orders-worker"},
+		CandidateModule: "examples/incidents",
+		Binaries: map[string]string{
+			"intake":     "./services/intake/cmd/intake",
+			"correlator": "./services/correlator/cmd/correlator",
+			"commander":  "./services/commander/cmd/commander",
+		},
 		SuiteRepo:       "/repos/suite",
 		SuiteCommit:     "2222222222222222222222222222222222222222",
-		SuiteModule:     "examples/orders-eval",
-		SuiteCommand:    "./cmd/orders_acceptance-evals",
+		SuiteModule:     "examples/incidents/eval",
+		SuiteCommand:    "./gen/cmd/incidents-evals",
 		RequestRevision: "rev-1",
 		WorkDir:         "/private/work",
 		ReportDir:       "/private/reports",
@@ -72,7 +106,7 @@ func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 		},
 		{name: "missing request revision", args: without(complete, "-request-revision"), wantErr: "verify requires -request-revision"},
 		{name: "missing binaries", args: without(complete, "-binary"), wantErr: "verify requires -binary"},
-		{name: "repeated binary name", args: append(complete, "-binary", "orders=./cmd/other"), wantErr: `binary name "orders" is repeated`},
+		{name: "repeated binary name", args: append(complete, "-binary", "intake=./cmd/other"), wantErr: `binary name "intake" is repeated`},
 		{name: "binary without package", args: append(complete, "-binary", "tool="), wantErr: `binary "tool=" must be name=package`},
 		{name: "binary without name", args: append(complete, "-binary", "=./cmd/tool"), wantErr: `binary "=./cmd/tool" must be name=package`},
 		{name: "binary without separator", args: append(complete, "-binary", "tool"), wantErr: `binary "tool" must be name=package`},
@@ -226,7 +260,7 @@ func TestWriteVerifySummaryKeepsJSONOnStdoutAndHoldoutsHidden(t *testing.T) {
 		"-binary", "orders=./cmd/orders",
 		"-suite-repo", "/repos/suite",
 		"-suite-commit", strings.Repeat("2", 40),
-		"-suite-command", "./cmd/orders-evals",
+		"-suite-command", "./cmd/fixture-evals",
 		"-request-revision", "rev-1",
 		"-work-dir", "/private/work",
 		"-report-dir", "/private/reports",
@@ -353,26 +387,6 @@ func TestRunPrintsHelpAndDispatchesCommands(t *testing.T) {
 			}
 		})
 	}
-}
-
-func captureStderr(t *testing.T, fn func()) string {
-	t.Helper()
-	r, w, err := os.Pipe()
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		_ = r.Close()
-		_ = w.Close()
-	})
-	saved := os.Stderr
-	os.Stderr = w
-	func() {
-		defer func() { os.Stderr = saved }()
-		fn()
-	}()
-	require.NoError(t, w.Close())
-	out, err := io.ReadAll(r)
-	require.NoError(t, err)
-	return string(out)
 }
 
 // without returns a copy of args with every occurrence of the flag named name

@@ -168,6 +168,84 @@ func fixtureOpenBuild(
 	}
 }
 
+// saveAssignedBuildFixture records a numbered attempt for a consumer test
+// that supplies its own branch contents and exercises assignment or verdict
+// reads. A replacement gets a different identity even at the same revision.
+func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult) buildFile {
+	t.Helper()
+	roles := buildRolesBuilderAndTestWriter
+	if cp.storedEvaluator() {
+		roles = buildRolesBuilderOnly
+	}
+	saved := fixtureOpenBuild(t, cp, card, roles)
+	cp.mu.Lock()
+	previous, found, err := cp.cards.loadOpenBuild()
+	if err == nil {
+		if found {
+			saved.Number = previous.Number + 1
+		}
+		err = cp.cards.saveOpenBuild(saved)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	return saved
+}
+
+// saveStudioWorkerBuildFixture seeds an active shop slice and the test
+// assignment, including the generated base and initial slice references.
+// Each linked copy keeps its current branch until its worker reads again.
+func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult) buildFile {
+	t.Helper()
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	saved.StudioBuild = true
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+	saved.Slices = []sliceAssignment{{ServiceKey: "shop", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
+	cp.mu.Lock()
+	previous, found, err := cp.cards.loadOpenBuild()
+	if err == nil {
+		if found {
+			saved.Number = previous.Number + 1
+		}
+		saved.AttemptID = fmt.Sprintf("fixture-attempt-%d", saved.Number)
+		err = cp.cards.saveOpenBuild(saved)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
+
+	workspace := cp.currentWorkspaceDir()
+	role := testwriter.BuilderSlotRole(0)
+	slice := testwriter.SliceBranch(saved.Number, "shop")
+	productionBuildGit(t, workspace, "branch", testwriter.BaseBranch(saved.Number, 0), saved.Base)
+	productionBuildGit(t, workspace, "branch", slice, saved.Base)
+	_, err = testwriter.MakeCopy(t.Context(), workspace, role, slice, saved.Base)
+	require.NoError(t, err)
+	_, err = testwriter.MakeCopy(
+		t.Context(), workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(saved.Number), saved.Base,
+	)
+	require.NoError(t, err)
+	return saved
+}
+
+// saveMarkingReadBuild supplies the durable state a Studio start writes before
+// the test writer reads an assignment. The marking read owns preparation.
+func saveMarkingReadBuild(
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCardResult,
+) *genhighbay.ChangeCardResult {
+	t.Helper()
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	saved.StudioBuild = true
+	saved.AttemptID = "test-writer-marking-read"
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+	saved.Slices = []sliceAssignment{{ServiceKey: "shop", State: "active", WorkerSlot: 0, WorkerHandle: "builder"}}
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(saved)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	return card
+}
+
 // saveStoredCardBuildFixture supplies authored card and build records for
 // persistence/approval consumer tests, without claiming a runtime refresh.
 func saveStoredCardBuildFixture(

@@ -6,6 +6,7 @@ package project
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -33,6 +34,12 @@ type (
 	terminalTicket struct {
 		// role is the role whose terminal may be attached.
 		role string
+		// handle is the specific registered worker handle when multiple
+		// Builder slots share role == "builder".
+		handle string
+		// serviceKey is the scoped service slice key when minted for a
+		// service-slice builder, or "" otherwise.
+		serviceKey string
 		// caller is the browser session's caller identity.
 		caller string
 		// expires is when the ticket stops being accepted.
@@ -51,13 +58,24 @@ const (
 
 // CreateTerminalTicket mints a ticket for the caller's session to attach to
 // role's terminal once within terminalTicketLifetime. It returns
-// terminal_unavailable when the role has no live terminal.
+// terminal_unavailable when the role has no live terminal or when multiple
+// service-scoped builders require service_key.
 func (s *Server) CreateTerminalTicket(ctx context.Context, role string) (*genhighbay.TerminalTicketResult, error) {
 	principal, ok := controlplane.PrincipalFromContext(ctx)
 	if !ok {
 		return nil, genhighbay.MakeForbidden(errors.New("caller may not access this project team"))
 	}
-	if _, err := s.liveRoleTerminal(ctx, role); err != nil {
+	_, roles := s.currentTeam()
+	target := teamRole{Role: role}
+	if role == "builder" {
+		if countRole(roles, "builder") > 1 {
+			return nil, terminalUnavailable()
+		}
+		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == "builder" }); at >= 0 {
+			target = roles[at]
+		}
+	}
+	if _, err := s.liveWorkerTerminal(ctx, target); err != nil {
 		return nil, err
 	}
 	ticket, err := randomCredential()
@@ -65,6 +83,34 @@ func (s *Server) CreateTerminalTicket(ctx context.Context, role string) (*genhig
 		return nil, err
 	}
 	expires := s.team.tickets.add(ticket, terminalTicket{role: role, caller: principal.CallerID}, s.now())
+	return &genhighbay.TerminalTicketResult{Ticket: ticket, ExpiresAt: expires.UTC().Format(time.RFC3339Nano)}, nil
+}
+
+// CreateBuilderSliceTerminalTicket mints a single-use ticket scoped to the
+// Builder worker currently assigned to serviceKey.
+func (s *Server) CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error) {
+	principal, ok := controlplane.PrincipalFromContext(ctx)
+	if !ok {
+		return nil, genhighbay.MakeForbidden(errors.New("caller may not access this project team"))
+	}
+	_, roles := s.currentTeam()
+	target, found := s.resolveBuilderForService(ctx, roles, serviceKey)
+	if !found {
+		return nil, genhighbay.MakeTerminalUnavailable(errors.New("that service-scoped builder role has no live terminal to open"))
+	}
+	if _, err := s.liveWorkerTerminal(ctx, target); err != nil {
+		return nil, err
+	}
+	ticket, err := randomCredential()
+	if err != nil {
+		return nil, err
+	}
+	expires := s.team.tickets.add(ticket, terminalTicket{
+		role:       "builder",
+		handle:     target.Handle,
+		serviceKey: serviceKey,
+		caller:     principal.CallerID,
+	}, s.now())
 	return &genhighbay.TerminalTicketResult{Ticket: ticket, ExpiresAt: expires.UTC().Format(time.RFC3339Nano)}, nil
 }
 
@@ -81,11 +127,40 @@ func (s *Server) AttachTerminal(
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.attach_terminal")
 	defer span.End()
 	span.SetAttributes(attribute.String("team.role", p.Role), attribute.Bool("terminal.observe", p.Observe))
+	var serviceKey string
+	if p.ServiceKey != nil {
+		serviceKey = *p.ServiceKey
+		span.SetAttributes(attribute.String("team.service_key", serviceKey))
+	}
 	principal, ok := controlplane.PrincipalFromContext(ctx)
-	if !ok || !s.team.tickets.take(p.Ticket, terminalTicket{role: p.Role, caller: principal.CallerID}, s.now()) {
+	var grant terminalTicket
+	if ok {
+		grant, ok = s.team.tickets.takeGrant(p.Ticket, terminalTicket{
+			role:       p.Role,
+			serviceKey: serviceKey,
+			caller:     principal.CallerID,
+		}, s.now())
+	}
+	if !ok {
 		return genhighbay.MakeUnprocessable(errors.New("the terminal ticket is used, expired or for another role; open the terminal again"))
 	}
-	terminal, err := s.liveRoleTerminal(ctx, p.Role)
+	_, roles := s.currentTeam()
+	target := teamRole{Role: p.Role, Handle: grant.handle, ServiceKey: serviceKey}
+	if serviceKey != "" {
+		resolved, found := s.resolveBuilderForService(ctx, roles, serviceKey)
+		if !found || grant.handle == "" || resolved.Handle != grant.handle {
+			return terminalUnavailable()
+		}
+		target = resolved
+	} else if p.Role == "builder" && target.Handle == "" {
+		if countRole(roles, "builder") > 1 {
+			return terminalUnavailable()
+		}
+		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == "builder" }); at >= 0 {
+			target = roles[at]
+		}
+	}
+	terminal, err := s.liveWorkerTerminal(ctx, target)
 	if err != nil {
 		return err
 	}
@@ -217,14 +292,15 @@ func terminalUnavailable() error {
 	return genhighbay.MakeTerminalUnavailable(errors.New("that role has no live terminal to open; start the role, then open its terminal again"))
 }
 
-// liveRoleTerminal asks herdr-core for role's live terminal. It returns
+// liveWorkerTerminal asks herdr-core for role's live terminal, matching
+// labeled Builder terminals by exact chorus.handle. It returns
 // terminal_unavailable when there is none or the core cannot be asked.
-func (s *Server) liveRoleTerminal(ctx context.Context, role string) (hc.Terminal, error) {
+func (s *Server) liveWorkerTerminal(ctx context.Context, role teamRole) (hc.Terminal, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		return hc.Terminal{}, terminalUnavailable()
 	}
-	terminals, err := s.listRoleTerminals(ctx, client, role)
+	terminals, err := s.listWorkerTerminals(ctx, client, role)
 	if err != nil {
 		return hc.Terminal{}, terminalUnavailable()
 	}
@@ -267,17 +343,27 @@ func (t *terminalTickets) grant(ticket string, now time.Time) (terminalTicket, b
 }
 
 // take uses a ticket up. It reports whether the ticket was unused, unexpired
-// and minted for want's role and session. A ticket presented for anything
-// else is used up too.
+// and minted for want's role, service slice and session. A ticket presented for
+// anything else is used up too.
 func (t *terminalTickets) take(ticket string, want terminalTicket, now time.Time) bool {
+	_, ok := t.takeGrant(ticket, want, now)
+	return ok
+}
+
+// takeGrant atomically consumes ticket and returns its full stored grant when
+// it matches want's role, serviceKey, and caller before expiry.
+func (t *terminalTickets) takeGrant(ticket string, want terminalTicket, now time.Time) (terminalTicket, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	grant, found := t.find(ticket)
 	if !found {
-		return false
+		return terminalTicket{}, false
 	}
 	delete(t.open, ticket)
-	return now.Before(grant.expires) && grant.role == want.role && grant.caller == want.caller
+	if !now.Before(grant.expires) || grant.role != want.role || grant.serviceKey != want.serviceKey || grant.caller != want.caller {
+		return terminalTicket{}, false
+	}
+	return grant, true
 }
 
 // find looks a ticket up without leaking how much of it matched. t.mu is held.

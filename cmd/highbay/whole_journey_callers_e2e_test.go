@@ -58,10 +58,22 @@ func journeyChangeArgs(change string) []byte {
 
 // journeyReportArgs returns report_tests_finished's arguments for revision
 // of change.
-func journeyReportArgs(t *testing.T, change, revision string) []byte {
+func (j *wholeJourney) journeyReportArgs(t *testing.T, change, revision string) []byte {
 	t.Helper()
+	coverage := make([]*genhighbaytools.TestCoverageStatement, 0, len(j.required))
+	for _, required := range j.required {
+		ids := make([]genhighbaytools.TestCoverageReference, 0, len(required.ExampleIds))
+		for _, id := range required.ExampleIds {
+			ids = append(ids, genhighbaytools.TestCoverageReference(id))
+		}
+		coverage = append(coverage, &genhighbaytools.TestCoverageStatement{
+			Scenario:    genhighbaytools.TestCoverageReference(required.Scenario),
+			QuestionIds: []genhighbaytools.TestCoverageReference{}, ExampleIds: ids,
+			Explanation: "Ask the shop for the item in the example and check the catalog price.",
+		})
+	}
 	raw, err := genhighbaytools.MarshalReportTestsFinishedPayload(&genhighbaytools.ReportTestsFinishedPayload{
-		ChangeID: change, RequestRevision: revision, CoverageStatements: []*genhighbaytools.TestCoverageStatement{},
+		ChangeID: change, RequestRevision: revision, CoverageStatements: coverage,
 	})
 	require.NoError(t, err)
 	return raw
@@ -337,24 +349,33 @@ func (j *wholeJourney) scriptedAgent(t *testing.T, role string) (*genmcphighbay.
 		if row.Role != role {
 			continue
 		}
-		address, err := url.Parse(state.Origin())
-		require.NoError(t, err)
-		path := state.AgentFile(handle)
-		info, err := os.Stat(path)
-		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "only the owner reads a credential")
-		credential, err := os.ReadFile(path)
-		require.NoError(t, err)
-		doer := credentialDoer{
-			client: &http.Client{},
-			header: http.Header{"Authorization": {"Bearer " + string(credential)}},
-		}
-		transport := genmcpclient.NewClient(address.Scheme, address.Host, doer,
-			goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-		return &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}, row.Folder
+		return journeyAgentByHandle(t, state, handle)
 	}
 	t.Fatalf("the project has no registered %s", role)
 	return nil, ""
+}
+
+// journeyAgentByHandle binds one registered handle's current credential and
+// working folder, including when several Builder slots share the same role.
+func journeyAgentByHandle(t *testing.T, state *project.State, handle string) (*genmcphighbay.Client, string) {
+	t.Helper()
+	row, found := state.Record.Agents[handle]
+	require.True(t, found, "the project has no registered handle %q", handle)
+	address, err := url.Parse(state.Origin())
+	require.NoError(t, err)
+	path := state.AgentFile(handle)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "only the owner reads a credential")
+	credential, err := os.ReadFile(path)
+	require.NoError(t, err)
+	doer := credentialDoer{
+		client: &http.Client{},
+		header: http.Header{"Authorization": {"Bearer " + string(credential)}},
+	}
+	transport := genmcpclient.NewClient(address.Scheme, address.Host, doer,
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	return &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}, row.Folder
 }
 
 // reportTests has the test writer report its tests finished for change at
@@ -367,7 +388,7 @@ func (j *wholeJourney) reportTests(
 ) *genhighbay.StartedBuild {
 	t.Helper()
 	item, err := genhighbay.DecodeTestWriterAssignmentItem(trustedSuiteCall(t, ctx, j.testWriter,
-		"report_tests_finished", journeyReportArgs(t, change, revision)))
+		"report_tests_finished", j.journeyReportArgs(t, change, revision)))
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.TestsKindReported, item.Progress.Tests.Kind(), "a report returns at once")
 	require.Equal(t, report, item.Progress.Report)

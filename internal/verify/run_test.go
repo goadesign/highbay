@@ -40,11 +40,11 @@ func TestRunRejectsInvalidPlansBeforeWriting(t *testing.T) {
 	valid := func() Plan {
 		return Plan{
 			CandidateCommit: full,
-			CandidateModule: "examples/orders",
-			Binaries:        map[string]string{"orders": "./cmd/orders"},
+			CandidateModule: "examples/incidents",
+			Binaries:        map[string]string{"intake": "./services/intake/cmd/intake"},
 			SuiteCommit:     full,
-			SuiteModule:     "examples/orders-eval",
-			SuiteCommand:    "./cmd/orders_acceptance-evals",
+			SuiteModule:     "examples/incidents/eval",
+			SuiteCommand:    "./gen/cmd/incidents-evals",
 			Tests:           TestsEvaluator,
 		}
 	}
@@ -96,8 +96,8 @@ func TestRunRejectsInvalidPlansBeforeWriting(t *testing.T) {
 func TestResolveInsideFollowsLinksAndStaysInside(t *testing.T) {
 	outside := t.TempDir()
 	checkout := t.TempDir()
-	require.NoError(t, os.MkdirAll(filepath.Join(checkout, "examples", "orders", "cmd"), 0o700))
-	require.NoError(t, os.Symlink(outside, filepath.Join(checkout, "examples", "orders", "cmd", "linked-out")))
+	require.NoError(t, os.MkdirAll(filepath.Join(checkout, "examples", "incidents", "services"), 0o700))
+	require.NoError(t, os.Symlink(outside, filepath.Join(checkout, "examples", "incidents", "services", "linked-out")))
 	require.NoError(t, os.Symlink(outside, filepath.Join(checkout, "linked-out")))
 	require.NoError(t, os.Symlink("examples", filepath.Join(checkout, "linked-in")))
 	root, err := filepath.EvalSymlinks(checkout)
@@ -109,11 +109,11 @@ func TestResolveInsideFollowsLinksAndStaysInside(t *testing.T) {
 		wantErr string
 	}{
 		{rel: ".", want: root},
-		{rel: "examples/orders", want: filepath.Join(root, "examples", "orders")},
-		{rel: "./examples/orders/cmd", want: filepath.Join(root, "examples", "orders", "cmd")},
-		{rel: "linked-in/orders", want: filepath.Join(root, "examples", "orders")},
+		{rel: "examples/incidents", want: filepath.Join(root, "examples", "incidents")},
+		{rel: "./examples/incidents/services", want: filepath.Join(root, "examples", "incidents", "services")},
+		{rel: "linked-in/incidents", want: filepath.Join(root, "examples", "incidents")},
 		{rel: "linked-out", wantErr: "outside"},
-		{rel: "./examples/orders/cmd/linked-out", wantErr: "outside"},
+		{rel: "./examples/incidents/services/linked-out", wantErr: "outside"},
 		{rel: "../" + filepath.Base(outside), wantErr: "outside"},
 		{rel: "missing", wantErr: "no such file or directory"},
 	}
@@ -245,59 +245,10 @@ func TestPrepareBuildFetchesModulesWhateverGitEnvironmentItInherits(t *testing.T
 	pointGitAt(t, decoy)
 
 	r := &runner{evidenceDir: t.TempDir()}
-	toolchain, err := r.prepareBuild(t.Context(), "candidate", moduleDir, moduleDir, t.TempDir(), []string{"."})
+	toolchain, err := r.prepareBuild(t.Context(), "candidate", moduleDir, t.TempDir())
 	require.NoError(t, err, "the dependency is fetched with the user's Git settings")
 	assert.Equal(t, modCache, toolchain.modCache)
 	assert.Equal(t, before, filesUnder(t, decoy), "the inherited repository is untouched")
-}
-
-// TestPrepareBuildDownloadsWhatTheModulesGoWorkNeeds downloads, as a
-// verification does before its build, the modules of a module whose go.work,
-// in the module's own folder, also uses a nested module that requires a
-// dependency the outer module does not. The offline build applies that go.work
-// (candidate.GoWork), so the download must too, even though the user's own
-// environment says GOWORK=off: the dependency is in the module cache
-// afterwards.
-func TestPrepareBuildDownloadsWhatTheModulesGoWorkNeeds(t *testing.T) {
-	dep, moduleDir := t.TempDir(), t.TempDir()
-	git(t, dep, "init", "--quiet")
-	require.NoError(t, os.WriteFile(filepath.Join(dep, "go.mod"), []byte("module example.invalid/dep.git\n\ngo 1.21\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dep, "dep.go"), []byte("package dep\n"), 0o600))
-	git(t, dep, "add", ".")
-	git(t, dep, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "dep")
-	git(t, dep, "tag", "v1.0.0")
-	for name, content := range map[string]string{
-		"go.mod":     "module example.invalid/main\n\ngo 1.21\n",
-		"main.go":    "package main\nimport _ \"example.invalid/lib\"\nfunc main() {}\n",
-		"go.work":    "go 1.21\n\nuse (\n\t.\n\t./lib\n)\n",
-		"lib/go.mod": "module example.invalid/lib\n\ngo 1.21\n\nrequire example.invalid/dep.git v1.0.0\n",
-		"lib/lib.go": "package lib\n\nimport _ \"example.invalid/dep.git\"\n",
-	} {
-		path := filepath.Join(moduleDir, filepath.FromSlash(name))
-		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
-		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
-	}
-	modCache := filepath.Join(t.TempDir(), "modcache")
-	t.Setenv("GOPROXY", "direct")
-	t.Setenv("GOSUMDB", "off")
-	t.Setenv("GOTOOLCHAIN", "local")
-	// -modcacherw lets the test's folder cleanup remove the module cache.
-	t.Setenv("GOFLAGS", "-mod=mod -modcacherw")
-	t.Setenv("GOMODCACHE", modCache)
-	t.Setenv("GOWORK", "off")
-	t.Setenv("GIT_CONFIG_COUNT", "1")
-	t.Setenv("GIT_CONFIG_KEY_0", "url.file://"+dep+".insteadOf")
-	t.Setenv("GIT_CONFIG_VALUE_0", "https://example.invalid/dep")
-	t.Setenv("GIT_ALLOW_PROTOCOL", "https:file")
-
-	r := &runner{evidenceDir: t.TempDir()}
-	_, err := r.prepareBuild(t.Context(), "candidate", moduleDir, moduleDir, t.TempDir(), []string{"."})
-	require.NoError(t, err)
-	cached := filepath.Join(modCache, "example.invalid", "dep.git@v1.0.0")
-	assert.DirExists(t, cached, "the configured target's workspace dependency was fetched")
-	// Workspace loading uses compilation's readonly flags instead of the
-	// ambient -modcacherw; make this test-owned extraction removable.
-	require.NoError(t, os.Chmod(cached, 0o700))
 }
 
 // TestRunClonesARemoteRepositoryThroughTheUsersGitSettings runs a

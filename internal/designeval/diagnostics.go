@@ -83,6 +83,9 @@ const (
 // modulePhases lists the module phases FailedOnModule reports.
 var modulePhases = []string{phaseCheckFiles, phaseLoadModules, phaseCompile, phaseEvaluateDSL}
 
+// phaseBuildTools reports a host dependency the design needs for generation.
+const phaseBuildTools = "resolving pinned protobuf tools"
+
 // GenerationDiagnostic describes the phase where generation failed and any
 // available output of the build or the design program, with exact private
 // directory names replaced. HTTP and MCP callers receive this message while
@@ -104,6 +107,9 @@ func GenerationDiagnostic(err error) string {
 		phase = operation.phase
 	}
 	message := "Code generation failed while " + phase + "."
+	if phase == phaseBuildTools {
+		message += "\nRun highbay up -protobuf -yes, then generate the module again."
+	}
 	var validation *snapshotValidationError
 	if errors.As(err, &validation) {
 		message += "\n" + validation.Error()
@@ -114,13 +120,13 @@ func GenerationDiagnostic(err error) string {
 			"In the folder that holds that go.mod, run: go get " + harnessStoryModule + "@" + story.version +
 			", then try again."
 	}
+	var upgrade *moduleUpgradeError
+	if errors.As(err, &upgrade) {
+		message += "\n" + upgrade.Error()
+	}
 	var output *commandOutputError
 	if errors.As(err, &output) && output.output != "" {
 		message += "\nOutput:\n" + output.paths.forCaller(output.output)
-	}
-	var build *buildError
-	if errors.As(err, &build) {
-		message += "\nIf the compiler reports that generator.CompleteSources is undefined, the module needs a goa.design/goa/v3 requirement or versioned replacement at " + completeSourcesGoa + " or later."
 	}
 	return message
 }
@@ -142,6 +148,9 @@ func FailedOnModule(err error) bool {
 		return false
 	}
 	if validation := (*snapshotValidationError)(nil); errors.As(err, &validation) {
+		return true
+	}
+	if upgrade := (*moduleUpgradeError)(nil); errors.As(err, &upgrade) {
 		return true
 	}
 	operation := (*phaseError)(nil)

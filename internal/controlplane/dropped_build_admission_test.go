@@ -12,28 +12,99 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestDroppedBuildSameRevisionRecovery uses saved compiler results while real
-// refresh reuse, revision, adoption, Drop and StartBuild own draft provenance.
+// TestDroppedBuildSameRevisionRecovery covers an unchanged design with a new
+// post-drop refresh, both before and after the project has built services.
 func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 	t.Parallel()
-	workspace := t.TempDir()
-	snapshot := goaGoaAIDSLFixture(t, generationDesign)
-	writeGenerationFiles(t, workspace, snapshot)
-	evalSnapshot := maps.Clone(snapshot)
-	evalSnapshot["go.mod"] = strings.Replace(snapshot["go.mod"], "module example.com/design", "module example.com/design/eval", 1)
-	writeGenerationFiles(t, filepath.Join(workspace, "eval"), evalSnapshot)
-	commitGenerationProject(t, workspace)
-	cp := newControlPlane(t, Options{
-		WorkspaceDir: workspace, CardsDir: t.TempDir(),
-		Team: &TeamBinding{Owner: "developer@example.com", Service: &teamServiceFixture{}},
+	t.Run("new system", func(t *testing.T) {
+		t.Parallel()
+		exerciseDroppedBuildSameRevisionRecovery(t, false, "")
 	})
-	guide := asCaller("developer@example.com", CallerGuide)
-	user := asCaller("developer@example.com", CallerUser)
-	opID := seedStoryRefreshForTest(t, cp, "developer@example.com", storyRefreshStateSucceeded, nil, "")
-	card, _ := generationNativeBuild(t, cp)
+	t.Run("existing system", func(t *testing.T) {
+		t.Parallel()
+		exerciseDroppedBuildSameRevisionRecovery(t, true, "")
+	})
+}
+
+// TestDroppedBuildRecoveryChecksTheNewBase confirms that reusing an
+// agreed design still needs a meaningful change against the new project commit.
+func TestDroppedBuildRecoveryChecksTheNewBase(t *testing.T) {
+	t.Parallel()
+	for _, projectUpdate := range []string{"beta contract changed", "design already committed"} {
+		t.Run(projectUpdate, func(t *testing.T) {
+			t.Parallel()
+			exerciseDroppedBuildSameRevisionRecovery(t, false, projectUpdate)
+		})
+	}
+}
+
+// TestDraftedBeforeDropMatchesOnlyAgreedProvenance covers the strict generation
+// boundary and the separate missing-agreement/design admission conditions.
+func TestDraftedBeforeDropMatchesOnlyAgreedProvenance(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name                    string
+		agreed, design, dropped bool
+		draft                   uint64
+		want                    bool
+	}{
+		{name: "before actual drop", agreed: true, design: true, dropped: true, draft: 1, want: true},
+		{name: "at actual drop", agreed: true, design: true, dropped: true, draft: 2},
+		{name: "after actual drop", agreed: true, design: true, dropped: true, draft: 3},
+		{name: "no actual drop", agreed: true, design: true, draft: 1},
+		{name: "no agreement", design: true, dropped: true, draft: 1},
+		{name: "no saved provenance", agreed: true, dropped: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record := storedChangeCard{card: &genhighbay.ChangeCardResult{
+				Status: StatusNeedsConfirmation, RequestRevision: "revision",
+			}}
+			if tc.agreed {
+				record.card.Status = StatusConfirmed
+			}
+			if tc.design {
+				record.madeFrom = &madeFromSnapshot{Start: madeFromStart{Write: tc.draft}}
+			}
+			provenance := madeFromRecord{Start: madeFromStart{Write: 2}}
+			if tc.dropped {
+				provenance.Start.Dropped = &droppedBuild{}
+			}
+			assert.Equal(t, tc.want, draftedBeforeDrop(record, provenance))
+		})
+	}
+}
+
+// exerciseDroppedBuildSameRevisionRecovery uses the real draft evaluator and
+// build producer on either a first change or a change to a committed design.
+func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool, projectUpdate string) {
+	t.Helper()
+	workspace, _, cp := newStudioBuildHarness(t)
+	guide := asCaller(studioOwner, CallerGuide)
+	user := asCaller(studioOwner, CallerUser)
+	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
+	if existingDesign {
+		baseline := maps.Clone(files)
+		const storyFile = "design/stories/flows.go"
+		baseline[storyFile] = strings.Replace(baseline[storyFile], "Alpha recorded item", "Alpha queued item", 1)
+		writeWorkspaceFiles(t, workspace, baseline)
+		productionBuildGit(t, workspace, "add", "--", "design", "diagram", "docs/design", "services")
+		productionBuildGit(t, workspace, "commit", "-m", "Commit the existing system design")
+	}
+	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
+	card := confirmStudioChange(t, cp, "same-revision", base, files, goMod, dependencies, evaluation)
+	if projectUpdate == "" {
+		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		})
+		require.NoError(t, err)
+	} else {
+		// Admission and generation belong to the successful replay tests. The
+		// denial cases start with a saved build and exercise Drop and Agreement.
+		saveAssignedBuildFixture(t, cp, card)
+	}
 	observed, err := cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
-	require.Equal(t, &opID, observed.OpID, "build setup reuses the saved compiler result")
+	require.NotNil(t, observed.OpID)
 	cp.mu.RLock()
 	original, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -71,38 +142,116 @@ func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 		require.NotNil(t, revised.ProposedRevision)
 		return revised
 	}
-	adopt := func(revised *genhighbay.ChangeCardResult) {
+	confirm := func(revised *genhighbay.ChangeCardResult) (*genhighbay.ChangeCardResult, error) {
 		t.Helper()
-		adopted, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		return cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 			Answers: card.Answers, Examples: revised.ProposedRevision.Examples,
 		})
+	}
+	readSnapshot := func(revised *genhighbay.ChangeCardResult) *genhighbay.StudioSnapshotResult {
+		t.Helper()
+		proposal := revised.ProposedRevision.RequestRevision
+		snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+			ChangeID: &card.ChangeID, RequestRevision: &proposal,
+		})
 		require.NoError(t, err)
-		assert.Equal(t, card.RequestRevision, adopted.RequestRevision)
+		require.NotNil(t, snapshot.Agreement)
+		return snapshot
 	}
 	read(false)
-	// A waiting pre-drop proposal and even its adoption cannot repair provenance.
+	// A waiting pre-drop proposal cannot repair provenance.
 	stale := revise(nil)
+	if projectUpdate != "" {
+		published := maps.Clone(files)
+		if projectUpdate == "beta contract changed" {
+			const betaService = "services/beta/design/design.go"
+			published[betaService] = strings.Replace(published[betaService], "/beta/ping", "/beta/status", 1)
+		}
+		writeWorkspaceFiles(t, workspace, published)
+		productionBuildGit(t, workspace, "add", "--", "design", "diagram", "docs/design", "services")
+		productionBuildGit(t, workspace, "commit", "-m", projectUpdate)
+	}
 	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
 		ChangeID: card.ChangeID, StartedAt: verdictTime(original.StartedAt),
 	})
 	require.NoError(t, err)
 	assert.True(t, dropped.DraftedBeforeDrop)
 	read(true)
-	adopt(stale)
+	staleSnap := readSnapshot(stale)
+	assert.Equal(t, "blocked", staleSnap.Agreement.State)
+	assert.Equal(t, "confirmed_revision", staleSnap.ComparedWith)
+	assert.Empty(t, staleSnap.Changes)
+	_, err = confirm(stale)
+	assertRefused(t, err, "unprocessable")
+	_, err = cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{
+		ChangeID: card.ChangeID, RequestRevision: stale.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err)
 	staleBuild := read(true)
 	assert.True(t, staleBuild.InForce)
 	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	assertRefused(t, err, "drafted_before_drop")
-	// A saved post-drop evaluation carries the real draft's new provenance.
-	opID = seedStoryRefreshForTest(t, cp, "developer@example.com", storyRefreshStateSucceeded, nil, "")
-	refreshed := generationRefresh(t, cp)
-	require.Equal(t, &opID, refreshed.OpID, "post-drop refresh reuses the current saved result")
+	// Evaluate the same authored files with the new draft provenance.
+	readDraftForTest(t, cp)
+	writeWorkspaceFiles(t, filepath.Join(workspace, draftFolderName), files)
+	refreshed := mustRefreshStory(t, cp, guide)
+	require.NotEqual(t, *observed.OpID, *refreshed.OpID)
 	revised := revise(refreshed.OpID)
 	read(true) // A refreshed proposal still waits beside the stale agreement.
-	adopt(revised)
+	saved := loadMetadataRecord(t, cp, card.ChangeID)
+	require.NotNil(t, saved.proposed)
+	assert.Equal(t, productionBuildGit(t, workspace, "rev-parse", "HEAD"), saved.proposed.baselineCommit)
+	assert.Equal(t, base, saved.baselineCommit)
+	if existingDesign {
+		// A reload shares the already evaluated baseline when both revisions
+		// name the same commit. A different commit was covered above.
+		require.NotNil(t, saved.baselineEval)
+		assert.Same(t, saved.baselineEval, saved.proposed.baselineEval)
+		assertRefuseChangedDropRecoveryInputs(t, cp, saved)
+	}
+	if projectUpdate != "" {
+		revSnap := readSnapshot(revised)
+		assert.Equal(t, "blocked", revSnap.Agreement.State)
+		assert.Equal(t, "base_commit", revSnap.ComparedWith)
+		require.NotNil(t, revSnap.BaseCommit)
+		assert.Equal(t, saved.proposed.baselineCommit, *revSnap.BaseCommit)
+		if projectUpdate == "beta contract changed" {
+			assert.Equal(t, "changed", indexChangesForTest(revSnap.Changes)["service:/beta"])
+		} else {
+			assert.Empty(t, revSnap.Changes)
+		}
+		_, err = confirm(revised)
+		assertRefused(t, err, "unprocessable")
+		want := "modifies no finished Flow, Flow Example, or service contract"
+		if projectUpdate == "beta contract changed" {
+			want = "Day-2 change modifies service \"beta\""
+		}
+		assert.ErrorContains(t, err, want)
+		stillWaiting, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, card.RequestRevision, stillWaiting.RequestRevision)
+		require.NotNil(t, stillWaiting.ProposedRevision)
+		assert.Equal(t, revised.ProposedRevision.RequestRevision, stillWaiting.ProposedRevision.RequestRevision)
+		return
+	}
+	revSnap := readSnapshot(revised)
+	assert.Equal(t, "ready", revSnap.Agreement.State)
+	if existingDesign {
+		assert.Equal(t, "base_commit", revSnap.ComparedWith)
+		require.NotNil(t, revSnap.BaseCommit)
+		assert.Equal(t, base, *revSnap.BaseCommit)
+		assert.Equal(t, "changed", indexChangesForTest(revSnap.Changes)["example:ping_flow/basic_ping"])
+	} else {
+		assert.Equal(t, "none", revSnap.ComparedWith)
+		assert.Nil(t, revSnap.BaseCommit)
+		assert.Empty(t, revSnap.Changes)
+	}
+	adopted, err := confirm(revised)
+	require.NoError(t, err, "the same design can be agreed on after a new post-drop refresh")
+	assert.Equal(t, card.RequestRevision, adopted.RequestRevision)
 	beforeCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, beforeCard.RequestRevision)
@@ -136,38 +285,38 @@ func TestDroppedBuildSameRevisionRecovery(t *testing.T) {
 	assert.NotEqual(t, original.StartedAt, next.StartedAt)
 }
 
-// TestDraftedBeforeDropMatchesOnlyAgreedProvenance covers the strict generation
-// boundary and the separate missing-agreement/design admission conditions.
-func TestDraftedBeforeDropMatchesOnlyAgreedProvenance(t *testing.T) {
-	t.Parallel()
+// assertRefuseChangedDropRecoveryInputs verifies that only exact, current
+// replay selects the committed design, without rerunning the compiler.
+func assertRefuseChangedDropRecoveryInputs(t *testing.T, cp *ControlPlane, saved storedChangeCard) {
+	t.Helper()
 	for _, tc := range []struct {
-		name                    string
-		agreed, design, dropped bool
-		draft                   uint64
-		want                    bool
+		name   string
+		change func(*storedRevision)
 	}{
-		{name: "before actual drop", agreed: true, design: true, dropped: true, draft: 1, want: true},
-		{name: "at actual drop", agreed: true, design: true, dropped: true, draft: 2},
-		{name: "after actual drop", agreed: true, design: true, dropped: true, draft: 3},
-		{name: "no actual drop", agreed: true, design: true, draft: 1},
-		{name: "no agreement", design: true, dropped: true, draft: 1},
-		{name: "no saved provenance", agreed: true, dropped: true},
+		{"edited design", func(next *storedRevision) {
+			next.designSource = strings.Replace(next.designSource, "Alpha recorded item", "Alpha stored item", 1)
+		}},
+		{"changed module manifest", func(next *storedRevision) {
+			next.goMod += "\n// Additional module guidance.\n"
+		}},
+		{"different dependency graph", func(next *storedRevision) {
+			next.designDeps = maps.Clone(next.designDeps)
+			next.designDeps["example.com/another-module"] = "v1.0.0"
+		}},
+		{"earlier draft generation", func(next *storedRevision) {
+			older := *next.madeFrom
+			older.Start.Write--
+			next.madeFrom = &older
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			record := storedChangeCard{card: &genhighbay.ChangeCardResult{
-				Status: StatusNeedsConfirmation, RequestRevision: "revision",
-			}}
-			if tc.agreed {
-				record.card.Status = StatusConfirmed
-			}
-			if tc.design {
-				record.madeFrom = &madeFromSnapshot{Start: madeFromStart{Write: tc.draft}}
-			}
-			provenance := madeFromRecord{Start: madeFromStart{Write: 2}}
-			if tc.dropped {
-				provenance.Start.Dropped = &droppedBuild{}
-			}
-			assert.Equal(t, tc.want, draftedBeforeDrop(record, provenance))
+			target := *saved.proposed
+			tc.change(&target)
+			cp.mu.RLock()
+			comparison, _, err := cp.studioAgreementBaseline(saved, target, true)
+			cp.mu.RUnlock()
+			require.NoError(t, err)
+			assert.Same(t, saved.systemEval, comparison)
 		})
 	}
 }

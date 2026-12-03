@@ -35,6 +35,19 @@ func writeBuildDesign(ctx context.Context, root *os.Root, design map[string]stri
 	if err != nil {
 		return err
 	}
+	authoredExtra, _, err := designeval.ReadSystemDesignFromRoot(root)
+	if err != nil {
+		return err
+	}
+	if current == nil && len(authoredExtra) > 0 {
+		current = make(map[string]string, len(authoredExtra))
+	}
+	for rel, content := range authoredExtra {
+		if strings.HasPrefix(rel, "design/") || !validProvenancePath(rel) {
+			continue
+		}
+		current[rel] = content
+	}
 	dir, err := root.Open(".")
 	if err != nil {
 		return err

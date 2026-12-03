@@ -1,0 +1,231 @@
+// This file tests authored contract path classification, ContractFilesClosure
+// boundaries, symlink-safe ReadSystemDesignFromRoot walking, and AffectedServices
+// derivation (Plan §1.3 & §3.2).
+package designeval
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+func TestSystemContractPathClassification(t *testing.T) {
+	t.Parallel()
+
+	authoredCases := []struct {
+		path string
+		want bool
+	}{
+		{"design/design.go", true},
+		{"design/events.go", true},
+		{"design/stories/incidents.go", true},
+		{"services/intake/design/design.go", true},
+		{"diagram/model/model.go", true},
+		{"diagram/views.go", true},
+		{"docs/design/index.md", true},
+		{"docs/design/intake.md", true},
+		{"docs/design/decisions/rollback_gate.md", true},
+		{"docs/design.md", false},
+		{"diagram/design.json", false},
+		{"diagram/layout.json", false},
+		{"diagram/arch.svg", false},
+		{"gen/highbay_manifest.json", false},
+		{"services/intake/service.go", false},
+		{"services/intake/design/design_test.go", false},
+		{"design/code_gen.go", false},
+		{`design/unsafe\name.go`, false},
+		{"go.mod", false},
+		{"docs/other/readme.md", false},
+	}
+	for _, tc := range authoredCases {
+		assert.Equal(t, tc.want, IsAuthoredDesignPath(tc.path), "IsAuthoredDesignPath(%q)", tc.path)
+	}
+
+	closureCases := []struct {
+		path string
+		want bool
+	}{
+		{"design/design.go", true},
+		{"services/intake/design/design.go", true},
+		{"diagram/model/model.go", true},
+		{"diagram/design.json", true},
+		{"gen/intake/service.go", true},
+		{"gen/sub/go.mod", false},
+		{"gen/sub/go.sum", false},
+		{"gen/go.work", false},
+		{"gen/go.work.sum", false},
+		{`gen/unsafe\name.go`, false},
+		{"diagram/layout.json", false},
+		{"docs/design/index.md", false},
+		{"services/intake/service.go", false},
+		{"go.mod", false},
+	}
+	for _, tc := range closureCases {
+		assert.Equal(t, tc.want, IsContractClosurePath(tc.path), "IsContractClosurePath(%q)", tc.path)
+	}
+}
+
+func TestReadSystemDesignFromRootRejectsFileAndDirectorySymlinks(t *testing.T) {
+	t.Parallel()
+
+	// 1. File symlink inside design/ is rejected.
+	dir1 := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir1, "design"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(dir1, "outside.go"), []byte("package design\n"), 0o600))
+	require.NoError(t, os.Symlink(filepath.Join(dir1, "outside.go"), filepath.Join(dir1, "design", "link.go")))
+	r1, err := os.OpenRoot(dir1)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, r1.Close()) })
+	_, _, err = ReadSystemDesignFromRoot(r1)
+	require.ErrorContains(t, err, "cannot be a symlink")
+
+	// 2. Directory symlink at services/intake/design is rejected.
+	dir2 := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir2, "services", "intake"), 0o750))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir2, "real-design"), 0o750))
+	require.NoError(t, os.Symlink(filepath.Join(dir2, "real-design"), filepath.Join(dir2, "services", "intake", "design")))
+	r2, err := os.OpenRoot(dir2)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, r2.Close()) })
+	_, _, err = ReadSystemDesignFromRoot(r2)
+	require.ErrorContains(t, err, "cannot be a symlink")
+}
+
+// TestEvaluateSystemDoesNotStageImplementation keeps a caller from using
+// the authored or manifest input to bring business code into the compiler.
+func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
+	_, err := testEvaluator.EvaluateSystem(t.Context(), map[string]string{
+		"services/intake/service.go": "package intake\n",
+	}, nil)
+	require.ErrorContains(t, err, "outside the authored system design")
+	_, err = testEvaluator.EvaluateSystem(t.Context(), nil, map[string]string{
+		"services/intake/service.go": "package intake\n",
+	})
+	require.ErrorContains(t, err, "module manifests cannot supply")
+}
+
+func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
+	t.Parallel()
+
+	intakeCtr := "intake|gateway"
+	correlatorCtr := "correlator"
+	triageArea := "triage"
+
+	baseFlow := func(expectVal string) *genhighbay.StudioFlowItem {
+		return &genhighbay.StudioFlowItem{
+			Key:      "mitigate",
+			Title:    "Mitigate",
+			Complete: true,
+			Steps: []*genhighbay.StudioFlowStepItem{
+				{
+					Key:        "open",
+					Kind:       "trigger",
+					Summary:    "Open",
+					AreaKey:    &triageArea,
+					Calls:      []*genhighbay.StudioFlowCallItem{{ServiceKey: "intake", Operation: "ingest_alert"}},
+					After:      []string{},
+					Publishes:  []*genhighbay.StudioFlowStreamEventItem{},
+					Dispatches: []*genhighbay.StudioFlowPoolJobItem{},
+					Processes:  []*genhighbay.StudioFlowPoolJobItem{},
+				},
+			},
+			Branches:  []*genhighbay.StudioFlowBranchItem{},
+			Decisions: []*genhighbay.StudioDecisionItem{},
+			Examples: []*genhighbay.StudioFlowExampleItem{
+				{
+					Key:              "ex1",
+					Title:            "Ex1",
+					Input:            "in",
+					StepValues:       map[string]string{},
+					Expect:           expectVal,
+					VerificationKind: "deterministic",
+				},
+			},
+		}
+	}
+
+	makeEval := func(expectVal string, unboundDraftSvc bool) *SystemEvaluation {
+		contracts := []*genhighbay.StudioServiceContractItem{
+			{
+				ServiceKey:   "intake",
+				ContainerKey: &intakeCtr,
+				Title:        "Intake",
+				Transports:   []string{"http"},
+				AreaKeys:     []string{triageArea},
+			},
+			{
+				ServiceKey:   "correlator",
+				ContainerKey: &correlatorCtr,
+				Title:        "Correlator",
+				Transports:   []string{"grpc", "pulse"},
+				AreaKeys:     []string{},
+			},
+		}
+		if unboundDraftSvc {
+			contracts = append(contracts, &genhighbay.StudioServiceContractItem{
+				ServiceKey: "draft_svc",
+				Title:      "Draft Svc",
+				Transports: []string{"grpc"},
+			})
+		}
+		return &SystemEvaluation{
+			ServiceContracts: contracts,
+			Flows:            []*genhighbay.StudioFlowItem{baseFlow(expectVal)},
+		}
+	}
+
+	before := makeEval("202 Accepted", false)
+	beforeFiles := map[string]string{
+		"docs/design/correlator.md": "# Correlator v1\n",
+	}
+	call := CallSnapKey(intakeCtr, correlatorCtr, "get_correlation")
+	before.Structural.Calls = map[string]CallSnap{call: {GRPC: "v1"}}
+	changedCall := makeEval("202 Accepted", false)
+	changedCall.Structural.Calls = map[string]CallSnap{call: {GRPC: "v2"}}
+	assert.Equal(t, []string{"correlator", "intake"},
+		AffectedServices(before, changedCall, beforeFiles, beforeFiles),
+		"a changed call contract affects its consumer and provider")
+	before.Structural.Calls = nil
+
+	// Identical before/after derives 0 affected services.
+	assert.Empty(t, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, beforeFiles))
+
+	// Example update touching intake's hosted Area marks only intake.
+	assert.Equal(t, []string{"intake"}, AffectedServices(before, makeEval("200 OK", false), beforeFiles, beforeFiles))
+
+	// A Flow can address a service by its Model container key. Its modified
+	// Example still belongs to that service when the step's Area is elsewhere.
+	beforeAlias, afterAlias := makeEval("202 Accepted", false), makeEval("200 OK", false)
+	for _, eval := range []*SystemEvaluation{beforeAlias, afterAlias} {
+		step := eval.Flows[0].Steps[0]
+		step.AreaKey = nil
+		step.Calls[0].ServiceKey = intakeCtr
+	}
+	assert.Equal(t, []string{"intake"}, AffectedServices(beforeAlias, afterAlias, beforeFiles, beforeFiles))
+
+	// Updating docs/design/correlator.md marks only correlator.
+	afterDocFiles := map[string]string{
+		"docs/design/correlator.md": "# Correlator v2\n",
+	}
+	assert.Equal(t, []string{"correlator"}, AffectedServices(before, makeEval("202 Accepted", false), beforeFiles, afterDocFiles))
+
+	// Adding an unbound draft service (ContainerKey == nil) does not panic and marks draft_svc.
+	assert.Equal(t, []string{"draft_svc"}, AffectedServices(before, makeEval("202 Accepted", true), beforeFiles, beforeFiles))
+
+	// Mixed persisted pre-ServiceGenerated vs fresh evaluation produces zero phantom slices,
+	// while differing ServiceGenerated digests on both sides mark only that service.
+	withGenOnlyAfter := makeEval("202 Accepted", false)
+	withGenOnlyAfter.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v1"}
+	assert.Empty(t, AffectedServices(before, withGenOnlyAfter, beforeFiles, beforeFiles))
+
+	withGenBefore := makeEval("202 Accepted", false)
+	withGenBefore.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v1", "ServiceGenerated:correlator": "corr-v1"}
+	withGenChanged := makeEval("202 Accepted", false)
+	withGenChanged.Declarations = map[string]string{"ServiceGenerated:intake": "gen-v2", "ServiceGenerated:correlator": "corr-v1"}
+	assert.Equal(t, []string{"intake"}, AffectedServices(withGenBefore, withGenChanged, beforeFiles, beforeFiles))
+}

@@ -76,8 +76,7 @@ func TestAssignmentWaitReturnsTheListAndItsVersion(t *testing.T) {
 		t.Run(role.name, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			agreed := confirmAgreedTerms(t, cp, "chg")
-			_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, agreed)
 			makeBuildFixtureBuilderCopy(t, cp)
 			started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
 			cp.assignmentPoll = 5 * time.Millisecond
@@ -151,8 +150,7 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 			defer stop()
 			cp := newBuildControlPlane(t, Options{Stopping: stopping})
 			agreed := confirmAgreedTerms(t, cp, "chg")
-			_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, agreed)
 			makeBuildFixtureBuilderCopy(t, cp)
 			cp.assignmentWait, cp.assignmentPoll = time.Minute, time.Minute
 			first, err := cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{})
@@ -195,8 +193,7 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, agreed)
 	makeBuildFixtureBuilderCopy(t, cp)
 	cp.assignmentWait, cp.assignmentPoll = time.Minute, 5*time.Millisecond
 	first, err := cp.WaitForBuilderAssignment(agreedBuilder, &genhighbay.WaitForBuilderAssignmentPayload{})
@@ -248,8 +245,7 @@ func TestTestWriterWaitEndsOnEachVerdict(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	agreed := confirmAgreedTerms(t, cp, "chg")
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, agreed)
 	cp.assignmentWait, cp.assignmentPoll = time.Minute, 5*time.Millisecond
 	wait := func(since string, verdict map[string]any) *genhighbay.TestWriterAssignmentWait {
 		t.Helper()

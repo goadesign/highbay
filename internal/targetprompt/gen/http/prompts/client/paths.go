@@ -10,6 +10,11 @@ package client
 
 import "fmt"
 
+// ListPromptsPromptsPath returns the URL path to the prompts service list_prompts HTTP endpoint.
+func ListPromptsPromptsPath() string {
+	return "/prompts"
+}
+
 // OverridePromptPromptsPath returns the URL path to the prompts service override_prompt HTTP endpoint.
 func OverridePromptPromptsPath(promptID string) string {
 	return fmt.Sprintf("/prompts/%v", promptID)

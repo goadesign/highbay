@@ -21,6 +21,8 @@ const (
 	CallerUser CallerKind = "user"
 	// CallerGuide interprets requests and creates the project.
 	CallerGuide CallerKind = "guide"
+	// CallerSkeptic inspects evaluated 4-layer Studio designs read-only and submits structured design reviews.
+	CallerSkeptic CallerKind = "skeptic"
 	// CallerBuilder edits and verifies the application.
 	CallerBuilder CallerKind = "builder"
 	// CallerTestWriter writes the tests a build requires: it reads its own test
@@ -47,21 +49,21 @@ var operationRoles = map[string][]CallerKind{
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"propose_change": {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
-	"get_story_refresh": {CallerUser, CallerGuide, CallerBuilder}, "init_project": {CallerGuide},
+	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 	"verify_change":        {CallerBuilder},
 	"review_verification":  {CallerUser},
-	"get_change":           {CallerUser, CallerGuide, CallerBuilder},
-	"preview_architecture": {CallerUser, CallerGuide, CallerBuilder},
-	"diff":                 {CallerUser, CallerGuide, CallerBuilder},
+	"get_change":           {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"preview_architecture": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"diff":                 {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"get_verification":     {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
 	"list_verifications":   {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
 	"list_traces":          {CallerUser, CallerGuide, CallerBuilder},
 	"read_check_output":    {CallerUser, CallerGuide, CallerBuilder},
-	"golden_path":          {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
-	"list_changes":         {CallerUser, CallerGuide, CallerBuilder},
+	"golden_path":          {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
+	"list_changes":         {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"wait_for_changes":     {CallerUser},
 	"get_team":             {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
@@ -80,6 +82,10 @@ var operationRoles = map[string][]CallerKind{
 	"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
 	"report_tests_finished": {CallerTestWriter},
 	"decline_revision":      {CallerUser},
+	"get_studio_snapshot":   {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"answer_decision":       {CallerUser}, "dismiss_skeptic_finding": {CallerUser},
+	"submit_design_review": {CallerSkeptic},
+	"save_diagram_layout":  {CallerUser}, "write_baseline_layout": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -183,6 +189,12 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.GetTestWriterAssignment = wrap("get_test_writer_assignment", e.GetTestWriterAssignment)
 	e.ReportTestsFinished = wrap("report_tests_finished", e.ReportTestsFinished)
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
+	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
+	e.AnswerDecision = wrap("answer_decision", e.AnswerDecision)
+	e.DismissSkepticFinding = wrap("dismiss_skeptic_finding", e.DismissSkepticFinding)
+	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
+	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)
+	e.WriteBaselineLayout = wrap("write_baseline_layout", e.WriteBaselineLayout)
 }
 
 // filterMCPDiscovery derives each caller's catalog from the invocation policy.

@@ -410,10 +410,10 @@ func TestCheckProjectLifecycle(t *testing.T) {
 }
 
 // TestUpdateDependenciesLifecycle verifies that update_dependencies runs
-// go mod tidy with network and writable source mounts, publishes only changed
-// manifests of modules whose tidy succeeded without touching unchanged or
-// failed modules' files, and when go.work is present in an enclosing grant,
-// also runs go list -deps -test ./... and publishes go.work.sum.
+// go mod tidy with GOWORK=off, network, and writable source mounts, publishes
+// only changed manifests of modules whose tidy succeeded without touching
+// unchanged or failed modules' files, and ignores any go.work file in an
+// enclosing grant without creating go.work.sum.
 func TestUpdateDependenciesLifecycle(t *testing.T) {
 	ctx := t.Context()
 	installFakeDocker(t)
@@ -515,7 +515,7 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 		assertFileContent(t, filepath.Join(project, "eval", "go.sum"), "keep-eval-sum\n")
 	})
 
-	t.Run("enclosing_grant_with_gowork_runs_list_and_publishes_gowork_sum", func(t *testing.T) {
+	t.Run("enclosing_grant_with_gowork_tidies_module_and_ignores_gowork", func(t *testing.T) {
 		grant := realTempDir(t)
 		runGitForTest(t, grant, "init", "-q")
 		workspace := filepath.Join(grant, "services", "shop")
@@ -533,48 +533,28 @@ func TestUpdateDependenciesLifecycle(t *testing.T) {
 		_, _, grant, err := builderCopyFolder(t.Context(), project)
 		require.NoError(t, err)
 		workspace = clients.workingFolder
+		daemon.resetContainers()
 		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
 			srcMount := findMount(t, c, grant)
 			assert.Equal(t, "bridge", c.Network)
 			assert.False(t, srcMount.ReadOnly)
 			assert.Equal(t, workspace, c.WorkDir)
-			if slices.Equal(c.Args, []string{"mod", "tidy"}) {
-				assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "services", "shop", "go.sum"), []byte("tidied-shop-sum\n"), 0o644))
-				return "", "", 0
-			}
-			assert.Equal(t, []string{"list", "-deps", "-test", `-f={{""}}`, "./..."}, c.Args)
-			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.work.sum"), []byte("work-sum-from-list\n"), 0o644))
+			assert.Contains(t, c.Env, "GOWORK=off")
+			assert.Equal(t, []string{"mod", "tidy"}, c.Args)
+			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "services", "shop", "go.sum"), []byte("tidied-shop-sum\n"), 0o644))
+			assert.NoError(t, os.WriteFile(filepath.Join(srcMount.Source, "go.work.sum"), []byte("ignored-work-sum\n"), 0o644))
 			return "", "", 0
 		})
 
 		res, err := clients.httpClient.UpdateDependencies(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"../../go.work.sum", "go.sum"}, res.FilesWritten)
-		assert.Contains(t, res.Message, "Wrote 2 file(s): ../../go.work.sum, go.sum.")
+		assert.Equal(t, []string{"go.sum"}, res.FilesWritten)
+		assert.Contains(t, res.Message, "Wrote 1 file(s): go.sum.")
+		assert.Len(t, daemon.createdContainers(), 1, "enclosing go.work triggers no workspace list step")
 		assertFileContent(t, filepath.Join(workspace, "go.sum"), "tidied-shop-sum\n")
-		assertFileContent(t, filepath.Join(grant, "go.work.sum"), "work-sum-from-list\n")
+		assert.NoFileExists(t, filepath.Join(grant, "go.work.sum"))
 		assertFileContent(t, filepath.Join(project, "go.sum"), "old-sum\n")
 		assert.NoFileExists(t, filepath.Join(projectGrant, "go.work.sum"))
-
-		// A later workspace preparation failure keeps the reason visible and
-		// leaves the manifests unchanged, even with a large package graph.
-		daemon.setOnStart(func(c *recordedContainer) (string, string, int) {
-			if slices.Equal(c.Args, []string{"mod", "tidy"}) {
-				return "", "", 0
-			}
-			stdout := ""
-			if !slices.Contains(c.Args, `-f={{""}}`) {
-				stdout = strings.Repeat("example.com/shop/dependency\n", 1500)
-			}
-			return stdout, "go: example.com/dependency: module proxy unavailable\n", 1
-		})
-		failed, err := clients.httpClient.UpdateDependencies(ctx)
-		require.NoError(t, err)
-		assert.Empty(t, failed.FilesWritten)
-		assert.Contains(t, failed.Message, "go: example.com/dependency: module proxy unavailable")
-		assert.NotContains(t, failed.Message, "example.com/shop/dependency")
-		assertFileContent(t, filepath.Join(workspace, "go.sum"), "tidied-shop-sum\n")
-		assertFileContent(t, filepath.Join(grant, "go.work.sum"), "work-sum-from-list\n")
 	})
 
 	// Direct callers use the same required-array contract as the generated

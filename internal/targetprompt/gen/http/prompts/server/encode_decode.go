@@ -21,6 +21,68 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// EncodeListPromptsResponse returns an encoder for responses returned by the
+// prompts list_prompts endpoint.
+func EncodeListPromptsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*prompts.ListPromptsResult)
+		enc := encoder(ctx, w)
+		body := NewListPromptsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListPromptsRequest returns a decoder for requests sent to the prompts
+// list_prompts endpoint.
+func DecodeListPromptsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*prompts.ListPromptsPayload, error) {
+	return func(r *http.Request) (*prompts.ListPromptsPayload, error) {
+		var payload *prompts.ListPromptsPayload
+		var (
+			key *string
+		)
+		keyRaw := r.Header.Get("X-Live-Target-Key")
+		if keyRaw != "" {
+			key = &keyRaw
+		}
+		payload = NewListPromptsPayload(key)
+		if payload.Key != nil {
+			cred := *payload.Key
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.Key = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeListPromptsError returns an encoder for errors returned by the
+// list_prompts prompts endpoint.
+func EncodeListPromptsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "unauthorized":
+			var res prompts.Unauthorized
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			body := res
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeOverridePromptResponse returns an encoder for responses returned by
 // the prompts override_prompt endpoint.
 func EncodeOverridePromptResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -60,7 +122,7 @@ func DecodeOverridePromptRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 
 		var (
 			promptID string
-			key      string
+			key      *string
 
 			params = mux.Vars(r)
 		)
@@ -68,17 +130,21 @@ func DecodeOverridePromptRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 		if utf8.RuneCountInString(promptID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("prompt_id", promptID, utf8.RuneCountInString(promptID), 1, true))
 		}
-		key = r.Header.Get("X-Live-Target-Key")
-		if key == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("key", "header"))
+		keyRaw := r.Header.Get("X-Live-Target-Key")
+		if keyRaw != "" {
+			key = &keyRaw
 		}
 		if err != nil {
 			return payload, err
 		}
 		payload = NewOverridePromptPayload(&body, promptID, key)
-		if index := strings.IndexByte(string(payload.Key), ' '); index >= 0 {
-			// Remove authorization scheme prefix (e.g. "Bearer")
-			payload.Key = payload.Key[index+1:]
+		if payload.Key != nil {
+			cred := *payload.Key
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.Key = &cred
+			}
 		}
 
 		return payload, nil

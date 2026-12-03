@@ -21,7 +21,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/stale/old.go": "old\n", "gen/orders/service.go": "old\n",
 		"gen/NOTES.md": "mine\n", "gen/goa.json": "{\"goa_version\": \"test\"}\n",
-		quickstartGuide: "old guide\n",
+		quickstartGuide: legacyTitle + "\nThis guide describes the project. " + legacyOwner + " the guide is regenerated.\n",
 	})
 	generated := maps.Clone(generatedFiles)
 	generated[quickstartGuide] = []byte("new guide\n")
@@ -29,7 +29,7 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	result, err := Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	assert.Equal(t, []string{quickstartGuide, "gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	assert.Empty(t, result.Added)
+	assert.Equal(t, []string{ownedManifest}, result.Added)
 	assert.Equal(t, []string{"gen/orders/service.go"}, result.Changed)
 	assert.Equal(t, []string{"gen/stale/old.go"}, result.Removed)
 	assert.Empty(t, result.Warnings)
@@ -37,7 +37,8 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	assert.Equal(t, map[string]string{
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
 		"gen/orders/service.go": "package orders\n", "gen/NOTES.md": "mine\n",
-		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: "new guide\n",
+		"gen/goa.json": "{\"goa_version\": \"test\"}\n", quickstartGuide: markdownMarker + "new guide\n",
+		ownedManifest: "[\"AGENTS_QUICKSTART.md\"]\n",
 	}, files(t, dir, "."))
 }
 
@@ -94,22 +95,17 @@ func TestPublishExchangeFailureLeavesGenUntouched(t *testing.T) {
 	assert.Equal(t, map[string]string{"gen/orders/service.go": "old\n"}, files(t, dir, "."))
 }
 
-// TestPublishGuideFailureIsAWarning checks that gen/ publication remains
-// successful when a directory at the guide's name prevents replacing it.
-func TestPublishGuideFailureIsAWarning(t *testing.T) {
+// TestPublishRefusesHandwrittenSideOutput preserves both the handwritten
+// guide and the last usable generated tree.
+func TestPublishRefusesHandwrittenSideOutput(t *testing.T) {
 	dir, root := moduleRoot(t)
-	require.NoError(t, root.Mkdir(quickstartGuide, 0o755))
+	before := map[string]string{quickstartGuide: "the author's guide\n", "gen/orders/service.go": "old\n"}
+	layout(t, dir, before)
 	generated := maps.Clone(generatedFiles)
 	generated[quickstartGuide] = []byte("guide\n")
-	result, err := Publish(t.Context(), root, generated)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	require.Len(t, result.Warnings, 1)
-	assert.Contains(t, result.Warnings[0], "gen/ was updated; AGENTS_QUICKSTART.md was not:")
-	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
-	stages, err := filepath.Glob(filepath.Join(dir, ".*highbay-*"))
-	require.NoError(t, err)
-	assert.Empty(t, stages, "failed guide writing removes its temporary file")
+	_, err := Publish(t.Context(), root, generated)
+	require.ErrorContains(t, err, "without Highbay generation provenance")
+	assert.Equal(t, before, files(t, dir, "."))
 }
 
 // TestPublishCleanupFailureIsAWarning checks success after another process
@@ -176,4 +172,155 @@ func TestPublishLeavesEarlierStagesAlone(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dir, ".highbay-gen-earlier/gen/keep.txt"))
 	require.NoError(t, err)
 	assert.Equal(t, "keep\n", string(got))
+}
+
+// TestPublishRecoversSideOutputsAfterGenExchange starts with the disk state
+// left by a crash after gen and one wrapper were written, before commit of
+// the new manifest. A later generation prunes both recorded stale wrappers.
+func TestPublishRecoversSideOutputsAfterGenExchange(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const old = "services/orders/clients/old/client_gen.go"
+	const partial = "services/orders/clients/partial/client_gen.go"
+	layout(t, dir, map[string]string{
+		"gen/orders/service.go":                 "interrupted\n",
+		PendingManifestPath:                     "[\"" + old + "\",\"" + partial + "\"]\n",
+		old:                                     goMarker + "package old\n",
+		partial:                                 goMarker + "package partial\n",
+		"services/orders/clients/old/client.go": "package old\n",
+	})
+	_, err := Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, old))
+	assert.NoFileExists(t, filepath.Join(dir, partial))
+	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
+	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.FileExists(t, filepath.Join(dir, "services/orders/clients/old/client.go"))
+	assert.Equal(t, "package orders\n", files(t, dir, "gen")["gen/orders/service.go"])
+}
+
+// TestPublishPreservesReplacementsAtObsoletePaths verifies that an obsolete
+// generated path is no longer owned when its current entry is a link or folder.
+func TestPublishPreservesReplacementsAtObsoletePaths(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const linked = "services/orders/clients/old/client_gen.go"
+	layout(t, dir, map[string]string{
+		ownedManifest:  `["` + linked + `","` + quickstartGuide + `"]` + "\n",
+		"mine/README":  "my guide\n",
+		"mine/side.go": goMarker + "package mine\n",
+	})
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, filepath.Dir(linked)), 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "mine/side.go"), filepath.Join(dir, linked)))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, quickstartGuide), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, quickstartGuide, "README"), []byte("my guide\n"), 0o644))
+
+	_, err := Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(dir, ownedManifest))
+	assert.NoFileExists(t, filepath.Join(dir, PendingManifestPath))
+	assert.FileExists(t, filepath.Join(dir, linked))
+	assert.FileExists(t, filepath.Join(dir, "mine/side.go"))
+	assert.FileExists(t, filepath.Join(dir, quickstartGuide, "README"))
+}
+
+// TestPublishExternalClientScaffoldOnlyCreates preserves an authored client
+// when an editor wins before publication and when its C4 edge is removed.
+func TestPublishExternalClientScaffoldOnlyCreates(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const (
+		client = "services/orders/clients/payments/client.go"
+		mock   = "services/orders/clients/payments/mocks/mock_gen.go"
+	)
+	output := maps.Clone(generatedFiles)
+	output[client] = []byte("package payments\n")
+	output[mock] = []byte("package mocks\n")
+	result, err := Publish(t.Context(), root, output)
+	require.NoError(t, err)
+	assert.Contains(t, result.WrittenFiles, client)
+	assert.Equal(t, "package payments\n", files(t, dir, ".")[client])
+
+	const edited = "package payments\n\n// My client implementation.\n"
+	require.NoError(t, root.WriteFile(client, []byte(edited), 0o600))
+	before := files(t, dir, ".")
+	_, err = Publish(t.Context(), root, output)
+	require.ErrorIs(t, err, unix.EEXIST)
+	assert.Equal(t, before, files(t, dir, "."), "a competing edit leaves the generated tree alone")
+
+	_, err = Publish(t.Context(), root, generatedFiles)
+	require.NoError(t, err)
+	after := files(t, dir, ".")
+	assert.Equal(t, edited, after[client])
+	assert.NotContains(t, after, mock)
+}
+
+// TestPublishExternalMocks verifies that PublishExternalMocks updates only
+// generated services/<svc>/clients/<ext>/mocks/mock_gen.go files without
+// touching gen/ or gen/highbay_manifest.json, rejects non-mock paths, and
+// refuses to overwrite a handwritten mock lacking Highbay provenance.
+func TestPublishExternalMocks(t *testing.T) {
+	dir, root := moduleRoot(t)
+	const mock = "services/orders/clients/payments/mocks/mock_gen.go"
+	initial := maps.Clone(generatedFiles)
+	initial[mock] = []byte("package mocks\n\n// v1\n")
+	_, err := Publish(t.Context(), root, initial)
+	require.NoError(t, err)
+	beforeAll := files(t, dir, ".")
+
+	// 1. Updating a generated mock leaves gen/ and gen/highbay_manifest.json untouched.
+	res, err := PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// v2\n"),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{mock}, res.WrittenFiles)
+	afterAll := files(t, dir, ".")
+	assert.Equal(t, goMarker+"package mocks\n\n// v2\n", afterAll[mock])
+	assert.Equal(t, beforeAll[ownedManifest], afterAll[ownedManifest])
+	assert.Equal(t, beforeAll["gen/service.go"], afterAll["gen/service.go"])
+
+	// 2. Non-mock paths are rejected before touching disk.
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		"gen/service.go": []byte("package gen\n"),
+	})
+	require.ErrorContains(t, err, "outside generated external client mock paths")
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		"services/orders/clients/payments/client.go": []byte("package payments\n"),
+	})
+	require.ErrorContains(t, err, "outside generated external client mock paths")
+
+	// 3. Handwritten mock lacking Highbay provenance marker is refused.
+	require.NoError(t, root.WriteFile(mock, []byte("package mocks\n\n// handwritten\n"), 0o600))
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// v3\n"),
+	})
+	require.ErrorIs(t, err, ErrHandwrittenOutput)
+	require.ErrorContains(t, err, "without Highbay generation provenance")
+	assert.Equal(t, "package mocks\n\n// handwritten\n", files(t, dir, ".")[mock])
+
+	// 4. Symlink and directory obstructions at destination mock are refused with
+	// ErrInvalidOutputTarget without touching targets.
+	outside := filepath.Join(t.TempDir(), "secret.go")
+	require.NoError(t, os.WriteFile(outside, []byte(goMarker+"package secret\n"), 0o600))
+	require.NoError(t, root.Remove(mock))
+	require.NoError(t, os.Symlink(outside, filepath.Join(dir, filepath.FromSlash(mock))))
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// symlink-overwrite\n"),
+	})
+	require.ErrorIs(t, err, ErrInvalidOutputTarget)
+	outsideAfter, readErr := os.ReadFile(outside)
+	require.NoError(t, readErr)
+	assert.Equal(t, goMarker+"package secret\n", string(outsideAfter))
+	require.NoError(t, root.Remove(mock))
+	require.NoError(t, root.Mkdir(mock, 0o700))
+	_, err = PublishExternalMocks(t.Context(), root, map[string][]byte{
+		mock: []byte("package mocks\n\n// dir-overwrite\n"),
+	})
+	require.ErrorIs(t, err, ErrInvalidOutputTarget)
+
+	// 5. Empty map returns cleanly; canceled context is refused even on empty map.
+	emptyRes, err := PublishExternalMocks(t.Context(), root, map[string][]byte{})
+	require.NoError(t, err)
+	assert.Empty(t, emptyRes.WrittenFiles)
+	canceledCtx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = PublishExternalMocks(canceledCtx, root, map[string][]byte{})
+	require.ErrorIs(t, err, context.Canceled)
 }

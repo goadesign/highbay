@@ -33,9 +33,13 @@ type (
 	refreshedSnapshot struct {
 		// designSource is the canonical encoded design actually evaluated.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		designDeps map[string]string
 		// stories and architecture are the evaluation's domain and preview facts.
 		stories      []designeval.StorySummary
 		architecture *savedArchitecture
+		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
+		systemEval *designeval.SystemEvaluation
 		// goMod is the evaluated draft's module text.
 		goMod string
 		// madeFrom is the provenance read alongside that exact evaluated draft.
@@ -66,6 +70,8 @@ type (
 		OpID string `json:"op_id"`
 		// State is the operation's state.
 		State string `json:"state"`
+		// EvalOutcome distinguishes succeeded vs succeeded_with_diagnostics vs failed.
+		EvalOutcome string `json:"eval_outcome,omitempty"`
 		// SnapshotDigest identifies the evaluated workspace snapshot.
 		SnapshotDigest string `json:"snapshot_digest"`
 	}
@@ -78,6 +84,8 @@ type (
 		// state is storyRefreshStateRunning, storyRefreshStateSucceeded, or
 		// storyRefreshStateFailed.
 		state string
+		// evalOutcome records SystemEvaluation.Outcome when 4-layer evaluation ran.
+		evalOutcome string
 		// snapshotDigest is designeval.SnapshotDigest(files) for the evaluated snapshot.
 		snapshotDigest string
 		// stories holds the evaluated Story summaries when state is
@@ -85,10 +93,14 @@ type (
 		stories []designeval.StorySummary
 		// designSource is the canonical encoded design actually evaluated.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		designDeps map[string]string
 		// goMod is the evaluated draft module, retained for revision adoption.
 		goMod string
 		// architecture holds the successful evaluation's preview facts.
 		architecture *savedArchitecture
+		// systemEval retains the evaluated 4-layer SystemEvaluation.
+		systemEval *designeval.SystemEvaluation
 		// listWrite identifies every persisted list change, including take recovery.
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
@@ -116,9 +128,6 @@ const (
 	// defaultStoryRefreshTimeout bounds one Story refresh operation in the
 	// control plane, sized for a cold module download and compilation.
 	defaultStoryRefreshTimeout = 5 * time.Minute
-	// completeSourcesDiagnosticTrailer is the generate_code-only guidance line
-	// appended by designeval.GenerationDiagnostic on build failures.
-	completeSourcesDiagnosticTrailer = "\nIf the compiler reports that generator.CompleteSources is undefined,"
 )
 
 // RefreshStory reads the guide draft and provenance together, then starts
@@ -259,6 +268,7 @@ func (c *ControlPlane) storyEvaluation(
 	return storyEvaluationVersion{
 		OpID:           op.id,
 		State:          op.state,
+		EvalOutcome:    op.evalOutcome,
 		SnapshotDigest: op.snapshotDigest,
 	}, op.matchesProvenance(provenance, madeFromFound)
 }
@@ -277,7 +287,21 @@ func (c *ControlPlane) runStoryRefresh(
 	defer c.storyRefreshOps.Done()
 	defer cancel()
 
-	res, err := c.evaluator.Evaluate(evalCtx, files)
+	spanCtx, span := c.tracer("highbay/controlplane").Start(evalCtx, "highbay.controlplane.run_story_refresh")
+	defer span.End()
+
+	started := time.Now()
+	authored, manifests := splitAuthoredAndManifests(files)
+	sysEval, err := c.evaluator.EvaluateSystem(spanCtx, authored, manifests)
+	durationMS := time.Since(started).Milliseconds()
+	frame := "frame_2"
+	if sysEval != nil && sysEval.ModelJSON == "" && len(sysEval.ServiceContracts) == 0 {
+		frame = "frame_1"
+	}
+	span.SetAttributes(
+		attribute.String("highbay.refresh.frame", frame),
+		attribute.Int64("highbay.refresh.duration_ms", durationMS),
+	)
 	timedOut := errors.Is(context.Cause(evalCtx), context.DeadlineExceeded) ||
 		errors.Is(err, context.DeadlineExceeded)
 
@@ -293,11 +317,25 @@ func (c *ControlPlane) runStoryRefresh(
 	op.cancel = nil
 	if err != nil {
 		op.state = storyRefreshStateFailed
+		op.evalOutcome = designeval.OutcomeFailed
 		op.stories = nil
+		op.systemEval = sysEval
 		op.diagnostic = storyRefreshDiagnostic(err, timeout, timedOut)
 		return
 	}
+	if sysEval.Outcome == designeval.OutcomeFailed {
+		op.state = storyRefreshStateFailed
+		op.evalOutcome = designeval.OutcomeFailed
+		op.stories = nil
+		op.systemEval = sysEval
+		op.diagnostic = firstSystemDiagnosticMessage(sysEval)
+		return
+	}
 	op.state = storyRefreshStateSucceeded
+	op.evalOutcome = sysEval.Outcome
+	op.systemEval = sysEval
+	op.designDeps = maps.Clone(sysEval.DesignDeps)
+	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
 	op.architecture = &savedArchitecture{
 		DesignDigest: op.snapshotDigest, SystemName: res.SystemName,
@@ -360,9 +398,43 @@ func (c *ControlPlane) adoptStoryRefresh(
 		))
 	}
 	return refreshedSnapshot{
-		designSource: op.designSource, stories: cloneStorySummaries(op.stories),
-		architecture: op.architecture, goMod: op.goMod, madeFrom: cloneMadeFromSnapshot(op.madeFrom),
+		designSource: op.designSource,
+		designDeps:   maps.Clone(op.designDeps),
+		stories:      cloneStorySummaries(op.stories),
+		architecture: op.architecture,
+		systemEval:   op.systemEval,
+		goMod:        op.goMod,
+		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 	}, nil
+}
+
+// splitAuthoredAndManifests separates ReadDraft's combined snapshot into
+// authored 4-layer files and root Go module manifests.
+func splitAuthoredAndManifests(files map[string]string) (authored, manifests map[string]string) {
+	authored = make(map[string]string)
+	manifests = make(map[string]string, 2)
+	for rel, content := range files {
+		switch {
+		case rel == "go.mod" || rel == "go.sum":
+			manifests[rel] = content
+		case validProvenancePath(rel):
+			authored[rel] = content
+		}
+	}
+	return authored, manifests
+}
+
+// firstSystemDiagnosticMessage returns the first diagnostic message from a
+// failed 4-layer SystemEvaluation, or a generic fallback.
+func firstSystemDiagnosticMessage(sysEval *designeval.SystemEvaluation) string {
+	if sysEval != nil {
+		for _, d := range sysEval.Diagnostics {
+			if d != nil && strings.TrimSpace(d.Message) != "" {
+				return d.Message
+			}
+		}
+	}
+	return "System design evaluation failed."
 }
 
 // requireRefreshForModule keeps pre-initialization intent available but never
@@ -550,6 +622,7 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			State:       storyRefreshStateNone,
 			DraftFolder: folder,
 			Stories:     []*genhighbay.StorySummaryItem{},
+			Diagnostics: []*genhighbay.StudioDesignDiagnosticItem{},
 			Message:     "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
@@ -561,6 +634,14 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		State:          op.state,
 		SnapshotDigest: &digest,
 		Stories:        []*genhighbay.StorySummaryItem{},
+		Diagnostics:    []*genhighbay.StudioDesignDiagnosticItem{},
+	}
+	if op.evalOutcome != "" {
+		outcome := op.evalOutcome
+		res.EvalOutcome = &outcome
+	}
+	if op.systemEval != nil && len(op.systemEval.Diagnostics) > 0 {
+		res.Diagnostics = slices.Clone(op.systemEval.Diagnostics)
 	}
 	switch op.state {
 	case storyRefreshStateRunning:
@@ -581,6 +662,9 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 				op.id, op.snapshotDigest, len(res.Stories),
 			)
 		}
+		if len(res.Diagnostics) > 0 {
+			res.Message += fmt.Sprintf(" %d system design diagnostic(s) reported in diagnostics.", len(res.Diagnostics))
+		}
 	case storyRefreshStateFailed:
 		diag := op.diagnostic
 		res.Diagnostic = &diag
@@ -599,9 +683,6 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 // filesystem paths replaced and operator proxy credentials withheld.
 func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) string {
 	diag := designeval.GenerationDiagnostic(err)
-	if idx := strings.Index(diag, completeSourcesDiagnosticTrailer); idx >= 0 {
-		diag = diag[:idx]
-	}
 	if timedOut {
 		if rest, ok := strings.CutPrefix(diag, "Code generation failed while "); ok {
 			return fmt.Sprintf("Story refresh timed out after %s while %s", timeout, rest)
@@ -614,6 +695,14 @@ func storyRefreshDiagnostic(err error, timeout time.Duration, timedOut bool) str
 	return diag
 }
 
+// cloneNonEmptySlice returns a shallow copy of s, normalizing empty slices to nil.
+func cloneNonEmptySlice[T any](s []T) []T {
+	if len(s) == 0 {
+		return nil
+	}
+	return slices.Clone(s)
+}
+
 // cloneStorySummaries returns a deep copy of stories, normalizing empty slices to nil.
 func cloneStorySummaries(stories []designeval.StorySummary) []designeval.StorySummary {
 	if len(stories) == 0 {
@@ -621,14 +710,10 @@ func cloneStorySummaries(stories []designeval.StorySummary) []designeval.StorySu
 	}
 	out := make([]designeval.StorySummary, len(stories))
 	for i, s := range stories {
-		var actors []designeval.StoryActor
-		if len(s.Actors) > 0 {
-			actors = slices.Clone(s.Actors)
-		}
 		out[i] = designeval.StorySummary{
 			Name:        s.Name,
 			Description: s.Description,
-			Actors:      actors,
+			Actors:      cloneNonEmptySlice(s.Actors),
 		}
 		if len(s.Flows) > 0 {
 			flows := make([]designeval.StoryFlow, len(s.Flows))
@@ -639,6 +724,7 @@ func cloneStorySummaries(stories []designeval.StorySummary) []designeval.StorySu
 					Description: f.Description,
 					Complete:    f.Complete,
 					Questions:   cloneStoryQuestions(f.Questions),
+					ExampleIDs:  cloneNonEmptySlice(f.ExampleIDs),
 				}
 				if len(f.Steps) > 0 {
 					steps := make([]designeval.StoryStep, len(f.Steps))
@@ -668,15 +754,11 @@ func cloneStoryQuestions(questions []designeval.StoryQuestion) []designeval.Stor
 	}
 	out := make([]designeval.StoryQuestion, len(questions))
 	for i, q := range questions {
-		var options []string
-		if len(q.Options) > 0 {
-			options = slices.Clone(q.Options)
-		}
 		out[i] = designeval.StoryQuestion{
 			Key:         q.Key,
 			Prompt:      q.Prompt,
 			Description: q.Description,
-			Options:     options,
+			Options:     cloneNonEmptySlice(q.Options),
 		}
 	}
 	return out

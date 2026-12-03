@@ -21,6 +21,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// singleSliceFolders registers one builder for the shop service and admits
+// a test writer when its working folder was supplied by the build.
+func singleSliceFolders(builder, tester string) controlplane.SliceBuilders {
+	return controlplane.SliceBuilders{
+		Builders:         []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		TestWriterFolder: tester,
+	}
+}
+
 // TestBuildRegistrationPersistsFoldersAndCredentials exercises admission, restart and authentication.
 func TestBuildRegistrationPersistsFoldersAndCredentials(t *testing.T) {
 	for _, storedEvaluator := range []bool{false, true} {
@@ -45,9 +54,9 @@ func TestBuildRegistrationPersistsFoldersAndCredentials(t *testing.T) {
 				credentials[handle], err = os.ReadFile(state.AgentFile(handle))
 				require.NoError(t, err)
 			}
-			var folders controlplane.BuildFolders = controlplane.BuilderOnly{BuilderFolder: builder}
+			folders := singleSliceFolders(builder, "")
 			if !storedEvaluator {
-				folders = controlplane.BuilderAndTestWriter{BuilderFolder: builder, TestWriterFolder: tests}
+				folders.TestWriterFolder = tests
 			}
 			for attempt := 0; attempt < 2; attempt++ {
 				err := server.RegisterBuildRoles(t.Context(), folders)
@@ -55,7 +64,7 @@ func TestBuildRegistrationPersistsFoldersAndCredentials(t *testing.T) {
 				assert.Len(t, state.Record.Agents, len(credentials))
 			}
 			assert.Equal(t, agentRecord{Role: "guide", Folder: state.Record.Directory}, state.Record.Agents["custom-guide"])
-			assert.Equal(t, agentRecord{Role: "builder", Folder: builder}, state.Record.Agents["custom-builder"])
+			assert.Equal(t, agentRecord{Role: "builder", Folder: builder, ServiceKey: "shop"}, state.Record.Agents["custom-builder"])
 			if !storedEvaluator {
 				assert.Equal(t, agentRecord{Role: "test_writer", Folder: tests}, state.Record.Agents["custom-tests"])
 			}
@@ -86,14 +95,14 @@ func TestBuildRegistrationNeverCallsHerdrCore(t *testing.T) {
 	fakes.core.dialErr = errors.New("hc is not installed")
 	server, err := NewServer(state, func() {}, deps)
 	require.NoError(t, err)
-	folders := controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}
+	folders := singleSliceFolders(state.Record.Directory, t.TempDir())
 	for range 2 {
 		require.NoError(t, server.RegisterBuildRoles(t.Context(), folders))
 	}
 	loaded, err := Discover(filepath.Dir(state.Dir), state.Record.Directory)
 	require.NoError(t, err)
 	require.Len(t, loaded.Record.Agents, 2)
-	assert.Equal(t, folders.BuilderFolder, loaded.Record.Agents[teamName("builder", state.Record.ID)].Folder)
+	assert.Equal(t, folders.Builders[0].Folder, loaded.Record.Agents[teamName("builder", state.Record.ID)].Folder)
 	assert.Equal(t, folders.TestWriterFolder, loaded.Record.Agents[teamName("test_writer", state.Record.ID)].Folder)
 	assert.Zero(t, fakes.core.dials, "registration must never dial herdr-core")
 }
@@ -106,9 +115,9 @@ func TestBuildRegistrationRejectsInvalidConstructedFolders(t *testing.T) {
 	require.NoError(t, err)
 	for _, folders := range []controlplane.BuildFolders{
 		nil,
-		controlplane.BuilderOnly{},
-		controlplane.BuilderOnly{BuilderFolder: "relative"},
-		controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: "relative"},
+		controlplane.SliceBuilders{},
+		singleSliceFolders("relative", ""),
+		singleSliceFolders(state.Record.Directory, "relative"),
 	} {
 		err := server.RegisterBuildRoles(t.Context(), folders)
 		assert.Error(t, err)
@@ -124,7 +133,7 @@ func TestBuildRegistrationCompletesAfterPhaseCancellation(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	require.NoError(t, server.RegisterBuildRoles(ctx, controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}))
+	require.NoError(t, server.RegisterBuildRoles(ctx, singleSliceFolders(state.Record.Directory, t.TempDir())))
 	assert.Len(t, state.Record.Agents, 2)
 }
 
@@ -134,7 +143,7 @@ func TestBuilderOnlyRevokesTestWriter(t *testing.T) {
 	deps := fixtureTeamDependencies(state)
 	server, err := NewServer(state, func() {}, deps)
 	require.NoError(t, err)
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, t.TempDir())))
 
 	writer := teamName("test_writer", state.Record.ID)
 	credential, err := os.ReadFile(state.AgentFile(writer))
@@ -146,7 +155,7 @@ func TestBuilderOnlyRevokesTestWriter(t *testing.T) {
 			require.NoError(t, err)
 		}
 	}
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: state.Record.Directory}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, "")))
 	_, err = os.Stat(state.AgentFile(writer))
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	assert.NotContains(t, state.Record.Agents, writer)
@@ -164,7 +173,7 @@ func TestBuilderOnlyRevokesTestWriter(t *testing.T) {
 	assert.Equal(t, state.Record, loaded.Record)
 
 	// Returning to Highbay's tests admits a fresh credential; revocation stays final.
-	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.BuilderAndTestWriter{BuilderFolder: state.Record.Directory, TestWriterFolder: t.TempDir()}))
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, t.TempDir())))
 	freshCredential, err := os.ReadFile(state.AgentFile(writer))
 	require.NoError(t, err)
 	assert.NotEqual(t, credential, freshCredential)
@@ -186,7 +195,7 @@ func TestTeamOperationsSerialize(t *testing.T) {
 	var workers sync.WaitGroup
 	for range 6 {
 		workers.Go(func() {
-			err := server.RegisterBuildRoles(t.Context(), controlplane.BuilderOnly{BuilderFolder: state.Record.Directory})
+			err := server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, ""))
 			assert.NoError(t, err)
 		})
 		workers.Go(func() {
@@ -226,19 +235,25 @@ func TestStrictAgentRecord(t *testing.T) {
 func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 	names := regexp.MustCompile(`\b[a-z]+(?:_[a-z]+)+\b`)
 	files := regexp.MustCompile(`\S+\.go\b`)
-	for _, role := range []string{"guide", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		message := roleInstructions(role)
 		assert.True(t, controlplane.OperationAllowed(controlplane.CallerKind(role), "golden_path"))
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
 			// Assignment/report fields name data, not calls. All remaining
 			// snake-case words must remain permitted operations for this role.
-			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" || operation == "pending_answers" || operation == "worked_example") {
+			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
+				operation == "pending_answers" || operation == "worked_example" ||
+				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision") {
 				continue
 			}
-			if role == "builder" && (operation == "working_folder" || operation == "gowork_off" || operation == "since_version") {
+			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "model_reviewed") {
 				continue
 			}
-			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" || operation == "example_ids" || operation == "since_version") {
+			if role == "builder" && (operation == "working_folder" || operation == "since_version" ||
+				operation == "service_key" || operation == "slice_branch" || operation == "base_generation" || operation == "assembled_commit") {
+				continue
+			}
+			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" || operation == "example_ids" || operation == "required_tests" || operation == "since_version") {
 				continue
 			}
 			assert.Contains(t, genhighbay.MethodNames, operation)
@@ -272,7 +287,7 @@ func TestTheTestWriterMayRegenerateItsTestModule(t *testing.T) {
 	} {
 		assert.Contains(t, message, sentence)
 	}
-	for _, role := range []string{"guide", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		message := roleInstructions(role)
 		assert.NotContains(t, message, "regenerating drops", role)
 		assert.NotContains(t, message, "never regenerate", role)
@@ -287,15 +302,15 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		required []string
 	}{
 		{"guide", []string{
-			"Set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
+			"In a project without a system design, set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
 			"get_change lists them in pending_answers: revise the change so the draft implements each one, repeating that question's text exactly, including their exact answer in its options and setting its draft_option to it",
 			"keep accepting each answer get_change lists in draft_answers on the question you keep",
 			"put what the decision controls and its tradeoffs in its explanation",
 			"ask one short, plain question and wait; never ask for a Go module path, folder name or requirements checklist",
 			"call init_project with dir \".\" and no module path unless the user gave one",
 			"Before that call, tell the user in one sentence that creating the project downloads Go modules and can take a few minutes the first time, and that the Highbay page shows its progress.",
-			"instead of interviewing them in chat: put open product questions",
-			"into the analysis's ambiguities with concrete options, which the user answers on the views page",
+			"instead of interviewing them in chat: in a system design, pin every open product, capability, environment, or boundary choice as a Decision in design/stories/",
+			"in a project without a system design, put open product or capability questions into analysis.ambiguities with concrete options, which the user answers on the views page",
 			"Never invent or assume capabilities, devices, sensors, client apps, channels or external API features the user did not state and the project does not already declare",
 			"never treat unstated capabilities as product defaults",
 			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
@@ -307,13 +322,24 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"never edit the project folder or copy design files between it and the draft",
 			"when one is in the project folder, tell the user what to correct there and wait",
 			"run the same formatter in the draft, refresh and revise",
+			"pass an empty analysis.ambiguities list ([]) on propose_change and revise_change",
+			"call refresh_story and read the result with get_story_refresh; after propose_change or revise_change saves a revision, inspect its evaluated System Studio twin with get_studio_snapshot, passing change_id and proposed_revision.request_revision when present, otherwise request_revision (calling get_studio_snapshot without change_id reads the committed repository, never .highbay-draft)",
+		}},
+		{"skeptic", []string{
+			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
+			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
+			"find every Change Card revision whose skeptic_status is pending or running",
+			"get_studio_snapshot",
+			"submit_design_review",
+			"wait on `chorus watch` once none remain",
+			"never claim compiler verification",
 		}},
 		{"builder", []string{
 			"Read each new assignment with get_builder_assignment before any other work",
 			"Then run git status: implementation files you authored or generated for this build are expected current work.",
 			"If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward.",
-			"it writes the agreed design into design/ and regenerates gen/; never edit either",
-			"When your assignment's gowork_off is true",
+			"call generate_code only when external client mocks",
+			"Run every Go command with GOWORK=off.",
 			"Never merge, cherry-pick or copy files from another highbay/ branch",
 			"While you wait for that, do not stop and do not wait for a message: call wait_for_builder_assignment, passing the version it returned as since_version",
 			"when your client does not offer that tool, call list_builder_assignments about every 30 seconds instead",
@@ -326,7 +352,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"do not commit: Highbay commits what it accepts",
 			"Run every go command as GOWORK=off",
 			"Never bring files or commits from another highbay/ branch",
-			"Never build or start the application itself, which is every program under cmd/, and never run your tests against it: Highbay's verification builds and runs the application.",
+			"Never build or start the application's service commands in this working copy or run your tests against them. Highbay's verification builds and runs the services.",
 			"after reporting, do not stop and do not wait for a message: call wait_for_test_writer_assignment, and while the list it returns still shows your assignment as reported, call it again, passing the version it returned as since_version",
 			"Highbay may reach its verdict before your first call, so decide by what the list shows: as soon as it shows another state or no assignment at all, read get_test_writer_assignment again.",
 			"when your client does not offer that tool, call list_test_writer_assignments about every 30 seconds instead",
@@ -337,12 +363,13 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			for _, text := range tc.required {
 				assert.Contains(t, message, text)
 			}
-			if tc.role == "guide" {
+			if tc.role == "guide" || tc.role == "skeptic" {
 				return
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
+			assert.NotContains(t, message, "say so and stop")
 			for _, text := range []string{
-				"An empty list means no build needs you: say so and stop.",
+				"An empty list means no build needs you right now: wait on `chorus watch` for Highbay's next assignment notice.",
 				"When a Highbay call says a build was dropped or a new one started, stop",
 				"Never name, move or delete a highbay/ branch.",
 			} {
@@ -357,14 +384,15 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 // and how a managed terminal wakes, and for a worker that Highbay tells it about
 // an unread assignment.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
-	for _, role := range []string{"guide", "builder", "test_writer"} {
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		t.Run(role, func(t *testing.T) {
-			message := roleFirstMessage(teamRole{Role: role, Handle: role + "-0123456789ab"}, "refunds-0123456789ab")
-			assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm 'refunds-0123456789ab', "+
-				"channel '#refunds-0123456789ab', using handle '"+role+"-0123456789ab' and role '"+roleTitle(role)+"'."))
-			assert.Contains(t, message, "This rule takes precedence over generic Chorus skill waiting instructions.")
-			assert.Contains(t, message, "Do not start `chorus watch` in this terminal or pass a positive wait_sec")
-			assert.Contains(t, message, "read them without blocking, reply in Chorus, and finish your turn")
+			handle := role + "-0123456789ab"
+			message := roleFirstMessage(teamRole{Role: role, Handle: handle}, "refunds-0123456789ab")
+			assert.True(t, strings.HasPrefix(message, "Use the installed chorus skill and Chorus tools. Join swarm 'refunds-0123456789ab', "+
+				"channel '#refunds-0123456789ab', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
+			assert.Contains(t, message, "chorus watch "+handle+" -wait 24h </dev/null")
+			assert.Contains(t, message, "run_in_background: true")
+			assert.Contains(t, message, "write_stdin")
 			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
 			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
 		})

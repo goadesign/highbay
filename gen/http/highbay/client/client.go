@@ -240,6 +240,30 @@ type Client struct {
 	// review_verification endpoint.
 	ReviewVerificationDoer goahttp.Doer
 
+	// GetStudioSnapshot Doer is the HTTP client used to make requests to the
+	// get_studio_snapshot endpoint.
+	GetStudioSnapshotDoer goahttp.Doer
+
+	// AnswerDecision Doer is the HTTP client used to make requests to the
+	// answer_decision endpoint.
+	AnswerDecisionDoer goahttp.Doer
+
+	// DismissSkepticFinding Doer is the HTTP client used to make requests to the
+	// dismiss_skeptic_finding endpoint.
+	DismissSkepticFindingDoer goahttp.Doer
+
+	// SubmitDesignReview Doer is the HTTP client used to make requests to the
+	// submit_design_review endpoint.
+	SubmitDesignReviewDoer goahttp.Doer
+
+	// SaveDiagramLayout Doer is the HTTP client used to make requests to the
+	// save_diagram_layout endpoint.
+	SaveDiagramLayoutDoer goahttp.Doer
+
+	// WriteBaselineLayout Doer is the HTTP client used to make requests to the
+	// write_baseline_layout endpoint.
+	WriteBaselineLayoutDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -323,6 +347,12 @@ func NewClient(
 		SetBuildQueueDoer:               doer,
 		SetBuildPausedDoer:              doer,
 		ReviewVerificationDoer:          doer,
+		GetStudioSnapshotDoer:           doer,
+		AnswerDecisionDoer:              doer,
+		DismissSkepticFindingDoer:       doer,
+		SubmitDesignReviewDoer:          doer,
+		SaveDiagramLayoutDoer:           doer,
+		WriteBaselineLayoutDoer:         doer,
 		RestoreResponseBody:             restoreBody,
 		scheme:                          scheme,
 		host:                            host,
@@ -1059,10 +1089,15 @@ func (c *Client) RestartTeamRole() goa.Endpoint {
 // highbay service create_terminal_ticket server.
 func (c *Client) CreateTerminalTicket() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeCreateTerminalTicketRequest(c.encoder)
 		decodeResponse = DecodeCreateTerminalTicketResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCreateTerminalTicketRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}
@@ -1554,6 +1589,145 @@ func (c *Client) ReviewVerification() goa.Endpoint {
 		resp, err := c.ReviewVerificationDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "review_verification", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetStudioSnapshot returns an endpoint that makes HTTP requests to the
+// highbay service get_studio_snapshot server.
+func (c *Client) GetStudioSnapshot() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetStudioSnapshotRequest(c.encoder)
+		decodeResponse = DecodeGetStudioSnapshotResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetStudioSnapshotRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetStudioSnapshotDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_studio_snapshot", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AnswerDecision returns an endpoint that makes HTTP requests to the highbay
+// service answer_decision server.
+func (c *Client) AnswerDecision() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAnswerDecisionRequest(c.encoder)
+		decodeResponse = DecodeAnswerDecisionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAnswerDecisionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AnswerDecisionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "answer_decision", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// DismissSkepticFinding returns an endpoint that makes HTTP requests to the
+// highbay service dismiss_skeptic_finding server.
+func (c *Client) DismissSkepticFinding() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeDismissSkepticFindingRequest(c.encoder)
+		decodeResponse = DecodeDismissSkepticFindingResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildDismissSkepticFindingRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.DismissSkepticFindingDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "dismiss_skeptic_finding", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SubmitDesignReview returns an endpoint that makes HTTP requests to the
+// highbay service submit_design_review server.
+func (c *Client) SubmitDesignReview() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSubmitDesignReviewRequest(c.encoder)
+		decodeResponse = DecodeSubmitDesignReviewResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSubmitDesignReviewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SubmitDesignReviewDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "submit_design_review", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SaveDiagramLayout returns an endpoint that makes HTTP requests to the
+// highbay service save_diagram_layout server.
+func (c *Client) SaveDiagramLayout() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSaveDiagramLayoutRequest(c.encoder)
+		decodeResponse = DecodeSaveDiagramLayoutResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSaveDiagramLayoutRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SaveDiagramLayoutDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "save_diagram_layout", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// WriteBaselineLayout returns an endpoint that makes HTTP requests to the
+// highbay service write_baseline_layout server.
+func (c *Client) WriteBaselineLayout() goa.Endpoint {
+	var (
+		decodeResponse = DecodeWriteBaselineLayoutResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildWriteBaselineLayoutRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.WriteBaselineLayoutDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "write_baseline_layout", err)
 		}
 		return decodeResponse(resp)
 	}

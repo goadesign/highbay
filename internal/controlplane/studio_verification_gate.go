@@ -1,0 +1,510 @@
+// This file enforces candidate-vs-base contract integrity for Studio
+// verification and live target launches and derives multi-binary Studio service
+// plans from the immutable build base's generated import inventory.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"go/scanner"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testwriter"
+)
+
+type (
+	// committedTreeEntry records the Git mode and object ID of one committed file.
+	committedTreeEntry struct {
+		// mode is the 6-digit Git tree mode (for example "100644" or "100755").
+		mode string
+		// oid is the Git blob object ID.
+		oid string
+	}
+)
+
+const (
+	// maxGateFindingsShown bounds how many contract gate diffs or importguard
+	// findings a single Conflict refusal names in full.
+	maxGateFindingsShown = 10
+	// studioGateCompileTimeout bounds candidate design dependency re-evaluation
+	// and import boundary inspection independently of fast Git metadata reads.
+	studioGateCompileTimeout = 2 * time.Minute
+)
+
+// studioServiceBinariesAt derives the multi-binary service command map for a
+// Studio build from the immutable baseCommit's gen/highbay_imports.json.
+func studioServiceBinariesAt(
+	ctx context.Context, repoRoot, prefix, baseCommit string,
+) (map[string]string, error) {
+	invPath := path.Join(cleanPrefixDir(prefix), importguard.InventoryPath)
+	raw, found, err := readGitBlob(ctx, repoRoot, baseCommit, invPath)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, &layoutRefusal{
+			reason:  refusedNoLayout,
+			commit:  baseCommit,
+			actor:   builderActs,
+			missing: "Studio build base has no regular file " + invPath,
+		}
+	}
+	inv, err := importguard.ParseInventory(raw)
+	if err != nil {
+		return nil, &layoutRefusal{
+			reason:  refusedNoLayout,
+			commit:  baseCommit,
+			actor:   builderActs,
+			missing: fmt.Sprintf("Studio build base %s is invalid: %v", invPath, err),
+		}
+	}
+	if len(inv) == 0 {
+		return nil, &layoutRefusal{
+			reason:  refusedNoLayout,
+			commit:  baseCommit,
+			actor:   builderActs,
+			missing: invPath + " declares no services",
+		}
+	}
+	binaries := make(map[string]string, len(inv))
+	for _, svc := range slices.Sorted(maps.Keys(inv)) {
+		binaries[svc] = "./services/" + svc + "/cmd/" + svc
+	}
+	return binaries, nil
+}
+
+// cleanPrefixDir converts a git --show-prefix value ("services/shop/" or "")
+// into a clean slash-separated directory path ("services/shop" or ".").
+func cleanPrefixDir(prefix string) string {
+	clean := strings.Trim(path.Clean(strings.ReplaceAll(prefix, "\\", "/")), "/")
+	if clean == "" || clean == "." {
+		return "."
+	}
+	return clean
+}
+
+// ancestorDirs returns every repository-relative ancestor directory strictly
+// above cleanPrefix (for example, "a/b" -> ["", "a"]).
+func ancestorDirs(cleanPrefix string) []string {
+	if cleanPrefix == "" || cleanPrefix == "." {
+		return nil
+	}
+	parts := strings.Split(cleanPrefix, "/")
+	out := make([]string, 0, len(parts))
+	out = append(out, "")
+	for i := 0; i < len(parts)-1; i++ {
+		out = append(out, strings.Join(parts[:i+1], "/"))
+	}
+	return out
+}
+
+// lsCommittedTreeEntries lists every committed file under prefix in commit,
+// keyed by module-relative slash path.
+func lsCommittedTreeEntries(
+	ctx context.Context, repo, commit, prefix string,
+) (map[string]committedTreeEntry, error) {
+	clean := cleanPrefixDir(prefix)
+	args := []string{"ls-tree", "-r", "-z", commit}
+	if clean != "." {
+		args = append(args, "--", clean)
+	}
+	out, err := runGitRead(ctx, repo, args...)
+	if err != nil {
+		return nil, err
+	}
+	entries := make(map[string]committedTreeEntry)
+	stripPrefix := ""
+	if clean != "." {
+		stripPrefix = clean + "/"
+	}
+	for _, rec := range strings.Split(string(out), "\x00") {
+		if rec == "" {
+			continue
+		}
+		meta, name, ok := strings.Cut(rec, "\t")
+		if !ok {
+			return nil, errors.New("git ls-tree returned an invalid tree entry")
+		}
+		fields := strings.Fields(meta)
+		if len(fields) < 3 {
+			return nil, errors.New("git ls-tree returned an incomplete tree entry")
+		}
+		rel := name
+		if stripPrefix != "" {
+			var inPrefix bool
+			rel, inPrefix = strings.CutPrefix(name, stripPrefix)
+			if !inPrefix {
+				continue
+			}
+		}
+		entries[rel] = committedTreeEntry{mode: fields[0], oid: fields[2]}
+	}
+	return entries, nil
+}
+
+// diffContractClosureEntries enforces full directory-tree immutability across
+// design/, diagram/, gen/, services/<svc>/design/, and docs/design/ between
+// base and candidate, and forbids non-regular entries
+// (symlinks or submodules) at those closure ancestor roots.
+func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []string {
+	isImmutableTreePath := func(rel string) bool {
+		if strings.HasPrefix(rel, "design/") ||
+			strings.HasPrefix(rel, "diagram/") ||
+			strings.HasPrefix(rel, "gen/") ||
+			strings.HasPrefix(rel, "docs/design/") {
+			return true
+		}
+		parts := strings.Split(rel, "/")
+		return len(parts) >= 4 && parts[0] == "services" && parts[1] != "" && parts[2] == "design"
+	}
+	isProtectedDir := func(rel string) bool {
+		return designeval.IsContractClosureDirPath(rel) ||
+			rel == "docs" ||
+			rel == "docs/design" ||
+			strings.HasPrefix(rel, "docs/design/")
+	}
+	var diffs []string
+	seen := make(map[string]bool)
+	for rel, bEntry := range base {
+		if !isImmutableTreePath(rel) {
+			continue
+		}
+		seen[rel] = true
+		cEntry, ok := cand[rel]
+		if !ok || cEntry != bEntry || (cEntry.mode != "100644" && cEntry.mode != "100755") {
+			diffs = append(diffs, rel)
+		}
+	}
+	for rel, cEntry := range cand {
+		if seen[rel] || cEntry.mode == "" {
+			continue
+		}
+		if isImmutableTreePath(rel) {
+			diffs = append(diffs, rel)
+			continue
+		}
+		if cEntry.mode != "100644" && cEntry.mode != "100755" && isProtectedDir(rel) {
+			diffs = append(diffs, rel)
+		}
+	}
+	slices.Sort(diffs)
+	return diffs
+}
+
+// diffDesignDeps returns sorted module paths whose effective DesignDeps digest
+// differs between want and got.
+func diffDesignDeps(want, got map[string]string) []string {
+	var diffs []string
+	for mod, digest := range want {
+		if got[mod] != digest {
+			diffs = append(diffs, mod)
+		}
+	}
+	for mod := range got {
+		if _, ok := want[mod]; !ok {
+			diffs = append(diffs, mod)
+		}
+	}
+	slices.Sort(diffs)
+	return diffs
+}
+
+// formatBoundedPaths formats up to maxGateFindingsShown quoted file names.
+func formatBoundedPaths(paths []string) string {
+	shown := paths[:min(len(paths), maxGateFindingsShown)]
+	names := make([]string, len(shown))
+	for i, p := range shown {
+		names[i] = testwriter.ShownName(p)
+	}
+	list := strings.Join(names, ", ")
+	if rest := len(paths) - len(shown); rest > 0 {
+		list = fmt.Sprintf("%s (and %d more)", list, rest)
+	}
+	return list
+}
+
+// checkStudioCandidateContracts enforces full candidate-vs-base contract
+// integrity before VerifyChange or StartLiveTarget builds a Studio candidate:
+//   - forbids committed go.work and go.work.sum at repo root, prefix ancestors,
+//     and anywhere under the module;
+//   - verifies authored 4-layer DesignSource (including docs/design/**) matches
+//     both the agreed saved design and the immutable base generation byte-for-byte
+//     and preserves outside-edit provenance via checkDesignBase;
+//   - verifies every ContractFilesClosure entry (mode + blob OID) matches the
+//     immutable base generation byte-for-byte;
+//   - re-evaluates DesignDeps against the candidate's go.mod/go.sum under
+//     GOWORK=off so runtime-only dependencies pass while any design dependency
+//     drift is refused; and
+//   - runs importguard.Check on an immutable export of candidateCommit against
+//     the base generation's gen/highbay_imports.json.
+func (c *ControlPlane) checkStudioCandidateContracts(
+	ctx context.Context, workspace string, saved buildFile, candidateCommit string,
+) (retErr error) {
+	expected, err := decodeDesignSource(saved.DesignSource)
+	if err != nil {
+		return err
+	}
+	if len(expected) == 0 {
+		return genhighbay.MakeConflict(errors.New(
+			"The open Studio build records no agreed design. Ask the guide to propose a revision from its draft, adopt it, then build.",
+		))
+	}
+	baseCommit := saved.CurrentBaseCommit()
+	if baseCommit == "" {
+		return genhighbay.MakeConflict(errors.New(
+			"The open Studio build records no base generation commit; start the build again from the views page.",
+		))
+	}
+
+	gateCtx, gateCancel := context.WithCancel(ctx)
+	stopOnClose := context.AfterFunc(c.serverCtx, gateCancel)
+	defer func() {
+		stopOnClose()
+		gateCancel()
+	}()
+	if err := errors.Join(gateCtx.Err(), c.serverCtx.Err()); err != nil {
+		return err
+	}
+	work, cancel := context.WithTimeout(gateCtx, layoutReadTimeout)
+	defer cancel()
+	repo, prefix, project, err := currentProjectCommit(work, workspace)
+	if err != nil {
+		return err
+	}
+	if project == "" {
+		return genhighbay.MakeConflict(errors.New(
+			"The project has no current Git commit. Commit the project, then build the change again and read its new assignment.",
+		))
+	}
+	exists, err := commitExists(work, repo, candidateCommit)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return genhighbay.MakeConflict(&layoutRefusal{reason: refusedUnknownCommit, commit: candidateCommit})
+	}
+
+	cleanPrefix := cleanPrefixDir(prefix)
+	// 1. Refuse committed go.work / go.work.sum above or within the module.
+	for _, anc := range ancestorDirs(cleanPrefix) {
+		for _, name := range []string{"go.work", "go.work.sum"} {
+			p := name
+			if anc != "" {
+				p = anc + "/" + name
+			}
+			kind, gErr := gitEntry(work, repo, candidateCommit, p)
+			if gErr != nil {
+				return gErr
+			}
+			if kind != gitMissing {
+				return genhighbay.MakeConflict(fmt.Errorf(
+					"candidate commit %s contains %s; Studio builds forbid committed Go workspace files so module isolation holds: remove %s, commit, and try again",
+					candidateCommit, testwriter.ShownName(p), testwriter.ShownName(p),
+				))
+			}
+		}
+	}
+	candEntries, err := lsCommittedTreeEntries(work, repo, candidateCommit, prefix)
+	if err != nil {
+		return err
+	}
+	var goWorkFiles []string
+	for rel := range candEntries {
+		if base := path.Base(rel); base == "go.work" || base == "go.work.sum" {
+			goWorkFiles = append(goWorkFiles, rel)
+		}
+	}
+	if len(goWorkFiles) > 0 {
+		slices.Sort(goWorkFiles)
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s contains Go workspace files (%s); Studio builds forbid committed go.work/go.work.sum files: remove them, commit, and try again",
+			candidateCommit, formatBoundedPaths(goWorkFiles),
+		))
+	}
+
+	// 2. Verify authored 4-layer DesignSource matches agreed design and baseCommit,
+	// and verify full ContractFilesClosure + authored design raw byte/mode parity.
+	actualCanonical, err := committedDesignAt(work, workspace, repo, prefix, candidateCommit)
+	if err != nil {
+		var syntax scanner.ErrorList
+		var source *committedDesignCanonicalError
+		if errors.As(err, &syntax) && errors.As(err, &source) {
+			return studioCandidateContractRefusal(candidateCommit, baseCommit, []string{source.file})
+		}
+		if errors.Is(err, errCommittedDesignNotRegular) {
+			return genhighbay.MakeConflict(fmt.Errorf(
+				"candidate commit %s contains a non-regular authored design file (such as a symbolic link); replace it with a regular file matching base %s and try again",
+				candidateCommit, baseCommit,
+			))
+		}
+		return err
+	}
+	var changedDesign []string
+	for _, file := range designPaths(nil, expected, actualCanonical) {
+		if expected[file] != actualCanonical[file] {
+			changedDesign = append(changedDesign, file)
+		}
+	}
+	if len(changedDesign) > 0 {
+		return studioCandidateContractRefusal(candidateCommit, baseCommit, changedDesign)
+	}
+	mergeBase, found, err := mergeBaseCommit(work, repo, candidateCommit, project)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s shares no history with the project's current commit %s: ask the user to Drop the current build on the views page; ask the guide to call update_draft, refresh_story and revise_change from the current project, adopt the revision, then start a new build",
+			candidateCommit, project,
+		))
+	}
+	if err := checkDesignBase(work, workspace, mergeBase, &saved.MadeFrom); err != nil {
+		return err
+	}
+
+	// 3. Verify full ContractFilesClosure + authored design (including docs/design/**)
+	// raw byte-for-byte and regular-file mode parity vs baseCommit in one ls-tree pass.
+	baseEntries, err := lsCommittedTreeEntries(work, repo, baseCommit, prefix)
+	if err != nil {
+		return err
+	}
+	if closureDiffs := diffContractClosureEntries(baseEntries, candEntries); len(closureDiffs) > 0 {
+		return studioCandidateContractRefusal(candidateCommit, baseCommit, closureDiffs)
+	}
+
+	// 4. Read immutable manifests and base import inventory under fast Git
+	// timeout BEFORE running heavy 4-layer compilation so work never expires.
+	goModBytes, hasMod, err := readGitBlob(work, repo, candidateCommit, path.Join(cleanPrefix, "go.mod"))
+	if err != nil {
+		return err
+	}
+	if !hasMod {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s has no regular go.mod file; restore go.mod from base %s and try again",
+			candidateCommit, baseCommit,
+		))
+	}
+	goSumBytes, hasSum, sumErr := readGitBlob(work, repo, candidateCommit, path.Join(cleanPrefix, "go.sum"))
+	if sumErr != nil {
+		return sumErr
+	}
+	if !hasSum {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s has no regular go.sum file; restore go.sum from base %s and try again",
+			candidateCommit, baseCommit,
+		))
+	}
+	invPath := path.Join(cleanPrefix, importguard.InventoryPath)
+	invBytes, hasInv, err := readGitBlob(work, repo, baseCommit, invPath)
+	if err != nil {
+		return err
+	}
+	if !hasInv {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"Studio build base %s is missing %s; start the build again from the views page",
+			baseCommit, invPath,
+		))
+	}
+	inv, err := importguard.ParseInventory(invBytes)
+	if err != nil {
+		return fmt.Errorf("parse Studio base %s at %s: %w", invPath, baseCommit, err)
+	}
+
+	// 5. Verify go.mod (no local replace) and DesignDeps identity under GOWORK=off.
+	compileCtx, compileCancel := context.WithTimeout(gateCtx, studioGateCompileTimeout)
+	defer compileCancel()
+	evalRes, evalErr := c.evaluator.EvaluateSystem(compileCtx, expected, map[string]string{
+		"go.mod": string(goModBytes),
+		"go.sum": string(goSumBytes),
+	})
+	if evalErr != nil {
+		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
+			return fmt.Errorf("system design dependency verification interrupted: %w", evalErr)
+		}
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s failed system design dependency verification under GOWORK=off: %s",
+			candidateCommit, testwriter.WithoutAbsolutePaths(evalErr.Error()),
+		))
+	}
+	if evalRes.Outcome == designeval.OutcomeFailed {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s broke system design compilation with its go.mod/go.sum; restore design dependencies to base %s and try again",
+			candidateCommit, baseCommit,
+		))
+	}
+	if depDiffs := diffDesignDeps(saved.DesignDeps, evalRes.DesignDeps); len(depDiffs) > 0 {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s altered agreed design dependencies (%s); Studio builds allow adding runtime libraries only while preserving design module versions",
+			candidateCommit, formatBoundedPaths(depDiffs),
+		))
+	}
+
+	// 6. Run importguard.Check on an immutable export against baseCommit's inventory.
+	stageDir, err := os.MkdirTemp(c.cards.dir, "studio-verify-gate-*")
+	if err != nil {
+		return fmt.Errorf("create Studio verification gate directory: %w", err)
+	}
+	defer func() {
+		retErr = errors.Join(retErr, os.RemoveAll(stageDir))
+	}()
+	treeDir := filepath.Join(stageDir, "tree")
+	if err := os.MkdirAll(treeDir, 0o700); err != nil {
+		return fmt.Errorf("prepare Studio verification gate tree: %w", err)
+	}
+	if err := exportCommitToDir(compileCtx, repo, candidateCommit, filepath.Join(stageDir, "gate.index"), treeDir); err != nil {
+		return fmt.Errorf("export candidate commit %s for import boundary check: %w", candidateCommit, err)
+	}
+	modDir := filepath.Join(treeDir, filepath.FromSlash(prefix))
+	findings, err := importguard.Check(compileCtx, modDir, inv)
+	if err != nil {
+		if compileCtx.Err() != nil || c.serverCtx.Err() != nil {
+			return fmt.Errorf("Studio import boundary inspection interrupted: %w", err)
+		}
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s failed Studio import boundary inspection: %s",
+			candidateCommit, testwriter.WithoutAbsolutePaths(err.Error()),
+		))
+	}
+	if len(findings) > 0 {
+		shown := findings[:min(len(findings), maxGateFindingsShown)]
+		lines := make([]string, len(shown))
+		for i, f := range shown {
+			loc := f.Package
+			if f.File != "" {
+				loc = f.File
+			}
+			if f.Symbol != "" {
+				loc += "." + f.Symbol
+			}
+			lines[i] = fmt.Sprintf("%s: %s", loc, testwriter.WithoutAbsolutePaths(f.Message))
+		}
+		summary := strings.Join(lines, "; ")
+		if rest := len(findings) - len(shown); rest > 0 {
+			summary = fmt.Sprintf("%s (and %d more)", summary, rest)
+		}
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"candidate commit %s violates Studio package boundaries (%s): fix the forbidden imports or external client mocks and verify again",
+			candidateCommit, summary,
+		))
+	}
+	return nil
+}
+
+// studioCandidateContractRefusal identifies the build base that owns the
+// rejected files. A Builder restores those files and checks the slice again.
+func studioCandidateContractRefusal(candidate, base string, files []string) error {
+	return genhighbay.MakeConflict(fmt.Errorf(
+		"candidate commit %s differs from the build base in immutable design or contract files (%s). Restore those files from %s, then check the corrected slices and use the assembled commit",
+		candidate, formatBoundedPaths(files), base,
+	))
+}

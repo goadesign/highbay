@@ -1,0 +1,348 @@
+//go:build e2e && docker
+
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
+	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/verifyrun"
+)
+
+// TestStudioThreeServiceJourney has the Guide revise the proposed receipt after
+// a user decision, then verifies one public request through three real service
+// binaries and merges the checked implementation and accepted tests. Coding
+// agent calls, Chorus and the terminal host are scripted.
+func TestStudioThreeServiceJourney(t *testing.T) {
+	j := newWholeJourney(t)
+	design := j.studioJourneySeed(t)
+	runtime := testProjectRuntime()
+	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
+		deps := fixtureTeam(ctx)
+		deps.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return []*genhighbay.InstalledAgentOption{
+				{Client: "codex", Program: "/fixture/codex"},
+				{Client: "claude", Program: "/fixture/claude"},
+			}, nil
+		}
+		return deps, nil
+	}
+	j.serveProjectWithRuntime(t, runtime)
+	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: true})
+	require.NoError(t, err)
+	j.confirmed = j.agreeStudioJourney(t, design)
+	started, err := j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
+		ChangeID: studioJourneyID, RequestRevision: j.confirmed,
+	})
+	require.NoError(t, err)
+	build := started.Build
+	require.Len(t, build.Slices, 3)
+	require.Len(t, build.RequiredTests, 1)
+	j.checkStudioJourneySlices(t)
+	testsCommit := j.acceptStudioJourneyTests(t, build.RequiredTests[0])
+	j.verifyAndMergeStudioJourney(t, testsCommit, build.RequiredTests[0].Scenario)
+}
+
+// agreeStudioJourney uses the Guide's draft and the user's revision-specific
+// decision, with the Skeptic reviewing the design before each confirmation.
+func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string) string {
+	t.Helper()
+	ctx := stepContext(t, journeyStepWait)
+	draft, err := genhighbay.DecodeDraftUpdateResult(
+		trustedSuiteCall(t, ctx, j.guide, "update_draft", []byte("{}")))
+	require.NoError(t, err)
+	for name, content := range design {
+		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
+	}
+	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
+	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
+		ChangeID:         studioJourneyID,
+		Prompt:           "Route support tickets to a queue and return a receipt.",
+		StoryRefreshOpID: refresh.OpID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary:            "Submit a support ticket, assign its queue, and record the routing outcome.",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1AnalysisExample{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	card, err := genhighbay.DecodeChangeCardResult(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "propose_change", args))
+	require.NoError(t, err)
+	j.reviewStudioJourney(t, card.RequestRevision)
+	ctx = stepContext(t, journeyQuickWait)
+	change, revision := studioJourneyID, card.RequestRevision
+	snapshot, err := j.user.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &change, RequestRevision: &revision,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, snapshot.ModelJSON)
+	require.Len(t, snapshot.Decisions, 1)
+	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
+		ChangeID: change, RequestRevision: revision, DecisionKey: snapshot.Decisions[0].Key,
+		SeenRevision: revision, Answer: "Routed",
+	})
+	require.NoError(t, err)
+
+	story := filepath.Join(draft.DraftFolder, "design/stories/routing.go")
+	replaceOnce(t, story, `DraftOption("Routed")`, `Option("Routed", func() { NoStructuralChange() })`)
+	replaceOnce(t, story, "tracked/queued/recorded", "routed/queued/recorded")
+	refresh = trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
+	args, err = genhighbay.EncodeReviseChangePayload(&genhighbay.ReviseChangePayload{
+		ChangeID: change, RequestRevision: revision,
+		Prompt:           "Route support tickets to a queue and return a receipt starting with routed.",
+		RevisionNote:     "The user chose Routed for the receipt.",
+		StoryRefreshOpID: refresh.OpID,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary:            "Assign the submitted ticket to its queue and return a routed receipt after audit records it.",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
+			RemovedExampleIds:  []string{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.NoError(t, err)
+	revised, err := genhighbay.DecodeChangeCardResult(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
+	require.NoError(t, err)
+	require.NotEqual(t, revision, revised.RequestRevision)
+	j.reviewStudioJourney(t, revised.RequestRevision)
+	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
+		ChangeID: change, RequestRevision: revised.RequestRevision,
+		Answers: map[string]string{}, Examples: []*genhighbay.ExampleItem{},
+	})
+	require.NoError(t, err)
+	return confirmed.RequestRevision
+}
+
+// reviewStudioJourney records a review from the team's distinct Skeptic agent.
+func (j *wholeJourney) reviewStudioJourney(t *testing.T, revision string) {
+	t.Helper()
+	var handle string
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		team, err := j.user.GetTeam(stepContext(t, journeyQuickWait))
+		if !assert.NoError(c, err) {
+			return
+		}
+		for _, role := range team.Roles {
+			if role.Role == "skeptic" {
+				handle = role.Handle
+			}
+		}
+		assert.NotEmpty(c, handle)
+	}, journeyStepWait, 100*time.Millisecond)
+	state, err := project.Discover(filepath.Dir(j.state.Dir), j.dir)
+	require.NoError(t, err)
+	skeptic, _ := journeyAgentByHandle(t, state, handle)
+	args, err := genhighbay.EncodeSubmitDesignReviewPayload(&genhighbay.SubmitDesignReviewPayload{
+		ChangeID: studioJourneyID, ReviewedRevision: revision, Findings: []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	result, err := genhighbay.DecodeSubmitDesignReviewResult(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), skeptic, "submit_design_review", args))
+	require.NoError(t, err)
+	require.Equal(t, "reviewed", result.SkepticStatus)
+}
+
+// checkStudioJourneySlices binds each client to its own Builder and performs
+// the three containerized checks in parallel, as independent worker calls.
+func (j *wholeJourney) checkStudioJourneySlices(t *testing.T) {
+	t.Helper()
+	handles := map[string]string{}
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		team, err := j.user.GetTeam(stepContext(t, journeyQuickWait))
+		if !assert.NoError(c, err) {
+			return
+		}
+		for _, role := range team.Roles {
+			if role.ServiceKey != nil && strings.HasPrefix(role.Role, "builder") {
+				handles[*role.ServiceKey] = role.Handle
+			}
+		}
+		assert.Len(c, handles, len(studioJourneyServices))
+	}, journeyStepWait, 100*time.Millisecond)
+	state, err := project.Discover(filepath.Dir(j.state.Dir), j.dir)
+	require.NoError(t, err)
+	j.builder, _ = journeyAgentByHandle(t, state, handles["intake"])
+	if !t.Run("Builders", func(t *testing.T) {
+		for _, service := range studioJourneyServices {
+			t.Run(service, func(t *testing.T) {
+				t.Parallel()
+				client, _ := journeyAgentByHandle(t, state, handles[service])
+				assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(
+					t, stepContext(t, journeyQuickWait), client, "get_builder_assignment", journeyChangeArgs(studioJourneyID),
+				))
+				require.NoError(t, err)
+				require.NotNil(t, assignment.ServiceKey)
+				require.Equal(t, service, *assignment.ServiceKey)
+				implementation := filepath.Join("services", service, "service.go")
+				path := filepath.Join(assignment.WorkingFolder, implementation)
+				writeJourneyFile(t, path, studioJourneyImplementation(service))
+				if service == "intake" {
+					// A direct peer implementation import compiles, but violates
+					// the Model relationship enforced by the import guard.
+					bad := filepath.Join(filepath.Dir(path), "peer.go")
+					writeJourneyFile(t, bad, "package intake\nimport _ \""+studioJourneyModule+"/services/triage\"\n")
+					result := journeyCheck(t, client)
+					require.False(t, result.Passed)
+					output := journeyOutput(t, client, result.OpID)
+					assert.Contains(t, output, "<== importguard .: exit 1")
+					assert.Contains(t, output, "services/triage")
+					require.NoError(t, os.Remove(bad))
+				}
+				// Checking a clean commit gives Studio the immutable slice it
+				// will assemble once every Builder's check is recorded.
+				runTestGit(t, assignment.WorkingFolder, "add", "--", implementation)
+				runTestGit(t, assignment.WorkingFolder, "commit", "-qm", "Implement "+service+" routing")
+				checked := journeyCheck(t, client)
+				require.True(t, checked.Passed, "%s", checked.Message)
+			})
+		}
+	}) {
+		t.FailNow()
+	}
+}
+
+// acceptStudioJourneyTests has the assigned Tester implement the required flow
+// through its generated topology and submit coverage of the Flow Example.
+func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighbay.RequiredTest) string {
+	t.Helper()
+	j.testWriter, _ = j.scriptedAgent(t, "test_writer")
+	ctx := stepContext(t, journeyStepWait)
+	assignment := j.readTestWriterAssignment(t, ctx, studioJourneyID)
+	require.Len(t, required.ExampleIds, 1)
+	eval := filepath.Join(assignment.WorkingFolder, "eval")
+	writeJourneyFile(t, filepath.Join(assignment.WorkingFolder, "eval/acceptance/hooks.go"),
+		fmt.Sprintf(studioJourneyHooks, required.Hook))
+	require.NoError(t, runGen([]string{"-dir", eval}, io.Discard, io.Discard),
+		"the Tester regenerates its evaluator before reporting it finished")
+	args, err := genhighbaytools.MarshalReportTestsFinishedPayload(&genhighbaytools.ReportTestsFinishedPayload{
+		ChangeID: studioJourneyID, RequestRevision: j.confirmed,
+		CoverageStatements: []*genhighbaytools.TestCoverageStatement{{
+			Scenario:    genhighbaytools.TestCoverageReference(required.Scenario),
+			QuestionIds: []genhighbaytools.TestCoverageReference{},
+			ExampleIds:  []genhighbaytools.TestCoverageReference{genhighbaytools.TestCoverageReference(required.ExampleIds[0])},
+			Explanation: "Call the intake API and check the receipt from all three services.",
+		}},
+	})
+	require.NoError(t, err)
+	item, err := genhighbay.DecodeTestWriterAssignmentItem(
+		trustedSuiteCall(t, ctx, j.testWriter, "report_tests_finished", args))
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.TestsKindReported, item.Progress.Tests.Kind())
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		build := readBuild(t, ctx, j.testWriter, studioJourneyID)
+		if accepted, ok := build.TestWriter.Tests.AsAccepted(); ok {
+			assert.Contains(t, runTestGit(t, assignment.WorkingFolder,
+				"show", accepted.Commit+":eval/design/story_tests.go"), required.Scenario,
+				"the accepted tests retain the Story table published by the CLI")
+			return accepted.Commit
+		}
+		if _, needsChanges := build.TestWriter.Tests.AsNeedsChanges(); needsChanges {
+			findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: studioJourneyID})
+			require.NoError(t, err)
+			t.Fatalf("the Tester's report needs changes: %s", strings.Join(findings.Findings, "\n"))
+		}
+		if couldNotRun, stopped := build.TestWriter.Tests.AsCouldNotRun(); stopped {
+			t.Fatalf("the Tester's report could not run: %s. %s", couldNotRun.Reason, couldNotRun.Step)
+		}
+		require.Equal(t, genhighbay.TestsKindReported, build.TestWriter.Tests.Kind(), "%+v", build.TestWriter.Tests)
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the Tester's report did not get a verdict: %v", ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+// verifyAndMergeStudioJourney follows the durable run through its user review,
+// checks the saved evidence for all three binaries, then verifies the merge.
+func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, scenario string) {
+	t.Helper()
+	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), studioJourneyID)
+	accepted, ok := assignment.WrittenTests.AsAccepted()
+	require.True(t, ok, "the Builder sees the accepted tests")
+	require.Equal(t, testsCommit, accepted.Commit)
+	require.NotNil(t, assignment.AssembledCommit, "Studio assembled the checked commits")
+	candidate := *assignment.AssembledCommit
+
+	ctx := stepContext(t, journeyStepWait)
+	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(
+		t, ctx, j.builder, "verify_change", journeyVerifyArgs(t, studioJourneyID, j.confirmed, candidate),
+	))
+	require.NoError(t, err)
+	require.NotEmpty(t, run.RunID)
+	runsDir := filepath.Join(j.state.Dir, "runs")
+	t.Cleanup(func() { drainTrustedSuiteRun(runsDir, run.RunID, j.state.Dir, j.dir) })
+	req := &genhighbay.GetVerificationPayload{RunID: run.RunID}
+	var review *genhighbay.VerificationReviewResult
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		var err error
+		review, err = j.user.ReviewVerification(ctx, req)
+		if assert.NoError(c, err) {
+			assert.NotEqual(c, genhighbay.StateKindRunning, review.State.Kind())
+		}
+	}, journeyStepWait, 200*time.Millisecond)
+	if stopped, ended := review.State.AsNotCompleted(); ended {
+		t.Fatalf("verification stopped at %s: %s", stopped.Stage, stopped.Summary)
+	}
+	completed, ok := review.State.AsCompleted()
+	require.True(t, ok, "%+v", review.State)
+	require.True(t, completed.Report.Passed, "%+v", completed.Report)
+	require.Len(t, completed.Report.Scenarios, 1)
+	assert.Equal(t, scenario, completed.Report.Scenarios[0].ID)
+	assert.Equal(t, "passed", completed.Report.Scenarios[0].Outcome)
+	assert.Equal(t, candidate, review.CandidateCommit)
+	assert.Equal(t, testsCommit, review.SuiteCommit)
+	// The user-facing report omits per-scenario artifacts. The durable run
+	// keeps the binary digests returned by the supervised evaluator.
+	studioJourneyArtifacts(t, filepath.Join(j.state.Dir, "reports"), completed.Report.ReportDigest)
+
+	merged, err := j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
+		ChangeID: studioJourneyID, RequestRevision: j.confirmed, CandidateCommit: candidate,
+		ReportDigest: completed.Report.ReportDigest, TargetBranch: "main",
+	})
+	require.NoError(t, err)
+	require.Equal(t, merged.HeadCommit, journeyBranchTip(t, j.dir, "main"))
+	for _, service := range studioJourneyServices {
+		assert.Equal(t, studioJourneyImplementation(service),
+			readJourneyFile(t, filepath.Join(j.dir, "services", service, "service.go")))
+	}
+	assert.Contains(t, readJourneyFile(t, filepath.Join(j.dir, "eval/acceptance/hooks.go")), "routed/queued/recorded")
+	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"))
+}
+
+// studioJourneyArtifacts checks that the saved evaluator output names each
+// candidate binary it actually launched and reports a content digest for it.
+func studioJourneyArtifacts(t *testing.T, reportDir, digest string) {
+	t.Helper()
+	report, err := verifyrun.LoadReport(reportDir, digest)
+	require.NoError(t, err)
+	require.Len(t, report.Scenarios, 1)
+	require.NotNil(t, report.Scenarios[0].Detail)
+	artifacts := report.Scenarios[0].Detail.Result.Artifacts
+	names := make([]string, 0, len(artifacts))
+	for _, artifact := range artifacts {
+		name := strings.TrimPrefix(artifact.Name, "candidate:")
+		names = append(names, name)
+		assert.Equal(t, "candidate:"+name, artifact.Name)
+		assert.Equal(t, "sha256:"+report.Binding.Artifacts[name], artifact.URI)
+		assert.Regexp(t, "^sha256:[0-9a-f]{64}$", artifact.URI)
+	}
+	assert.ElementsMatch(t, studioJourneyServices, names)
+}

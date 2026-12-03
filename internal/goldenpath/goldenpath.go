@@ -3,10 +3,7 @@
 // the Goa Design suite (goa, goa-ai, pulse, clue, model, and chorus).
 //
 // Highbay serves the embedded playbook at the `highbay://golden-path` MCP
-// resource, followed by the decision component catalog a caller uses to
-// compose the optional ui_composition of a Checkpoint 1 (`CP1`) analysis. A
-// coding agent reads it before it analyzes a feature request for
-// propose_change or revise_change.
+// resource so coding agents read it before drafting or reviewing a system design.
 package goldenpath
 
 import (
@@ -16,14 +13,6 @@ import (
 const (
 	// ResourceURI is the canonical MCP resource URI serving the Golden Path playbook.
 	ResourceURI = "highbay://golden-path"
-
-	// compositionHeader introduces the decision component catalog after the
-	// playbook: it says which field the catalog serves, how a program refers
-	// to the analysis it belongs to, and what Highbay does with it.
-	compositionHeader = "\n\n## Change Card decision views\n\n" +
-		"`propose_change` and `revise_change` accept an optional `analysis.ui_composition`: an OpenUI Lang program built only from the components below that helps the requester decide the card's open questions. " +
-		"Refer to an ambiguity or example only by its 1-based position in the `ambiguities` or `examples` list you send (1 is the first one you list); never invent identifiers. " +
-		"Highbay saves the program unchanged without checking it, and the views page validates and renders it. Omit `ui_composition` when a plain card is clearer.\n\n"
 )
 
 var (
@@ -31,19 +20,10 @@ var (
 	//
 	//go:embed GOLDEN_PATH.md
 	playbookMarkdown string
-
-	// decisionCatalog holds the embedded contents of decision_catalog.md: the
-	// description of the OpenUI decision components the views page can
-	// render. The ui/checkpoint build writes it from the same component
-	// definitions the page renders with; it is not edited by hand.
-	//
-	//go:embed decision_catalog.md
-	decisionCatalog string
 )
 
 // ResourceMarkdown returns the Markdown the `highbay://golden-path` MCP resource
-// and the `GET /golden-path` route serve: the Golden Path playbook, then the
-// decision component catalog for an analysis's optional ui_composition.
+// and the `GET /golden-path` route serve.
 func ResourceMarkdown() string {
-	return playbookMarkdown + compositionHeader + decisionCatalog
+	return playbookMarkdown
 }

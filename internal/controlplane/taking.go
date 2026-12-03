@@ -4,27 +4,48 @@ package controlplane
 import (
 	"bytes"
 	"context"
-	"fmt"
+	"errors"
 	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // eligibleBuildRuns returns every pass belonging to this particular start, newest first.
-func (c *ControlPlane) eligibleBuildRuns(owner string, saved buildFile) ([]verifyrun.Run, error) {
+// Any runsDir read failure is recorded on an OpenTelemetry span and returned
+// without filesystem paths so MCP callers never learn private evaluator directories.
+func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
 	if c.runsDir == "" {
 		return nil, nil
 	}
 	runs, err := verifyrun.List(c.runsDir, owner, saved.ChangeID)
 	if err != nil {
-		return nil, fmt.Errorf("read passed runs for the open build: %w", err)
+		_, span := c.tracer("highbay/controlplane").Start(
+			ctx,
+			"highbay.controlplane.read_build_runs",
+			trace.WithAttributes(attribute.String("highbay.change_id", saved.ChangeID)),
+		)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read build verification runs")
+		span.End()
+		return nil, errors.New("saved verification records could not be read")
 	}
 	var passed []verifyrun.Run
 	for _, run := range runs {
-		if run.Request.Plan.RequestRevision == saved.RequestRevision && !run.Request.AcceptedAt.Before(saved.StartedAt) && run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
-			passed = append(passed, run)
+		if run.Request.Plan.RequestRevision != saved.RequestRevision ||
+			run.Request.AcceptedAt.Before(saved.StartedAt) ||
+			run.State.Kind != verifyrun.StateCompleted ||
+			!run.State.Report.Passed {
+			continue
 		}
+		if saved.StudioBuild && !studioRunMatchesBuildIdentity(saved, run.Request) {
+			continue
+		}
+		passed = append(passed, run)
 	}
 	return passed, nil
 }

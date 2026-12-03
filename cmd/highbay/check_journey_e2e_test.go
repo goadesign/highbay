@@ -15,7 +15,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -31,6 +30,7 @@ import (
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 )
 
@@ -43,13 +43,10 @@ const (
 	journeyCheckTimeout = defaultCheckTimeout + 3*time.Minute
 )
 
-// Journey A adds rsc.io/binaryregexp v0.2.0, a small published module with
-// no dependencies, the way a developer edits go.mod by hand: a requirement
-// with no go.sum entry yet.
+// The service test adds a dependency absent from the original Studio base.
 const (
-	regexpModule  = "rsc.io/binaryregexp"
-	regexpRequire = "\nrequire rsc.io/binaryregexp " + testmodule.BinaryRegexpVersion + "\n"
-	regexpTest    = `package dependencycheck
+	regexpModule = "rsc.io/binaryregexp"
+	regexpTest   = `package shop
 
 import (
 	"testing"
@@ -65,56 +62,11 @@ func TestMatch(t *testing.T) {
 `
 )
 
-// Journey B: the builder's root module replaces example.com/workdep with a
-// dependency-free base copy, so its go.sum needs nothing for it. go.work
-// replaces the same module with a workspace copy whose
-// identical API imports rsc.io/qr v0.2.0. Only the workspace graph needs
-// rsc.io/qr, so its checksums can come only from go.work.sum: the read-only
-// check must fail on writing go.work.sum, and update_dependencies must write
-// it. The testdata directories are replace targets, not checked modules.
-const (
-	qrModule      = "rsc.io/qr"
-	workdepModule = "module example.com/workdep\n\ngo 1.21\n"
-	workdepBase   = `package workdep
-
-// Name names the copy in use.
-func Name() string { return "base" }
-`
-	workdepWorkspace = `package workdep
-
-import "rsc.io/qr"
-
-// Name names the copy in use.
-func Name() string {
-	if _, err := qr.Encode("highbay", qr.L); err != nil {
-		return err.Error()
-	}
-	return "workspace"
-}
-`
-	workdepRequire = "\nrequire example.com/workdep v0.0.0\n"
-	workdepTest    = `package workdepcheck
-
-import (
-	"testing"
-
-	"example.com/workdep"
-)
-
-func TestName(t *testing.T) {
-	if workdep.Name() == "" {
-		t.Fatal("empty name")
-	}
-}
-`
-)
-
-// TestCheckProjectRepairsDependenciesOnOneServer initializes a starter
-// through MCP, then runs the missing go.sum and go.work workspace journeys
-// against the same running server, numbered builder copy and local Docker
-// engine. The server uses serveOptions and controlplane.New; only agent-window
-// effects use the existing test host. User approval/build use generated HTTP,
-// and guide/builder actions use MCP. It does not start standalone highbay serve.
+// TestCheckProjectRepairsDependenciesOnOneServer starts a Studio build through
+// the HTTP and MCP APIs. A missing service test dependency fails the read-only
+// Docker check. The dependency update commits repaired manifests on the next
+// shared base and rebases the caller's clean service slice. It also leaves the
+// user's project and the test writer's evaluator alone.
 func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	isolateLocalWork(t)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
@@ -128,7 +80,9 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	}
 	gatewayAddr := startModelGateway(t, &scriptedModelProvider{})
 	workspace := t.TempDir()
-	opts, err := serveOptions(os.Environ(), workspace)
+	project := filepath.Join(workspace, "shop")
+	initStudioStarter(t, project, true)
+	opts, err := serveOptions(os.Environ(), project)
 	require.NoError(t, err)
 	// A test executable has no released module version in its build info.
 	opts.HighbayVersion = starterHighbayVersion
@@ -159,12 +113,6 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		SetBuildPausedEndpoint: userTransport.SetBuildPaused(),
 	}
 
-	shopModule := "example.com/shop"
-	args, err := genhighbay.EncodeInitProjectPayload(&genhighbay.InitProjectPayload{ModulePath: &shopModule})
-	require.NoError(t, err)
-	initialized, err := genhighbay.DecodeInitProjectResult(journeyCall(t, client, "init_project", args, journeyCallTimeout))
-	require.NoError(t, err)
-	project := initialized.Dir
 	assignment := journeyBuild(t, client, user)
 	dir := assignment.WorkingFolder
 	require.NotEqual(t, project, dir, "the builder acts in its assignment, not the user's project")
@@ -181,68 +129,45 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	copyEvalMod := readJourneyFile(t, filepath.Join(dir, "eval", "go.mod"))
 	copyEvalSum := readJourneyFile(t, filepath.Join(dir, "eval", "go.sum"))
 
-	t.Run("the initialized starter passes", func(t *testing.T) {
-		res := journeyCheck(t, client)
-		assert.True(t, res.Passed, res.Message)
-	})
-
-	t.Run("missing go.sum entry is repaired in place", func(t *testing.T) {
+	t.Run("a missing dependency advances the Studio base", func(t *testing.T) {
+		require.NotNil(t, assignment.BaseGeneration)
+		require.Zero(t, *assignment.BaseGeneration)
+		require.NotNil(t, assignment.SliceBranch)
+		require.Equal(t, testwriter.SliceBranch(1, "shop"), *assignment.SliceBranch)
+		base0 := testwriter.BaseBranch(1, 0)
+		base1 := testwriter.BaseBranch(1, 1)
+		initial := strings.TrimSpace(runTestGit(t, project, "rev-parse", base0))
 		goSumBefore := readJourneyFile(t, filepath.Join(dir, "go.sum"))
-		require.NotContains(t, goSumBefore, regexpModule, "premise: the starter has no checksum for the new dependency")
-		appendFile(t, filepath.Join(dir, "go.mod"), regexpRequire)
-		writeJourneyFile(t, filepath.Join(dir, "dependencycheck", "match_test.go"), regexpTest)
+		require.NotContains(t, goSumBefore, regexpModule)
+		path := filepath.Join("services", "shop", "match_test.go")
+		writeJourneyFile(t, filepath.Join(dir, path), regexpTest)
+		runTestGit(t, dir, "add", "--", path)
+		runTestGit(t, dir, "commit", "-qm", "Exercise an added service dependency")
 
 		failed := journeyCheck(t, client)
 		require.False(t, failed.Passed, failed.Message)
 		assert.Contains(t, failed.Message, "call update_dependencies")
-		assert.Contains(t, journeyOutput(t, client, failed.OpID), "missing go.sum entry")
-		assert.Equal(t, goSumBefore, readJourneyFile(t, filepath.Join(dir, "go.sum")), "check_project never writes the workspace")
+		assert.Contains(t, journeyOutput(t, client, failed.OpID), regexpModule)
+		assert.Equal(t, goSumBefore, readJourneyFile(t, filepath.Join(dir, "go.sum")))
 
 		repaired := journeyUpdate(t, client)
-		assert.Contains(t, repaired.FilesWritten, "go.sum", repaired.Message)
-		assert.Contains(t, readJourneyFile(t, filepath.Join(dir, "go.sum")), regexpModule+" "+testmodule.BinaryRegexpVersion+" h1:")
+		require.Contains(t, repaired.Message, base1)
+		assert.ElementsMatch(t, []string{"go.mod", "go.sum"}, repaired.FilesWritten)
+		assert.Equal(t, initial, strings.TrimSpace(runTestGit(t, project, "rev-parse", base0)))
+		assert.Equal(t, initial, strings.TrimSpace(runTestGit(t, project, "rev-parse", base1+"^")))
+		checksum := regexpModule + " " + testmodule.BinaryRegexpVersion + " h1:"
+		assert.Contains(t, runTestGit(t, project, "show", base1+":go.sum"), checksum)
+		assert.Contains(t, readJourneyFile(t, filepath.Join(dir, "go.sum")), checksum)
+		assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"))
+		assert.FileExists(t, filepath.Join(dir, path))
 
+		args := journeyChangeArgs(assignment.ChangeID)
+		current, err := genhighbay.DecodeBuilderAssignment(journeyCall(t, client, "get_builder_assignment", args, journeyCallTimeout))
+		require.NoError(t, err)
+		require.NotNil(t, current.BaseGeneration)
+		assert.Equal(t, 1, *current.BaseGeneration)
 		passed := journeyCheck(t, client)
 		assert.True(t, passed.Passed, passed.Message)
-		assertUncommitted(t, dir, "go.mod", "go.sum", "dependencycheck/")
-	})
-
-	t.Run("workspace-only checksums are repaired into go.work.sum", func(t *testing.T) {
-		writeJourneyFile(t, filepath.Join(dir, "testdata", "deps", "base", "go.mod"), workdepModule)
-		writeJourneyFile(t, filepath.Join(dir, "testdata", "deps", "base", "workdep.go"), workdepBase)
-		writeJourneyFile(t, filepath.Join(dir, "testdata", "deps", "workspace", "go.mod"), workdepModule+"\nrequire rsc.io/qr "+testmodule.QRVersion+"\n")
-		writeJourneyFile(t, filepath.Join(dir, "testdata", "deps", "workspace", "workdep.go"), workdepWorkspace)
-		appendFile(t, filepath.Join(dir, "go.mod"), workdepRequire+"\nreplace example.com/workdep => ./testdata/deps/base\n")
-		writeJourneyFile(t, filepath.Join(dir, "workdepcheck", "name_test.go"), workdepTest)
-
-		// Without go.work, the builder's module resolves workdep to the base
-		// copy and passes. The test writer's eval/ remains untouched.
-		standalone := journeyCheck(t, client)
-		require.True(t, standalone.Passed, "premise: the modules pass without the workspace: %s", standalone.Message)
-		require.NotContains(t, readJourneyFile(t, filepath.Join(dir, "go.sum")), qrModule,
-			"premise: the module has no checksum for the workspace-only dependency")
-		require.NoFileExists(t, filepath.Join(dir, "go.work.sum"))
-
-		goWork := "go " + goVersion(t, filepath.Join(dir, "go.mod")) +
-			"\n\nuse .\n\nreplace example.com/workdep => ./testdata/deps/workspace\n"
-		writeJourneyFile(t, filepath.Join(dir, "go.work"), goWork)
-
-		failed := journeyCheck(t, client)
-		require.False(t, failed.Passed, failed.Message)
-		assert.Contains(t, failed.Message, "call update_dependencies")
-		output := journeyOutput(t, client, failed.OpID)
-		assert.Contains(t, output, "go.work.sum")
-		assert.Contains(t, output, "read-only file system")
-		require.NoFileExists(t, filepath.Join(dir, "go.work.sum"), "check_project never writes the workspace")
-
-		repaired := journeyUpdate(t, client)
-		assert.Contains(t, repaired.FilesWritten, "go.work.sum", repaired.Message)
-		assert.Contains(t, readJourneyFile(t, filepath.Join(dir, "go.work.sum")), qrModule+" v0.2.0 h1:")
-		assert.Equal(t, goWork, readJourneyFile(t, filepath.Join(dir, "go.work")), "go.work is never written")
-
-		passed := journeyCheck(t, client)
-		assert.True(t, passed.Passed, passed.Message)
-		assertUncommitted(t, dir, "go.work", "go.work.sum", "testdata/deps/", "workdepcheck/")
 	})
 	for name, want := range originalManifests {
 		assert.Equal(t, want, readJourneyFile(t, filepath.Join(project, filepath.FromSlash(name))), name)
@@ -262,6 +187,13 @@ func journeyBuild(
 	t.Helper()
 	refreshCtx, cancelRefresh := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelRefresh()
+	draft, err := genhighbay.DecodeDraftUpdateResult(journeyCall(t, client, "update_draft", []byte(`{}`), journeyCallTimeout))
+	require.NoError(t, err)
+	specPath := filepath.Join(draft.DraftFolder, "docs", "design", "shop.md")
+	spec := readJourneyFile(t, specPath)
+	writeJourneyFile(t, specPath, spec+"\nThe shop checks each service dependency with its tests.\n")
+	replaceOnce(t, filepath.Join(draft.DraftFolder, "design", "stories", "prices.go"),
+		"The helper answers $1.25 from the catalog.", "The helper still answers $1.25 with the new dependency.")
 	refresh := trustedSuiteRefresh(t, refreshCtx, client)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: "dependency-repair", Prompt: "Keep the shop working while checking new Go dependencies.",
@@ -287,7 +219,7 @@ func journeyBuild(
 	require.NoError(t, err)
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
-		Answers: map[string]string{}, Examples: proposed.Examples,
+		Answers: map[string]string{}, Examples: proposed.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
 	buildCtx, cancelBuild := context.WithTimeout(t.Context(), journeyCallTimeout)
@@ -358,38 +290,7 @@ func journeyOutput(t *testing.T, client *genmcphighbay.Client, opID string) stri
 	}
 }
 
-// assertUncommitted checks that the journey's edits are still uncommitted
-// working-tree changes: nothing was committed to make them testable.
-func assertUncommitted(t *testing.T, dir string, paths ...string) {
-	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", "status", "--porcelain", "--untracked-files=all")
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	require.NoError(t, err)
-	for _, p := range paths {
-		assert.Contains(t, string(out), p)
-	}
-}
-
-// goVersion returns the version on the go line of the go.mod at p.
-func goVersion(t *testing.T, p string) string {
-	t.Helper()
-	for _, line := range strings.Split(readJourneyFile(t, p), "\n") {
-		if v, ok := strings.CutPrefix(line, "go "); ok {
-			return strings.TrimSpace(v)
-		}
-	}
-	t.Fatalf("%s has no go line", p)
-	return ""
-}
-
-// appendFile appends text to the file at p.
-func appendFile(t *testing.T, p, text string) {
-	t.Helper()
-	writeJourneyFile(t, p, readJourneyFile(t, p)+text)
-}
-
-// writeJourneyFile writes content to p, creating its directory.
+// writeJourneyFile writes one fixture and creates its parent directory.
 func writeJourneyFile(t *testing.T, p, content string) {
 	t.Helper()
 	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))

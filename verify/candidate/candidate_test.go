@@ -72,6 +72,63 @@ func TestExecRefusesAModifiedBinary(t *testing.T) {
 	require.ErrorIs(t, err, ErrDigestMismatch)
 }
 
+// TestExecPassesOnlyTheRequestedExtraFiles exercises the descriptor handoff
+// used by a harness to pass a bound listener to a pinned candidate.
+func TestExecPassesOnlyTheRequestedExtraFiles(t *testing.T) {
+	artifact := buildProbe(t)
+	for _, mode := range []string{"exec", "run", "output"} {
+		t.Run(mode, func(t *testing.T) {
+			state := t.TempDir()
+			first, err := os.Create(filepath.Join(state, "handshake"))
+			require.NoError(t, err)
+			second, err := os.Create(filepath.Join(state, "status"))
+			require.NoError(t, err)
+			unpassed, err := os.Create(filepath.Join(state, "parent-only"))
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, unpassed.Close()) })
+			var info syscall.Stat_t
+			require.NoError(t, syscall.Fstat(int(unpassed.Fd()), &info))
+			spec := Spec{
+				Args: []string{
+					"writefd:3:ready", "writefd:4:health",
+					fmt.Sprintf("notopen:%d:%d:%d", info.Dev, info.Ino, unpassed.Fd()),
+				},
+				ExtraFiles: []*os.File{first, second},
+				StateDir:   state,
+				LogFile:    filepath.Join(state, "candidate.log"),
+			}
+			var output []byte
+			switch mode {
+			case "exec":
+				process, err := Exec(t.Context(), artifact, spec)
+				require.NoError(t, errors.Join(first.Close(), second.Close()))
+				require.NoError(t, err)
+				require.NoError(t, process.Wait())
+			case "run":
+				err := Run(t.Context(), artifact, spec, (*exec.Cmd).Run)
+				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
+			case "output":
+				out, err := Output(t.Context(), artifact, spec, 4096, (*exec.Cmd).Run)
+				require.NoError(t, errors.Join(err, first.Close(), second.Close()))
+				output = out
+			}
+			if mode != "output" {
+				output, err = os.ReadFile(spec.LogFile)
+				require.NoError(t, err)
+			}
+			facts := probeResults(t, string(output))
+			for _, action := range spec.Args {
+				assert.True(t, facts[action].Allowed, "%s: %s", action, facts[action].Detail)
+			}
+			for _, step := range []struct{ path, want string }{{"handshake", "ready"}, {"status", "health"}} {
+				got, err := os.ReadFile(filepath.Join(state, step.path))
+				require.NoError(t, err)
+				assert.Equal(t, step.want, string(got))
+			}
+		})
+	}
+}
+
 func TestPinIsolatesTheArtifactFromItsSource(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "bin")
 	require.NoError(t, os.WriteFile(src, []byte("original"), 0o700))
@@ -441,21 +498,14 @@ func TestBuildFollowsASiblingReplace(t *testing.T) {
 		err := Build(t.Context(), testBuildSpec(t, filepath.Join(root, "lib"), app, filepath.Join(t.TempDir(), "app"), buildLog), (*exec.Cmd).Run)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "is outside source directory")
-		_, err = GoWork(filepath.Join(root, "lib"), app)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "is outside source directory")
 	})
 }
 
-// TestBuildAppliesAGoWorkOnlyInsideItsSourceRoot builds an app whose import
-// resolves only through the go.work of the workspace that holds it and the
-// imported module. With the workspace as the source root, GoWork names that
-// go.work and Build and BuildTest apply it and succeed. With the app as the
-// source root, the go.work lies above it: GoWork is "off", and both builds
-// fail on the import that only the workspace provides.
-func TestBuildAppliesAGoWorkOnlyInsideItsSourceRoot(t *testing.T) {
+// TestBuildRejectsWorkspaceOnlyImports exercises both offline commands with a
+// workspace that is the only producer of the imported dependency.
+func TestBuildRejectsWorkspaceOnlyImports(t *testing.T) {
 	if testing.Short() {
-		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
+		t.Skip("runs the Go toolchain; the full suite covers it")
 	}
 	ws := writeModule(t, map[string]string{
 		"go.work":          "go 1.26\n\nuse (\n\t./app\n\t./dep\n)\n",
@@ -466,32 +516,17 @@ func TestBuildAppliesAGoWorkOnlyInsideItsSourceRoot(t *testing.T) {
 		"app/main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestV(t *testing.T) {}\n",
 	})
 	app := filepath.Join(ws, "app")
-	physicalWS, err := filepath.EvalSymlinks(ws)
-	require.NoError(t, err)
-
-	t.Run("a go.work inside the source root applies", func(t *testing.T) {
-		goWork, err := GoWork(ws, app)
-		require.NoError(t, err)
-		assert.Equal(t, filepath.Join(physicalWS, "go.work"), goWork)
-		buildLog := filepath.Join(t.TempDir(), "build.log")
-		err = Build(t.Context(), testBuildSpec(t, ws, app, filepath.Join(t.TempDir(), "app"), buildLog), (*exec.Cmd).Run)
-		require.NoError(t, err, logText(buildLog))
-		hasTests, err := BuildTest(t.Context(), testBuildSpec(t, ws, app, filepath.Join(t.TempDir(), "app.test"), buildLog), (*exec.Cmd).Run)
-		require.NoError(t, err, logText(buildLog))
-		assert.True(t, hasTests)
-	})
-	t.Run("a go.work above the source root is ignored", func(t *testing.T) {
-		goWork, err := GoWork(app, app)
-		require.NoError(t, err)
-		assert.Equal(t, "off", goWork)
-		buildLog := filepath.Join(t.TempDir(), "build.log")
-		err = Build(t.Context(), testBuildSpec(t, app, app, filepath.Join(t.TempDir(), "app"), buildLog), (*exec.Cmd).Run)
-		require.Error(t, err)
-		assert.Contains(t, logText(buildLog), "example.com/dep")
-		_, err = BuildTest(t.Context(), testBuildSpec(t, app, app, filepath.Join(t.TempDir(), "app.test"), buildLog), (*exec.Cmd).Run)
-		require.Error(t, err)
-		assert.Contains(t, logText(buildLog), "example.com/dep")
-	})
+	for _, tc := range []struct{ name, source string }{{"inside source root", ws}, {"above source root", app}} {
+		t.Run(tc.name, func(t *testing.T) {
+			buildLog := filepath.Join(t.TempDir(), "build.log")
+			err := Build(t.Context(), testBuildSpec(t, tc.source, app, filepath.Join(t.TempDir(), "app"), buildLog), (*exec.Cmd).Run)
+			require.Error(t, err)
+			assert.Contains(t, logText(buildLog), "example.com/dep")
+			_, err = BuildTest(t.Context(), testBuildSpec(t, tc.source, app, filepath.Join(t.TempDir(), "app.test"), buildLog), (*exec.Cmd).Run)
+			require.Error(t, err)
+			assert.Contains(t, logText(buildLog), "example.com/dep")
+		})
+	}
 }
 
 // TestBuildDoesNotStampVersionControl builds a main package committed in a Git

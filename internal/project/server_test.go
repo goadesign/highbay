@@ -227,6 +227,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 					"create_terminal_ticket": true, "attach_role_terminal": true,
 					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true, "approve_and_merge": true,
 					"set_build_queue": true, "set_build_paused": true,
+					"answer_decision": true, "dismiss_skeptic_finding": true, "save_diagram_layout": true, "write_baseline_layout": true,
 				}
 				for _, name := range genhighbay.MethodNames {
 					if !httpOrResourceOnly[name] {
@@ -525,5 +526,11 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"get_test_writer_assignment", "GET", "/assignments/test-writer/change", ""},
 		{"report_tests_finished", "POST", "/assignments/test-writer/change/finished", fmt.Sprintf(`{"request_revision":%q,"coverage_statements":[]}`, revision)},
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
+		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
+		{"answer_decision", "POST", "/changes/change/decisions/answer", fmt.Sprintf(`{"request_revision":%q,"decision_key":"dec","seen_revision":%q,"answer":"opt"}`, revision, revision)},
+		{"dismiss_skeptic_finding", "POST", "/changes/change/skeptic-findings/dismiss", fmt.Sprintf(`{"request_revision":%q,"finding_id":"finding_01","reason":"Handled downstream"}`, revision)},
+		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[]}`, revision)},
+		{"save_diagram_layout", "POST", "/studio/layout", `{"view_key":"containers","view_layout_json":"{}"}`},
+		{"write_baseline_layout", "POST", "/studio/layout/write", ""},
 	}
 }

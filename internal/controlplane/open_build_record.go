@@ -50,6 +50,87 @@ type (
 		GoMod string `json:"go_mod"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.
 		MadeFrom madeFromSnapshot `json:"made_from"`
+		// StudioBuild marks a 4-layer System Studio build governed by immutable
+		// highbay/base-<n>-g<k> commits and per-service slice assignments.
+		StudioBuild bool `json:"studio_build,omitempty"`
+		// AttemptID uniquely identifies this Studio build attempt across base_generation updates.
+		AttemptID string `json:"attempt_id,omitempty"`
+		// BaseGeneration is the active 0-indexed highbay/base-<n>-g<k> generation.
+		BaseGeneration int `json:"base_generation,omitempty"`
+		// BaseCommits maps each committed base generation k to its Git commit ID.
+		BaseCommits map[int]string `json:"base_commits,omitempty"`
+		// PendingBaseGen records an in-flight g<k+1> manifest update before its Git
+		// commit and slice transitions finalize, reconciled on server startup.
+		PendingBaseGen *pendingBaseGeneration `json:"pending_base_gen,omitempty"`
+		// DesignDeps holds the agreed transitive design dependency graph verified
+		// invariant across base_generation updates.
+		DesignDeps map[string]string `json:"design_deps,omitempty"`
+		// WorkerSlots maps each registered Studio Builder worker slot (0 or 1..4) to its Chorus handle.
+		WorkerSlots []savedBuilderWorkerSlot `json:"worker_slots,omitempty"`
+		// Slices holds the ordered service-slice queue and verification proofs for a Studio build.
+		Slices []sliceAssignment `json:"slices,omitempty"`
+		// AssembledCommit is the combined candidate commit on refs/heads/highbay/build-<n>
+		// once every slice is verified at BaseGeneration (or BaseCommits[0] on TestWriterOnly).
+		AssembledCommit string `json:"assembled_commit,omitempty"`
+		// LastRepairedRunID records the failed verification run ID that last
+		// reopened checked Studio slices for repair so reopening occurs once per failed run.
+		LastRepairedRunID string `json:"last_repaired_run_id,omitempty"`
+		// TestWriterOnly marks a Studio build where |S| == 0 and only Flows or Examples changed.
+		TestWriterOnly bool `json:"test_writer_only,omitempty"`
+	}
+
+	// pendingBaseGeneration records validated manifests before Git publication
+	// so startup can finish moving the open build to the new base.
+	pendingBaseGeneration struct {
+		// Generation is the target k+1 base generation number.
+		Generation int `json:"generation"`
+		// GoMod is the tidied root go.mod text for Generation.
+		GoMod string `json:"go_mod"`
+		// GoSum is the tidied root go.sum text for Generation.
+		GoSum string `json:"go_sum,omitempty"`
+	}
+
+	// savedBuilderWorkerSlot binds a numbered Builder copy slot to its registered handle.
+	savedBuilderWorkerSlot struct {
+		// Slot is 0 for .highbay-build or 1..4 for .highbay-build-1..4.
+		Slot int `json:"slot"`
+		// Handle is the registered Chorus/MCP caller ID owning Slot.
+		Handle string `json:"handle"`
+	}
+
+	// sliceAssignment tracks one affected service slice in a Studio build.
+	sliceAssignment struct {
+		// ServiceKey is the service key under services/<service_key>/.
+		ServiceKey string `json:"service_key"`
+		// State is "queued", "active", "needs_changes", or "checked".
+		State string `json:"state"`
+		// WorkerSlot is -1 while queued, 0 for single-worker .highbay-build, or 1..4.
+		WorkerSlot int `json:"worker_slot"`
+		// WorkerHandle is the Chorus handle of the Builder worker assigned to this slice.
+		WorkerHandle string `json:"worker_handle,omitempty"`
+		// BaseGeneration is the highbay/base-<n>-g<k> generation this slice targets or verified against.
+		BaseGeneration int `json:"base_generation"`
+		// PendingBaseGen is set when BaseGeneration advanced while this slice was active.
+		PendingBaseGen *int `json:"pending_base_gen,omitempty"`
+		// Read records whether the assigned Builder read this slice assignment at BaseGeneration.
+		Read bool `json:"read"`
+		// SliceCommit is the verified Git commit on highbay/build-<n>-<service_key> when State is "checked".
+		SliceCommit string `json:"slice_commit,omitempty"`
+		// TreeDigest is the Git tree OID of SliceCommit when State is "checked".
+		TreeDigest string `json:"tree_digest,omitempty"`
+		// ProofDigest binds (AttemptID, BaseGeneration, ServiceKey, SliceCommit, TreeDigest, OpID).
+		ProofDigest string `json:"proof_digest,omitempty"`
+		// FindingCount records findings from the latest failed slice check or transplant re-check.
+		FindingCount int `json:"finding_count"`
+		// Findings retains actionable failure notes for the Builder when a transplant re-check demotes the slice.
+		Findings []string `json:"findings,omitempty"`
+		// RepairNoticeKind retains NoticeVerificationRepair or NoticeVerificationHoldout
+		// when verification failure reopens this slice so sibling Builders still receive
+		// the exact repair/holdout notice even if another slot reopened the build first.
+		RepairNoticeKind string `json:"repair_notice_kind,omitempty"`
+		// LastCheckPassed and LastCheckAt record the latest check_project on this slice.
+		LastCheckPassed *bool      `json:"last_check_passed,omitempty"`
+		LastCheckAt     *time.Time `json:"last_check_at,omitempty"`
 	}
 
 	// testWriterAssignment derives its folder from the numbered build,
@@ -80,6 +161,17 @@ const (
 	// openBuildStagingFile is not shared with cards, provenance or version text.
 	openBuildStagingFile = "pending-open-build"
 )
+
+// CurrentBaseCommit returns the active highbay/base-<n>-g<k> commit for a
+// Studio build, or Base on a pre-Studio build.
+func (b buildFile) CurrentBaseCommit() string {
+	if b.StudioBuild {
+		if c := b.BaseCommits[b.BaseGeneration]; c != "" {
+			return c
+		}
+	}
+	return b.Base
+}
 
 // decodeOpenBuild rejects unknown fields, trailing data and inconsistent build
 // states. It does not apply the legacy filename or stored-folder contract.
@@ -120,8 +212,20 @@ func validateOpenBuild(saved buildFile) error {
 	if saved.ReportNumber < 0 {
 		return errors.New("open build has a negative report number")
 	}
-	if saved.Roles != buildRolesBuilderOnly && saved.Roles != buildRolesBuilderAndTestWriter {
+	if saved.Roles != buildRolesBuilderOnly && saved.Roles != buildRolesBuilderAndTestWriter &&
+		saved.Roles != buildRolesTestWriterOnly {
 		return errors.New("open build has unknown roles")
+	}
+	if saved.Roles == buildRolesTestWriterOnly && (!saved.StudioBuild || !saved.TestWriterOnly) {
+		return errors.New("test_writer_only role is valid only on a Studio test-writer-only build")
+	}
+	if saved.StudioBuild {
+		if err := validateStudioOpenBuild(saved); err != nil {
+			return err
+		}
+	}
+	if _, _, err := designeval.StoryScenarios(saved.Stories); err != nil {
+		return fmt.Errorf("open build stories: %w", err)
 	}
 	tw := saved.TestWriter
 	if (tw.State == testsAssigned || saved.Roles == buildRolesBuilderOnly) && len(tw.CoverageStatements) > 0 {
@@ -149,6 +253,63 @@ func validateOpenBuild(saved buildFile) error {
 	if tw.State == testsAssigned && saved.ReportNumber != 0 ||
 		tw.State == testsReported && saved.ReportNumber == 0 {
 		return errors.New("open build report number does not match its test-writer state")
+	}
+	return nil
+}
+
+// validateStudioOpenBuild checks Studio slice and base_generation invariants.
+func validateStudioOpenBuild(saved buildFile) error {
+	if saved.Answers == nil || saved.Examples == nil || saved.PreservedBehaviors == nil {
+		return errors.New("studio build requires non-nil agreed answers, examples, and preserved_behaviors")
+	}
+	if saved.AttemptID == "" || saved.BaseGeneration < 0 {
+		return errors.New("studio build requires attempt_id and non-negative base_generation")
+	}
+	if !commitIDPattern.MatchString(saved.BaseCommits[0]) || !commitIDPattern.MatchString(saved.BaseCommits[saved.BaseGeneration]) {
+		return errors.New("studio build requires valid base_commits for g0 and active base_generation")
+	}
+	if saved.AssembledCommit != "" && !commitIDPattern.MatchString(saved.AssembledCommit) {
+		return errors.New("studio build has invalid assembled_commit")
+	}
+	if saved.PendingBaseGen != nil && saved.PendingBaseGen.Generation != saved.BaseGeneration+1 {
+		return errors.New("studio build pending_base_gen must equal base_generation + 1")
+	}
+	if saved.TestWriterOnly {
+		if len(saved.Slices) > 0 || saved.AssembledCommit == "" {
+			return errors.New("studio test_writer_only build must have zero slices and assembled_commit at g0")
+		}
+		return nil
+	}
+	if len(saved.Slices) == 0 || len(saved.WorkerSlots) == 0 {
+		return errors.New("studio slice build requires slices and worker_slots")
+	}
+	seenServices := make(map[string]bool, len(saved.Slices))
+	for _, sl := range saved.Slices {
+		if sl.ServiceKey == "" || seenServices[sl.ServiceKey] {
+			return errors.New("studio slice build requires unique non-empty service_key entries")
+		}
+		seenServices[sl.ServiceKey] = true
+		switch sl.State {
+		case "queued":
+			if sl.SliceCommit != "" || sl.TreeDigest != "" || sl.ProofDigest != "" {
+				return errors.New("queued slice must not carry checked commit digests")
+			}
+		case "active":
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.FindingCount != 0 || len(sl.Findings) > 0 {
+				return errors.New("active slice requires assigned worker_slot, empty checked commit, and zero findings")
+			}
+		case "needs_changes":
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.FindingCount < 1 || len(sl.Findings) == 0 {
+				return errors.New("needs_changes slice requires assigned worker_slot, empty checked commit, and nonempty findings")
+			}
+		case "checked":
+			if !commitIDPattern.MatchString(sl.SliceCommit) || !commitIDPattern.MatchString(sl.TreeDigest) ||
+				sl.ProofDigest == "" || sl.FindingCount != 0 || len(sl.Findings) > 0 {
+				return errors.New("checked slice requires valid slice_commit, tree_digest, proof_digest, and zero findings")
+			}
+		default:
+			return fmt.Errorf("studio slice %q has unknown state %q", sl.ServiceKey, sl.State)
+		}
 	}
 	return nil
 }
@@ -213,4 +374,16 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 		return fmt.Errorf("open build is saved but may not survive a crash: %w", err)
 	}
 	return nil
+}
+
+// testsBaseCommit returns the immutable contract base commit for .highbay-tests:
+// highbay/base-<n>-g0 on a Studio build (which already holds DesignSource and
+// generated contracts), or Base on a pre-Studio build.
+func (b buildFile) testsBaseCommit() string {
+	if b.StudioBuild {
+		if c := b.BaseCommits[0]; c != "" {
+			return c
+		}
+	}
+	return b.Base
 }

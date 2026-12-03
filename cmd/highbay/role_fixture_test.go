@@ -23,7 +23,7 @@ import (
 
 // workflowAuthenticator provisions independent test credentials rather than giving one token several roles.
 func workflowAuthenticator(owners map[string]controlplane.Principal) controlplane.RequestAuthenticator {
-	credentials := make(map[string]controlplane.Principal, len(owners)*4)
+	credentials := make(map[string]controlplane.Principal, len(owners)*5)
 	for token, p := range owners {
 		p.CallerID = "user"
 		p.Kind = controlplane.CallerUser
@@ -31,6 +31,9 @@ func workflowAuthenticator(owners map[string]controlplane.Principal) controlplan
 		p.CallerID = "guide"
 		p.Kind = controlplane.CallerGuide
 		credentials[token+"-guide"] = p
+		p.CallerID = "skeptic"
+		p.Kind = controlplane.CallerSkeptic
+		credentials[token+"-skeptic"] = p
 		p.CallerID = "builder"
 		p.Kind = controlplane.CallerBuilder
 		credentials[token+"-builder"] = p
@@ -100,6 +103,8 @@ func workflowAuthorization(request *http.Request, token string) {
 	switch {
 	case controlplane.OperationAllowed(controlplane.CallerGuide, operation) && !controlplane.OperationAllowed(controlplane.CallerUser, operation):
 		token += "-guide"
+	case controlplane.OperationAllowed(controlplane.CallerSkeptic, operation) && !controlplane.OperationAllowed(controlplane.CallerUser, operation):
+		token += "-skeptic"
 	case controlplane.OperationAllowed(controlplane.CallerBuilder, operation) && !controlplane.OperationAllowed(controlplane.CallerUser, operation):
 		token += "-builder"
 	}

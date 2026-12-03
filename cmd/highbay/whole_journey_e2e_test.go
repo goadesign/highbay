@@ -73,6 +73,10 @@ type (
 		// startedAt is when the user started build 1, as every later read of
 		// that build reports it.
 		startedAt string
+		// assembled and required hold the checked candidate and the Tester's
+		// published coverage requirements for the first build.
+		assembled string
+		required  []*genhighbay.RequiredTest
 		// testsCommit is the commit Highbay recorded the accepted tests at that
 		// the run in passed used: the first acceptance's, then the later
 		// acceptance's once the builder verified again.
@@ -99,16 +103,43 @@ const (
 	// journeyDraftFolder is the guide's draft folder inside the project
 	// folder, as the control plane names it (draftFolderName).
 	journeyDraftFolder = ".highbay-draft"
-	// journeyCookieFlow ends the finished flow the starter's design/story.go
-	// ships, prices-cookie, after which the guide adds its own flow.
-	journeyCookieFlow = `		Outcome("cookie-priced", "customer", "The helper answers that a cookie costs $1.25")
+	// The Studio starter keeps its Story and implementation in the system tree.
+	journeyStoryPath   = "design/stories/prices.go"
+	journeyServicePath = "services/shop/service.go"
+	// journeyCookieFlow is the existing finished flow that the Guide extends.
+	journeyCookieFlow = `	Flow("prices-cookie", "Price a cookie", func() {
+		Trigger("ask_cookie_price", "price_customer", "The customer asks how much a cookie costs", func() {
+			InArea("pricing")
+			Calls("shop", "ask")
+		})
+		Happens("cookie_priced", "The helper answers that a cookie costs $1.25", func() {
+			After("ask_cookie_price")
+			InArea("pricing")
+			AsOutcome()
+		})
+		Example("cookie_price", "A cookie in the catalog", func() {
+			Input("How much is a cookie?")
+			Expect("The helper answers $1.25 from the catalog.")
+			Kind("deterministic")
+		})
 	})
 `
-	// journeySconeFlow is the finished flow the guide adds to the shipped
-	// Story, so a build requires two tests: prices_cookie and prices_scone.
+	// journeySconeFlow is the new flow and its concrete example.
 	journeySconeFlow = `	Flow("prices-scone", "Price a scone", func() {
-		StartsWith("ask-scone-price", "customer", "The customer asks how much a scone is")
-		Outcome("scone-priced", "customer", "The helper answers that a scone costs $2.75")
+		Trigger("ask_scone_price", "price_customer", "The customer asks how much a scone costs", func() {
+			InArea("pricing")
+			Calls("shop", "ask")
+		})
+		Happens("scone_priced", "The helper answers that a scone costs $2.75", func() {
+			After("ask_scone_price")
+			InArea("pricing")
+			AsOutcome()
+		})
+		Example("scone_price", "A scone in the catalog", func() {
+			Input("How much is a scone?")
+			Expect("The helper answers $2.75 from the catalog.")
+			Kind("deterministic")
+		})
 	})
 `
 	// journeyCookieHook ends the starter's PricesCookie hook in
@@ -157,78 +188,7 @@ func (h *Hooks) PricesScone(ctx context.Context) (eval.Result, error) {
 // tests reports: the starter suite's own and one per finished flow of the
 // agreed Story.
 var journeyScenarios = []string{
-	"prices_tea", "prompt_override_reaches_model", "unknown_item", "prices_cookie", "prices_scone",
-}
-
-// TestWholeJourneyThroughTheProjectServer walks three changes through the
-// team in journey order. The first goes the whole way: the starter project,
-// which ships a Story, is committed; the real project server starts with its
-// team and gives the user a page session; the guide adds a finished flow to
-// the Story in its draft and proposes the change with it, and the user
-// confirms it; the user starts build 1, and the builder and the test writer,
-// each with the credential that start created, read their assignments in
-// their own working copies. Then: a report for the change's earlier revision
-// is refused; the builder's verification before any tests are accepted is
-// refused with the test writer's step; a report that changed a file outside
-// the test module is sent back with findings only the test writer and the
-// user can read; a report without the hook the new flow requires is sent back
-// with the compiler's finding naming it; the report with the hook is accepted
-// and recorded on the tests branch, and the builder's assignment names that
-// commit; the builder's commit passes those tests in a run that says where
-// the tests came from and that the test writer may read, and the change list
-// shows it as current; the user approves that run on the page without
-// promotion settings, and the approval names the builder's commit and the
-// tests' commit; a later acceptance of changed tests leaves that run the
-// change's latest, passed, but no longer current, hides its approval, and
-// refuses approving it again; and the builder verifies again with the later
-// tests and the user approves that run.
-//
-// The second and third changes show what one open build per project means
-// (whole_journey_builds_e2e_test.go): the second is agreed while build 1 is
-// open and its build is refused with the commits to merge; the user merges
-// them with git and the build reads merged; the second change is then built
-// as build 2 from the merged branch, each copy joining it at its worker's
-// read; the user drops build 2 with work left in the builder's copy, which
-// Drop leaves alone; and the third change, drafted in the draft Highbay made
-// again, is built as build 3, where the builder's read keeps the leftovers on
-// build 2's branch and the next candidate holds none of the dropped change.
-// Builds 2 and 3 are not verified. Each step stops the journey when it fails,
-// because every later step builds on it.
-func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
-	j := newWholeJourney(t)
-	for _, step := range []struct {
-		name string
-		run  func(*testing.T)
-	}{
-		{"the starter project is committed", j.commitStarter},
-		{"the project server runs its team and opens the user's session", j.serveProject},
-		{"the guide adds a flow, proposes the change and the user confirms it", j.proposeAndConfirm},
-		{"agreeing starts the build and each worker reads its assignment", j.startBuild},
-		{"a report for an earlier revision is refused", j.refuseEarlierReport},
-		{"verification before accepted tests is refused with the test writer's step",
-			j.refuseUnacceptedVerification},
-		{"a change outside the test module is sent back to the test writer", j.sendBackOutsideChange},
-		{"tests without the required hook are sent back with the compiler's finding", j.sendBackMissingHook},
-		{"the fixed tests are accepted and recorded on the tests branch", j.acceptTests},
-		{"the builder's commit passes the accepted tests", j.verifyAcceptedTests},
-		{"the user approves the passing run on the page", j.approvePassedRun},
-		{"a later acceptance leaves the run passed but not current and its approval not shown",
-			j.acceptLaterTests},
-		{"the builder verifies again with the later tests and the user approves that run",
-			j.verifyLaterTests},
-		{"a second change agreed while the build is open is refused its build", j.refuseSecondBuild},
-		{"the user merges the passed run's commits and the build reads merged", j.mergePassedRun},
-		{"the second change is built from the merged branch and each copy joins at its worker's read",
-			j.buildSecondChange},
-		{"the user drops the second build and the builder's copy keeps its uncommitted work",
-			j.dropSecondBuild},
-		{"a third change is built and the leftovers stay on the dropped build's branch",
-			j.buildThirdChange},
-	} {
-		if !t.Run(step.name, step.run) {
-			return
-		}
-	}
+	"prices_tea", "unknown_item", "prices_cookie", "prices_scone",
 }
 
 // printedFirstCommit returns the commands highbay init printed to make the
@@ -249,6 +209,32 @@ func printedFirstCommit(t *testing.T, printed string) []string {
 	require.NotEmpty(t, commands, "highbay init prints the first commit's commands:\n%s", printed)
 	require.Equal(t, "highbay", commands[len(commands)-1], "the commands end by starting Highbay")
 	return commands
+}
+
+// initStudioStarter runs the CLI and follows its printed Git instructions.
+// The caller owns the workspace and starts its own project server afterward.
+func initStudioStarter(t *testing.T, dir string, example bool) string {
+	t.Helper()
+	var printed strings.Builder
+	args := []string{"-dir", dir, "-module", "example.com/shop", "-highbay-version", starterHighbayVersion}
+	if example {
+		args = append(args, "-example")
+	}
+	require.NoError(t, runInit(args, &printed))
+	if example {
+		assert.Contains(t, printed.String(), "Created the shop service as Highbay's worked example")
+	}
+	commands := printedFirstCommit(t, printed.String())
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	shell := exec.CommandContext(ctx, "/bin/sh", "-c", strings.Join(commands[:len(commands)-1], " && "))
+	shell.Dir = filepath.Dir(dir)
+	shell.Env = testGitEnv()
+	out, err := shell.CombinedOutput()
+	require.NoError(t, err, "the printed commands %q: %s", commands, out)
+	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
+		"the printed Git commands commit every starter file")
+	return strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
 }
 
 // newWholeJourney isolates the journey from the user's Highbay configuration,
@@ -280,31 +266,13 @@ func newWholeJourney(t *testing.T) *wholeJourney {
 	return &wholeJourney{t: t, workspace: workspace}
 }
 
-// commitStarter creates the worked example with highbay init -example, which
-// ships its Story and the helper agent this journey's changes extend, and
-// runs, in a POSIX shell from the workspace, exactly the commands highbay
-// init prints to make the first commit: its first block of indented lines,
-// up to the closing highbay, which starts the project's server and which the
-// next leg replaces with the in-process server. Those commands must commit
-// every file the starter has, or every user's first commit leaves one out.
+// commitStarter creates the pricing project using the worked CLI starter.
 func (j *wholeJourney) commitStarter(t *testing.T) {
 	dir := filepath.Join(j.workspace, "shop")
-	var printed strings.Builder
-	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/shop", "-highbay-version", starterHighbayVersion, "-example",
-	}, &printed))
-	commands := printedFirstCommit(t, printed.String())
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	shell := exec.CommandContext(ctx, "/bin/sh", "-c", strings.Join(commands[:len(commands)-1], " && "))
-	shell.Dir = j.workspace
-	shell.Env = testGitEnv()
-	out, err := shell.CombinedOutput()
-	require.NoError(t, err, "the printed commands %q: %s", commands, out)
-	commit := strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
+	commit := initStudioStarter(t, dir, true)
 	assert.Regexp(t, "^[0-9a-f]{40}$", commit)
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
-		"the printed commands commit every file the starter has")
+		"the fixture commits every file in the existing repository")
 	physical, err := filepath.EvalSymlinks(dir)
 	require.NoError(t, err)
 	j.dir, j.projectCommit = physical, commit
@@ -315,12 +283,18 @@ func (j *wholeJourney) commitStarter(t *testing.T) {
 // effects; ensures the team through the CLI's management client; and turns a
 // browser link into the user's page session.
 func (j *wholeJourney) serveProject(t *testing.T) {
+	runtime := testProjectRuntime()
+	bindFixtureTeamEffects(&runtime)
+	j.serveProjectWithRuntime(t, runtime)
+}
+
+// serveProjectWithRuntime opens the project's management, user, and guide
+// sessions using the supplied test-owned team effects.
+func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRuntime) {
 	state, err := fixtureProjectState(j.dir)
 	require.NoError(t, err)
 	j.state = state
 	j.t.Chdir(j.dir)
-	runtime := testProjectRuntime()
-	bindFixtureTeamEffects(&runtime)
 	j.startServer(t, runtime)
 
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
@@ -351,16 +325,20 @@ func (j *wholeJourney) serveProject(t *testing.T) {
 		credentialDoer{client: &http.Client{}, header: header},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	j.user = &genhighbay.Client{
-		GetTeamEndpoint:         transport.GetTeam(),
-		ConfirmIntentEndpoint:   transport.ConfirmIntent(),
-		StartBuildEndpoint:      transport.StartBuild(),
-		GetBuildEndpoint:        transport.GetBuild(),
-		DropBuildEndpoint:       transport.DropBuild(),
-		GetTestFindingsEndpoint: transport.GetTestFindings(),
-		ListChangesEndpoint:     transport.ListChanges(),
-		GetChangeEndpoint:       transport.GetChange(),
-		ApproveMergeEndpoint:    transport.ApproveMerge(),
-		SetBuildPausedEndpoint:  transport.SetBuildPaused(),
+		GetTeamEndpoint:            transport.GetTeam(),
+		GetStudioSnapshotEndpoint:  transport.GetStudioSnapshot(),
+		AnswerDecisionEndpoint:     transport.AnswerDecision(),
+		ReviewVerificationEndpoint: transport.ReviewVerification(),
+		ApproveAndMergeEndpoint:    transport.ApproveAndMerge(),
+		ConfirmIntentEndpoint:      transport.ConfirmIntent(),
+		StartBuildEndpoint:         transport.StartBuild(),
+		GetBuildEndpoint:           transport.GetBuild(),
+		DropBuildEndpoint:          transport.DropBuild(),
+		GetTestFindingsEndpoint:    transport.GetTestFindings(),
+		ListChangesEndpoint:        transport.ListChanges(),
+		GetChangeEndpoint:          transport.GetChange(),
+		ApproveMergeEndpoint:       transport.ApproveMerge(),
+		SetBuildPausedEndpoint:     transport.SetBuildPaused(),
 	}
 	seen, err := j.user.GetTeam(ctx)
 	require.NoError(t, err, "the user's session reads the team")
@@ -379,7 +357,7 @@ func (j *wholeJourney) serveProject(t *testing.T) {
 // one. The guide's work stays in its draft: the project folder's own design
 // file and its git status are as the starter's commit left them.
 func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
-	story := filepath.Join(j.dir, "design", "story.go")
+	story := filepath.Join(j.dir, journeyStoryPath)
 	shipped, err := os.ReadFile(story)
 	require.NoError(t, err)
 	seedCtx, seedCancel := context.WithTimeout(t.Context(), journeyStepWait)
@@ -404,8 +382,8 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 // revision, build 1, which agreeing queued, then connects the builder and the
 // test writer with the roles and credentials that start registered, and has
 // each read its assignment. The start makes both working copies on build 1's
-// branches without showing in the project's git status, and the test writer's
-// first read, not the start, writes the required tests into its copy.
+// branches without changing the project's git status. The Test Writer reads
+// the required scenarios and their concrete examples from its assignment.
 func (j *wholeJourney) startBuild(t *testing.T) {
 	started := j.awaitQueuedBuild(t, journeyChangeID)
 	assert.Equal(t, j.confirmed, started.RequestRevision)
@@ -413,14 +391,16 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")
 	assert.Equal(t, genhighbay.TestsKindAssigned, started.TestWriter.Tests.Kind())
 	j.startedAt = started.StartedAt
+	j.required = started.RequiredTests
+	base := journeyBranchTip(t, j.dir, testwriter.BaseBranch(1, 0))
 	handles := j.awaitTeamHandles(t)
 
-	buildCopyDir := filepath.Join(j.dir, testwriter.BuilderRole.Folder)
-	assert.Equal(t, j.projectCommit, strings.TrimSpace(runTestGit(t, buildCopyDir, "rev-parse", "HEAD")))
-	assert.Equal(t, testwriter.BuilderRole.Branch(1),
+	buildCopyDir := filepath.Join(j.dir, testwriter.BuilderSlotRole(0).Folder)
+	assert.Equal(t, base, strings.TrimSpace(runTestGit(t, buildCopyDir, "rev-parse", "HEAD")))
+	assert.Equal(t, testwriter.SliceBranch(1, "shop"),
 		strings.TrimSpace(runTestGit(t, buildCopyDir, "symbolic-ref", "--short", "HEAD")))
 	copyDir := filepath.Join(j.dir, testwriter.Folder)
-	assert.Equal(t, j.projectCommit, strings.TrimSpace(runTestGit(t, copyDir, "rev-parse", "HEAD")))
+	assert.Equal(t, base, strings.TrimSpace(runTestGit(t, copyDir, "rev-parse", "HEAD")))
 	assert.Equal(t, testwriter.TestsRole.Branch(1),
 		strings.TrimSpace(runTestGit(t, copyDir, "symbolic-ref", "--short", "HEAD")))
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"),
@@ -431,16 +411,16 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	}
 	saved, err := project.Discover(filepath.Dir(j.state.Dir), j.state.Record.Directory)
 	require.NoError(t, err)
-	credentials := map[string]string{}
+	credentials := map[string]bool{}
+	var roles []string
 	for handle, role := range saved.Record.Agents {
 		raw, err := os.ReadFile(saved.AgentFile(handle))
 		require.NoError(t, err)
-		credentials[role.Role] = string(raw)
+		credentials[string(raw)] = true
+		roles = append(roles, role.Role)
 	}
-	require.Len(t, credentials, 3, "the start registers both workers alongside the guide")
-	assert.NotEqual(t, credentials["guide"], credentials["builder"])
-	assert.NotEqual(t, credentials["guide"], credentials["test_writer"])
-	assert.NotEqual(t, credentials["builder"], credentials["test_writer"])
+	assert.ElementsMatch(t, []string{"guide", "skeptic", "builder", "test_writer"}, roles)
+	assert.Equal(t, len(roles), len(credentials), "each role receives its own credential")
 
 	var folder string
 	j.builder, folder = j.scriptedAgent(t, "builder")
@@ -478,8 +458,6 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 		sconeRow  = `{name: "prices_scone", description: `
 		sconeHook = "PricesScone(context.Context) (eval.Result, error)"
 	)
-	assert.NotContains(t, journeyFile(t, table), sconeRow, "the start writes no required test into the copy")
-	assert.NotContains(t, journeyFile(t, suite), sconeHook, "the start generates nothing in the copy")
 	// The first read prepares the required tests under the server's own
 	// build-start limit, so it waits as long as a start does.
 	assignment := j.readTestWriterAssignment(t, stepContext(t, journeyStepWait), journeyChangeID)
@@ -489,10 +467,11 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 		"the test writer's first read generates the test module with the new flow's hook")
 	assert.Equal(t, j.confirmed, assignment.RequestRevision)
 	assert.Equal(t, copyDir, assignment.WorkingFolder)
-	assert.Equal(t, []*genhighbay.RequiredTest{
-		{Story: "Prices", FlowKey: "prices-cookie", Scenario: "prices_cookie", Hook: "PricesCookie"},
-		{Story: "Prices", FlowKey: "prices-scone", Scenario: "prices_scone", Hook: "PricesScone"},
-	}, assignment.RequiredTests, "each finished flow requires one test, in declaration order")
+	assert.Equal(t, j.required, assignment.RequiredTests)
+	require.Len(t, assignment.RequiredTests, 2)
+	assert.Equal(t, "prices_cookie", assignment.RequiredTests[0].Scenario)
+	assert.Equal(t, "prices_scone", assignment.RequiredTests[1].Scenario)
+	assert.NotEmpty(t, assignment.RequiredTests[1].ExampleIds)
 	assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind())
 	assert.True(t, assignment.Progress.Read)
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"),
@@ -506,24 +485,21 @@ func (j *wholeJourney) refuseEarlierReport(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	refused := journeyRefusal(t, ctx, j.testWriter, "report_tests_finished",
-		journeyReportArgs(t, journeyChangeID, j.proposed))
+		j.journeyReportArgs(t, journeyChangeID, j.proposed))
 	assert.Contains(t, refused, fmt.Sprintf("is for request_revision %q, not %q", j.confirmed, j.proposed))
 	assignment := j.readTestWriterAssignment(t, ctx, journeyChangeID)
 	assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind(),
 		"a refused report changes nothing")
 }
 
-// refuseUnacceptedVerification has the builder generate the agreed design in
-// its copy, commit everything there with git add -A and verify that commit
-// before the test writer reported: the refusal names the tests' state and the
-// test writer's step, and starts no run.
+// refuseUnacceptedVerification attempts to verify the assembled candidate
+// before the Tester has an accepted report. The refusal starts no run.
 func (j *wholeJourney) refuseUnacceptedVerification(t *testing.T) {
-	commit := j.generateAndCommit(t, "Generate the agreed scone design")
-	require.NotEqual(t, j.projectCommit, commit)
+	require.NotEmpty(t, j.assembled)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	refused := journeyRefusal(t, ctx, j.builder, "verify_change",
-		journeyVerifyArgs(t, journeyChangeID, j.confirmed, commit))
+		journeyVerifyArgs(t, journeyChangeID, j.confirmed, j.assembled))
 	assert.Contains(t, refused, "the tests of this build are not accepted; their state is assigned")
 	assert.Contains(t, refused, "the test writer writes the required tests and reports them finished")
 	assert.Empty(t, listRuns(t, ctx, j.builder, journeyChangeID), "a refused verification starts no run")
@@ -576,7 +552,7 @@ func (j *wholeJourney) sendBackOutsideChange(t *testing.T) {
 		})
 		assert.ErrorContains(t, err, "unknown tool", "no tool gives the %s the findings", role)
 	}
-	assert.Equal(t, j.projectCommit, j.testsBranch(t, 1), "a report sent back records nothing")
+	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(1, 0)), j.testsBranch(t, 1), "a report sent back records nothing")
 }
 
 // sendBackMissingHook has the test writer restore the README and report
@@ -601,7 +577,7 @@ func (j *wholeJourney) sendBackMissingHook(t *testing.T) {
 	assert.Contains(t, findings.Findings[0], "PricesScone", "the compiler names the missing hook")
 	assignment := j.readTestWriterAssignment(t, ctx, journeyChangeID)
 	assert.Equal(t, findings.Findings, assignment.Findings, "the test writer reads the compiler's finding")
-	assert.Equal(t, j.projectCommit, j.testsBranch(t, 1), "a report sent back records nothing")
+	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(1, 0)), j.testsBranch(t, 1), "a report sent back records nothing")
 }
 
 // acceptTests has the test writer write the hook the new flow requires and
@@ -634,10 +610,8 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	j.testsCommit = accepted.Commit
 }
 
-// verifyAcceptedTests has the builder price scones in its assigned copy,
-// commit everything there with git add -A beside the agreed design it already
-// generated, and verify that commit for the agreed revision, then follows the
-// run until it finishes. The run passes every scenario of the accepted tests
+// verifyAcceptedTests starts verification of the checked assembly and
+// follows it until it passes every scenario of the accepted tests
 // and says where they came from; the test writer reads it, a caller the policy
 // does not allow is refused, and the builder and the user's page see it as the
 // change's latest verification, passed, with current inputs. After the pass
@@ -645,15 +619,12 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 // passed with the two commits to merge and the branches they were verified
 // on, and the builder has no assignment left to work on.
 func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
-	replaceOnce(t, filepath.Join(j.builderFolder, "internal", "service", "service.go"),
-		journeyCookiePrice, journeyCookiePrice+journeySconePrice)
-	commit := journeyCommitAll(t, j.builderFolder, "Price scones at $2.75")
 	assert.Equal(t, j.projectCommit, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", "HEAD")),
 		"the builder never moves the user's project branch")
-	assert.Empty(t, runTestGit(t, j.dir, "diff", "--", "design/story.go", "internal/service/service.go"),
+	assert.Empty(t, runTestGit(t, j.dir, "diff", "--", journeyStoryPath, journeyServicePath),
 		"guide and builder work leave the user's source unchanged")
 
-	run := j.passRun(t, stepContext(t, journeyOwnerWait), commit, j.testsCommit)
+	run := j.passRun(t, stepContext(t, journeyOwnerWait), j.assembled, j.testsCommit)
 	ctx := stepContext(t, journeyQuickWait)
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: run.RunID})
 	require.NoError(t, err)

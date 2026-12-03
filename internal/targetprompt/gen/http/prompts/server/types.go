@@ -22,6 +22,13 @@ type OverridePromptRequestBody struct {
 	Template *string `form:"template,omitempty" json:"template,omitempty" xml:"template,omitempty"`
 }
 
+// ListPromptsResponseBody is the type of the "prompts" service "list_prompts"
+// endpoint HTTP response body.
+type ListPromptsResponseBody struct {
+	// IDs of prompts this process can edit.
+	PromptIDs []string `form:"prompt_ids" json:"prompt_ids" xml:"prompt_ids"`
+}
+
 // OverridePromptResponseBody is the type of the "prompts" service
 // "override_prompt" endpoint HTTP response body.
 type OverridePromptResponseBody struct {
@@ -68,6 +75,21 @@ type OverridePromptInvalidPromptResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// NewListPromptsResponseBody builds the HTTP response body from the result of
+// the "list_prompts" endpoint of the "prompts" service.
+func NewListPromptsResponseBody(res *prompts.ListPromptsResult) *ListPromptsResponseBody {
+	body := &ListPromptsResponseBody{}
+	if res.PromptIDs != nil {
+		body.PromptIDs = make([]string, len(res.PromptIDs))
+		for i, val := range res.PromptIDs {
+			body.PromptIDs[i] = val
+		}
+	} else {
+		body.PromptIDs = []string{}
+	}
+	return body
+}
+
 // NewOverridePromptResponseBody builds the HTTP response body from the result
 // of the "override_prompt" endpoint of the "prompts" service.
 func NewOverridePromptResponseBody(res *prompts.OverridePromptResult) *OverridePromptResponseBody {
@@ -106,9 +128,17 @@ func NewOverridePromptInvalidPromptResponseBody(res *goa.ServiceError) *Override
 	return body
 }
 
+// NewListPromptsPayload builds a prompts service list_prompts endpoint payload.
+func NewListPromptsPayload(key *string) *prompts.ListPromptsPayload {
+	v := &prompts.ListPromptsPayload{}
+	v.Key = key
+
+	return v
+}
+
 // NewOverridePromptPayload builds a prompts service override_prompt endpoint
 // payload.
-func NewOverridePromptPayload(body *OverridePromptRequestBody, promptID string, key string) *prompts.OverridePromptPayload {
+func NewOverridePromptPayload(body *OverridePromptRequestBody, promptID string, key *string) *prompts.OverridePromptPayload {
 	v := &prompts.OverridePromptPayload{}
 	if body.Template != nil {
 		v.Template = *body.Template

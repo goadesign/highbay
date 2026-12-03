@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -432,12 +433,14 @@ func openModuleRootWithIdentity(dir string, expectedDev, expectedIno uint64) (st
 	return cleanDir, root, nil
 }
 
-// designSourceFromModuleSnapshot extracts the non-test design/*.go entries from
-// a canonical draft snapshot and encodes them with encodeDesignSource.
+// designSourceFromModuleSnapshot extracts the authored 4-layer design entries
+// ({design/**/*.go, services/*/design/**/*.go, diagram/**/*.go,
+// docs/design/**/*.md}) from a canonical draft snapshot and
+// encodes them with encodeDesignSource.
 func designSourceFromModuleSnapshot(files map[string]string) (string, error) {
 	var designFiles map[string]string
 	for rel, content := range files {
-		if strings.HasPrefix(rel, "design/") && strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go") {
+		if designeval.IsAuthoredDesignPath(rel) && !slices.Contains(strings.Split(rel, "/"), "vendor") {
 			if designFiles == nil {
 				designFiles = make(map[string]string)
 			}

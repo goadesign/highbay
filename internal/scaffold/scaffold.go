@@ -22,9 +22,10 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -43,6 +44,7 @@ import (
 
 	"github.com/goadesign/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitenv"
 	"github.com/goadesign/highbay/internal/procgroup"
 )
@@ -60,14 +62,13 @@ type (
 		// Module is the candidate's Go module path, such as
 		// example.com/shop. Its last element names the service.
 		Module string
-		// HighbayVersion is the exact github.com/goadesign/highbay version the
-		// evaluator module requires, such as
-		// v0.0.0-20261125231720-7e4be2233e61.
+		// HighbayVersion is the exact github.com/goadesign/highbay version
+		// required by the generated starter modules that import Highbay.
 		HighbayVersion string
 		// Example selects the worked example instead of the blank project:
-		// a price-answering service with a helper agent, a model gateway, a
-		// prompt override method, one Story flow and four scenarios. The
-		// zero value creates the blank project.
+		// a price-answering service with a helper agent, a model gateway and
+		// a Story flow checked by the evaluator. The zero value creates the
+		// blank project.
 		Example bool
 		// OmitReadme skips the starter README when in-place publication
 		// already has one to preserve outside the starter commit.
@@ -80,16 +81,14 @@ type (
 		OnPhase func(phase string) error
 	}
 
-	// Layout names the command packages of one starter project, which the
-	// project server builds: the candidate Init writes in the project
-	// directory, and the evaluator suite's program the generator writes in
-	// its SuiteDir module (GeneratedSuiteCommand).
+	// Layout describes the service and command generated for a starter.
+	// Written verification reads all commands from the build's inventory.
 	Layout struct {
 		// Service is the candidate service and binary name, the last element
 		// of the module path, such as "shop".
 		Service string
-		// CandidatePackage is the candidate command package relative to the
-		// project directory, such as "./cmd/shop".
+		// CandidatePackage is the service command's package relative to the
+		// system module, such as ./services/shop/cmd/shop.
 		CandidatePackage string
 	}
 
@@ -98,15 +97,17 @@ type (
 	// exited. Init uses RunCommand; tests substitute their own.
 	Runner func(ctx context.Context, dir, logPath string, args ...string) error
 
-	// Generator runs Goa's generator for one module snapshot without running
-	// the module's code on the host. *designeval.Evaluator implements it.
-	// Generate receives the module's go.mod, go.sum and design files keyed by
-	// module-relative path and returns the generated files by the same kind
-	// of path: files under gen/ and AGENTS_QUICKSTART.md. Its processes work
-	// on their own copies of those files, never on Init's staging directory.
-	// Init owns the Generator it is given and closes it before returning.
+	// Generator supplies the generated files for the two starter modules.
+	// Generate takes a module's manifests and authored Go sources.
+	// GenerateSystemSuite additionally reads the adjacent system's authored
+	// design through its held root. Both return paths
+	// relative to the module being generated. *designeval.Evaluator runs the
+	// design in its own workspace. Init owns and closes the Generator.
 	Generator interface {
 		Generate(ctx context.Context, files map[string]string) (map[string][]byte, error)
+		GenerateSystemSuite(
+			ctx context.Context, parent, suite *os.Root, files map[string]string, parentModule string,
+		) (map[string][]byte, error)
 		Close() error
 	}
 
@@ -129,22 +130,9 @@ type (
 		// Highbay's own go.mod requires.
 		GoaVersion, GoaAIVersion, ModelVersion string
 		// StoryVersion is the github.com/goadesign/highbay/story version
-		// Highbay's own go.mod requires: the Story language this Highbay
-		// evaluates, which the starter's design/story.go imports.
+		// Highbay's own go.mod requires. The starter imports this version
+		// to declare its Story.
 		StoryVersion string
-	}
-
-	// variant is one of the two projects Init can create.
-	variant struct {
-		// templates is the folder in templatesFS holding its candidate/ and
-		// eval/ template trees.
-		templates string
-		// story summarizes the Story its design/story.go declares, as an
-		// evaluation reports it. Init renders the test module's Story table
-		// from it, as a build renders it from the evaluated Story, so the
-		// starter's generated test program equals what the first build
-		// prepares.
-		story []designeval.StorySummary
 	}
 
 	// moduleStep is one module of the project and the files it is built
@@ -154,10 +142,6 @@ type (
 		dir string
 		// templates is the template directory holding its files.
 		templates string
-		// path is the module path.
-		path string
-		// requireHighbay is set for the evaluator module, which pins Highbay.
-		requireHighbay bool
 		// label names the module in the phases reported to the user.
 		label string
 	}
@@ -196,10 +180,14 @@ const (
 	// quickstartGuide is the one file generation writes outside gen/:
 	// goa-ai's guide for coding agents, written at the module root.
 	quickstartGuide = "AGENTS_QUICKSTART.md"
+	// blankTemplates holds the default project with one empty service.
+	blankTemplates = "templates/blank"
+	// exampleTemplates holds the pricing service and helper agent example.
+	exampleTemplates = "templates/example"
 	// highbayModule is Highbay's module path.
 	highbayModule = "github.com/goadesign/highbay"
 	// storyModule is the path of the Story language's module, which the
-	// starter's design/story.go imports.
+	// starter's design/stories package imports.
 	storyModule = "github.com/goadesign/highbay/story"
 	// stopGrace is how long a canceled command's process group gets to exit
 	// after SIGTERM.
@@ -222,21 +210,6 @@ var (
 	// commitHexPattern matches a full 40- or 64-character lowercase hex Git
 	// commit ID.
 	commitHexPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-
-	// blankVariant is the default project. Its Story declares nothing, so
-	// its Story table has no rows.
-	blankVariant = variant{templates: "templates/blank"}
-
-	// exampleVariant is the worked example. Its Story
-	// (templates/example/candidate/design/story.go.tmpl) has one finished
-	// flow.
-	exampleVariant = variant{
-		templates: "templates/example",
-		story: []designeval.StorySummary{{
-			Name:  "Prices",
-			Flows: []designeval.StoryFlow{{Key: "prices-cookie", Title: "Price a cookie", Complete: true}},
-		}},
-	}
 )
 
 // Init creates the project described by o, running every command with run
@@ -274,14 +247,14 @@ func Prepare(ctx context.Context, o Options, run Runner, gen Generator) (name, s
 
 // FirstCommitPaths returns the top-level entries of the project Init writes
 // for the blank project, or with example for the worked example: what the
-// project's first commit stages. The worked example also has hand-written
-// packages under internal/ and, because its design declares an agent, the
-// guide goa-ai generates for coding agents.
+// project's first commit stages. The worked example also includes the guide
+// Goa-AI generates for coding agents when the design declares an agent.
 func FirstCommitPaths(example bool) []string {
+	files := []string{".gitignore", "README.md"}
 	if example {
-		return []string{".gitignore", "README.md", quickstartGuide, "go.mod", "go.sum", "design", "gen", "internal", "cmd", "eval"}
+		files = append(files, quickstartGuide)
 	}
-	return []string{".gitignore", "README.md", "go.mod", "go.sum", "design", "gen", "cmd", "eval"}
+	return append(files, "go.mod", "go.sum", "design", "diagram", "docs", "gen", "services", "eval")
 }
 
 // RunCommand runs args in dir as its own process group with GOWORK=off, so a
@@ -339,13 +312,10 @@ func HighbayVersion(info *debug.BuildInfo) string {
 	return ""
 }
 
-// LayoutForModule validates a Go module path and returns the service and command
-// names of its starter project. Starter generation, workspace initialization
-// and the generator use the same rule, designeval.ValidServiceName: the last
-// path element must contain lowercase letters and digits, start with a letter,
-// and be neither a Go keyword nor main. For example, example.com/shop returns
-// service shop and candidate command ./cmd/shop. Invalid module paths or
-// service names return an error without running tooling.
+// LayoutForModule validates a Go module path and derives the starter's
+// service name from its last element. For example, example.com/shop gives
+// shop and the command ./services/shop/cmd/shop. Invalid module
+// paths or service names return an error without running tooling.
 func LayoutForModule(modulePath string) (Layout, error) {
 	if err := module.CheckPath(modulePath); err != nil {
 		return Layout{}, fmt.Errorf("%q: %w", modulePath, err)
@@ -356,15 +326,15 @@ func LayoutForModule(modulePath string) (Layout, error) {
 	}
 	return Layout{
 		Service:          name,
-		CandidatePackage: "./cmd/" + name,
+		CandidatePackage: "./services/" + name + "/cmd/" + name,
 	}, nil
 }
 
 // StarterLayout parses a starter project's go.mod and SuiteDir/go.mod, which
 // the caller read from one commit, without running Go tooling or project code.
 // It checks that the root module path ends in a valid service name and that
-// the suite module is <module>/eval, and returns the command packages Init
-// writes for that module path.
+// the suite module is <module>/eval. Its result includes the Studio service
+// command path for a starter with one service.
 func StarterLayout(rootGoMod, evalGoMod []byte) (Layout, error) {
 	rootMod, err := modfile.ParseLax("go.mod", rootGoMod, nil)
 	if err != nil {
@@ -464,11 +434,11 @@ func prepare(ctx context.Context, o Options, run Runner, gen Generator, commitRe
 	if phase == nil {
 		phase = func(string) error { return nil }
 	}
-	v := blankVariant
+	templates := blankTemplates
 	if o.Example {
-		v = exampleVariant
+		templates = exampleTemplates
 	}
-	if err := build(ctx, staging, logs, d, v, run, gen, phase, o.OmitReadme); err != nil {
+	if err := build(ctx, staging, logs, d, templates, run, gen, phase, o.OmitReadme); err != nil {
 		var stuck *stuckError
 		if errors.As(err, &stuck) {
 			return "", nil, "", fmt.Errorf("%w; the staging directory %s is kept because processes may still use it", err, staging)
@@ -544,47 +514,38 @@ func newData(o Options) (data, error) {
 	return d, nil
 }
 
-// build creates both modules of variant v under root. For each module it writes go.mod and
-// design/ (for the test module with its Story table, writeStoryTests),
-// resolves the design's dependencies, writes the test module's
-// acceptance package, generates code with gen, writes the remaining files,
-// tidies again, vets, and runs `go test ./...`
-// (which compiles and checks every package in the candidate module and runs
-// the non-e2e package tests in the evaluator module without starting a live
-// model-backed CP4 verification run). The evaluator module pins the exact
-// Highbay version with go get before generation: the final tidy then keeps that
-// version instead of picking another, and the code is generated with whatever
-// Goa versions it requires. The acceptance package is one of the facts that
-// make the test module a Highbay test module, so the generator, which writes the
-// test program only for such a module, sees it: it is written with the
-// service package the service module's generation named, the package the
-// test module's design declares too, and the test module's own generation
-// must name the same one.
+// build renders the design, resolves dependencies, generates code, then vets
+// and tests each of the two staged modules. The evaluator compiles against
+// the adjacent system's design and is tested against its generated contract.
 func build(
-	ctx context.Context, root, logs string, d data, v variant, run Runner, gen Generator,
+	ctx context.Context, root, logs string, d data, templates string, run Runner, gen Generator,
 	phase func(string) error, omitReadme bool,
 ) error {
 	for _, m := range []moduleStep{
-		{dir: ".", templates: v.templates + "/candidate", path: d.Module, label: "service"},
-		{dir: SuiteDir, templates: v.templates + "/eval", path: d.Module + "/" + SuiteDir, requireHighbay: true, label: "test module"},
+		{dir: ".", templates: templates + "/candidate", label: "service"},
+		{dir: SuiteDir, templates: templates + "/eval", label: "test module"},
 	} {
 		dir := filepath.Join(root, m.dir)
-		designFiles, err := render(dir, m.templates, d, isDesignFile)
+		isSuite := m.dir == SuiteDir
+		designFiles, err := render(dir, m.templates, d, func(p string) bool {
+			// The overview also specifies a service named index.
+			return isDesignFile(p) && (d.Name != "index" || p != "docs/design/_name_.md.tmpl")
+		})
 		if err != nil {
 			return err
 		}
-		if m.requireHighbay {
-			if err := writeStoryTests(dir, v.story); err != nil {
-				return err
-			}
-			designFiles = append(designFiles, designeval.StoryTestsPath)
-		}
-		steps := [][]string{{"go", "mod", "tidy"}}
-		if m.requireHighbay {
-			// Pinning Highbay first may raise Goa or Goa-AI to what this Highbay
-			// version requires, so generation runs once with the final
-			// versions.
-			steps = append(steps, []string{"go", "get", highbayModule + "@" + d.HighbayVersion})
+		// The design documents belong to the authored system. Only Go
+		// sources and manifests are inputs to standalone code generation.
+		designFiles = slices.DeleteFunc(designFiles, func(name string) bool {
+			return strings.HasSuffix(name, ".md")
+		})
+		// Pin the Highbay runtime used by both generated modules. Load the
+		// authored packages so go.sum records their selected versions before
+		// the generator reads the manifests in readonly mode.
+		steps := [][]string{
+			{"go", "mod", "tidy"},
+			{"go", "get", highbayModule + "@" + d.HighbayVersion},
+			{"go", "list", "-mod=mod", "-deps", "./..."},
 		}
 		if err := phase("Resolving the " + m.label + "'s Go modules"); err != nil {
 			return err
@@ -593,30 +554,45 @@ func build(
 			return err
 		}
 		inputs := designFiles
-		if m.requireHighbay {
+		if isSuite {
 			acceptance, err := render(dir, m.templates, d, isAcceptanceFile)
 			if err != nil {
 				return err
 			}
-			inputs = append(slices.Clone(designFiles), acceptance...)
+			inputs = append(inputs, acceptance...)
 		}
 		if err := phase("Generating the " + m.label + "'s code"); err != nil {
 			return err
 		}
-		if err := generate(ctx, dir, m.dir, inputs, gen); err != nil {
+		compile := gen.Generate
+		if isSuite {
+			compile = func(ctx context.Context, files map[string]string) (_ map[string][]byte, retErr error) {
+				parent, err := os.OpenRoot(root)
+				if err != nil {
+					return nil, err
+				}
+				defer func() { retErr = errors.Join(retErr, parent.Close()) }()
+				suite, err := parent.OpenRoot(SuiteDir)
+				if err != nil {
+					return nil, err
+				}
+				defer func() { retErr = errors.Join(retErr, suite.Close()) }()
+				return gen.GenerateSystemSuite(ctx, parent, suite, files, d.Module)
+			}
+		}
+		if err := generate(ctx, dir, m.dir, inputs, compile); err != nil {
 			return err
 		}
-		pkg, err := generatedServicePackage(dir)
-		if err != nil {
-			return err
+		if !isSuite {
+			file := filepath.Join(dir, "services", d.Name, "dependencies_gen.go")
+			dependencies, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.PackageClauseOnly)
+			if err != nil {
+				return fmt.Errorf("read generated implementation package for %s: %w", d.Name, err)
+			}
+			d.Pkg = dependencies.Name.Name
 		}
-		if m.requireHighbay && pkg != d.Pkg {
-			return fmt.Errorf("the test module's generated service package %q is not the service module's %q, "+
-				"which its acceptance package was written with", pkg, d.Pkg)
-		}
-		d.Pkg = pkg
 		written := func(p string) bool {
-			return !isDesignFile(p) && !(m.requireHighbay && isAcceptanceFile(p)) &&
+			return !isDesignFile(p) && !(isSuite && isAcceptanceFile(p)) &&
 				!(omitReadme && m.dir == "." && p == "README.md.tmpl")
 		}
 		if _, err := render(dir, m.templates, d, written); err != nil {
@@ -737,29 +713,16 @@ func runAll(ctx context.Context, dir, moduleDir, logs string, steps [][]string, 
 	return nil
 }
 
-// writeStoryTests writes the Story table of the test module in dir, rendered
-// from the variant's story with the package its rendered design files declare,
-// before the module is tidied and generated, so both see it. dir is a new,
-// unpublished module, so there is nothing to replace.
-func writeStoryTests(dir string, story []designeval.StorySummary) error {
-	table, _, err := designeval.StoryTests(os.DirFS(dir), story)
-	if err != nil {
-		return fmt.Errorf("render the test module's Story table: %w", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(designeval.StoryTestsPath)), table, 0o644); err != nil {
-		return fmt.Errorf("write the test module's Story table: %w", err)
-	}
-	return nil
-}
-
 // generate runs gen on the module in dir, whose files are exactly
 // inputs (go.mod and design/, as rendered and then resolved, and the test
 // module's acceptance package) plus the go.sum the resolution wrote, and
 // writes the generated files into dir.
-// Every generated path is checked before anything is written: it must be
-// AGENTS_QUICKSTART.md or a clean relative path under gen/. dir is a new,
-// unpublished module, so there is nothing in it to keep or replace.
-func generate(ctx context.Context, dir, moduleDir string, inputs []string, gen Generator) error {
+// The same publisher serves init, standalone generation and the project
+// server, so a newly generated starter can be regenerated byte for byte.
+func generate(
+	ctx context.Context, dir, moduleDir string, inputs []string,
+	compile func(context.Context, map[string]string) (map[string][]byte, error),
+) error {
 	files := map[string]string{}
 	for _, name := range append(slices.Clone(inputs), "go.sum") {
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
@@ -768,29 +731,22 @@ func generate(ctx context.Context, dir, moduleDir string, inputs []string, gen G
 		}
 		files[name] = string(b)
 	}
-	generated, err := gen.Generate(ctx, files)
+	generated, err := compile(ctx, files)
 	if err != nil {
 		return fmt.Errorf("generate code for module %s: %w", moduleDir, err)
-	}
-	for p := range generated {
-		if p != quickstartGuide && (p != path.Clean(p) || !strings.HasPrefix(p, "gen/")) {
-			return fmt.Errorf("generate code for module %s: refusing to write %q: generated files must be inside gen/", moduleDir, p)
-		}
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return fmt.Errorf("generate code for module %s: %w", moduleDir, err)
 	}
-	for _, p := range slices.Sorted(maps.Keys(generated)) {
-		err := root.MkdirAll(path.Dir(p), 0o755)
-		if err == nil {
-			err = root.WriteFile(p, generated[p], 0o644)
-		}
-		if err != nil {
-			return errors.Join(fmt.Errorf("write %s in module %s: %w", p, moduleDir, err), root.Close())
-		}
+	result, publishErr := genpublish.Publish(ctx, root, generated)
+	if err := errors.Join(publishErr, root.Close()); err != nil {
+		return fmt.Errorf("generate code for module %s: %w", moduleDir, err)
 	}
-	return root.Close()
+	if len(result.Warnings) > 0 {
+		return fmt.Errorf("generate code for module %s: %s", moduleDir, strings.Join(result.Warnings, "; "))
+	}
+	return nil
 }
 
 // newLogPath returns a new, unused file path in logs for one command, named
@@ -835,26 +791,10 @@ func stepVerb(args []string) string {
 	return "cmd"
 }
 
-// generatedServicePackage returns the package Goa generated for the
-// project's only service: the one directory under gen/ holding service.go.
-// Goa owns that name, so the templates import it instead of predicting it.
-func generatedServicePackage(dir string) (string, error) {
-	// dir is opened as a file system so characters such as [ in the user's
-	// path are not read as pattern syntax; the only wildcard is Goa's.
-	matches, err := fs.Glob(os.DirFS(dir), "gen/*/service.go")
-	if err != nil {
-		return "", err
-	}
-	if len(matches) != 1 {
-		return "", fmt.Errorf("the generator produced %d service packages under %s, want exactly 1", len(matches), filepath.Join(dir, "gen"))
-	}
-	return path.Base(path.Dir(matches[0])), nil
-}
-
-// isDesignFile reports whether a template path is written before generation:
-// go.mod and the design package.
+// isDesignFile reports whether a template provides module or authored design
+// inputs the generator needs before it can produce the service commands.
 func isDesignFile(p string) bool {
-	return p == "go.mod.tmpl" || strings.HasPrefix(p, "design/")
+	return p == "go.mod.tmpl" || designeval.IsAuthoredDesignPath(strings.TrimSuffix(p, ".tmpl"))
 }
 
 // isAcceptanceFile reports whether a template path belongs to the test

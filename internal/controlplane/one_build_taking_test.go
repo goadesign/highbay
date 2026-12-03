@@ -10,6 +10,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -57,7 +58,7 @@ func TestOneBuildSelectsTheNewestMatchingPassedRun(t *testing.T) {
 				writeListedRun(t, runs, owner, &snapshot, strings.Repeat(fixture.id, 32), start.Add(fixture.after), fixture.passed)
 			}
 			saved := buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start}
-			got, err := cp.newestPassedBuild("alice@example.com", saved)
+			got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", saved)
 			require.NoError(t, err)
 			if tc.want == "" {
 				assert.Nil(t, got)
@@ -80,7 +81,7 @@ func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
 	id := strings.Repeat("a", 32)
 	writeListedRun(t, runs, "alice@example.com", card, id, start, true)
 	require.NoError(t, os.WriteFile(filepath.Join(runs, id, "result.json"), []byte("{"), 0o600))
-	got, err := cp.newestPassedBuild("alice@example.com", buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start})
+	got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", buildFile{ChangeID: "x", RequestRevision: card.RequestRevision, StartedAt: start})
 	assert.Error(t, err)
 	assert.Nil(t, got)
 }
@@ -94,27 +95,26 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 	for _, action := range []string{"moved", "deleted"} {
 		t.Run(action, func(t *testing.T) {
 			cfg := verificationConfig(t)
-			cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-			card := buildableChange(t, cp, "x")
+			workspace, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+				opts.Team.Owner = "alice@example.com"
+				opts.Verification = cfg
+				if opts.BuildCacheDir == "" {
+					opts.BuildCacheDir = t.TempDir()
+				}
+			})
+			card := confirmTwoServiceBuild(t, cp, workspace, "x")
 			user := asCaller("alice@example.com", CallerUser)
-			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
+			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			})
 			require.NoError(t, err)
-			cp.mu.RLock()
-			saved, found, err := cp.cards.loadOpenBuild()
-			cp.mu.RUnlock()
-			require.NoError(t, err)
-			require.True(t, found)
-			workspace, _, _ := cp.currentWorkspaceTarget()
-			productionBuildGit(t, workspace, "switch", "--quiet", "-c", "fixture-candidate")
-			require.NoError(t, os.WriteFile(filepath.Join(workspace, "candidate.txt"), []byte("candidate change\n"), 0o600))
-			productionBuildGit(t, workspace, "add", "--", "candidate.txt")
-			productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Create the candidate fixture")
-			candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-			productionBuildGit(t, workspace, "switch", "--quiet", "-")
+			saved := assembleCheckedStudioFixture(t, cp, workspace, "candidate change")
+			candidate := saved.AssembledCommit
 			branch := testwriter.BuilderRole.Branch(saved.Number)
-			productionBuildGit(t, workspace, "branch", branch, candidate)
 			runID := strings.Repeat("a", 32)
-			writeListedRunAt(t, cfg.RunsDir, "alice@example.com", card, runID, saved.StartedAt.Add(time.Nanosecond), true, candidate)
+			plan := cfg.Plan
+			plan.Tests = verify.TestsEvaluator
+			writeStudioPassFixture(t, cp, saved, plan, runID, time.Nanosecond)
 			before, err := cp.ListChanges(user)
 			require.NoError(t, err)
 			if action == "moved" {

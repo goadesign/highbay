@@ -113,21 +113,17 @@ var InitProjectResult = Type("InitProjectResult", func() {
 	Required("dir", "module_path", "service_name", "commit")
 })
 
-// GenerateCodePayload selects the module of the builder's working folder to regenerate.
+// GenerateCodePayload is the empty request for the caller's assigned slice.
 var GenerateCodePayload = Type("GenerateCodePayload", func() {
-	Description("Selects the module of the builder's working folder to regenerate: candidate, the application, whose design/ Highbay first writes from the open build; or eval, the test module, regenerated from its own design.")
-	Attribute("target", String, "Module to regenerate: candidate (the application, the default when omitted) or eval (the test module).", func() { Enum("candidate", "eval") })
+	Description("Refreshes the external-client mocks for the calling builder's assigned service slice.")
 })
 
-// GenerateCodeResult reports the generated files actually published locally.
+// GenerateCodeResult reports the external-client mock files written by Highbay.
 var GenerateCodeResult = Type("GenerateCodeResult", func() {
-	Description("Generated files written in the selected local module and warnings about auxiliary work. Generation compiles the design only; it does not build the application or run tests.")
-	Attribute("target", String, "Module that received the generated files.", func() {
-		Enum("candidate", "eval")
-	})
-	Attribute("files_written", ArrayOf(String), "Sorted paths relative to the selected module that were written, including AGENTS_QUICKSTART.md when produced and written successfully.")
-	Attribute("warnings", ArrayOf(String), "Problems that did not prevent gen/ publication, such as incomplete cleanup or a guide that could not be written.")
-	Required("target", "files_written", "warnings")
+	Description("The files Highbay wrote for the assigned service and any warnings from publication.")
+	Attribute("files_written", ArrayOf(String), "Sorted mock paths relative to the working folder.")
+	Attribute("warnings", ArrayOf(String), "Publication warnings that do not prevent using the generated mocks.")
+	Required("files_written", "warnings")
 })
 
 // CheckProjectResult reports one check_project operation.
@@ -159,9 +155,9 @@ var CheckOutputPage = Type("CheckOutputPage", func() {
 
 // UpdateDependenciesResult reports the manifests written by update_dependencies.
 var UpdateDependenciesResult = Type("UpdateDependenciesResult", func() {
-	Description("Go module manifests rewritten in the working folder after go mod tidy ran in a protected copy.")
+	Description("Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.")
 	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod, go.sum and go.work.sum files whose bytes changed and were written.")
+	Attribute("files_written", ArrayOf(String), "Working-folder-relative go.mod and go.sum files whose bytes changed and were written.")
 	Attribute("message", String, "At most 16 KiB: what was updated, and Go's message for any module that could not be.")
 	Required("op_id", "files_written", "message")
 })
@@ -195,15 +191,6 @@ var ModelConfigResult = Type("ModelConfigResult", func() {
 	Attribute("gateway_addr", String, "Active gRPC model gateway host:port when a model gateway is configured.", func() {
 		MinLength(1)
 	})
-})
-
-// UICompositionItem is an optional caller-authored decision view for one
-// Change Card revision.
-var UICompositionItem = Type("UICompositionItem", func() {
-	Description("Caller-authored OpenUI Lang decision view for exactly one Change Card revision. It is presentation only: it is never hashed into request_revision, confirm_intent never reads it, and it describes the card only while composed_for_revision equals the card's request_revision.")
-	Attribute("program", String, "OpenUI Lang program from the analysis's ui_composition, exactly as the caller sent it. The server does not check it; the views page validates it and shows its error state, with the rest of the card still usable, when the program is not a valid composition.")
-	Attribute("composed_for_revision", String, "request_revision of the Change Card this program was composed for.")
-	Required("program", "composed_for_revision")
 })
 
 // ApprovalItem records a passed CP5 promotion check for one Change Card
@@ -249,10 +236,13 @@ var ProposedRevisionItem = Type("ProposedRevisionItem", func() {
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
 	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.")
 	Attribute("request_revision", String, "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.")
-	Attribute("ui_composition", UICompositionItem, "Decision view the guide composed for this revision in its analysis, when it sent one.")
+	Attribute("skeptic_status", String, "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
+		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
+	})
+	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
 	Attribute("pending_answers", MapOf(String, String), "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.")
-	Attribute("changed_design_files", ArrayOf(String), "Paths of the design/*.go files that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.")
+	Attribute("changed_design_files", ArrayOf(String), "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.")
 	Required("prompt", "summary", "examples", "preserved_behaviors", "request_revision", "changed_design_files")
 })
 
@@ -274,7 +264,10 @@ var ChangeCardResult = Type("ChangeCardResult", func() {
 	Attribute("stories", ArrayOf(StorySummaryItem), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
 	Attribute("confirmed_by", String, "User who confirmed the Change Card.")
 	Attribute("request_revision", String, "SHA-256 digest of the canonical versioned Change Card.")
-	Attribute("ui_composition", UICompositionItem, "Decision view the caller composed for this revision in its analysis, when it sent one. A confirm_intent that changes answers or examples returns the new revision without it.")
+	Attribute("skeptic_status", String, "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
+		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
+	})
+	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Findings submitted by the Skeptic for this revision or carried forward by target key.")
 	Attribute("approval", ApprovalItem, "Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.")
 	Attribute("unverified_approval", UnverifiedApprovalItem, "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.")
 	Attribute("draft_answers", MapOf(String, String), "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.")
@@ -289,7 +282,10 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("change_id", String, "Change identifier.")
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
-	Attribute("examples", ArrayOf(ExampleItem), "The complete confirmed example table, including examples you edited or added. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
+	Attribute("examples", ArrayOf(ExampleItem), "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.")
+	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
+		Default(false)
+	})
 	Required("change_id", "request_revision", "answers", "examples")
 })
 
@@ -425,6 +421,9 @@ var DraftOverridePayload = Type("DraftOverridePayload", func() {
 	Attribute("target_kind", String, "Override target kind (prompt_template or compiled_rule).", func() {
 		Enum("prompt_template", "compiled_rule")
 	})
+	Attribute("service_key", String, "Target service key when multiple services in a multi-binary live target expose prompt endpoints.", func() {
+		MinLength(1)
+	})
 	Attribute("prompt_id", String, "Registered prompt identifier when target_kind is prompt_template.")
 	Attribute("new_content", String, "Updated prompt template text or rule expression.")
 	Required("target_kind", "new_content")
@@ -483,20 +482,33 @@ var LiveTargetStarting = Type("LiveTargetStarting", func() {
 
 // LivePromptItem is one prompt whose draft a running live target accepted.
 var LivePromptItem = Type("LivePromptItem", func() {
-	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per prompt: a later draft of the same prompt replaces it. The text itself is never returned.")
+	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.")
+	Attribute("service_key", String, "Service key owning this prompt in a multi-service live target.", func() {
+		MinLength(1)
+	})
 	Attribute("prompt_id", String, "Registered prompt identifier.")
 	Attribute("version", String, "Version of the text in force, as the live target returned it.")
 	Attribute("accepted_at", String, "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.", func() { Format(FormatDateTime) })
 	Required("prompt_id", "version", "accepted_at")
 })
 
+// LiveServiceTarget describes one running service process inside a multi-binary live target.
+var LiveServiceTarget = Type("LiveServiceTarget", func() {
+	Description("Loopback endpoint and discovered prompt IDs of one running service inside a live target.")
+	Attribute("service_key", String, "Service key declared in the system design.", func() { MinLength(1) })
+	Attribute("url", String, "Loopback origin of this service.")
+	Attribute("available_prompts", ArrayOf(String), "Registered prompt IDs advertised by GET /prompts on this service.")
+	Required("service_key", "url", "available_prompts")
+})
+
 // RunningLiveTarget is a live target that is running.
 var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Description("A running live target.")
 	Attribute("candidate_commit", String, "The commit it was built from.")
-	Attribute("url", String, "The origin it listens on, as its evaluator suite reported it.")
+	Attribute("url", String, "The primary edge origin it listens on, as its evaluator suite reported it.")
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
-	Attribute("prompts", ArrayOf(LivePromptItem), "One entry per prompt whose draft it accepted, sorted by prompt_id; empty when none.")
+	Attribute("prompts", ArrayOf(LivePromptItem), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
+	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
 	Required("candidate_commit", "url", "started_at", "prompts")
 })
 
@@ -764,7 +776,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("golden_path", func() {
-		Description("Serve the Highbay Golden Path architecture playbook for Goa-AI agentic platforms, followed by the decision component catalog for the optional ui_composition of a propose_change or revise_change analysis.")
+		Description("Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.")
 		Result(String)
 		Resource("golden_path", "highbay://golden-path", "text/markdown")
 		HTTP(func() {
@@ -780,7 +792,7 @@ var _ = Service("highbay", func() {
 		Error("conflict", ErrorResult, "A Change Card with this change_id already exists; use revise_change or a new change_id.")
 		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.")
 		Error("drafted_before_drop", ErrorResult, "A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.")
-		Tool("propose_change", "Propose a feature change as a Checkpoint 1 Change Card for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and put open capability or scope questions in analysis.ambiguities. Write every Change Card field in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
+		Tool("propose_change", "Propose a feature change as a Checkpoint 1 Change Card for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and raise open capability or scope questions as a Decision in design/stories/ on a system design (sending analysis.ambiguities: []) or in analysis.ambiguities in a project without a system design. Write every Change Card field in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
 		HTTP(func() {
 			POST("/changes/propose")
 			Response(StatusOK)
@@ -815,7 +827,7 @@ var _ = Service("highbay", func() {
 		Result(ChangeCardResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
-		Error("unprocessable", ErrorResult, "The submitted answers or examples did not satisfy the Change Card's requirements; the message states which check failed.")
+		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
 		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
 		HTTP(func() {
 			POST("/changes/confirm")
@@ -942,11 +954,11 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("verify_change", func() {
-		Description("Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Before any run Highbay checks, with git in the project's repository: the candidate is on the build's branch highbay/build-<n>, descends from the build's base and is not that base, and holds no commit of another build's branch that the base lacks; its design/ files, read by the design walk in gofmt form, are the build's design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's programs from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.")
+		Description("Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. On a System Studio slice build, every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.")
 		Payload(VerifyChangePayload)
 		Result(VerificationStatusResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository, the project folder was replaced after the server started, the candidate's design/ files differ from the build's design source (the message names them; call generate_code, commit and verify again), or (without stored verification settings) the candidate changes hand-written files in the test module.")
+		Error("conflict", ErrorResult, "The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or (on a Studio slice build) is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.")
 		Error("no_build", ErrorResult, "No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.")
 		Error("tests_not_accepted", ErrorResult, "Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.")
 		Error("no_test_layout", ErrorResult, "Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.")
@@ -956,7 +968,7 @@ var _ = Service("highbay", func() {
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("build_branch_mismatch", ErrorResult, "The candidate is not on your build's branch, does not descend from the build's base, is the base itself, or holds a commit of another build's branch that the base lacks. The message names the commit and, for another build's work, its branch and the files it changed, and states the goal: your branch and working copy hold none of that work.")
 		Error("design_changed_outside", ErrorResult, "A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.")
-		Tool("verify_change", "Start CP4 verification of a candidate commit on your build's branch for the agreed revision; returns a run_id to read with get_verification. The candidate must be on your branch, descend from the build's base, hold no other build's work and carry exactly the agreed design generate_code wrote; without stored verification settings Highbay must also have accepted the build's tests (your assignment says when). A refusal states what Highbay found and the goal: put your work right with git and verify again.")
+		Tool("verify_change", "Start CP4 verification of the current candidate commit for the agreed revision. On a Studio build with Builder slices, pass assembled_commit from get_builder_assignment after all slices pass their checks. If the project uses written tests, Highbay must first accept the Tester’s report. Read the returned run_id with get_verification.")
 		HTTP(func() {
 			POST("/changes/{change_id}/verifications")
 			Response(StatusOK)
@@ -1092,36 +1104,37 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("generate_code", func() {
-		Description("Write the open build's agreed design into the builder's working folder and regenerate its code. Highbay replaces, creates or removes the Go files under the builder's design/ so that design/ holds exactly the build's design source (never a test file or testdata; a linked design/ is refused), then compares each module the design imports with the go.mod the revision was made from: when the builder's go.mod lacks a module or requires an older version, the call names go get <module>@<version> and go mod tidy, prefixed GOWORK=off when the assignment's gowork_off is true, writes design/ and generates nothing until they are run. A differing replace directive for a module the design imports is also named, including the saved replacement line or the fact that none was saved, so the builder corrects go.mod before calling again. Otherwise it compiles and runs the design as an ordinary process with the user's file and network access and atomically replaces gen/, preserving top-level user files and leaving go.mod and go.sum unchanged. With target eval it regenerates the working folder's eval/ module from its own design. Return the written paths and warnings; a warning after gen/ publication still means generation succeeded. It compiles the design only; it does not build the application or run tests.")
+		Description("Read the calling builder's assigned service slice and refresh its generated external-client mocks. Highbay reads the external-client inventory and Go module manifests from the build base, then writes the mock files from the working copy's client interfaces. It returns the files written and any publication warnings.")
 		Payload(GenerateCodePayload)
 		Result(GenerateCodeResult)
 		builderCopyRefusals()
-		Error("conflict", ErrorResult, "The open build is for a revision that is no longer the change's revision in force; the user builds again.")
-		Error("missing_modules", ErrorResult, "The builder's go.mod lacks a module the agreed design imports, requires an older version than the revision was made with, or has a differing replace directive. design/ was written and gen/ was not; the message names each required go get, go mod tidy or replacement correction in the working folder.")
-		Error("unprocessable", ErrorResult, "The selected module of the working folder is absent, replaced, or invalid; correct its files and call again.")
-		Tool("generate_code", "Write the agreed design of your build into design/ of your working folder and regenerate gen/. Your open build names the change. Never edit design/ or gen/ yourself. When it names go get and go mod tidy, run exactly what it names in your working folder, then call generate_code again. Use target eval only to regenerate the eval/ module. This compiles the design only; run check_project before verify_change.")
+		Error("conflict", ErrorResult, "The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.")
+		Error("unprocessable", ErrorResult, "The assigned working copy or one of its external-client interfaces cannot be read or used to generate a mock.")
+		Tool("generate_code", "Refresh the generated external-client mocks for your assigned service slice after changing an external-client interface. Use the returned file paths to see which mocks were written.")
 		HTTP(func() {
 			POST("/workspace/generate")
+			Body(GenerateCodePayload)
 			Response(StatusOK)
 			builderCopyRefusalResponses()
 			Response("conflict", StatusConflict)
-			Response("missing_modules", StatusUnprocessableEntity)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
 
 	Method("check_project", func() {
-		Description("Copy the builder's working folder's live files (uncommitted edits included) into a protected per-operation copy and run go test ./... for every Go module in it (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so), each in a Linux container with no network. Nothing in the working folder changes. Returns passed and a bounded message; read the full output with read_check_output. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.")
+		Description("Check the builder’s assigned working copy in a per-operation copy using Go modules with GOWORK=off and a Linux container with no network. A Studio slice runs tests under services/<service_key>/ and validates service imports. Highbay records a passing check of the clean slice commit at the current build base, assigns any next queued slice, and assembles highbay/build-<n> when all slices are checked. The returned result includes passed and a bounded message. Read the full output with read_check_output.")
 		Result(CheckProjectResult)
 		builderCopyRefusals()
+		Error("conflict", ErrorResult, "All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.")
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("check_project", "Run your working folder's Go tests on the current uncommitted files in an isolated Linux container (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so). No input. Returns passed and a message with the first failure; when it says the output was cut, read the rest with read_check_output(op_id). If the message says go.sum or go.work.sum needs entries or go.mod needs an update, call update_dependencies and check again. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.")
+		Tool("check_project", "Run Go tests in a Linux container. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
 		HTTP(func() {
 			POST("/workspace/check")
 			Response(StatusOK)
 			builderCopyRefusalResponses()
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
@@ -1129,17 +1142,19 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("update_dependencies", func() {
-		Description("Run go mod tidy for every Go module of the builder's working folder, its own working copy of the project (without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so) in a protected copy inside Linux containers, then write only the changed go.mod, go.sum and go.work.sum files back to the working folder through verified handles. A symlinked manifest or one edited during the call is refused for that module. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.")
+		Description("Resolve Go dependencies in a protected copy using GOWORK=off in a Linux container. Highbay validates changes to a Studio service slice’s root go.mod and go.sum against the agreed design, records them in the build base, and advances a clean working copy. Other assigned modules use go mod tidy and write changed module manifests back. When the test writer owns eval/, the Builder’s operation skips it.")
 		Result(UpdateDependenciesResult)
 		builderCopyRefusals()
+		Error("conflict", ErrorResult, "All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.")
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("update_dependencies", "Add missing requirements and checksums for your working folder's Go modules (go mod tidy; without stored verification settings, leaving out the starter test module whose tests the test writer writes, and saying so) and write the changed go.mod, go.sum and go.work.sum. No input. Call it when check_project reports a missing go.sum or go.work.sum entry or a needed go.mod update, then call check_project again. It reads only the builder's working copy, never the project folder. It refuses as generate_code does when no build is open, the build was dropped, the assignment was not read since the build started, or the copy is off its branch.")
+		Tool("update_dependencies", "Resolve missing Go requirements or checksums that check_project reported. Read your current assignment first. For a Studio slice the result tells you whether Highbay advanced your working copy to the new build base. Commit your service changes before checking the slice for assembly.")
 		HTTP(func() {
 			POST("/workspace/dependencies")
 			Response(StatusOK)
 			builderCopyRefusalResponses()
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("not_implemented", StatusNotImplemented)
 			Response("unavailable", StatusServiceUnavailable)
@@ -1168,6 +1183,7 @@ var _ = Service("highbay", func() {
 	buildMethods()
 	buildQueueMethods()
 	verificationReviewMethod()
+	studioMethods()
 })
 
 // builderCopyRefusals declares a builder tool's open-build and working-copy refusals.

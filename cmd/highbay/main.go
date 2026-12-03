@@ -23,6 +23,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/diff"
 	"github.com/goadesign/highbay/internal/project"
@@ -190,7 +191,7 @@ func dispatch(sub string, args []string, stdout io.Writer, runtime projectRuntim
 	case "gen":
 		return runtime.gen(args, stdout, os.Stderr)
 	case "verify":
-		return runVerify(args)
+		return runtime.runVerify(args)
 	case "approve":
 		return runApprove(args, stdout)
 	case "version", "-version", "--version", "-v":
@@ -580,8 +581,13 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 	if err != nil {
 		return controlplane.Options{}, err
 	}
+	tools := verify.BuildToolsDirEnv + "="
+	toolsEnv := tools + ws.toolsDir
+	liveEnv := slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		return strings.HasPrefix(entry, tools)
+	})
 	live := &controlplane.LiveConfig{
-		Env:          environ,
+		Env:          append(liveEnv, toolsEnv),
 		Command:      self,
 		StartTimeout: defaultProjectVerifyTimeout,
 	}
@@ -599,6 +605,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		InitStageDir:           ws.initStageDir,
 		HighbayVersion:         highbayBuildVersion(),
 		Verification:           ws.verification,
+		VerificationEnv:        []string{toolsEnv},
 		RunsDir:                ws.runsDir,
 		BuildCacheDir:          ws.buildCacheDir,
 		CheckModuleCacheDir:    ws.checkModuleCacheDir,
@@ -610,6 +617,9 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		CheckHelper:            checkHelperCommand(self),
 		CheckTimeout:           defaultCheckTimeout,
 		GoProxyEnv:             goProxyEnv,
+		ResolveProtobuf: func(ctx context.Context) (string, error) {
+			return depinstall.ResolveBuildTools(ctx, ws.toolsDir, depinstall.Protobuf, depinstall.Options{})
+		},
 	}, nil
 }
 

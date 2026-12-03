@@ -22,6 +22,13 @@ type OverridePromptRequestBody struct {
 	Template *string `form:"template,omitempty" json:"template,omitempty" xml:"template,omitempty"`
 }
 
+// ListPromptsResponseBody is the type of the "prompts" service "list_prompts"
+// endpoint HTTP response body.
+type ListPromptsResponseBody struct {
+	// IDs of prompts this process can edit.
+	PromptIDs []string `form:"prompt_ids,omitempty" json:"prompt_ids,omitempty" xml:"prompt_ids,omitempty"`
+}
+
 // OverridePromptResponseBody is the type of the "prompts" service
 // "override_prompt" endpoint HTTP response body.
 type OverridePromptResponseBody struct {
@@ -77,6 +84,26 @@ func NewOverridePromptRequestBody(p *prompts.OverridePromptPayload) *OverridePro
 	return body
 }
 
+// NewListPromptsResultOK builds a "prompts" service "list_prompts" endpoint
+// result from a HTTP "OK" response.
+func NewListPromptsResultOK(body *ListPromptsResponseBody) *prompts.ListPromptsResult {
+	v := &prompts.ListPromptsResult{}
+	v.PromptIDs = make([]string, len(body.PromptIDs))
+	for i, val := range body.PromptIDs {
+		v.PromptIDs[i] = val
+	}
+
+	return v
+}
+
+// NewListPromptsUnauthorized builds a prompts service list_prompts endpoint
+// unauthorized error.
+func NewListPromptsUnauthorized(body string) prompts.Unauthorized {
+	v := prompts.Unauthorized(body)
+
+	return v
+}
+
 // NewOverridePromptResultOK builds a "prompts" service "override_prompt"
 // endpoint result from a HTTP "OK" response.
 func NewOverridePromptResultOK(body *OverridePromptResponseBody) *prompts.OverridePromptResult {
@@ -124,6 +151,20 @@ func NewOverridePromptUnauthorized(body string) prompts.Unauthorized {
 	v := prompts.Unauthorized(body)
 
 	return v
+}
+
+// ValidateListPromptsResponseBody runs the validations defined on
+// ListPromptsResponseBody
+func ValidateListPromptsResponseBody(body *ListPromptsResponseBody) (err error) {
+	if body.PromptIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_ids", "body"))
+	}
+	for _, e := range body.PromptIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.prompt_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
+	return
 }
 
 // ValidateOverridePromptResponseBody runs the validations defined on

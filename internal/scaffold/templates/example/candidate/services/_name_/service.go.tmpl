@@ -1,0 +1,72 @@
+// Package [[.Pkg]] answers questions using the helper agent and its catalog.
+package [[.Pkg]]
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"goa.design/goa-ai/runtime/agent/model"
+	"goa.design/goa-ai/runtime/agent/runtime"
+
+	genservice "[[.Module]]/gen/[[.Pkg]]"
+	genhelper "[[.Module]]/gen/[[.Pkg]]/agents/helper"
+	gencatalog "[[.Module]]/gen/[[.Pkg]]/agents/helper/catalog"
+	"[[.Module]]/services/[[.Name]]/internal/helper"
+)
+
+// Service implements the pricing contract.
+type Service struct {
+	// helper starts one independent run for each question.
+	helper runtime.AgentClient
+}
+
+// catalog lists the price of each known item in cents.
+var catalog = map[string]int{
+	"tea":    350,
+	"cookie": 125,
+}
+
+// New registers the helper's prompt, planner and price tool before the
+// generated launcher seals the runtime and starts serving requests.
+func New(ctx context.Context, deps Dependencies) (genservice.Service, func() error, error) {
+	rt := deps.Runtime
+	if err := rt.PromptRegistry.Register(helper.SystemPrompt()); err != nil {
+		return nil, nil, fmt.Errorf("register helper prompt: %w", err)
+	}
+	if err := genhelper.RegisterHelperAgent(ctx, rt, genhelper.HelperAgentConfig{
+		Planner: helper.NewPlanner("default"),
+	}); err != nil {
+		return nil, nil, fmt.Errorf("register helper agent: %w", err)
+	}
+	service := &Service{}
+	endpoints := genservice.NewEndpoints(service)
+	client := genservice.NewClient(endpoints.Ask, endpoints.Price)
+	priceTool := gencatalog.NewHelperCatalogExec(gencatalog.WithClient(client))
+	if err := genhelper.RegisterUsedToolsets(ctx, rt, genhelper.WithCatalogExecutor(priceTool)); err != nil {
+		return nil, nil, fmt.Errorf("register catalog tools: %w", err)
+	}
+	service.helper = genhelper.NewClient(rt)
+	return service, nil, nil
+}
+
+// Ask answers a question with a fresh helper run and returns its answer and ID.
+func (s *Service) Ask(ctx context.Context, payload *genservice.AskPayload) (*genservice.AskResult, error) {
+	result, err := s.helper.OneShotRun(ctx, []*model.Message{{
+		Role:  model.ConversationRoleUser,
+		Parts: []model.Part{model.TextPart{Text: payload.Question}},
+	}})
+	if err != nil {
+		return nil, fmt.Errorf("run helper agent: %w", err)
+	}
+	if result.Final == nil {
+		return nil, errors.New("helper agent finished without an answer")
+	}
+	return &genservice.AskResult{Answer: result.Final.Text(), RunID: result.RunID}, nil
+}
+
+// Price returns the catalog's answer. An unpriced item has Known false.
+func (s *Service) Price(_ context.Context, payload *genservice.PricePayload) (*genservice.Price, error) {
+	cents, known := catalog[payload.Item]
+	return &genservice.Price{Item: payload.Item, Known: known, Cents: cents}, nil
+}

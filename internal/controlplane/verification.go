@@ -76,12 +76,18 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	defer span.End()
 	// The caller owns the copy turn through readiness, candidate preflight and
 	// acceptance. Verification never joins a copy or marks an assignment read.
-	select {
-	case c.builderCopyTurn <- struct{}{}:
-	default:
-		return nil, genhighbay.MakeConflict(errors.New("Highbay is using the builder's working copy; call verify_change again when that operation has ended."))
+	_, releaseTurn, turnErr := c.acquireBuilderCallerTurn(
+		principal,
+		"Highbay is using the builder's working copy; call verify_change again when that operation has ended.",
+	)
+	if turnErr != nil {
+		var busy *goa.ServiceError
+		if errors.As(turnErr, &busy) && busy.Name == "working_copy_busy" {
+			return nil, genhighbay.MakeConflict(errors.New("Highbay is using the builder's working copy; call verify_change again when that operation has ended."))
+		}
+		return nil, verificationStartInputError(span, p.ChangeID, turnErr)
 	}
-	defer func() { <-c.builderCopyTurn }()
+	defer releaseTurn()
 	c.mu.RLock()
 	held, err := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
 	c.mu.RUnlock()
@@ -89,23 +95,37 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, err)
 	}
 	c.workspaceMu.RLock()
-	ready, err := c.builderCopyReady(ctx, c.activeWorkspaceDir, "verify_change")
-	var readiness *goa.ServiceError
-	if errors.As(err, &readiness) && readiness.Name == "unprocessable" {
-		// Go workspace selection can refuse a module resolving outside the
-		// copy. Verify exposes that readiness goal through its declared conflict.
-		err = genhighbay.MakeConflict(fmt.Errorf("%s. Restore the builder's module folder inside its assigned working copy, then call verify_change again.", readiness.Message))
-	}
-	if _, written := c.verifier.(writtenTestVerification); written &&
-		(errors.Is(err, errNoRepository) || errors.Is(err, testwriter.ErrNotRepository)) {
-		// Readiness now observes the missing project repository before the
-		// layout reader does; retain that owner's declared, actionable refusal.
-		err = refuseNoTestLayout(&layoutRefusal{reason: refusedNoRepository, folder: c.activeWorkspaceDir})
-	}
-	if err == nil && (ready.build.file.ChangeID != held.file.ChangeID ||
-		ready.build.file.RequestRevision != held.file.RequestRevision ||
-		!ready.build.file.StartedAt.Equal(held.file.StartedAt)) {
-		err = genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
+	if held.file.StudioBuild {
+		if !held.file.TestWriterOnly && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
+			err = genhighbay.MakeConflict(errors.New(
+				"Not all Studio service slices are verified and assembled yet; finish check_project on every slice before calling verify_change.",
+			))
+		} else if p.CandidateCommit != held.file.AssembledCommit {
+			err = genhighbay.MakeConflict(fmt.Errorf(
+				"candidate_commit %s does not match this Studio build's assembled candidate commit %s: read get_builder_assignment and pass assembled_commit",
+				p.CandidateCommit, held.file.AssembledCommit,
+			))
+		}
+	} else {
+		var ready builderReadyCopy
+		ready, err = c.builderCopyReady(ctx, c.activeWorkspaceDir, "verify_change")
+		var readiness *goa.ServiceError
+		if errors.As(err, &readiness) && readiness.Name == "unprocessable" {
+			// Go workspace selection can refuse a module resolving outside the
+			// copy. Verify exposes that readiness goal through its declared conflict.
+			err = genhighbay.MakeConflict(fmt.Errorf("%s. Restore the builder's module folder inside its assigned working copy, then call verify_change again.", readiness.Message))
+		}
+		if _, written := c.verifier.(writtenTestVerification); written &&
+			(errors.Is(err, errNoRepository) || errors.Is(err, testwriter.ErrNotRepository)) {
+			// Readiness now observes the missing project repository before the
+			// layout reader does; retain that owner's declared, actionable refusal.
+			err = refuseNoTestLayout(&layoutRefusal{reason: refusedNoRepository, folder: c.activeWorkspaceDir})
+		}
+		if err == nil && (ready.build.file.ChangeID != held.file.ChangeID ||
+			ready.build.file.RequestRevision != held.file.RequestRevision ||
+			!ready.build.file.StartedAt.Equal(held.file.StartedAt)) {
+			err = genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
+		}
 	}
 	if err == nil {
 		var check testwriter.CommitCheck
@@ -114,7 +134,11 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 			err = candidateBuildRefusal(p.CandidateCommit, held.file.Base, testwriter.BuilderRole.Branch(held.file.Number), check)
 		}
 		if err == nil {
-			err = checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+			if held.file.StudioBuild {
+				err = c.checkStudioCandidateContracts(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+			} else {
+				err = checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+			}
 		}
 	}
 	c.workspaceMu.RUnlock()
@@ -130,23 +154,36 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	// The work directory lives inside the run's own directory, which only
 	// the evaluator can read; it is kept as the run's evidence.
 	plan.WorkDir = filepath.Join(verCfg.RunsDir, runID, "work")
+	storyCtx := verifyrun.StoryContext{
+		State:          verifyrun.StoryRecorded,
+		BuildNumber:    held.file.Number,
+		BuildStartedAt: held.file.StartedAt,
+		Stories:        held.file.Stories,
+		TestCoverage:   coverage,
+	}
+	if held.file.StudioBuild {
+		baseGen := held.file.BaseGeneration
+		storyCtx.AttemptID = held.file.AttemptID
+		storyCtx.BaseGeneration = &baseGen
+	}
 	req := verifyrun.Request{
-		RunID:      runID,
-		Owner:      principal.ID,
-		ChangeID:   p.ChangeID,
-		AcceptedAt: time.Now().UTC(),
-		Timeout:    verCfg.Timeout,
-		Plan:       plan,
-		StoryContext: verifyrun.StoryContext{
-			State:          verifyrun.StoryRecorded,
-			BuildNumber:    held.file.Number,
-			BuildStartedAt: held.file.StartedAt,
-			Stories:        held.file.Stories,
-			TestCoverage:   coverage,
-		},
+		RunID:        runID,
+		Owner:        principal.ID,
+		ChangeID:     p.ChangeID,
+		AcceptedAt:   time.Now().UTC(),
+		Timeout:      verCfg.Timeout,
+		Plan:         plan,
+		StoryContext: storyCtx,
 	}
 	// Observe the selected inputs before accepting work. A later edit can
 	// invalidate this observation, but no failed read can hide an accepted run.
+	// On Studio builds, studioRunMu serializes run acceptance against repair
+	// reopening so an older failed run cannot clear AssembledCommit while this
+	// run is being started.
+	if held.file.StudioBuild {
+		c.studioRunMu.Lock()
+		defer c.studioRunMu.Unlock()
+	}
 	c.mu.RLock()
 	currentBuild, buildErr := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
 	if buildErr != nil {
@@ -154,11 +191,15 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 		return nil, verificationStartInputError(span, p.ChangeID, buildErr)
 	}
 	if currentBuild.file.Number != held.file.Number ||
-		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) {
+		!currentBuild.file.StartedAt.Equal(held.file.StartedAt) ||
+		(held.file.StudioBuild && (currentBuild.file.AttemptID != held.file.AttemptID ||
+			currentBuild.file.BaseGeneration != held.file.BaseGeneration ||
+			currentBuild.file.AssembledCommit != p.CandidateCommit ||
+			(!currentBuild.file.TestWriterOnly && !allSlicesCheckedAt(currentBuild.file)))) {
 		c.mu.RUnlock()
 		return nil, genhighbay.MakeConflict(errors.New("the open build changed while preparing verification: read get_builder_assignment and verify again"))
 	}
-	inputsCurrent, err := c.currentVerificationInputs(principal, p.ChangeID, plan)
+	inputsCurrent, err := c.currentVerificationInputs(principal, p.ChangeID, req)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, verificationStartInputError(span, p.ChangeID, err)
@@ -169,7 +210,9 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if plan.Tests == verify.TestsEvaluator {
 		settings = c.evaluatorSettings()
 	}
-	if _, err := verifyrun.Start(verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir); err != nil {
+	if _, err := verifyrun.Start(
+		verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir, c.verificationEnv...,
+	); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start verification run")
 		return nil, fmt.Errorf("start verification: %w", err)
@@ -302,7 +345,7 @@ func (c *ControlPlane) readVerificationRun(
 				"the test writer reads only the runs of a change it has an assignment for, and change %q has none", req.ChangeID))
 		}
 	}
-	inputsCurrent, err := c.currentVerificationInputs(principal, req.ChangeID, req.Plan)
+	inputsCurrent, err := c.currentVerificationInputs(principal, req.ChangeID, req)
 	c.mu.RUnlock()
 	if err != nil {
 		span.RecordError(err)
@@ -390,7 +433,7 @@ func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.List
 				return nil, fmt.Errorf("list verifications for %q: saved binaries location could not be read", p.ChangeID)
 			}
 			out = append(out, statusResult(r.Request, r.State,
-				c.verificationInputsCurrent(record, build, buildFound, r.Request.Plan), binariesDir))
+				c.verificationInputsCurrent(record, build, buildFound, r.Request), binariesDir))
 		}
 		return &genhighbay.VerificationListResult{
 			ChangeID: p.ChangeID,
@@ -449,7 +492,7 @@ func verificationBinariesDirectory(
 func (c *ControlPlane) currentVerificationInputs(
 	principal Principal,
 	changeID string,
-	plan verify.Plan,
+	req verifyrun.Request,
 ) (bool, error) {
 	record, exists, err := c.cards.load(changeID)
 	if err != nil {
@@ -466,7 +509,7 @@ func (c *ControlPlane) currentVerificationInputs(
 	if err != nil {
 		return false, err
 	}
-	return c.verificationInputsCurrent(record, build, found, plan), nil
+	return c.verificationInputsCurrent(record, build, found, req), nil
 }
 
 // runTestSource renders where a run's tests came from, from its stored plan,

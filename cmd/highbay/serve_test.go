@@ -40,13 +40,18 @@ func TestServeOptionsDerivesLiveTargetsFromVerification(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(`{"candidate_repo":"/c","candidate_module":".","suite_module":".","binaries":{"app":"./cmd/app"},`+
 		`"suite_repo":"/s","suite_commit":"`+strings.Repeat("a", 40)+`","suite_command":"./cmd/evals","timeout":"20m"}`), 0o600))
 	require.NoError(t, runProjectSettings("verification", []string{"set", path}, io.Discard))
-	opts, err := serveOptions([]string{"PATH=/bin"})
+	opts, err := serveOptions([]string{"PATH=/bin", verify.BuildToolsDirEnv + "=/old/tools"})
 	require.NoError(t, err)
 	assert.Nil(t, opts.WrittenTestRuns, "stored verification settings leave no runs of written tests")
 	require.NotNil(t, opts.Live)
 	assert.Equal(t, opts.Verification.Command, opts.Live.Command)
 	assert.Equal(t, 20*time.Minute, opts.Live.StartTimeout)
-	assert.Equal(t, []string{"PATH=/bin"}, opts.Live.Env, "project credentials never enter the live-target environment")
+	toolsDir, err := testProjectRuntime().localBuildToolsDir()
+	require.NoError(t, err)
+	toolsEnv := verify.BuildToolsDirEnv + "=" + toolsDir
+	assert.Equal(t, []string{"PATH=/bin", toolsEnv}, opts.Live.Env,
+		"the target gets the operator's tools directory and no project credentials")
+	assert.Equal(t, []string{toolsEnv}, opts.VerificationEnv)
 }
 
 // TestServeOptionsBindsTheCheckHelperOnEveryServePath checks that both ways
@@ -116,7 +121,11 @@ func TestServeOptionsStartLiveTargetsWithoutAModel(t *testing.T) {
 	require.NotNil(t, opts.Live)
 	assert.Len(t, opts.Live.Command, 1)
 	assert.Equal(t, defaultProjectVerifyTimeout, opts.Live.StartTimeout)
-	assert.Equal(t, []string{"PATH=/bin"}, opts.Live.Env)
+	toolsDir, err := testProjectRuntime().localBuildToolsDir()
+	require.NoError(t, err)
+	toolsEnv := verify.BuildToolsDirEnv + "=" + toolsDir
+	assert.Equal(t, []string{"PATH=/bin", toolsEnv}, opts.Live.Env)
+	assert.Equal(t, []string{toolsEnv}, opts.VerificationEnv)
 	opts.Team = fixtureWorkflowTeam("alice@example.com")
 	cp, err := controlplane.New(opts)
 	require.NoError(t, err)

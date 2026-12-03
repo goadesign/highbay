@@ -28,12 +28,29 @@ type (
 		bin string
 	}
 
+	// harnessTarget identifies the validated module inside compiler-owned
+	// scratch. Suites compile from eval beside the staged system contract.
+	harnessTarget struct {
+		// module is the parsed manifest of the compiled module.
+		module *modfile.File
+		// moduleDir is the module directory relative to the compiler build directory.
+		moduleDir string
+		// suiteParent is the staged system module a suite compiles beside.
+		suiteParent string
+		// contractPatterns select the authored Go packages for the system dependency graph.
+		contractPatterns []string
+		// agreedDeps records the design dependencies bound to the saved system contract.
+		agreedDeps map[string]string
+	}
+
 	// listedModule is one module of `go list -m -json all`.
 	listedModule struct {
 		// Path is the module path.
 		Path string
 		// Version is the selected version; empty for the main module.
 		Version string
+		// Sum is the h1 checksum of the loaded module archive.
+		Sum string
 		// Main marks the main module.
 		Main bool
 		// Replace is the module's replacement, if any.
@@ -86,32 +103,73 @@ const (
 //
 // Modules are downloaded through the operator's Go proxy settings. evalMod is
 // the evaluator's own go.mod, which supplies generator versions the target
-// does not require. It returns the Goa module the harness build selects, with
-// its replacement if any, so a failed build can name it.
+// does not require. For Studio it returns the actual loaded design dependency
+// identities and checksums separately from the harness-only dependencies,
+// alongside the Goa module selected by the harness.
 func prepareHarnessModule(
 	ctx context.Context, gocmd goCommand, buildDir, logDir string,
-	target, evalMod *modfile.File, program harnessProgram,
-) (listedModule, error) {
-	targetDir := filepath.Join(buildDir, "target")
-	loaded, err := gocmd.designModules(ctx, targetDir, filepath.Join(logDir, "target-load.log"))
+	input harnessTarget, evalMod *modfile.File, program harnessProgram, requireSystemMatrix bool,
+) (listedModule, map[string]string, error) {
+	target := input.module
+	targetDir := filepath.Join(buildDir, input.moduleDir)
+	patterns := []string{"./design/..."}
+	if input.suiteParent == "" && len(input.contractPatterns) > 0 {
+		patterns = input.contractPatterns
+	}
+	loaded, err := gocmd.designModules(ctx, targetDir, filepath.Join(logDir, "target-load.log"), patterns...)
 	if err != nil {
-		return listedModule{}, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
+		return listedModule{}, nil, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
+	}
+	targetSumPath := filepath.Join(targetDir, "go.sum")
+	targetSum, err := os.ReadFile(targetSumPath)
+	if err != nil {
+		return listedModule{}, nil, fmt.Errorf("read staged go.sum: %w", err)
+	}
+	if input.suiteParent != "" {
+		// The suite's own imports have loaded with its original go.sum. The
+		// remaining parent packages may use archives go mod tidy omits from
+		// eval/go.sum because eval does not import them. Fill those entries
+		// from the agreed parent in compiler-owned scratch before the check.
+		agreedSum, err := os.ReadFile(filepath.Join(buildDir, "target", "go.sum"))
+		if err != nil {
+			return listedModule{}, nil, fmt.Errorf("read agreed go.sum: %w", err)
+		}
+		targetSum = suiteDependencyChecksums(targetSum, agreedSum)
+		if err := os.WriteFile(targetSumPath, targetSum, 0o600); err != nil {
+			return listedModule{}, nil, fmt.Errorf("stage agreed checksums for eval: %w", err)
+		}
 	}
 	for name, src := range program(loaded) {
 		src = strings.ReplaceAll(src, "{{DESIGN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/design"))
 		src = strings.ReplaceAll(src, "{{GEN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/gen"))
 		if err := os.WriteFile(filepath.Join(buildDir, name), []byte(src), 0o600); err != nil {
-			return listedModule{}, fmt.Errorf("write evaluator %s: %w", name, err)
+			return listedModule{}, nil, fmt.Errorf("write evaluator %s: %w", name, err)
+		}
+	}
+	targetModules, err := gocmd.listModules(ctx, targetDir, filepath.Join(logDir, "target-modules.log"), "-mod=readonly")
+	if err != nil {
+		return listedModule{}, nil, fmt.Errorf("list target modules: %w", err)
+	}
+
+	var designDeps map[string]string
+	if input.suiteParent != "" {
+		designDeps, err = verifySuiteDependencies(ctx, gocmd, targetDir, logDir, input, targetModules)
+		if err != nil {
+			return listedModule{}, nil, err
+		}
+		// The two module files locate the same staged parent via different
+		// relative paths. Its external dependencies are still version-checked.
+		delete(loaded, input.suiteParent)
+	} else if requireSystemMatrix {
+		designDeps, err = designDependencyDigests(loaded, targetModules)
+		if err != nil {
+			return listedModule{}, nil, err
 		}
 	}
 	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
 		if _, ok := requiredVersion(target, core); ok {
 			loaded[core] = true
 		}
-	}
-	targetModules, err := gocmd.listModules(ctx, targetDir, filepath.Join(logDir, "target-modules.log"), "-mod=readonly")
-	if err != nil {
-		return listedModule{}, fmt.Errorf("list target modules: %w", err)
 	}
 
 	harness := &modfile.File{}
@@ -120,10 +178,10 @@ func prepareHarnessModule(
 		func() error { return harness.AddModuleStmt(harnessModulePath) },
 		func() error { return harness.AddGoStmt(evalMod.Go.Version) },
 		func() error { return harness.AddRequire(targetPath, targetPseudoVersion) },
-		func() error { return harness.AddReplace(targetPath, "", "./target", "") },
+		func() error { return harness.AddReplace(targetPath, "", "./"+filepath.ToSlash(input.moduleDir), "") },
 	} {
 		if err := step(); err != nil {
-			return listedModule{}, fmt.Errorf("write harness go.mod: %w", err)
+			return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
 		}
 	}
 	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
@@ -136,10 +194,10 @@ func prepareHarnessModule(
 			version, ok = requiredVersion(evalMod, core)
 		}
 		if !ok {
-			return listedModule{}, fmt.Errorf("evaluator go.mod does not require %s", core)
+			return listedModule{}, nil, fmt.Errorf("evaluator go.mod does not require %s", core)
 		}
 		if err := harness.AddRequire(core, version); err != nil {
-			return listedModule{}, fmt.Errorf("write harness go.mod: %w", err)
+			return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
 		}
 	}
 	for _, optional := range []string{harnessModelModule, harnessStoryModule} {
@@ -148,56 +206,64 @@ func prepareHarnessModule(
 		}
 		selected, ok := targetModules[optional]
 		if !ok || (!selected.Main && selected.Version == "") {
-			return listedModule{}, fmt.Errorf("target module loads %s without a selected version", optional)
+			return listedModule{}, nil, fmt.Errorf("target module loads %s without a selected version", optional)
 		}
 		if !selected.Main {
 			if err := harness.AddRequire(optional, selected.Version); err != nil {
-				return listedModule{}, fmt.Errorf("write harness go.mod: %w", err)
+				return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
 			}
 		}
 	}
 	for _, r := range target.Replace {
 		// The target's versioned replacements apply to the whole build, as
-		// they would in the target's own builds.
-		if err := harness.AddReplace(r.Old.Path, r.Old.Version, r.New.Path, r.New.Version); err != nil {
-			return listedModule{}, fmt.Errorf("write harness go.mod: %w", err)
+		// they would in the target's own builds. The suite's exact parent
+		// replace is relative to the harness's root instead of eval/.
+		newPath := r.New.Path
+		if input.suiteParent != "" && r.Old.Path == input.suiteParent {
+			newPath = "./target"
+		}
+		if err := harness.AddReplace(r.Old.Path, r.Old.Version, newPath, r.New.Version); err != nil {
+			return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
 		}
 	}
 	formatted, err := harness.Format()
 	if err != nil {
-		return listedModule{}, fmt.Errorf("format harness go.mod: %w", err)
+		return listedModule{}, nil, fmt.Errorf("format harness go.mod: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(buildDir, "go.mod"), formatted, 0o600); err != nil {
-		return listedModule{}, fmt.Errorf("write harness go.mod: %w", err)
-	}
-	targetSum, err := os.ReadFile(filepath.Join(targetDir, "go.sum"))
-	if err != nil {
-		return listedModule{}, fmt.Errorf("read staged go.sum: %w", err)
+		return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(buildDir, "go.sum"), targetSum, 0o600); err != nil {
-		return listedModule{}, fmt.Errorf("write harness go.sum: %w", err)
+		return listedModule{}, nil, fmt.Errorf("write harness go.sum: %w", err)
 	}
 	if err := gocmd.run(ctx, buildDir, filepath.Join(logDir, "harness-load.log"), "list", "-mod=mod", "-deps", "."); err != nil {
-		return listedModule{}, fmt.Errorf("resolve evaluator dependencies: %w", err)
+		return listedModule{}, nil, fmt.Errorf("resolve evaluator dependencies: %w", err)
 	}
 	harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "harness-modules.log"), "-mod=readonly")
 	if err != nil {
-		return listedModule{}, fmt.Errorf("list evaluator modules: %w", err)
+		return listedModule{}, nil, fmt.Errorf("list evaluator modules: %w", err)
 	}
 	if err := sameVersions(loaded, targetModules, harnessModules); err != nil {
-		return listedModule{}, err
+		return listedModule{}, nil, err
 	}
-	return harnessModules[harnessGoaModule], nil
+	if requireSystemMatrix {
+		if err := CheckSystemModuleCompatibility(ctx, gocmd, buildDir, logDir, evalMod, harnessModules); err != nil {
+			return listedModule{}, nil, err
+		}
+	}
+	return harnessModules[harnessGoaModule], designDeps, nil
 }
 
 // designModules returns the modules that provide a package the target's
 // design packages load, directly or transitively. Loading uses -mod=readonly,
 // so a go.mod or go.sum missing a dependency or a checksum is an error. It
 // parses source and resolves imports but compiles and runs nothing.
-func (g goCommand) designModules(ctx context.Context, targetDir, logPath string) (map[string]bool, error) {
+func (g goCommand) designModules(
+	ctx context.Context, targetDir, logPath string, patterns ...string,
+) (map[string]bool, error) {
 	out := logPath + ".txt"
-	if err := g.runTo(ctx, targetDir, logPath, out, "list", "-mod=readonly", "-deps",
-		"-f", "{{with .Module}}{{.Path}}{{end}}", "./design/..."); err != nil {
+	args := []string{"list", "-mod=readonly", "-deps", "-f", "{{with .Module}}{{.Path}}{{end}}"}
+	if err := g.runTo(ctx, targetDir, logPath, out, append(args, patterns...)...); err != nil {
 		return nil, err
 	}
 	raw, err := os.ReadFile(out)

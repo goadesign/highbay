@@ -1,4 +1,4 @@
-// These tests distinguish standalone written-test builds from checkout builds.
+// These tests exercise module builds through each offline entry point.
 package candidate
 
 import (
@@ -31,9 +31,9 @@ func TestBuildModuleWorkspacePolicy(t *testing.T) {
 	require.NoError(t, err)
 	for _, entry := range []string{"module", "application", "application tests"} {
 		t.Run(entry, func(t *testing.T) {
-			module, want := "eval", "off"
+			module := "eval"
 			if entry != "module" {
-				module, want = "app", filepath.Join(physical, "go.work")
+				module = "app"
 			}
 			out := filepath.Join(t.TempDir(), "artifact")
 			spec := BuildSpec{BuildCacheDir: t.TempDir(), SourceDir: root, ModuleDir: filepath.Join(root, module), Package: ".",
@@ -48,7 +48,7 @@ func TestBuildModuleWorkspacePolicy(t *testing.T) {
 						workspace = append(workspace, value)
 					}
 				}
-				assert.Equal(t, []string{"GOWORK=" + want}, workspace)
+				assert.Equal(t, []string{"GOWORK=off"}, workspace)
 				assert.Contains(t, cmd.Env, "GOPROXY=off")
 				assert.Contains(t, cmd.Env, "GOFLAGS=-mod=readonly")
 				// Full checkout contents stay available even with workspaces off.

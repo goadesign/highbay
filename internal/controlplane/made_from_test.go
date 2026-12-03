@@ -201,6 +201,8 @@ func TestDesignVersionStorage(t *testing.T) {
 	assert.Equal(t, version, again)
 	_, err = store.saveDesignVersion("package design;type Value string")
 	assert.ErrorContains(t, err, "gofmt")
+	_, err = store.saveDesignVersionForPath("docs/design/overview.md", "# Overview\r\n")
+	assert.ErrorContains(t, err, "LF")
 	_, err = store.saveDesignVersion("not Go source")
 	assert.Error(t, err)
 	_, present, err := store.loadDesignVersion(absentDesignVersion)

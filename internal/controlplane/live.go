@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -63,7 +64,7 @@ type (
 		StartTimeout time.Duration
 	}
 
-	// liveTarget is a started live target and the client bound to it.
+	// liveTarget is a started live target and the client(s) bound to it.
 	liveTarget struct {
 		// commit is the candidate commit it was built from.
 		commit string
@@ -75,17 +76,39 @@ type (
 		readyAt time.Time
 		// proc owns its processes and directory.
 		proc *verifyrun.LiveProcess
-		// client calls its prompt operation; key authenticates the calls.
-		client *genprompts.Client
-		key    string
+		// client calls the entry prompt operation; services maps each
+		// multi-service design key to its loopback client and prompt registry.
+		client   *genprompts.Client
+		services map[string]liveServiceClient
+		key      string
 		// draftMu serializes the prompt updates sent to this target, so the
 		// version recorded last for a prompt is the one the target applied
 		// last.
 		draftMu sync.Mutex
-		// drafts holds, for each prompt whose draft the target accepted,
-		// the version in force and when it was accepted: one entry per
-		// prompt, never the text. bindMu guards it.
-		drafts map[string]liveDraft
+		// drafts holds, for each (service_key, prompt_id) whose draft the
+		// target accepted, the version in force and when it was accepted: one
+		// entry per target prompt, never the text. bindMu guards it.
+		drafts map[liveDraftKey]liveDraft
+	}
+
+	// liveServiceClient holds one ready multi-service target's loopback URL,
+	// declared prompt IDs, and generated prompt override client.
+	liveServiceClient struct {
+		// url is the service's validated IPv4 loopback origin.
+		url string
+		// promptIDs lists the editable prompt IDs declared by this service.
+		promptIDs []string
+		// client sends authenticated prompt overrides to this service.
+		client *genprompts.Client
+	}
+
+	// liveDraftKey uniquely identifies one accepted live prompt draft.
+	// serviceKey is empty on legacy single-binary targets.
+	liveDraftKey struct {
+		// serviceKey identifies the owning service on multi-service targets, or "".
+		serviceKey string
+		// promptID identifies the prompt template within serviceKey.
+		promptID string
 	}
 
 	// liveDraft is the accepted draft in force for one prompt of a live
@@ -113,9 +136,10 @@ type (
 		Since string `json:"since"`
 		// EndedAt is the observed ending time, empty for a live target.
 		EndedAt string `json:"ended_at,omitempty"`
-		// Prompts pairs each prompt identifier with its version in force, in
-		// the read's order.
-		Prompts [][2]string `json:"prompts"`
+		// Services pairs each ready service_key with its loopback URL in sorted order.
+		Services [][2]string `json:"services,omitempty"`
+		// Prompts records (service_key, prompt_id, version) in the read's order.
+		Prompts [][3]string `json:"prompts"`
 	}
 
 	// liveState is the control plane's live-target state, embedded in
@@ -191,7 +215,7 @@ const (
 	// enabling step is start_live_target.
 	msgNoLiveTarget = "No live target is running, so nothing changed. Call start_live_target with change_id from list_builder_assignments and a candidate commit first; draft_override then sends prompt text to that target."
 	// msgLiveModelRequired names the user's step before written tests can run.
-	msgLiveModelRequired = "No model is chosen for a written-tests live target. Ask the user to choose a model under Live target on the views page, then call start_live_target again."
+	msgLiveModelRequired = "No model is chosen for a written-tests live target. Ask the user to choose a model under Model in Try it live on the views page, then call start_live_target again."
 	// msgLiveEnded records only confirmed facts; process output cannot establish a cause.
 	msgLiveEnded = "The live connection ended unexpectedly; the exact cause is unavailable. The builder can check the program's startup and start a live target again from a corrected commit."
 )
@@ -212,7 +236,7 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "controlplane.start_live_target",
 		trace.WithAttributes(attribute.String("candidate_commit", p.CandidateCommit)))
 	defer span.End()
-	verCfg, err := c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit)
+	verCfg, gateKey, err := c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
 	if err != nil {
 		return nil, err
 	}
@@ -228,9 +252,17 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	}
 	// A queued start uses the current confirmed revision, accepted tests and
 	// model settings. Every refusal precedes the previous target's cleanup.
-	verCfg, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit)
+	// Re-check fast state under liveMu without repeating heavy compilation when
+	// the Studio revision and base commit have not changed.
+	verCfg, nextGateKey, err := c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, false)
 	if err != nil {
 		return nil, err
+	}
+	if nextGateKey != gateKey {
+		verCfg, _, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
+		if err != nil {
+			return nil, err
+		}
 	}
 	env, settings, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
 	if err != nil {
@@ -264,7 +296,7 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	}
 	// The control plane owns the target from launch, so a target whose
 	// cleanup fails is never forgotten.
-	lt := &liveTarget{commit: p.CandidateCommit, launchedAt: launchedAt, proc: proc, key: key, drafts: map[string]liveDraft{}}
+	lt := &liveTarget{commit: p.CandidateCommit, launchedAt: launchedAt, proc: proc, key: key, drafts: map[liveDraftKey]liveDraft{}}
 	c.owned = lt
 	c.show(lt, livePhaseStarting)
 	startCtx, cancel := context.WithTimeout(c.serverCtx, timeout)
@@ -296,7 +328,19 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	if err != nil {
 		return nil, errors.Join(err, c.stopOwnedLocked())
 	}
+	services := make(map[string]liveServiceClient, len(proc.Services))
+	for _, svcKey := range slices.Sorted(maps.Keys(proc.Services)) {
+		svc := proc.Services[svcKey]
+		svcClient, cErr := newPromptsClient(svc.URL)
+		if cErr != nil {
+			return nil, errors.Join(cErr, c.stopOwnedLocked())
+		}
+		ids := make([]string, len(svc.PromptIDs))
+		copy(ids, svc.PromptIDs)
+		services[svcKey] = liveServiceClient{url: svc.URL, promptIDs: ids, client: svcClient}
+	}
 	lt.client = client
+	lt.services = services
 	c.bindMu.Lock()
 	lt.readyAt = time.Now()
 	c.bound = lt
@@ -312,28 +356,76 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	}, nil
 }
 
-// livePlan authorizes the confirmed change and selects its current revision
-// and tests together. Both live targets and verification use testsChoice and
-// verificationPlanForTests, so builder edits never replace accepted test code.
+// livePlan authorizes the confirmed change, enforces Studio candidate contract
+// invariants when runContractGate is true and a Studio build is in force, and
+// selects its current revision and tests together. Both live targets and
+// verification use testsChoice and verificationPlanForTests, so builder edits
+// never replace accepted test code. The returned gateKey identifies the exact
+// (revision, studioBase) pair checked so StartLiveTarget avoids double
+// compilation under liveMu when neither changed.
 func (c *ControlPlane) livePlan(
 	ctx context.Context,
 	principal Principal,
 	changeID, candidateCommit string,
-) (VerificationConfig, error) {
+	runContractGate bool,
+) (VerificationConfig, string, error) {
 	c.mu.RLock()
 	if c.serverCtx.Err() != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
+		return VerificationConfig{}, "", genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
 	}
 	record, err := c.confirmedCard(principal, changeID)
 	if err != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, err
+		return VerificationConfig{}, "", err
 	}
 	revision := record.card.RequestRevision
 	selection, err := c.testsChoice(principal, changeID, revision)
+	var studioBuild buildFile
+	hasStudioBuild := selection.build.StudioBuild
+	if hasStudioBuild {
+		studioBuild = selection.build
+	} else if err == nil {
+		open, found, loadErr := c.cards.loadOpenBuild()
+		if loadErr != nil {
+			c.mu.RUnlock()
+			return VerificationConfig{}, "", loadErr
+		}
+		if found && open.StudioBuild && open.ChangeID == changeID && open.RequestRevision == revision {
+			active, actErr := c.activeBuildFound(open, found)
+			if actErr != nil {
+				c.mu.RUnlock()
+				return VerificationConfig{}, "", actErr
+			}
+			if active {
+				studioBuild = open
+				hasStudioBuild = true
+			}
+		}
+	}
 	c.mu.RUnlock()
-	return c.verificationPlanForTests(ctx, candidateCommit, revision, selection.commit, err)
+	gateKey := revision
+	if hasStudioBuild {
+		gateKey = revision + ":" + studioBuild.CurrentBaseCommit()
+	}
+	if err == nil && hasStudioBuild && runContractGate {
+		c.workspaceMu.RLock()
+		gateErr := c.checkStudioCandidateContracts(ctx, c.activeWorkspaceDir, studioBuild, candidateCommit)
+		c.workspaceMu.RUnlock()
+		if gateErr != nil {
+			// start_live_target declares conflict rather than design_changed_outside;
+			// map an outside-design gate refusal onto conflict so HTTP/MCP return 409.
+			var svcErr *goa.ServiceError
+			if errors.As(gateErr, &svcErr) && svcErr.Name == "design_changed_outside" {
+				return VerificationConfig{}, "", genhighbay.MakeConflict(errors.New(svcErr.Message))
+			}
+			return VerificationConfig{}, "", gateErr
+		}
+	}
+	cfg, planErr := c.verificationPlanForTests(
+		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
+	)
+	return cfg, gateKey, planErr
 }
 
 // StopLiveTarget stops the running live target, if any.
@@ -374,20 +466,32 @@ func (c *ControlPlane) GetLiveTarget(ctx context.Context) (*genhighbay.LiveTarge
 	return &genhighbay.LiveTargetStatus{LiveTarget: c.liveTargetState()}, nil
 }
 
-// draftLive sends a prompt template to the live target and maps its outcome
-// to draft_override's errors. Only a rejection by the target guarantees that
-// its text is unchanged; any other failure is reported as not confirmed, or
-// as ended when the target stopped meanwhile. Target messages are untrusted,
-// so they go only to the span. Updates to one target are sent one at a time,
-// so an accepted version is recorded in the order the target applied it; an
-// update whose outcome is not confirmed leaves the last accepted entry.
-func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, promptID, template string) (*genhighbay.DraftOverrideResult, error) {
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "controlplane.draft_live",
-		trace.WithAttributes(attribute.String("prompt_id", promptID), attribute.String("candidate_commit", lt.commit)))
+// draftLive sends a prompt template to the live target (routing to the
+// resolved multi-service client when a Services registry is present) and maps
+// its outcome to draft_override's errors. Only a rejection by the target
+// guarantees that its text is unchanged; any other failure is reported as not
+// confirmed, or as ended when the target stopped meanwhile. Target messages
+// are untrusted, so they go only to the span. Updates to one target are sent
+// one at a time, so an accepted version is recorded in the order the target
+// applied it; an update whose outcome is not confirmed leaves the last
+// accepted entry.
+func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey, promptID, template string) (*genhighbay.DraftOverrideResult, error) {
+	targetClient, resolvedService, err := resolveLivePromptClient(lt, serviceKey, promptID)
+	if err != nil {
+		return nil, err
+	}
+	attrs := []attribute.KeyValue{
+		attribute.String("prompt_id", promptID),
+		attribute.String("candidate_commit", lt.commit),
+	}
+	if resolvedService != "" {
+		attrs = append(attrs, attribute.String("service_key", resolvedService))
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "controlplane.draft_live", trace.WithAttributes(attrs...))
 	defer span.End()
 	lt.draftMu.Lock()
 	defer lt.draftMu.Unlock()
-	res, err := lt.client.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: lt.key, PromptID: promptID, Template: template})
+	res, err := targetClient.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: &lt.key, PromptID: promptID, Template: template})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "live target prompt update failed")
@@ -400,13 +504,18 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, promptID, 
 		return nil, genhighbay.MakeUpdateNotConfirmed(errors.New("the live target answered for a different prompt, so the update is not confirmed; keep the draft and send it again"))
 	}
 	span.AddEvent("prompt text accepted", trace.WithAttributes(attribute.String("version", res.Version)))
-	c.recordDraft(lt, promptID, res.Version)
+	c.recordDraft(lt, resolvedService, promptID, res.Version)
+	msg := fmt.Sprintf("Updated prompt %q on the live target for commit %s (version %s). It is not verified: commit the text and run verify_change.",
+		promptID, lt.commit, res.Version)
+	if resolvedService != "" {
+		msg = fmt.Sprintf("Updated prompt %q on service %q of the live target for commit %s (version %s). It is not verified: commit the text and run verify_change.",
+			promptID, resolvedService, lt.commit, res.Version)
+	}
 	return &genhighbay.DraftOverrideResult{
 		AppliedInStore:  true,
 		RequiresRebuild: false,
 		PromptVersion:   &res.Version,
-		Message: fmt.Sprintf("Updated prompt %q on the live target for commit %s (version %s). It is not verified: commit the text and run verify_change.",
-			promptID, lt.commit, res.Version),
+		Message:         msg,
 	}, nil
 }
 
@@ -496,21 +605,22 @@ func (c *ControlPlane) show(lt *liveTarget, phase livePhase) {
 }
 
 // recordDraft keeps, on lt while it is still the bound target, the version
-// now in force for promptID, replacing an earlier entry for that prompt only
+// now in force for (serviceKey, promptID), replacing an earlier entry only
 // when the version changed: the same version keeps its first acceptance
 // time, so the entry, the page and the change list's version agree. A draft
 // answered after its target was stopped or replaced is not recorded: its
 // text ended with that target.
-func (c *ControlPlane) recordDraft(lt *liveTarget, promptID, version string) {
+func (c *ControlPlane) recordDraft(lt *liveTarget, serviceKey, promptID, version string) {
 	c.bindMu.Lock()
 	defer c.bindMu.Unlock()
 	if c.bound != lt {
 		return
 	}
-	if earlier, ok := lt.drafts[promptID]; ok && earlier.version == version {
+	key := liveDraftKey{serviceKey: serviceKey, promptID: promptID}
+	if earlier, ok := lt.drafts[key]; ok && earlier.version == version {
 		return
 	}
-	lt.drafts[promptID] = liveDraft{version: version, acceptedAt: time.Now()}
+	lt.drafts[key] = liveDraft{version: version, acceptedAt: time.Now()}
 }
 
 // boundLive returns the bound target or the refusal from the same state read.
@@ -554,15 +664,51 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTarget {
 		})
 	case livePhaseRunning:
 		prompts := make([]*genhighbay.LivePromptItem, 0, len(lt.drafts))
-		for id, d := range lt.drafts {
-			prompts = append(prompts, &genhighbay.LivePromptItem{PromptID: id, Version: d.version, AcceptedAt: liveTime(d.acceptedAt)})
+		for k, d := range lt.drafts {
+			item := &genhighbay.LivePromptItem{
+				PromptID:   k.promptID,
+				Version:    d.version,
+				AcceptedAt: liveTime(d.acceptedAt),
+			}
+			if k.serviceKey != "" {
+				svc := k.serviceKey
+				item.ServiceKey = &svc
+			}
+			prompts = append(prompts, item)
 		}
-		slices.SortFunc(prompts, func(a, b *genhighbay.LivePromptItem) int { return strings.Compare(a.PromptID, b.PromptID) })
+		slices.SortFunc(prompts, func(a, b *genhighbay.LivePromptItem) int {
+			var as, bs string
+			if a.ServiceKey != nil {
+				as = *a.ServiceKey
+			}
+			if b.ServiceKey != nil {
+				bs = *b.ServiceKey
+			}
+			if c := strings.Compare(as, bs); c != 0 {
+				return c
+			}
+			return strings.Compare(a.PromptID, b.PromptID)
+		})
+		var services []*genhighbay.LiveServiceTarget
+		if len(lt.services) > 0 {
+			services = make([]*genhighbay.LiveServiceTarget, 0, len(lt.services))
+			for _, key := range slices.Sorted(maps.Keys(lt.services)) {
+				svc := lt.services[key]
+				avail := make([]string, len(svc.promptIDs))
+				copy(avail, svc.promptIDs)
+				services = append(services, &genhighbay.LiveServiceTarget{
+					ServiceKey:       key,
+					URL:              svc.url,
+					AvailablePrompts: avail,
+				})
+			}
+		}
 		return genhighbay.NewLiveTargetRunning(&genhighbay.RunningLiveTarget{
 			CandidateCommit: lt.commit,
 			URL:             lt.proc.URL,
 			StartedAt:       liveTime(lt.readyAt),
 			Prompts:         prompts,
+			Services:        services,
 		})
 	case livePhaseNotStopped:
 		return genhighbay.NewLiveTargetNotConfirmedStopped(&genhighbay.LiveTargetNotConfirmedStopped{
@@ -588,8 +734,15 @@ func (c *ControlPlane) liveTargetVersion() liveTargetVersion {
 	}
 	if running, ok := state.AsRunning(); ok {
 		v.Commit, v.Since = running.CandidateCommit, running.StartedAt
+		for _, svc := range running.Services {
+			v.Services = append(v.Services, [2]string{svc.ServiceKey, svc.URL})
+		}
 		for _, prompt := range running.Prompts {
-			v.Prompts = append(v.Prompts, [2]string{prompt.PromptID, prompt.Version})
+			svc := ""
+			if prompt.ServiceKey != nil {
+				svc = *prompt.ServiceKey
+			}
+			v.Prompts = append(v.Prompts, [3]string{svc, prompt.PromptID, prompt.Version})
 		}
 	}
 	if stuck, ok := state.AsNotConfirmedStopped(); ok {
@@ -662,7 +815,7 @@ func newPromptsClient(origin string) (*genprompts.Client, error) {
 	}
 	doer := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	transport := genpromptsclient.NewClient(u.Scheme, u.Host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	return genprompts.NewClient(transport.OverridePrompt()), nil
+	return genprompts.NewClient(transport.ListPrompts(), transport.OverridePrompt()), nil
 }
 
 // newLiveKey returns a new random key for one live target.
@@ -672,4 +825,57 @@ func newLiveKey() (string, error) {
 		return "", fmt.Errorf("create live target key: %w", err)
 	}
 	return hex.EncodeToString(b), nil
+}
+
+// resolveLivePromptClient selects the prompt client and owning service_key for
+// a draft_override call against lt. Single-binary targets have no Services map
+// and refuse an explicit service_key; multi-service targets route explicit
+// service_key directly, auto-route a unique prompt_id when service_key is
+// omitted, and refuse duplicate prompt_ids across services with invalid_prompt.
+func resolveLivePromptClient(lt *liveTarget, serviceKey, promptID string) (*genprompts.Client, string, error) {
+	if len(lt.services) == 0 {
+		if serviceKey != "" {
+			return nil, "", genhighbay.MakePromptNotFound(fmt.Errorf(
+				"the running live target does not expose multi-service routing, so service_key %q was not found; nothing changed",
+				serviceKey,
+			))
+		}
+		return lt.client, "", nil
+	}
+	if serviceKey != "" {
+		svc, ok := lt.services[serviceKey]
+		if !ok {
+			return nil, "", genhighbay.MakePromptNotFound(fmt.Errorf(
+				"the running live target has no service %q; nothing changed",
+				serviceKey,
+			))
+		}
+		if !slices.Contains(svc.promptIDs, promptID) {
+			return nil, "", genhighbay.MakePromptNotFound(fmt.Errorf(
+				"service %q on the running live target has no prompt %q; nothing changed",
+				serviceKey, promptID,
+			))
+		}
+		return svc.client, serviceKey, nil
+	}
+	var matches []string
+	for _, key := range slices.Sorted(maps.Keys(lt.services)) {
+		if slices.Contains(lt.services[key].promptIDs, promptID) {
+			matches = append(matches, key)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return nil, "", genhighbay.MakePromptNotFound(fmt.Errorf(
+			"no service on the running live target has prompt %q; nothing changed",
+			promptID,
+		))
+	case 1:
+		return lt.services[matches[0]].client, matches[0], nil
+	default:
+		return nil, "", genhighbay.MakeInvalidPrompt(fmt.Errorf(
+			"prompt %q is registered by multiple services (%s); pass service_key to choose which service to update; nothing changed",
+			promptID, strings.Join(matches, ", "),
+		))
+	}
 }

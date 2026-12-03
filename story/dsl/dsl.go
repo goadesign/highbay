@@ -8,7 +8,7 @@ import (
 )
 
 // Story declares a named business capability at the design's top level.
-// Its function declares Actors, Flows, and an optional Description.
+// Its function declares Actors, Areas, Flows, and an optional Description.
 func Story(name string, fn func()) *expr.StoryExpr {
 	if eval.Current() != eval.Top {
 		eval.ReportError("invalid use of Story: must appear at the top level")
@@ -32,9 +32,10 @@ func Actor(key, title string, fn ...func()) *expr.ActorExpr {
 	return actor
 }
 
-// Flow declares an ordered business path in a Story. Its function accepts
-// StartsWith, Step, Outcome, Question, and Description. Unfinished flows are
-// valid drafts and remain visible alongside finished flows.
+// Flow declares a directed causal business path in a Story. Its function
+// accepts Trigger, Happens, Reaction, Branch, Example, Decision, StartsWith,
+// Step, Outcome, Question, and Description. Unfinished flows are valid drafts
+// and remain visible alongside finished flows.
 func Flow(key, title string, fn func()) *expr.FlowExpr {
 	story, ok := eval.Current().(*expr.StoryExpr)
 	if !ok {
@@ -47,29 +48,28 @@ func Flow(key, title string, fn func()) *expr.FlowExpr {
 }
 
 // StartsWith declares a flow's single starting step. ActorKey names an Actor
-// in the same Story. The optional function accepts Description and Question.
+// in the same Story. The optional function accepts Description, Question, and Decision.
 func StartsWith(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
-	return step(expr.Start, key, actorKey, summary, fn)
+	return appendFlowStep(expr.Start, key, actorKey, summary, fn)
 }
 
 // Step declares an intermediate business action in a Flow. Its stable key
-// survives summary and order edits. The optional function accepts Description
-// and Question; actorKey names an Actor in the same Story.
+// survives summary and order edits. The optional function accepts Description,
+// Question, and Decision; actorKey names an Actor in the same Story.
 func Step(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
-	return step(expr.Action, key, actorKey, summary, fn)
+	return appendFlowStep(expr.Action, key, actorKey, summary, fn)
 }
 
 // Outcome declares an observable result in a Flow. A finished flow requires
-// at least one outcome. The optional function accepts Description and Question;
-// actorKey names an Actor in the same Story.
+// at least one outcome. The optional function accepts Description, Question,
+// and Decision; actorKey names an Actor in the same Story.
 func Outcome(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
-	return step(expr.Outcome, key, actorKey, summary, fn)
+	return appendFlowStep(expr.Outcome, key, actorKey, summary, fn)
 }
 
-// Question declares an unresolved decision in a Flow or any of its steps.
-// Keys are unique across all questions in that flow. The optional function
-// accepts suggested Options and Description. Remove the question after its
-// decision has been incorporated into the Story; options do not resolve it.
+// Question declares an unresolved legacy question in a Flow or any of its steps.
+// Keys are unique across all questions and decisions in that flow. The optional
+// function accepts suggested Options and Description.
 func Question(key, prompt string, fn ...func()) *expr.QuestionExpr {
 	question := &expr.QuestionExpr{Key: key, Prompt: prompt}
 	switch current := eval.Current().(type) {
@@ -85,48 +85,80 @@ func Question(key, prompt string, fn ...func()) *expr.QuestionExpr {
 	return question
 }
 
-// Option adds a distinct, nonempty suggested answer inside Question. Labels
-// are preserved verbatim and do not select an answer or finish the flow.
-func Option(label string) {
-	question, ok := eval.Current().(*expr.QuestionExpr)
-	if !ok {
-		eval.ReportError("invalid use of Option: must appear in Question")
-		return
+// Option adds a distinct, nonempty suggested choice inside Question or Decision.
+// Inside Decision, an optional nested function declares structural deltas or
+// NoStructuralChange() for zero-latency preview and transition verification.
+func Option(label string, fn ...func()) *expr.OptionExpr {
+	switch current := eval.Current().(type) {
+	case *expr.QuestionExpr:
+		if len(fn) > 0 {
+			eval.ReportError("too many arguments: Option in Question does not accept a nested DSL function; use Decision for structural option deltas")
+			return nil
+		}
+		current.Options = append(current.Options, label)
+		return nil
+	case *expr.DecisionExpr:
+		opt := &expr.OptionExpr{
+			Decision: current,
+			Label:    label,
+			DSLFunc:  optionalDSL(fn),
+		}
+		current.Options = append(current.Options, opt)
+		return opt
+	default:
+		eval.ReportError("invalid use of Option: must appear in Question or Decision")
+		return nil
 	}
-	question.Options = append(question.Options, label)
 }
 
-// Description adds explanatory text inside Story, Actor, Flow, any step, or
-// Question. It does not change keys or a flow's completion status.
+// Description adds explanatory text inside Story, Actor, Area, Flow, Branch,
+// Example, any step, Question, Decision, or Decision Option.
 func Description(text string) {
 	switch current := eval.Current().(type) {
 	case *expr.StoryExpr:
 		current.Description = text
 	case *expr.ActorExpr:
 		current.Description = text
+	case *expr.AreaExpr:
+		current.Description = text
 	case *expr.FlowExpr:
+		current.Description = text
+	case *expr.BranchExpr:
+		current.Description = text
+	case *expr.ExampleExpr:
 		current.Description = text
 	case *expr.StepExpr:
 		current.Description = text
 	case *expr.QuestionExpr:
+		current.Description = text
+	case *expr.DecisionExpr:
+		current.Description = text
+	case *expr.OptionExpr:
 		current.Description = text
 	default:
 		eval.ReportError("invalid use of Description: must appear in a Story declaration")
 	}
 }
 
-// step preserves declaration order for all three business step kinds.
-func step(kind expr.StepKind, key, actorKey, summary string, fn []func()) *expr.StepExpr {
-	flow, ok := eval.Current().(*expr.FlowExpr)
-	if !ok {
-		eval.ReportError("invalid use of %s: must appear in Flow", kind)
+// appendFlowStep appends a step expression to the enclosing Flow or Branch in declaration order.
+func appendFlowStep(kind expr.StepKind, key, actorKey, summary string, fn []func()) *expr.StepExpr {
+	s := &expr.StepExpr{
+		Key:      key,
+		ActorKey: actorKey,
+		Summary:  summary,
+		Kind:     kind,
+		DSLFunc:  optionalDSL(fn),
+	}
+	switch current := eval.Current().(type) {
+	case *expr.FlowExpr:
+		current.Steps = append(current.Steps, s)
+	case *expr.BranchExpr:
+		current.Steps = append(current.Steps, s)
+	default:
+		eval.ReportError("invalid use of %s: must appear in Flow or Branch", kind)
 		return nil
 	}
-	step := &expr.StepExpr{
-		Key: key, ActorKey: actorKey, Summary: summary, Kind: kind, DSLFunc: optionalDSL(fn),
-	}
-	flow.Steps = append(flow.Steps, step)
-	return step
+	return s
 }
 
 // optionalDSL permits zero or one customization function, as documented by

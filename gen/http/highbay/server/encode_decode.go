@@ -2068,10 +2068,6 @@ func DecodeGenerateCodeRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 			}
 			return payload, goa.DecodePayloadError(err.Error())
 		}
-		err = ValidateGenerateCodeRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
 		payload = NewGenerateCodePayload(&body)
 
 		return payload, nil
@@ -2165,19 +2161,6 @@ func EncodeGenerateCodeError(encoder func(context.Context, http.ResponseWriter) 
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "missing_modules":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewGenerateCodeMissingModulesResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
@@ -2281,6 +2264,19 @@ func EncodeCheckProjectError(encoder func(context.Context, http.ResponseWriter) 
 				body = formatter(ctx, res)
 			} else {
 				body = NewCheckProjectWorkingFolderMissingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckProjectConflictResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
@@ -2426,6 +2422,19 @@ func EncodeUpdateDependenciesError(encoder func(context.Context, http.ResponseWr
 				body = formatter(ctx, res)
 			} else {
 				body = NewUpdateDependenciesWorkingFolderMissingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateDependenciesConflictResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
@@ -3242,18 +3251,28 @@ func DecodeRestartTeamRoleRequest(mux goahttp.Muxer, decoder func(*http.Request)
 		}
 
 		var (
-			role string
+			role       string
+			serviceKey *string
 
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+		serviceKeyRaw := r.URL.Query().Get("service_key")
+		if serviceKeyRaw != "" {
+			serviceKey = &serviceKeyRaw
+		}
+		if serviceKey != nil {
+			if utf8.RuneCountInString(*serviceKey) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", *serviceKey, utf8.RuneCountInString(*serviceKey), 1, true))
+			}
 		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewRestartTeamRolePayload(&body, role)
+		payload = NewRestartTeamRolePayload(&body, role, serviceKey)
 
 		return payload, nil
 	}
@@ -3345,19 +3364,29 @@ func DecodeCreateTerminalTicketRequest(mux goahttp.Muxer, decoder func(*http.Req
 	return func(r *http.Request) (*highbay.CreateTerminalTicketPayload, error) {
 		var payload *highbay.CreateTerminalTicketPayload
 		var (
-			role string
-			err  error
+			role       string
+			serviceKey *string
+			err        error
 
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+		serviceKeyRaw := r.URL.Query().Get("service_key")
+		if serviceKeyRaw != "" {
+			serviceKey = &serviceKeyRaw
+		}
+		if serviceKey != nil {
+			if utf8.RuneCountInString(*serviceKey) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", *serviceKey, utf8.RuneCountInString(*serviceKey), 1, true))
+			}
 		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewCreateTerminalTicketPayload(role)
+		payload = NewCreateTerminalTicketPayload(role, serviceKey)
 
 		return payload, nil
 	}
@@ -3411,20 +3440,30 @@ func DecodeAttachRoleTerminalRequest(mux goahttp.Muxer, decoder func(*http.Reque
 	return func(r *http.Request) (*highbay.AttachRoleTerminalPayload, error) {
 		var payload *highbay.AttachRoleTerminalPayload
 		var (
-			role    string
-			ticket  string
-			cols    int
-			rows    int
-			observe bool
-			err     error
+			role       string
+			serviceKey *string
+			ticket     string
+			cols       int
+			rows       int
+			observe    bool
+			err        error
 
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "builder" || role == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "builder", "test_writer"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
 		}
 		qp := r.URL.Query()
+		serviceKeyRaw := qp.Get("service_key")
+		if serviceKeyRaw != "" {
+			serviceKey = &serviceKeyRaw
+		}
+		if serviceKey != nil {
+			if utf8.RuneCountInString(*serviceKey) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", *serviceKey, utf8.RuneCountInString(*serviceKey), 1, true))
+			}
+		}
 		ticket = qp.Get("ticket")
 		if ticket == "" {
 			err = goa.MergeErrors(err, goa.MissingFieldError("ticket", "query string"))
@@ -3481,7 +3520,7 @@ func DecodeAttachRoleTerminalRequest(mux goahttp.Muxer, decoder func(*http.Reque
 		if err != nil {
 			return payload, err
 		}
-		payload = NewAttachRoleTerminalPayload(role, ticket, cols, rows, observe)
+		payload = NewAttachRoleTerminalPayload(role, serviceKey, ticket, cols, rows, observe)
 
 		return payload, nil
 	}
@@ -5745,12 +5784,622 @@ func EncodeReviewVerificationError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeGetStudioSnapshotResponse returns an encoder for responses returned by
+// the highbay get_studio_snapshot endpoint.
+func EncodeGetStudioSnapshotResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.StudioSnapshotResult)
+		enc := encoder(ctx, w)
+		body := NewGetStudioSnapshotResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetStudioSnapshotRequest returns a decoder for requests sent to the
+// highbay get_studio_snapshot endpoint.
+func DecodeGetStudioSnapshotRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetStudioSnapshotPayload, error) {
+	return func(r *http.Request) (*highbay.GetStudioSnapshotPayload, error) {
+		var payload *highbay.GetStudioSnapshotPayload
+		var (
+			changeID        *string
+			requestRevision *string
+		)
+		qp := r.URL.Query()
+		changeIDRaw := qp.Get("change_id")
+		if changeIDRaw != "" {
+			changeID = &changeIDRaw
+		}
+		requestRevisionRaw := qp.Get("request_revision")
+		if requestRevisionRaw != "" {
+			requestRevision = &requestRevisionRaw
+		}
+		payload = NewGetStudioSnapshotPayload(changeID, requestRevision)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetStudioSnapshotError returns an encoder for errors returned by the
+// get_studio_snapshot highbay endpoint.
+func EncodeGetStudioSnapshotError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSnapshotNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSnapshotConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSnapshotForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeAnswerDecisionResponse returns an encoder for responses returned by
+// the highbay answer_decision endpoint.
+func EncodeAnswerDecisionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.StudioSnapshotResult)
+		enc := encoder(ctx, w)
+		body := NewAnswerDecisionResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeAnswerDecisionRequest returns a decoder for requests sent to the
+// highbay answer_decision endpoint.
+func DecodeAnswerDecisionRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.AnswerDecisionPayload, error) {
+	return func(r *http.Request) (*highbay.AnswerDecisionPayload, error) {
+		var payload *highbay.AnswerDecisionPayload
+		var (
+			body AnswerDecisionRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateAnswerDecisionRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewAnswerDecisionPayload(&body, changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeAnswerDecisionError returns an encoder for errors returned by the
+// answer_decision highbay endpoint.
+func EncodeAnswerDecisionError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAnswerDecisionForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeDismissSkepticFindingResponse returns an encoder for responses
+// returned by the highbay dismiss_skeptic_finding endpoint.
+func EncodeDismissSkepticFindingResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.ChangeCardResult)
+		enc := encoder(ctx, w)
+		body := NewDismissSkepticFindingResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeDismissSkepticFindingRequest returns a decoder for requests sent to
+// the highbay dismiss_skeptic_finding endpoint.
+func DecodeDismissSkepticFindingRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.DismissSkepticFindingPayload, error) {
+	return func(r *http.Request) (*highbay.DismissSkepticFindingPayload, error) {
+		var payload *highbay.DismissSkepticFindingPayload
+		var (
+			body DismissSkepticFindingRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateDismissSkepticFindingRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewDismissSkepticFindingPayload(&body, changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeDismissSkepticFindingError returns an encoder for errors returned by
+// the dismiss_skeptic_finding highbay endpoint.
+func EncodeDismissSkepticFindingError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissSkepticFindingNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissSkepticFindingConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissSkepticFindingUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissSkepticFindingForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeSubmitDesignReviewResponse returns an encoder for responses returned
+// by the highbay submit_design_review endpoint.
+func EncodeSubmitDesignReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.SubmitDesignReviewResult)
+		enc := encoder(ctx, w)
+		body := NewSubmitDesignReviewResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeSubmitDesignReviewRequest returns a decoder for requests sent to the
+// highbay submit_design_review endpoint.
+func DecodeSubmitDesignReviewRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.SubmitDesignReviewPayload, error) {
+	return func(r *http.Request) (*highbay.SubmitDesignReviewPayload, error) {
+		var payload *highbay.SubmitDesignReviewPayload
+		var (
+			body SubmitDesignReviewRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSubmitDesignReviewRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSubmitDesignReviewPayload(&body, changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeSubmitDesignReviewError returns an encoder for errors returned by the
+// submit_design_review highbay endpoint.
+func EncodeSubmitDesignReviewError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitDesignReviewNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitDesignReviewUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitDesignReviewForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeSaveDiagramLayoutResponse returns an encoder for responses returned by
+// the highbay save_diagram_layout endpoint.
+func EncodeSaveDiagramLayoutResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.SaveDiagramLayoutResult)
+		enc := encoder(ctx, w)
+		body := NewSaveDiagramLayoutResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeSaveDiagramLayoutRequest returns a decoder for requests sent to the
+// highbay save_diagram_layout endpoint.
+func DecodeSaveDiagramLayoutRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.SaveDiagramLayoutPayload, error) {
+	return func(r *http.Request) (*highbay.SaveDiagramLayoutPayload, error) {
+		var payload *highbay.SaveDiagramLayoutPayload
+		var (
+			body SaveDiagramLayoutRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSaveDiagramLayoutRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSaveDiagramLayoutPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeSaveDiagramLayoutError returns an encoder for errors returned by the
+// save_diagram_layout highbay endpoint.
+func EncodeSaveDiagramLayoutError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSaveDiagramLayoutNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSaveDiagramLayoutUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSaveDiagramLayoutForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeWriteBaselineLayoutResponse returns an encoder for responses returned
+// by the highbay write_baseline_layout endpoint.
+func EncodeWriteBaselineLayoutResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.WriteBaselineLayoutResult)
+		enc := encoder(ctx, w)
+		body := NewWriteBaselineLayoutResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeWriteBaselineLayoutError returns an encoder for errors returned by the
+// write_baseline_layout highbay endpoint.
+func EncodeWriteBaselineLayoutError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "dirty_worktree":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewWriteBaselineLayoutDirtyWorktreeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewWriteBaselineLayoutUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewWriteBaselineLayoutForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // unmarshalCP1AnalysisRequestBodyToHighbayCP1Analysis builds a value of type
 // *highbay.CP1Analysis from a value of type *CP1AnalysisRequestBody.
 func unmarshalCP1AnalysisRequestBodyToHighbayCP1Analysis(v *CP1AnalysisRequestBody) *highbay.CP1Analysis {
 	res := &highbay.CP1Analysis{
-		Summary:       *v.Summary,
-		UIComposition: v.UIComposition,
+		Summary: *v.Summary,
 	}
 	res.Ambiguities = make([]*highbay.CP1AnalysisAmbiguity, len(v.Ambiguities))
 	for i, val := range v.Ambiguities {
@@ -5976,13 +6625,20 @@ func marshalHighbayStoryQuestionItemToStoryQuestionItemResponseBody(v *highbay.S
 	return res
 }
 
-// marshalHighbayUICompositionItemToUICompositionItemResponseBody builds a
-// value of type *UICompositionItemResponseBody from a value of type
-// *highbay.UICompositionItem.
-func marshalHighbayUICompositionItemToUICompositionItemResponseBody(v *highbay.UICompositionItem) *UICompositionItemResponseBody {
-	res := &UICompositionItemResponseBody{
-		Program:             v.Program,
-		ComposedForRevision: v.ComposedForRevision,
+// marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody builds a
+// value of type *SkepticFindingItemResponseBody from a value of type
+// *highbay.SkepticFindingItem.
+func marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(v *highbay.SkepticFindingItem) *SkepticFindingItemResponseBody {
+	res := &SkepticFindingItemResponseBody{
+		ID:                     v.ID,
+		TargetKey:              v.TargetKey,
+		Status:                 v.Status,
+		Title:                  v.Title,
+		SkepticView:            v.SkepticView,
+		ReviewedRevision:       v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		DismissedReason:        v.DismissedReason,
+		StaleTarget:            v.StaleTarget,
 	}
 
 	return res
@@ -6078,6 +6734,7 @@ func marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(v *hig
 		RevisionNote:    v.RevisionNote,
 		Summary:         v.Summary,
 		RequestRevision: v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
 	}
 	if v.Ambiguities != nil {
 		res.Ambiguities = make([]*AmbiguityQuestionResponseBody, len(v.Ambiguities))
@@ -6119,8 +6776,15 @@ func marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(v *hig
 			res.Stories[i] = marshalHighbayStorySummaryItemToStorySummaryItemResponseBody(val)
 		}
 	}
-	if v.UIComposition != nil {
-		res.UIComposition = marshalHighbayUICompositionItemToUICompositionItemResponseBody(v.UIComposition)
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*SkepticFindingItemResponseBody, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(val)
+		}
 	}
 	if v.DraftAnswers != nil {
 		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
@@ -6155,8 +6819,7 @@ func marshalHighbayProposedRevisionItemToProposedRevisionItemResponseBody(v *hig
 // *CP1RevisionAnalysisRequestBody.
 func unmarshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis(v *CP1RevisionAnalysisRequestBody) *highbay.CP1RevisionAnalysis {
 	res := &highbay.CP1RevisionAnalysis{
-		Summary:       *v.Summary,
-		UIComposition: v.UIComposition,
+		Summary: *v.Summary,
 	}
 	res.Ambiguities = make([]*highbay.CP1AnalysisAmbiguity, len(v.Ambiguities))
 	for i, val := range v.Ambiguities {
@@ -6354,6 +7017,16 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 	} else {
 		res.Prompts = []*LivePromptItemResponseBody{}
 	}
+	if v.Services != nil {
+		res.Services = make([]*LiveServiceTargetResponseBody, len(v.Services))
+		for i, val := range v.Services {
+			if val == nil {
+				res.Services[i] = nil
+				continue
+			}
+			res.Services[i] = marshalHighbayLiveServiceTargetToLiveServiceTargetResponseBody(val)
+		}
+	}
 
 	return res
 }
@@ -6363,9 +7036,30 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 // *highbay.LivePromptItem.
 func marshalHighbayLivePromptItemToLivePromptItemResponseBody(v *highbay.LivePromptItem) *LivePromptItemResponseBody {
 	res := &LivePromptItemResponseBody{
+		ServiceKey: v.ServiceKey,
 		PromptID:   v.PromptID,
 		Version:    v.Version,
 		AcceptedAt: v.AcceptedAt,
+	}
+
+	return res
+}
+
+// marshalHighbayLiveServiceTargetToLiveServiceTargetResponseBody builds a
+// value of type *LiveServiceTargetResponseBody from a value of type
+// *highbay.LiveServiceTarget.
+func marshalHighbayLiveServiceTargetToLiveServiceTargetResponseBody(v *highbay.LiveServiceTarget) *LiveServiceTargetResponseBody {
+	res := &LiveServiceTargetResponseBody{
+		ServiceKey: v.ServiceKey,
+		URL:        v.URL,
+	}
+	if v.AvailablePrompts != nil {
+		res.AvailablePrompts = make([]string, len(v.AvailablePrompts))
+		for i, val := range v.AvailablePrompts {
+			res.AvailablePrompts[i] = val
+		}
+	} else {
+		res.AvailablePrompts = []string{}
 	}
 
 	return res
@@ -6656,6 +7350,22 @@ func marshalHighbayTraceSpanToTraceSpanResponseBody(v *highbay.TraceSpan) *Trace
 	return res
 }
 
+// marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody
+// builds a value of type *StudioDesignDiagnosticItemResponseBody from a value
+// of type *highbay.StudioDesignDiagnosticItem.
+func marshalHighbayStudioDesignDiagnosticItemToStudioDesignDiagnosticItemResponseBody(v *highbay.StudioDesignDiagnosticItem) *StudioDesignDiagnosticItemResponseBody {
+	res := &StudioDesignDiagnosticItemResponseBody{
+		Code:      v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   v.Message,
+	}
+
+	return res
+}
+
 // marshalHighbayDraftCorrectionToDraftCorrectionResponseBody builds a value of
 // type *DraftCorrectionResponseBody from a value of type
 // *highbay.DraftCorrection.
@@ -6674,6 +7384,7 @@ func marshalHighbayDraftCorrectionToDraftCorrectionResponseBody(v *highbay.Draft
 func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleState) *TeamRoleStateResponseBody {
 	res := &TeamRoleStateResponseBody{
 		Role:            v.Role,
+		ServiceKey:      v.ServiceKey,
 		Handle:          v.Handle,
 		HasTerminal:     v.HasTerminal,
 		TerminalManaged: v.TerminalManaged,
@@ -6818,12 +7529,28 @@ func unmarshalStoryFlowContextRequestBodyToHighbayStoryFlowContext(v *StoryFlowC
 	return res
 }
 
+// unmarshalStudioKeyContextRequestBodyToHighbayStudioKeyContext builds a value
+// of type *highbay.StudioKeyContext from a value of type
+// *StudioKeyContextRequestBody.
+func unmarshalStudioKeyContextRequestBodyToHighbayStudioKeyContext(v *StudioKeyContextRequestBody) *highbay.StudioKeyContext {
+	res := &highbay.StudioKeyContext{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		TargetKind:      *v.TargetKind,
+		TargetKey:       *v.TargetKey,
+		Gesture:         v.Gesture,
+	}
+
+	return res
+}
+
 // marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody builds a value of
 // type *ProjectTeamRoleResponseBody from a value of type
 // *highbay.ProjectTeamRole.
 func marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(v *highbay.ProjectTeamRole) *ProjectTeamRoleResponseBody {
 	res := &ProjectTeamRoleResponseBody{
 		Role:        v.Role,
+		ServiceKey:  v.ServiceKey,
 		Handle:      v.Handle,
 		HasTerminal: v.HasTerminal,
 		Running:     v.Running,
@@ -7022,7 +7749,18 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 		RequestRevision:   v.RequestRevision,
 		StartedAt:         v.StartedAt,
 		InForce:           v.InForce,
+		BaseGeneration:    v.BaseGeneration,
 		RequiredTestCount: v.RequiredTestCount,
+	}
+	if v.Slices != nil {
+		res.Slices = make([]*BuilderSliceProgressItemResponseBody, len(v.Slices))
+		for i, val := range v.Slices {
+			if val == nil {
+				res.Slices[i] = nil
+				continue
+			}
+			res.Slices[i] = marshalHighbayBuilderSliceProgressItemToBuilderSliceProgressItemResponseBody(val)
+		}
 	}
 	if v.Builder != nil {
 		res.Builder = marshalHighbayBuilderProgressToBuilderProgressResponseBody(v.Builder)
@@ -7117,6 +7855,25 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 			u.SetDropped((*BuildDroppedResponseBody)(obj))
 			res.Taking = u
 		}
+	}
+
+	return res
+}
+
+// marshalHighbayBuilderSliceProgressItemToBuilderSliceProgressItemResponseBody
+// builds a value of type *BuilderSliceProgressItemResponseBody from a value of
+// type *highbay.BuilderSliceProgressItem.
+func marshalHighbayBuilderSliceProgressItemToBuilderSliceProgressItemResponseBody(v *highbay.BuilderSliceProgressItem) *BuilderSliceProgressItemResponseBody {
+	res := &BuilderSliceProgressItemResponseBody{
+		ServiceKey:      v.ServiceKey,
+		State:           v.State,
+		WorkerHandle:    v.WorkerHandle,
+		Branch:          v.Branch,
+		BaseGeneration:  v.BaseGeneration,
+		SliceCommit:     v.SliceCommit,
+		LastCheckPassed: v.LastCheckPassed,
+		LastCheckAt:     v.LastCheckAt,
+		FindingCount:    v.FindingCount,
 	}
 
 	return res
@@ -7276,6 +8033,12 @@ func marshalHighbayRequiredTestToRequiredTestResponseBody(v *highbay.RequiredTes
 		FlowKey:  v.FlowKey,
 		Scenario: v.Scenario,
 		Hook:     v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			res.ExampleIds[i] = val
+		}
 	}
 
 	return res
@@ -7454,7 +8217,10 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 		InForce:         v.InForce,
 		Read:            v.Read,
 		WorkingFolder:   v.WorkingFolder,
-		GoworkOff:       v.GoworkOff,
+		ServiceKey:      v.ServiceKey,
+		SliceBranch:     v.SliceBranch,
+		BaseGeneration:  v.BaseGeneration,
+		AssembledCommit: v.AssembledCommit,
 	}
 	if v.WrittenTests.Kind() != "" {
 		switch string(v.WrittenTests.Kind()) {
@@ -7485,6 +8251,12 @@ func marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(v *highbay.B
 			u := res.WrittenTests
 			u.SetAccepted((*TestsAcceptedResponseBody)(obj))
 			res.WrittenTests = u
+		}
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
 		}
 	}
 
@@ -7785,6 +8557,753 @@ func marshalHighbayRunApprovalAvailableToRunApprovalAvailableResponseBody(v *hig
 func marshalHighbayRunApprovalBlockedToRunApprovalBlockedResponseBody(v *highbay.RunApprovalBlocked) *RunApprovalBlockedResponseBody {
 	res := &RunApprovalBlockedResponseBody{
 		Reason: v.Reason,
+	}
+
+	return res
+}
+
+// marshalHighbayStudioAreaItemToStudioAreaItemResponseBody builds a value of
+// type *StudioAreaItemResponseBody from a value of type
+// *highbay.StudioAreaItem.
+func marshalHighbayStudioAreaItemToStudioAreaItemResponseBody(v *highbay.StudioAreaItem) *StudioAreaItemResponseBody {
+	res := &StudioAreaItemResponseBody{
+		Key:          v.Key,
+		Title:        v.Title,
+		Description:  v.Description,
+		ContainerKey: v.ContainerKey,
+	}
+	if v.OwnedState != nil {
+		res.OwnedState = make([]string, len(v.OwnedState))
+		for i, val := range v.OwnedState {
+			res.OwnedState[i] = val
+		}
+	} else {
+		res.OwnedState = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowItemToStudioFlowItemResponseBody builds a value of
+// type *StudioFlowItemResponseBody from a value of type
+// *highbay.StudioFlowItem.
+func marshalHighbayStudioFlowItemToStudioFlowItemResponseBody(v *highbay.StudioFlowItem) *StudioFlowItemResponseBody {
+	res := &StudioFlowItemResponseBody{
+		Key:         v.Key,
+		Title:       v.Title,
+		Description: v.Description,
+		Complete:    v.Complete,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*StudioFlowStepItemResponseBody, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = marshalHighbayStudioFlowStepItemToStudioFlowStepItemResponseBody(val)
+		}
+	} else {
+		res.Steps = []*StudioFlowStepItemResponseBody{}
+	}
+	if v.Branches != nil {
+		res.Branches = make([]*StudioFlowBranchItemResponseBody, len(v.Branches))
+		for i, val := range v.Branches {
+			if val == nil {
+				res.Branches[i] = nil
+				continue
+			}
+			res.Branches[i] = marshalHighbayStudioFlowBranchItemToStudioFlowBranchItemResponseBody(val)
+		}
+	} else {
+		res.Branches = []*StudioFlowBranchItemResponseBody{}
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*StudioFlowExampleItemResponseBody, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = marshalHighbayStudioFlowExampleItemToStudioFlowExampleItemResponseBody(val)
+		}
+	} else {
+		res.Examples = []*StudioFlowExampleItemResponseBody{}
+	}
+	if v.Decisions != nil {
+		res.Decisions = make([]*StudioDecisionItemResponseBody, len(v.Decisions))
+		for i, val := range v.Decisions {
+			if val == nil {
+				res.Decisions[i] = nil
+				continue
+			}
+			res.Decisions[i] = marshalHighbayStudioDecisionItemToStudioDecisionItemResponseBody(val)
+		}
+	} else {
+		res.Decisions = []*StudioDecisionItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowStepItemToStudioFlowStepItemResponseBody builds a
+// value of type *StudioFlowStepItemResponseBody from a value of type
+// *highbay.StudioFlowStepItem.
+func marshalHighbayStudioFlowStepItemToStudioFlowStepItemResponseBody(v *highbay.StudioFlowStepItem) *StudioFlowStepItemResponseBody {
+	res := &StudioFlowStepItemResponseBody{
+		Key:                  v.Key,
+		Kind:                 v.Kind,
+		ActorKey:             v.ActorKey,
+		AreaKey:              v.AreaKey,
+		Chapter:              v.Chapter,
+		Summary:              v.Summary,
+		Description:          v.Description,
+		Sees:                 v.Sees,
+		When:                 v.When,
+		ByAgent:              v.ByAgent,
+		RequiresConfirmation: v.RequiresConfirmation,
+		IsOutcome:            v.IsOutcome,
+		BranchLabel:          v.BranchLabel,
+	}
+	if v.After != nil {
+		res.After = make([]string, len(v.After))
+		for i, val := range v.After {
+			res.After[i] = val
+		}
+	} else {
+		res.After = []string{}
+	}
+	if v.Calls != nil {
+		res.Calls = make([]*StudioFlowCallItemResponseBody, len(v.Calls))
+		for i, val := range v.Calls {
+			if val == nil {
+				res.Calls[i] = nil
+				continue
+			}
+			res.Calls[i] = marshalHighbayStudioFlowCallItemToStudioFlowCallItemResponseBody(val)
+		}
+	} else {
+		res.Calls = []*StudioFlowCallItemResponseBody{}
+	}
+	if v.Publishes != nil {
+		res.Publishes = make([]*StudioFlowStreamEventItemResponseBody, len(v.Publishes))
+		for i, val := range v.Publishes {
+			if val == nil {
+				res.Publishes[i] = nil
+				continue
+			}
+			res.Publishes[i] = marshalHighbayStudioFlowStreamEventItemToStudioFlowStreamEventItemResponseBody(val)
+		}
+	} else {
+		res.Publishes = []*StudioFlowStreamEventItemResponseBody{}
+	}
+	if v.Dispatches != nil {
+		res.Dispatches = make([]*StudioFlowPoolJobItemResponseBody, len(v.Dispatches))
+		for i, val := range v.Dispatches {
+			if val == nil {
+				res.Dispatches[i] = nil
+				continue
+			}
+			res.Dispatches[i] = marshalHighbayStudioFlowPoolJobItemToStudioFlowPoolJobItemResponseBody(val)
+		}
+	} else {
+		res.Dispatches = []*StudioFlowPoolJobItemResponseBody{}
+	}
+	if v.Processes != nil {
+		res.Processes = make([]*StudioFlowPoolJobItemResponseBody, len(v.Processes))
+		for i, val := range v.Processes {
+			if val == nil {
+				res.Processes[i] = nil
+				continue
+			}
+			res.Processes[i] = marshalHighbayStudioFlowPoolJobItemToStudioFlowPoolJobItemResponseBody(val)
+		}
+	} else {
+		res.Processes = []*StudioFlowPoolJobItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowCallItemToStudioFlowCallItemResponseBody builds a
+// value of type *StudioFlowCallItemResponseBody from a value of type
+// *highbay.StudioFlowCallItem.
+func marshalHighbayStudioFlowCallItemToStudioFlowCallItemResponseBody(v *highbay.StudioFlowCallItem) *StudioFlowCallItemResponseBody {
+	res := &StudioFlowCallItemResponseBody{
+		ServiceKey: v.ServiceKey,
+		Operation:  v.Operation,
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowStreamEventItemToStudioFlowStreamEventItemResponseBody
+// builds a value of type *StudioFlowStreamEventItemResponseBody from a value
+// of type *highbay.StudioFlowStreamEventItem.
+func marshalHighbayStudioFlowStreamEventItemToStudioFlowStreamEventItemResponseBody(v *highbay.StudioFlowStreamEventItem) *StudioFlowStreamEventItemResponseBody {
+	res := &StudioFlowStreamEventItemResponseBody{
+		StreamKey: v.StreamKey,
+		Topic:     v.Topic,
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowPoolJobItemToStudioFlowPoolJobItemResponseBody
+// builds a value of type *StudioFlowPoolJobItemResponseBody from a value of
+// type *highbay.StudioFlowPoolJobItem.
+func marshalHighbayStudioFlowPoolJobItemToStudioFlowPoolJobItemResponseBody(v *highbay.StudioFlowPoolJobItem) *StudioFlowPoolJobItemResponseBody {
+	res := &StudioFlowPoolJobItemResponseBody{
+		PoolKey: v.PoolKey,
+		JobType: v.JobType,
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowBranchItemToStudioFlowBranchItemResponseBody builds
+// a value of type *StudioFlowBranchItemResponseBody from a value of type
+// *highbay.StudioFlowBranchItem.
+func marshalHighbayStudioFlowBranchItemToStudioFlowBranchItemResponseBody(v *highbay.StudioFlowBranchItem) *StudioFlowBranchItemResponseBody {
+	res := &StudioFlowBranchItemResponseBody{
+		Label: v.Label,
+	}
+	if v.StepKeys != nil {
+		res.StepKeys = make([]string, len(v.StepKeys))
+		for i, val := range v.StepKeys {
+			res.StepKeys[i] = val
+		}
+	} else {
+		res.StepKeys = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioFlowExampleItemToStudioFlowExampleItemResponseBody
+// builds a value of type *StudioFlowExampleItemResponseBody from a value of
+// type *highbay.StudioFlowExampleItem.
+func marshalHighbayStudioFlowExampleItemToStudioFlowExampleItemResponseBody(v *highbay.StudioFlowExampleItem) *StudioFlowExampleItemResponseBody {
+	res := &StudioFlowExampleItemResponseBody{
+		Key:              v.Key,
+		Title:            v.Title,
+		Input:            v.Input,
+		Expect:           v.Expect,
+		VerificationKind: v.VerificationKind,
+	}
+	if v.StepValues != nil {
+		res.StepValues = make(map[string]string, len(v.StepValues))
+		for key, val := range v.StepValues {
+			tk := key
+			tv := val
+			res.StepValues[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioDecisionItemToStudioDecisionItemResponseBody builds a
+// value of type *StudioDecisionItemResponseBody from a value of type
+// *highbay.StudioDecisionItem.
+func marshalHighbayStudioDecisionItemToStudioDecisionItemResponseBody(v *highbay.StudioDecisionItem) *StudioDecisionItemResponseBody {
+	res := &StudioDecisionItemResponseBody{
+		Key:                v.Key,
+		FlowKey:            v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	if v.Options != nil {
+		res.Options = make([]*StudioDecisionOptionItemResponseBody, len(v.Options))
+		for i, val := range v.Options {
+			if val == nil {
+				res.Options[i] = nil
+				continue
+			}
+			res.Options[i] = marshalHighbayStudioDecisionOptionItemToStudioDecisionOptionItemResponseBody(val)
+		}
+	} else {
+		res.Options = []*StudioDecisionOptionItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioDecisionOptionItemToStudioDecisionOptionItemResponseBody
+// builds a value of type *StudioDecisionOptionItemResponseBody from a value of
+// type *highbay.StudioDecisionOptionItem.
+func marshalHighbayStudioDecisionOptionItemToStudioDecisionOptionItemResponseBody(v *highbay.StudioDecisionOptionItem) *StudioDecisionOptionItemResponseBody {
+	res := &StudioDecisionOptionItemResponseBody{
+		Label:              v.Label,
+		Summary:            v.Summary,
+		Draft:              v.Draft,
+		NoStructuralChange: v.NoStructuralChange,
+	}
+	if v.Deltas != nil {
+		res.Deltas = make([]*StudioProposedDeltaItemResponseBody, len(v.Deltas))
+		for i, val := range v.Deltas {
+			if val == nil {
+				res.Deltas[i] = nil
+				continue
+			}
+			res.Deltas[i] = marshalHighbayStudioProposedDeltaItemToStudioProposedDeltaItemResponseBody(val)
+		}
+	} else {
+		res.Deltas = []*StudioProposedDeltaItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioProposedDeltaItemToStudioProposedDeltaItemResponseBody
+// builds a value of type *StudioProposedDeltaItemResponseBody from a value of
+// type *highbay.StudioProposedDeltaItem.
+func marshalHighbayStudioProposedDeltaItemToStudioProposedDeltaItemResponseBody(v *highbay.StudioProposedDeltaItem) *StudioProposedDeltaItemResponseBody {
+	res := &StudioProposedDeltaItemResponseBody{
+		Op:            v.Op,
+		Target:        v.Target,
+		Detail:        v.Detail,
+		Operation:     v.Operation,
+		Transport:     v.Transport,
+		ContainerKind: v.ContainerKind,
+		Summary:       v.Summary,
+	}
+
+	return res
+}
+
+// marshalHighbayDecisionAnswerStateItemToDecisionAnswerStateItemResponseBody
+// builds a value of type *DecisionAnswerStateItemResponseBody from a value of
+// type *highbay.DecisionAnswerStateItem.
+func marshalHighbayDecisionAnswerStateItemToDecisionAnswerStateItemResponseBody(v *highbay.DecisionAnswerStateItem) *DecisionAnswerStateItemResponseBody {
+	res := &DecisionAnswerStateItemResponseBody{
+		DecisionKey:        v.DecisionKey,
+		Answer:             v.Answer,
+		SeenRevision:       v.SeenRevision,
+		VerifiedAtRevision: v.VerifiedAtRevision,
+		Status:             v.Status,
+		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+
+// marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody
+// builds a value of type *StudioAgreementReadinessResponseBody from a value of
+// type *highbay.StudioAgreementReadiness.
+func marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(v *highbay.StudioAgreementReadiness) *StudioAgreementReadinessResponseBody {
+	res := &StudioAgreementReadinessResponseBody{
+		State: v.State,
+	}
+	if v.Blockers != nil {
+		res.Blockers = make([]*StudioAgreementBlockerItemResponseBody, len(v.Blockers))
+		for i, val := range v.Blockers {
+			if val == nil {
+				res.Blockers[i] = nil
+				continue
+			}
+			res.Blockers[i] = marshalHighbayStudioAgreementBlockerItemToStudioAgreementBlockerItemResponseBody(val)
+		}
+	} else {
+		res.Blockers = []*StudioAgreementBlockerItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioAgreementBlockerItemToStudioAgreementBlockerItemResponseBody
+// builds a value of type *StudioAgreementBlockerItemResponseBody from a value
+// of type *highbay.StudioAgreementBlockerItem.
+func marshalHighbayStudioAgreementBlockerItemToStudioAgreementBlockerItemResponseBody(v *highbay.StudioAgreementBlockerItem) *StudioAgreementBlockerItemResponseBody {
+	res := &StudioAgreementBlockerItemResponseBody{
+		Kind:      v.Kind,
+		TargetKey: v.TargetKey,
+		Message:   v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayTraceTickItemToTraceTickItemResponseBody builds a value of
+// type *TraceTickItemResponseBody from a value of type *highbay.TraceTickItem.
+func marshalHighbayTraceTickItemToTraceTickItemResponseBody(v *highbay.TraceTickItem) *TraceTickItemResponseBody {
+	res := &TraceTickItemResponseBody{
+		FlowKey:     v.FlowKey,
+		BranchLabel: v.BranchLabel,
+		ExampleKey:  v.ExampleKey,
+		TickIndex:   v.TickIndex,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*TraceStepCueItemResponseBody, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = marshalHighbayTraceStepCueItemToTraceStepCueItemResponseBody(val)
+		}
+	} else {
+		res.Steps = []*TraceStepCueItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayTraceStepCueItemToTraceStepCueItemResponseBody builds a value
+// of type *TraceStepCueItemResponseBody from a value of type
+// *highbay.TraceStepCueItem.
+func marshalHighbayTraceStepCueItemToTraceStepCueItemResponseBody(v *highbay.TraceStepCueItem) *TraceStepCueItemResponseBody {
+	res := &TraceStepCueItemResponseBody{
+		StepKey:      v.StepKey,
+		AreaKey:      v.AreaKey,
+		ContainerKey: v.ContainerKey,
+		ContractRef:  v.ContractRef,
+		ValueSummary: v.ValueSummary,
+		Unbound:      v.Unbound,
+	}
+	if v.C4EdgeKeys != nil {
+		res.C4EdgeKeys = make([]string, len(v.C4EdgeKeys))
+		for i, val := range v.C4EdgeKeys {
+			res.C4EdgeKeys[i] = val
+		}
+	} else {
+		res.C4EdgeKeys = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioServiceContractItemToStudioServiceContractItemResponseBody
+// builds a value of type *StudioServiceContractItemResponseBody from a value
+// of type *highbay.StudioServiceContractItem.
+func marshalHighbayStudioServiceContractItemToStudioServiceContractItemResponseBody(v *highbay.StudioServiceContractItem) *StudioServiceContractItemResponseBody {
+	res := &StudioServiceContractItemResponseBody{
+		ServiceKey:   v.ServiceKey,
+		ContainerKey: v.ContainerKey,
+		Title:        v.Title,
+		Description:  v.Description,
+		DocFile:      v.DocFile,
+	}
+	if v.Transports != nil {
+		res.Transports = make([]string, len(v.Transports))
+		for i, val := range v.Transports {
+			res.Transports[i] = val
+		}
+	} else {
+		res.Transports = []string{}
+	}
+	if v.AreaKeys != nil {
+		res.AreaKeys = make([]string, len(v.AreaKeys))
+		for i, val := range v.AreaKeys {
+			res.AreaKeys[i] = val
+		}
+	} else {
+		res.AreaKeys = []string{}
+	}
+	if v.OwnedState != nil {
+		res.OwnedState = make([]string, len(v.OwnedState))
+		for i, val := range v.OwnedState {
+			res.OwnedState[i] = val
+		}
+	} else {
+		res.OwnedState = []string{}
+	}
+	if v.Methods != nil {
+		res.Methods = make([]*StudioMethodSummaryItemResponseBody, len(v.Methods))
+		for i, val := range v.Methods {
+			if val == nil {
+				res.Methods[i] = nil
+				continue
+			}
+			res.Methods[i] = marshalHighbayStudioMethodSummaryItemToStudioMethodSummaryItemResponseBody(val)
+		}
+	} else {
+		res.Methods = []*StudioMethodSummaryItemResponseBody{}
+	}
+	if v.Agents != nil {
+		res.Agents = make([]*AgentPolicyItemResponseBody, len(v.Agents))
+		for i, val := range v.Agents {
+			if val == nil {
+				res.Agents[i] = nil
+				continue
+			}
+			res.Agents[i] = marshalHighbayAgentPolicyItemToAgentPolicyItemResponseBody(val)
+		}
+	} else {
+		res.Agents = []*AgentPolicyItemResponseBody{}
+	}
+	if v.AgentTools != nil {
+		res.AgentTools = make([]*ToolContractItemResponseBody, len(v.AgentTools))
+		for i, val := range v.AgentTools {
+			if val == nil {
+				res.AgentTools[i] = nil
+				continue
+			}
+			res.AgentTools[i] = marshalHighbayToolContractItemToToolContractItemResponseBody(val)
+		}
+	} else {
+		res.AgentTools = []*ToolContractItemResponseBody{}
+	}
+	if v.Publishes != nil {
+		res.Publishes = make([]*StudioFlowStreamEventItemResponseBody, len(v.Publishes))
+		for i, val := range v.Publishes {
+			if val == nil {
+				res.Publishes[i] = nil
+				continue
+			}
+			res.Publishes[i] = marshalHighbayStudioFlowStreamEventItemToStudioFlowStreamEventItemResponseBody(val)
+		}
+	} else {
+		res.Publishes = []*StudioFlowStreamEventItemResponseBody{}
+	}
+	if v.Subscribes != nil {
+		res.Subscribes = make([]*StudioFlowStreamEventItemResponseBody, len(v.Subscribes))
+		for i, val := range v.Subscribes {
+			if val == nil {
+				res.Subscribes[i] = nil
+				continue
+			}
+			res.Subscribes[i] = marshalHighbayStudioFlowStreamEventItemToStudioFlowStreamEventItemResponseBody(val)
+		}
+	} else {
+		res.Subscribes = []*StudioFlowStreamEventItemResponseBody{}
+	}
+	if v.Dispatches != nil {
+		res.Dispatches = make([]*StudioFlowPoolJobItemResponseBody, len(v.Dispatches))
+		for i, val := range v.Dispatches {
+			if val == nil {
+				res.Dispatches[i] = nil
+				continue
+			}
+			res.Dispatches[i] = marshalHighbayStudioFlowPoolJobItemToStudioFlowPoolJobItemResponseBody(val)
+		}
+	} else {
+		res.Dispatches = []*StudioFlowPoolJobItemResponseBody{}
+	}
+	if v.Processes != nil {
+		res.Processes = make([]*StudioFlowPoolJobItemResponseBody, len(v.Processes))
+		for i, val := range v.Processes {
+			if val == nil {
+				res.Processes[i] = nil
+				continue
+			}
+			res.Processes[i] = marshalHighbayStudioFlowPoolJobItemToStudioFlowPoolJobItemResponseBody(val)
+		}
+	} else {
+		res.Processes = []*StudioFlowPoolJobItemResponseBody{}
+	}
+	if v.Clients != nil {
+		res.Clients = make([]*StudioClientPackageItemResponseBody, len(v.Clients))
+		for i, val := range v.Clients {
+			if val == nil {
+				res.Clients[i] = nil
+				continue
+			}
+			res.Clients[i] = marshalHighbayStudioClientPackageItemToStudioClientPackageItemResponseBody(val)
+		}
+	} else {
+		res.Clients = []*StudioClientPackageItemResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioMethodSummaryItemToStudioMethodSummaryItemResponseBody
+// builds a value of type *StudioMethodSummaryItemResponseBody from a value of
+// type *highbay.StudioMethodSummaryItem.
+func marshalHighbayStudioMethodSummaryItemToStudioMethodSummaryItemResponseBody(v *highbay.StudioMethodSummaryItem) *StudioMethodSummaryItemResponseBody {
+	res := &StudioMethodSummaryItemResponseBody{
+		Name:           v.Name,
+		Kind:           v.Kind,
+		Description:    v.Description,
+		PayloadSummary: v.PayloadSummary,
+		ResultSummary:  v.ResultSummary,
+		DocSymbol:      v.DocSymbol,
+	}
+	if v.Errors != nil {
+		res.Errors = make([]string, len(v.Errors))
+		for i, val := range v.Errors {
+			res.Errors[i] = val
+		}
+	} else {
+		res.Errors = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioClientPackageItemToStudioClientPackageItemResponseBody
+// builds a value of type *StudioClientPackageItemResponseBody from a value of
+// type *highbay.StudioClientPackageItem.
+func marshalHighbayStudioClientPackageItemToStudioClientPackageItemResponseBody(v *highbay.StudioClientPackageItem) *StudioClientPackageItemResponseBody {
+	res := &StudioClientPackageItemResponseBody{
+		CallerService: v.CallerService,
+		PackageName:   v.PackageName,
+		TargetKey:     v.TargetKey,
+		Kind:          v.Kind,
+		DocSymbol:     v.DocSymbol,
+	}
+	if v.Operations != nil {
+		res.Operations = make([]string, len(v.Operations))
+		for i, val := range v.Operations {
+			res.Operations[i] = val
+		}
+	} else {
+		res.Operations = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioPulseStreamItemToStudioPulseStreamItemResponseBody
+// builds a value of type *StudioPulseStreamItemResponseBody from a value of
+// type *highbay.StudioPulseStreamItem.
+func marshalHighbayStudioPulseStreamItemToStudioPulseStreamItemResponseBody(v *highbay.StudioPulseStreamItem) *StudioPulseStreamItemResponseBody {
+	res := &StudioPulseStreamItemResponseBody{
+		Key:         v.Key,
+		Description: v.Description,
+		MaxLen:      v.MaxLen,
+		Unbounded:   v.Unbounded,
+	}
+	if v.Topics != nil {
+		res.Topics = make(map[string]string, len(v.Topics))
+		for key, val := range v.Topics {
+			tk := key
+			tv := val
+			res.Topics[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioPulsePoolItemToStudioPulsePoolItemResponseBody builds a
+// value of type *StudioPulsePoolItemResponseBody from a value of type
+// *highbay.StudioPulsePoolItem.
+func marshalHighbayStudioPulsePoolItemToStudioPulsePoolItemResponseBody(v *highbay.StudioPulsePoolItem) *StudioPulsePoolItemResponseBody {
+	res := &StudioPulsePoolItemResponseBody{
+		Key:           v.Key,
+		Description:   v.Description,
+		MaxQueuedJobs: v.MaxQueuedJobs,
+		RecoveryGrace: v.RecoveryGrace,
+	}
+	if v.Jobs != nil {
+		res.Jobs = make(map[string]string, len(v.Jobs))
+		for key, val := range v.Jobs {
+			tk := key
+			tv := val
+			res.Jobs[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioDesignDocsItemToStudioDesignDocsItemResponseBody builds
+// a value of type *StudioDesignDocsItemResponseBody from a value of type
+// *highbay.StudioDesignDocsItem.
+func marshalHighbayStudioDesignDocsItemToStudioDesignDocsItemResponseBody(v *highbay.StudioDesignDocsItem) *StudioDesignDocsItemResponseBody {
+	res := &StudioDesignDocsItemResponseBody{
+		HasModularIndex: v.HasModularIndex,
+	}
+	if v.Files != nil {
+		res.Files = make([]string, len(v.Files))
+		for i, val := range v.Files {
+			res.Files[i] = val
+		}
+	} else {
+		res.Files = []string{}
+	}
+	if v.ServiceDocs != nil {
+		res.ServiceDocs = make(map[string]string, len(v.ServiceDocs))
+		for key, val := range v.ServiceDocs {
+			tk := key
+			tv := val
+			res.ServiceDocs[tk] = tv
+		}
+	}
+	if v.DecisionDocs != nil {
+		res.DecisionDocs = make(map[string]string, len(v.DecisionDocs))
+		for key, val := range v.DecisionDocs {
+			tk := key
+			tv := val
+			res.DecisionDocs[tk] = tv
+		}
+	}
+	if v.Refs != nil {
+		res.Refs = make([]*StudioDesignDocRefItemResponseBody, len(v.Refs))
+		for i, val := range v.Refs {
+			if val == nil {
+				res.Refs[i] = nil
+				continue
+			}
+			res.Refs[i] = marshalHighbayStudioDesignDocRefItemToStudioDesignDocRefItemResponseBody(val)
+		}
+	} else {
+		res.Refs = []*StudioDesignDocRefItemResponseBody{}
+	}
+	if v.MarkdownFiles != nil {
+		res.MarkdownFiles = make(map[string]string, len(v.MarkdownFiles))
+		for key, val := range v.MarkdownFiles {
+			tk := key
+			tv := val
+			res.MarkdownFiles[tk] = tv
+		}
+	}
+	if v.SourceFiles != nil {
+		res.SourceFiles = make(map[string]string, len(v.SourceFiles))
+		for key, val := range v.SourceFiles {
+			tk := key
+			tv := val
+			res.SourceFiles[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioDesignDocRefItemToStudioDesignDocRefItemResponseBody
+// builds a value of type *StudioDesignDocRefItemResponseBody from a value of
+// type *highbay.StudioDesignDocRefItem.
+func marshalHighbayStudioDesignDocRefItemToStudioDesignDocRefItemResponseBody(v *highbay.StudioDesignDocRefItem) *StudioDesignDocRefItemResponseBody {
+	res := &StudioDesignDocRefItemResponseBody{
+		File:   v.File,
+		Line:   v.Line,
+		Kind:   v.Kind,
+		Target: v.Target,
+	}
+
+	return res
+}
+
+// marshalHighbayStudioChangeItemToStudioChangeItemResponseBody builds a value
+// of type *StudioChangeItemResponseBody from a value of type
+// *highbay.StudioChangeItem.
+func marshalHighbayStudioChangeItemToStudioChangeItemResponseBody(v *highbay.StudioChangeItem) *StudioChangeItemResponseBody {
+	res := &StudioChangeItemResponseBody{
+		Kind:      v.Kind,
+		Key:       v.Key,
+		ParentKey: v.ParentKey,
+		Change:    v.Change,
+		Title:     v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+// unmarshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput builds a
+// value of type *highbay.SkepticFindingInput from a value of type
+// *SkepticFindingInputRequestBody.
+func unmarshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput(v *SkepticFindingInputRequestBody) *highbay.SkepticFindingInput {
+	res := &highbay.SkepticFindingInput{
+		TargetKey:   *v.TargetKey,
+		Status:      *v.Status,
+		Title:       *v.Title,
+		SkepticView: *v.SkepticView,
 	}
 
 	return res

@@ -67,16 +67,18 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 - Write the user's goal straight into a Story and a Change Card instead of
   interviewing them in chat first. Put open product questions—including which
   capabilities, devices, channels, or external systems exist in the user's
-  environment, alongside target users, policy thresholds, or edge cases—into the
-  analysis's `ambiguities` with concrete options so the user answers and
-  confirms them in the Highbay browser window.
+  environment, alongside target users, policy thresholds, or edge cases—to the
+  user with concrete options, which the user answers and confirms in the
+  Highbay browser window: as Decisions in the Story when the project has a
+  system design (send `analysis.ambiguities: []`), or in the analysis's
+  `ambiguities` when it has none.
 - Never invent or assume capabilities, devices, sensors, client apps, channels,
   data feeds, or external API features the user did not state and the project
   does not already declare, even when the user names an external system at a
   high level; never treat unstated capabilities as product defaults. Keep the
   initial draft grounded strictly in what the user stated, and surface any
-  unconfirmed capability or integration choice in `ambiguities` (including an
-  option to omit it when optional).
+  unconfirmed capability or integration choice as such a question (including
+  an option to omit it when optional).
 - A new project's starting files (a service with no methods and one test
   that the program starts) are plumbing the user never asked about. Never
   mention or ask about them in chat or on the Change Card (`summary`,
@@ -101,8 +103,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   implements whenever another option would change the design, Story, examples
   or preserved behaviors. Never write that inside an option's text. The page
   lets the user confirm only that option.
-- When the user chooses another option or writes their own answer, the page
-  sends you their answers and `get_change` lists them in `pending_answers`.
+- When the user answers a Change Card ambiguity with another option or their
+  own words, the page sends you their answers and `get_change` lists them in
+  `pending_answers`. (A Story Decision's answer is settled as the Golden Path
+  describes, not through `pending_answers` or `draft_option`.)
   Revise the change (`revise_change`) so the draft implements each one: repeat
   that question's text exactly, include the user's exact answer in its
   `options`, and set its `draft_option` to it. Highbay refuses a revision that
@@ -126,18 +130,82 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `revision_note` says what changed and why.
 - When the design needs a module, run `GOWORK=off go get` and
   `GOWORK=off go mod tidy` in the draft.
-- To see how Highbay reads your draft, call `refresh_story` and read the result
-  with `get_story_refresh`. To discard unsaved edits, delete the draft and
-  refresh.
+- To see how Highbay reads your unsaved draft, call `refresh_story` and read
+  the result with `get_story_refresh`. After `propose_change` or `revise_change`
+  saves a revision, inspect its evaluated system design with
+  `get_studio_snapshot`, passing `change_id` and
+  `proposed_revision.request_revision` when present (on a waiting revision of
+  an agreed card), otherwise `request_revision` (calling `get_studio_snapshot`
+  without `change_id` reads committed repository `HEAD`, never
+  `.highbay-draft`). To discard unsaved edits, delete the draft and refresh.
+- In a project with a system design, author its four connected parts
+  in `.highbay-draft`:
+  1. **Causal Flows & Decision Pins (`design/stories/`):** Model domain flows
+     and open product/boundary choices with `Decision(key, prompt, func() { ... })`.
+     Mark the option your current draft implements with `NoStructuralChange()`,
+     declare explicit structural `Option` deltas (`AddsContainer`, `AddsCall`,
+     `AddsStream`, `AddsConfirmation`, `MovesArea`, etc.) on alternative options
+     so Highbay previews and verifies transitions mechanically, use
+     `DraftOption(label)` for an alternative that is not drawn yet or that
+     changes no structure Highbay checks, and link any resolved
+     Skeptic `needs_decision` finding with `AddressesFinding("finding_NN")`.
+  2. **C4 System & Container Model (`diagram/model/`):** Declare explicit
+     `Key("<key>")` on every `SoftwareSystem`, `Container(<svcDesign>.<Service>, ...)`,
+     `Person`, and `Uses(...)` relationship, plus `Transport("grpc" | "http" | "mcp")`
+     and `Calls(...)` (or `Publishes`/`Dispatches`/`Processes` for Pulse) and
+     optional `Prop("clientPackage", "<pkg>")` so isolated client wrappers generate cleanly.
+  3. **Service, Goa-AI, MCP & Pulse Contracts (`design/` and `services/<svc>/design/`):**
+     Keep typed boundaries, `BoundedResult`, and `Confirmation` rules in sync
+     with the Story and C4 model.
+  4. **Modular System Design Doc (`docs/design/`):** Anchor narrative guarantees
+     and invariants with `@symbol` references verified by `refresh_story`.
+- When the user selects a `Decision` option on the Studio page that requires a
+  draft change, Highbay sends you a `Studio target: decision` message. For an
+  option with structural changes, revise the draft to apply the option's
+  promised changes; for a `DraftOption` or the user's own words, revise the
+  draft to implement the answer and declare it as an `Option` with
+  `NoStructuralChange()`. Then run `refresh_story` and submit `revise_change`. Highbay also runs an independent
+  read-only `skeptic` review on complete Studio drafts (`list_changes`,
+  `get_change`, `get_studio_snapshot`, `submit_design_review`).
 - If the builder reports that a hook reformatted a design file, run the same
   formatter in the draft, refresh and revise.
+
+## Skeptic role
+
+When Highbay launches or attaches your session in the read-only `skeptic` role:
+
+1. Inspect every Change Card revision whose `skeptic_status` is `pending` or
+   `running` and its evaluated system design with `list_changes`, `get_change`,
+   and `get_studio_snapshot` (never modify files in the workspace or
+   `.highbay-draft`).
+2. Examine domain failure modes, partial-outage behavior, idempotency, state
+   ownership, and external/agent trust boundaries across all four layers.
+3. Submit structured findings for each `pending` or `running` revision via
+   `submit_design_review` (naming its exact `reviewed_revision`) and wait on
+   `chorus watch` once none remain:
+   - Every `target_key` must name an existing `Flow`, `Step` (or `<flow>.<step>`),
+     `Area`, `Container`, `Service`, `Stream`, `Pool`, or C4 `Uses` relationship key.
+   - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff
+     requires a human product/boundary choice (or explicit dismissal) before
+     Agreement, and `status: "model_reviewed"` for examined areas that hold up.
+   - Never claim compiler verification—Highbay's design evaluator owns
+     structural and schema verification.
 
 ## Follow the build
 
 - `get_build` reads a change's build: the revision built, whether each role
-  read its assignment and the test writer's state. When it reports
-  `drafted_before_drop` after the user dropped a build, call `refresh_story`
-  and `revise_change` before the next build.
+  read its assignment, the active `base_generation` and per-service `slices`
+  (when building a system design's change), and the test writer's state.
+  When it reports `drafted_before_drop` after the user dropped a build, call
+  `refresh_story` and `revise_change` before the next build.
+- In a system design's build, Highbay synthesizes a shared generated base
+  commit (`highbay/base-<n>-g0`), assigns each affected service slice
+  (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or
+  the Tester alone when only Flows or Examples changed), enforces slice
+  ownership under `services/<service_key>/` (locking `design/`,
+  `services/<service_key>/cmd/<service_key>/main.go`, and `*_gen.go`), advances
+  `base_generation` cleanly on `update_dependencies`, and assembles the combined
+  candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
 - `list_verifications` and `get_verification` read the verification runs
   started for a change and their results.
 
@@ -165,12 +233,15 @@ is your name there.
 
 When Chorus tools are available and `handle` is not empty, join swarm `<team>`
 on channel `<channel>` as agent `<handle>` right after your first `open_views`
-call. When Highbay launched your role in a managed terminal, or your session
-has `HC_TERMINAL_ID` and Highbay attaches it to the project, Chorus wakes your
-terminal for unread messages. Read them without a positive `wait_sec` and
-finish your turn when waiting. In a session without those wakes, keep
-`chorus watch <handle> -wait 24h` running as the Chorus skill describes,
-restarting it each time it ends. Use exactly the returned names.
+call. Keep `chorus watch <handle> -wait 24h </dev/null` armed so unread Chorus
+mentions wake you across turns: in Claude Code, start it in the background
+(`run_in_background: true`), read unread messages without a positive `wait_sec`,
+reply in Chorus, restart the background watcher whenever it exits, and finish
+your turn when waiting; in Codex (where ending a turn stops background
+sessions), run `chorus watch <handle> -wait 24h </dev/null` after finishing your
+current work when waiting for the next Chorus message and poll it inside your
+turn with `write_stdin` (`chars: ""`, `yield_time_ms: 300000`), restarting it
+whenever it exits. Use exactly the returned names.
 Highbay recognizes the returned handle as this project's
 guide. The user, Highbay and the other roles reach you there. A message the
 user writes on the page arrives marked `(human)`; answer it with a Chorus

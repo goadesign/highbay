@@ -9,37 +9,26 @@ import (
 	"maps"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/importguard"
 )
 
-// quickstartGuide is the one file generation writes outside gen/: goa-ai's
-// guide for coding agents, written at the module root.
+// quickstartGuide names Goa-AI's generated guide at the module root.
 const quickstartGuide = "AGENTS_QUICKSTART.md"
 
-// gen regenerates the gen/ directory of the design module in -dir from its
-// design and replaces gen/ in one atomic exchange.
-//
-// It reads the module through one os.Root handle that it keeps until
-// publication ends, generates with a design evaluator it owns
-// (designeval.Evaluator.Generate), and writes the result into a new
-// .highbay-gen-<random> directory in the module. Before the exchange it
-// closes the evaluator, then genpublish.Publish rejects any path outside
-// gen/ other than the root agent guide, writes and syncs every file, and
-// checks for cancellation. Any failure until then leaves gen/ untouched and
-// returns an error. The exchange
-// swaps the staged gen/ with the current one (or moves it in without
-// overwriting when there is none) with renameat.Exchange or renameat.NoReplace
-// on the two held directory handles. That is the
-// success point: afterwards the command returns nil, and writing the agent
-// guide, removing the old tree and reporting the changes only print
-// warnings. go.mod and go.sum are never written.
+// gen evaluates the selected module in an isolated workspace and publishes
+// generated code through the same held module directory it read. The
+// publisher exchanges gen atomically and records outside outputs for
+// recovery. Neither generation nor publication changes the Go manifests.
 func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err error) {
 	fs := flag.NewFlagSet("gen", flag.ContinueOnError)
+	yes := fs.Bool("yes", false, "Install missing pinned protobuf tools if the design requires them")
 	dir := fs.String("dir", ".", "root directory of the design module (holding go.mod, go.sum and design/)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -71,17 +60,28 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ev, err := runtime.newLocalEvaluator(cleanDir)
+	parent := localSuiteParent(files["go.mod"])
+	roots := []string{cleanDir}
+	if parent != "" {
+		roots = append(roots, filepath.Dir(cleanDir))
+	}
+	ev, err := runtime.newLocalEvaluator(roots...)
 	if err != nil {
 		return err
 	}
+	ev.SetProtobufResolver(runtime.protobufResolver(*yes, stderr, cleanDir))
 	evClosed := false
 	defer func() {
 		if !evClosed {
 			err = errors.Join(err, ev.Close())
 		}
 	}()
-	generated, err := ev.Generate(ctx, files)
+	var generated map[string][]byte
+	if parent == "" {
+		generated, err = ev.Generate(ctx, files)
+	} else {
+		generated, err = generateStudioSuite(ctx, ev, cleanDir, root, files, parent)
+	}
 	if err != nil {
 		return err
 	}
@@ -113,6 +113,16 @@ func (runtime projectRuntime) gen(args []string, stdout, stderr io.Writer) (err 
 	if missing := missingRequirements(files, generated); len(missing) > 0 {
 		fmt.Fprintf(stdout, "The generated code imports %s, which go.mod does not require. Run `go mod tidy` in %s.\n",
 			strings.Join(missing, ", "), cleanDir)
+	}
+	if parent != "" {
+		fmt.Fprintln(stdout, "The evaluator was generated. Run GOWORK=off go test ./... in", cleanDir,
+			"to check the acceptance package against it.")
+		return nil
+	}
+	if _, studio := generated[importguard.InventoryPath]; studio {
+		fmt.Fprintln(stdout, "Run GOWORK=off go test ./... in", cleanDir,
+			"to check the services against the generated code.")
+		return nil
 	}
 	// Generation compiles only what the design imports; it does not build the
 	// whole application against the new gen/, so it cannot tell whether the

@@ -139,7 +139,12 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	for _, actor := range []struct {
 		token string
 		kind  controlplane.CallerKind
-	}{{"test-token-guide", controlplane.CallerGuide}, {"test-token-builder", controlplane.CallerBuilder}, {"test-token-test-writer", controlplane.CallerTestWriter}} {
+	}{
+		{"test-token-guide", controlplane.CallerGuide},
+		{"test-token-skeptic", controlplane.CallerSkeptic},
+		{"test-token-builder", controlplane.CallerBuilder},
+		{"test-token-test-writer", controlplane.CallerTestWriter},
+	} {
 		catalog := s1.callWithCredential(actor.token, "2-"+string(actor.kind), "tools/list", map[string]any{})
 		tools, ok := catalog["tools"].([]any)
 		require.True(t, ok)
@@ -175,7 +180,8 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge", "set_build_queue", "set_build_paused",
 		"get_team_conversation", "send_team_message", "restart_team_role",
-		"create_terminal_ticket", "attach_role_terminal"}
+		"create_terminal_ticket", "attach_role_terminal",
+		"answer_decision", "dismiss_skeptic_finding", "save_diagram_layout", "write_baseline_layout"}
 	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly))
 	for _, operation := range httpOnly {
 		assert.False(t, toolNames[operation], "%s stays HTTP-only", operation)

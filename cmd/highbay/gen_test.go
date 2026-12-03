@@ -61,17 +61,17 @@ func TestGenPublishesGenAndLeavesNothingBehind(t *testing.T) {
 	assertNothingLeft(t, dir, tmp)
 }
 
-func TestGenRefusesAGoaWithoutCompleteSourcesAndChangesNothing(t *testing.T) {
+func TestGenRefusesAnInvalidDesignAndChangesNothing(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the Go toolchain; the full suite (go test without -short) covers it")
 	}
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	dir := writeModule(t, testmodule.Snapshot(t, preCompleteSourcesGoa, genDesign))
+	dir := writeModule(t, testmodule.Snapshot(t, preCompleteSourcesGoa, genDesign+"\nvar _ = undefinedInDesign\n"))
 	layout(t, dir, map[string]string{"gen/orders/service.go": "old\n"})
 
 	err := runGen([]string{"-dir", dir}, io.Discard, io.Discard)
-	require.ErrorContains(t, err, "If that output shows that generator.CompleteSources is undefined")
+	require.ErrorContains(t, err, "undefinedInDesign")
 	assert.Equal(t, map[string]string{"gen/orders/service.go": "old\n"}, files(t, dir, "gen"))
 	assertNothingLeft(t, dir, tmp)
 }

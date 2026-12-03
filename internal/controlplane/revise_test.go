@@ -164,8 +164,8 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 // revision keeps and drops: it enters needs_confirmation with no answers,
 // confirmed_by or approval while the confirmed revision beside it keeps its
 // own, gives a question with new text an ID the revised revision does not use,
-// binds its ui_composition to its own request_revision, and gets the same
-// request_revision as an earlier revision whose saved content it repeats
+// and gets the same request_revision as an earlier revision whose saved content
+// it repeats
 // exactly, because request_revision is a digest of that content alone.
 func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	t.Parallel()
@@ -216,8 +216,6 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	r1 = attachBuildSnapshot(t, cp, "rev")
 	require.Equal(t, StatusNeedsConfirmation, r1.Status)
 	check01 := "check_01"
-	program := `root = DecisionWorkspace("Refund limit", [choice])
-choice = AmbiguityChoiceCard(1, "Shipping changes who waits")`
 	r2, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 		ChangeID: "rev", RequestRevision: r1.RequestRevision, Prompt: "Refunds up to $50 are instant; shipping is open.",
 		RevisionNote: "Revise the change.",
@@ -230,16 +228,12 @@ choice = AmbiguityChoiceCard(1, "Shipping changes who waits")`
 			}},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
-			UIComposition:      &program,
 		},
 	})
 	require.NoError(t, err)
 	require.Len(t, r2.Ambiguities, 1)
 	assert.Equal(t, "rev-ambiguity-02", r2.Ambiguities[0].ID, "a question with new text is a new question")
 	assert.Equal(t, "Does shipping count toward the limit?", r2.Ambiguities[0].Question)
-	require.NotNil(t, r2.UIComposition)
-	assert.Equal(t, program, r2.UIComposition.Program)
-	assert.Equal(t, r2.RequestRevision, r2.UIComposition.ComposedForRevision, "the composition is bound to the revision it was sent with")
 	assert.NotEqual(t, r1.RequestRevision, r2.RequestRevision)
 
 	r3, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
@@ -260,7 +254,6 @@ choice = AmbiguityChoiceCard(1, "Shipping changes who waits")`
 	assert.Equal(t, r1.RequestRevision, r3.RequestRevision, "request_revision is a digest of the card's content alone, without the revision note")
 	require.NotNil(t, r3.RevisionNote, "the revision keeps the note it was sent with")
 	assert.Equal(t, "Revise the change.", *r3.RevisionNote)
-	assert.Nil(t, r3.UIComposition, "a revision sent without a composition carries none")
 }
 
 // TestReviseChangeConcurrentRevisionsSaveOnlyOne starts several revisions of
@@ -331,7 +324,6 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 
 	seedCP := newControlPlane(t, Options{WorkspaceDir: wsDir})
 	opID := seedStoryRefreshForTest(t, seedCP, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
-	program := "root = DecisionWorkspace(\"Refund limit\", [choice])\nchoice = AmbiguityChoiceCard(1)"
 	proposed, err := seedCP.ProposeChange(alice, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-story-saved",
 		Prompt:           "Refunds up to $50 are instant.",
@@ -349,7 +341,6 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 				VerificationKind: "deterministic",
 			}},
 			PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
-			UIComposition:      &program,
 		},
 	})
 	require.NoError(t, err)
@@ -947,7 +938,6 @@ func proposalCard(t *testing.T, change *genhighbay.ChangeCardResult) *genhighbay
 		PreservedBehaviors: p.PreservedBehaviors,
 		Stories:            p.Stories,
 		RequestRevision:    p.RequestRevision,
-		UIComposition:      p.UIComposition,
 	}
 }
 

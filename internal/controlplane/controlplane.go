@@ -33,6 +33,7 @@ import (
 	"github.com/goadesign/highbay/internal/goldenpath"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/scaffold"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/traceview"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/verify/candidate"
@@ -130,6 +131,9 @@ type (
 		// The default uses BuildCacheDir when supplied; embedded hosts can pass
 		// it through designeval.NewEvaluatorWithCache too.
 		Evaluator *designeval.Evaluator
+		// ResolveProtobuf supplies the host's pinned compiler directory to
+		// default generators if their staged design declares gRPC.
+		ResolveProtobuf func(context.Context) (string, error)
 		// NewGenerator constructs a fresh scaffold.Generator for each
 		// init_project call. When nil, InitProject constructs a fresh
 		// evaluator under "<CardsDir>/designeval" per call, sharing BuildCacheDir
@@ -158,6 +162,9 @@ type (
 		// verifies with it and needs no build; New refuses it together with
 		// WrittenTestRuns, because a project verifies with one source.
 		Verification *VerificationConfig
+		// VerificationEnv overlays host-owned settings on the verification
+		// executor's inherited environment, such as the installed tools directory.
+		VerificationEnv []string
 		// RunsDir is the protected verification runs directory used by
 		// get_verification, list_verifications, and init_project when
 		// Verification is nil. WrittenTestRuns requires it.
@@ -226,15 +233,54 @@ type (
 		owner string
 		// designSource is the Goa design source snapshot inspected at CP1.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>",
+		// bound into request_revision when non-empty.
+		designDeps map[string]string
 		// stories holds the evaluated domain Stories adopted for this revision,
 		// or nil when none were adopted.
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.
 		architecture *savedArchitecture
+		// systemEval retains the evaluated 4-layer SystemEvaluation outside the revision hash.
+		systemEval *designeval.SystemEvaluation
 		// goMod is the module text evaluated with this revision.
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// baselineCommit identifies the repository commit read when evaluating the card's baseline.
+		baselineCommit string
+		// baselineDesignSource holds the committed 4-layer DesignSource at baselineCommit, empty for a new system.
+		baselineDesignSource string
+		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
+		baselineEval *designeval.SystemEvaluation
+		// skepticStatus records the Skeptic review state of the revision in force.
+		skepticStatus string
+		// skepticFindings holds the server-owned Skeptic findings on the revision in force.
+		skepticFindings []*genhighbay.SkepticFindingItem
+		// deferredSkepticFindings holds late Skeptic findings that arrived after
+		// Agreement while proposed == nil, attached to the next Proposed Revision.
+		deferredSkepticFindings []*genhighbay.SkepticFindingItem
+		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
+		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		// pendingOptionChecks maps decision_key to the answered Option's delta
+		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
+		pendingOptionChecks map[string]pendingDecisionOptionCheck
+		// verifiedTransitions holds chronological verified Decision transitions for supersession checks.
+		verifiedTransitions []designeval.VerifiedDecisionTransition
+		// revisionTargets maps each 4-layer request_revision saved on this card to
+		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
+		revisionTargets map[string]map[string]string
+		// revisionDecisionOptions maps each 4-layer request_revision saved on this
+		// card to decision_key -> Prompt+Options digest for seen_revision checks.
+		revisionDecisionOptions map[string]map[string]string
+		// revisionOrder records saved request_revisions in chronological order so
+		// delayed Skeptic replays never overwrite newer revision findings.
+		revisionOrder []string
+		// draftSeq is the monotonic Architect draft sequence assigned on ProposeChange or ReviseChange.
+		draftSeq uint64
+		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
+		// merged into diagram/layout.json at MergeChange.
+		diagramLayouts map[string]json.RawMessage
 		// savedAt is when the card store last wrote this card; zero for a
 		// record not yet saved. It is not part of request_revision.
 		savedAt time.Time
@@ -255,14 +301,49 @@ type (
 		card *genhighbay.ChangeCardResult
 		// designSource is the Goa design source the proposal was made from.
 		designSource string
+		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
+		designDeps map[string]string
 		// stories holds the proposal's evaluated domain Stories, or nil.
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.
 		architecture *savedArchitecture
+		// systemEval retains the proposal's evaluated 4-layer SystemEvaluation.
+		systemEval *designeval.SystemEvaluation
 		// goMod is the module text evaluated with this revision.
 		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
+		// baselineCommit identifies the repository commit read for this revision's baseline.
+		baselineCommit string
+		// baselineDesignSource holds the committed 4-layer DesignSource at baselineCommit, empty for a new system.
+		baselineDesignSource string
+		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
+		baselineEval *designeval.SystemEvaluation
+		// skepticStatus records the Skeptic review state of this proposed revision.
+		skepticStatus string
+		// skepticFindings holds the server-owned Skeptic findings on this proposed revision.
+		skepticFindings []*genhighbay.SkepticFindingItem
+		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
+		decisionAnswers []*genhighbay.DecisionAnswerStateItem
+		// pendingOptionChecks maps decision_key to the answered Option's delta
+		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
+		pendingOptionChecks map[string]pendingDecisionOptionCheck
+		// verifiedTransitions holds chronological verified Decision transitions up to this proposal.
+		verifiedTransitions []designeval.VerifiedDecisionTransition
+		// draftSeq is the monotonic Architect draft sequence assigned on ReviseChange.
+		draftSeq uint64
+	}
+
+	// pendingDecisionOptionCheck records the exact OptionExpectation and
+	// pre-answer StructuralSnapshot captured when the user answered a Decision
+	// so multi-revision Architect updates verify R_answered -> R_next accurately.
+	pendingDecisionOptionCheck struct {
+		// FlowKey is the Flow hosting the answered Decision.
+		FlowKey string `json:"flow_key"`
+		// Expectation holds the structural deltas declared on the chosen Option.
+		Expectation designeval.OptionExpectation `json:"expectation"`
+		// Before is the StructuralSnapshot at the revision where the answer was recorded.
+		Before designeval.StructuralSnapshot `json:"before"`
 	}
 
 	// canonicalAnswerPair is a deterministic key/value entry for JSON hashing.
@@ -271,6 +352,15 @@ type (
 		ID string `json:"id"`
 		// Answer is the selected option value.
 		Answer string `json:"answer"`
+	}
+
+	// canonicalDepPair is a deterministic module/digest entry hashed into
+	// RequestRevision when a 4-layer revision binds transitive DesignDeps.
+	canonicalDepPair struct {
+		// Module is the Go module path loaded by the design packages.
+		Module string `json:"module"`
+		// Digest is "<effective_version_or_replace>#<go_sum_digest>".
+		Digest string `json:"digest"`
 	}
 
 	// canonicalCardRevision is the canonical JSON structure hashed to produce
@@ -287,6 +377,9 @@ type (
 		Prompt string `json:"prompt"`
 		// DesignSource is the Goa design source inspected at CP1.
 		DesignSource string `json:"design_source"`
+		// DesignDeps is the sorted slice of transitive design dependency digests,
+		// omitted when empty so pre-cutover fixtures retain exact digests.
+		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
 		// Stories is the ordered slice of evaluated domain Stories adopted for
 		// this revision.
 		Stories []designeval.StorySummary `json:"stories"`
@@ -316,6 +409,8 @@ type (
 		mu sync.RWMutex
 		// cards saves pending and confirmed CP1 Change Cards by change_id.
 		cards *cardStore
+		// lastDraftSeq tracks the highest assigned Architect draft sequence under mu.
+		lastDraftSeq uint64
 		// answerSends admits one revise_answers message at a time, from the
 		// check of its answers through the posting of the message to the
 		// recording of the answers. Answers are therefore recorded in the
@@ -344,6 +439,8 @@ type (
 		// no verification, the stored evaluator, or each change's accepted
 		// tests. Every reader switches on it.
 		verifier verifier
+		// verificationEnv supplies host-owned environment entries to each run.
+		verificationEnv []string
 		// runsDir is the protected verification runs directory: RunsDir, or
 		// the stored evaluator's when RunsDir is empty.
 		runsDir string
@@ -434,6 +531,8 @@ type (
 		// newGenerator constructs a fresh scaffold.Generator for each
 		// InitProject call when non-nil.
 		newGenerator func() scaffold.Generator
+		// resolveProtobuf is also used by fresh init_project generators.
+		resolveProtobuf func(context.Context) (string, error)
 		// initRunner runs external commands during InitProject.
 		initRunner scaffold.Runner
 		// highbayVersion pins the Highbay module version in eval/go.mod during
@@ -447,11 +546,27 @@ type (
 		liveState
 		// buildCopyFactory replaces the copy owner only in deterministic start tests.
 		buildCopyFactory func(context.Context, string, scaffold.Layout) (buildCopy, error)
+		// studioGenerate replaces g0 code generation only in deterministic Studio start tests.
+		studioGenerate func(context.Context, map[string]string) (map[string][]byte, error)
 		// buildIdentityCheck replaces the host identity check in tests.
 		buildIdentityCheck func(context.Context, string) error
 		// builderCopyTurn reserves the builder's copy independently of test checks.
 		// Later copy operations take it without waiting before workingCopyTurn.
 		builderCopyTurn chan struct{}
+		// builderSlotTurns reserves parallel Studio Builder copies (.highbay-build-1..4)
+		// per slot; index 0 aliases builderCopyTurn (.highbay-build).
+		builderSlotTurns [testwriter.MaxParallelBuilders + 1]chan struct{}
+		// baseGenMu serializes Studio update_dependencies base_generation transitions.
+		baseGenMu sync.Mutex
+		// studioRunMu serializes Studio VerifyChange run acceptance against
+		// maybeReopenStudioSlicesForRepair slice reopening so a newly started or
+		// late-finishing verification run is never invalidated by an older failure.
+		// Lock order: workspaceMu -> studioRunMu -> mu.
+		studioRunMu sync.Mutex
+		// studioRepairBeforeLock is an optional test hook invoked in
+		// maybeReopenStudioSlicesForRepair between its unlocked preflight and
+		// acquiring studioRunMu.
+		studioRepairBeforeLock func()
 		// workingCopyTurn is the one lock on the project's test working copy,
 		// a channel with room for one value: a sender takes the turn, a
 		// receive releases it, and a waiter can give up when its context
@@ -636,6 +751,7 @@ func newWithWorkspaceGitTimeout(
 		} else {
 			eval = designeval.NewEvaluatorInDir(parent)
 		}
+		eval.SetProtobufResolver(opts.ResolveProtobuf)
 	}
 	cp := &ControlPlane{
 		cards:                  cards,
@@ -646,6 +762,7 @@ func newWithWorkspaceGitTimeout(
 		promotionTarget:        opts.PromotionTarget,
 		resolvePromotionTarget: opts.ResolvePromotionTarget,
 		verifier:               verif,
+		verificationEnv:        slices.Clone(opts.VerificationEnv),
 		runsDir:                runsDir,
 		buildCacheDir:          opts.BuildCacheDir,
 		checkModuleCacheDir:    opts.CheckModuleCacheDir,
@@ -663,6 +780,7 @@ func newWithWorkspaceGitTimeout(
 		checkTimeout:           opts.CheckTimeout,
 		goProxyEnv:             opts.GoProxyEnv,
 		newGenerator:           opts.NewGenerator,
+		resolveProtobuf:        opts.ResolveProtobuf,
 		initRunner:             opts.InitRunner,
 		highbayVersion:         highbayVersion,
 		liveState:              newLiveState(opts.Live, cards.dir),
@@ -672,6 +790,10 @@ func newWithWorkspaceGitTimeout(
 		buildQueueWake:         make(chan struct{}, 1),
 		team:                   *opts.Team,
 		openViews:              opts.OpenViews,
+	}
+	cp.builderSlotTurns[0] = cp.builderCopyTurn
+	for slot := 1; slot <= testwriter.MaxParallelBuilders; slot++ {
+		cp.builderSlotTurns[slot] = make(chan struct{}, 1)
 	}
 	if opts.Stopping != nil {
 		cp.stopping = opts.Stopping.Done()
@@ -701,6 +823,9 @@ func newWithWorkspaceGitTimeout(
 		// Close and the next start, and its span records the failure, so it
 		// does not stop this server from starting.
 		cp.recoverCheckOperations()
+	}
+	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
+		return nil, errors.Join(err, cp.Close())
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()
@@ -814,9 +939,7 @@ func sameOriginUpgrade(r *http.Request) bool {
 	return err == nil && origin.Scheme == "http" && origin.Host != "" && origin.Host == r.Host
 }
 
-// GoldenPath returns the Markdown `highbay://golden-path` serves: the Golden
-// Path architecture playbook followed by the decision component catalog for
-// an analysis's optional ui_composition.
+// GoldenPath returns the Markdown `highbay://golden-path` serves.
 func (c *ControlPlane) GoldenPath(_ context.Context) (string, error) {
 	return goldenpath.ResourceMarkdown(), nil
 }
@@ -867,12 +990,20 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	)
 	defer span.End()
 
-	ambiguities, examples, preserved, err := proposedCardContent(p.ChangeID, p.Analysis)
+	ambiguities, examples, preserved, err := proposedCardContent(p.ChangeID, p.Analysis, snapshot.systemEval != nil)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(false)))
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
 	status := StatusNeedsConfirmation
+	var skepticStatus string
+	if snapshot.systemEval != nil {
+		if isCompleteStudioDraft(snapshot.systemEval) {
+			skepticStatus = skepticStatusPending
+		} else {
+			skepticStatus = skepticStatusDidNotRun
+		}
+	}
 
 	card := &genhighbay.ChangeCardResult{
 		ChangeID:           p.ChangeID,
@@ -884,7 +1015,12 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
 	}
-	rev, err := computeCanonicalRevision(card, principal.ID, snapshot.designSource)
+	if skepticStatus != "" {
+		s := skepticStatus
+		card.SkepticStatus = &s
+		card.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+	}
+	rev, err := computeCanonicalRevisionWithDeps(card, principal.ID, snapshot.designSource, snapshot.designDeps)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultRevision)))
 		span.RecordError(err)
@@ -892,48 +1028,96 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, err
 	}
 	card.RequestRevision = rev
-	// The composition is bound to the revision it was composed with but is
-	// not part of it: request_revision covers only the authoritative card.
-	if p.Analysis.UIComposition != nil {
-		card.UIComposition = &genhighbay.UICompositionItem{Program: *p.Analysis.UIComposition, ComposedForRevision: rev}
+
+	var baselineCommit, baselineDesignSource string
+	var baselineEval *designeval.SystemEvaluation
+	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
+		baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+		var baseErr error
+		baselineEval, baselineDesignSource, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
+		if baseErr != nil {
+			span.RecordError(baseErr)
+			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")
+			return nil, baseErr
+		}
 	}
 
+	unlockLocks := func() {
+		c.mu.Unlock()
+		if snapshot.madeFrom != nil {
+			c.draftMu.Unlock()
+		}
+	}
 	if snapshot.madeFrom != nil {
 		c.draftMu.Lock()
-		defer c.draftMu.Unlock()
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	_, exists, err := c.cards.load(p.ChangeID)
 	if err != nil {
+		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageRead)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "load cp1 change card")
 		return nil, err
 	}
 	if exists {
+		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", "Change Card ID already exists (this request did not overwrite the existing Change Card); call get_change or choose a new change_id."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
 	if snapshot.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
+			unlockLocks()
 			return nil, err
 		}
 	}
+	var revTargets map[string]map[string]string
+	var revDecOpts map[string]map[string]string
+	var revOrder []string
+	var draftSeq uint64
+	if snapshot.systemEval != nil {
+		draftSeq = c.nextDraftSeqLocked()
+		if isCompleteStudioDraft(snapshot.systemEval) {
+			revTargets = map[string]map[string]string{
+				rev: allTargetFingerprints(snapshot.systemEval),
+			}
+		}
+		if opts := decisionOptionsFingerprints(snapshot.systemEval); len(opts) > 0 {
+			revDecOpts = map[string]map[string]string{rev: opts}
+		}
+		revOrder = []string{rev}
+	}
 	if err := c.cards.save(storedChangeCard{
-		card:         card,
-		owner:        principal.ID,
-		designSource: snapshot.designSource,
-		stories:      snapshot.stories,
-		architecture: snapshot.architecture, goMod: snapshot.goMod, madeFrom: snapshot.madeFrom,
+		card:                    card,
+		owner:                   principal.ID,
+		designSource:            snapshot.designSource,
+		designDeps:              snapshot.designDeps,
+		stories:                 snapshot.stories,
+		architecture:            snapshot.architecture,
+		systemEval:              snapshot.systemEval,
+		goMod:                   snapshot.goMod,
+		madeFrom:                snapshot.madeFrom,
+		baselineCommit:          baselineCommit,
+		baselineDesignSource:    baselineDesignSource,
+		baselineEval:            baselineEval,
+		skepticStatus:           skepticStatus,
+		revisionTargets:         revTargets,
+		revisionDecisionOptions: revDecOpts,
+		revisionOrder:           revOrder,
+		draftSeq:                draftSeq,
 	}); err != nil {
+		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save cp1 change card")
 		return nil, err
 	}
 	c.suppressDraftDropNote(snapshot.madeFrom)
+	unlockLocks()
 	span.SetAttributes(attribute.String("highbay.public_summary", fmt.Sprintf("Proposed Change Card (%s).", status)))
+	if updated, ok := c.triggerSkepticIfReady(ctx, principal.ID, p.ChangeID); ok {
+		return updated, nil
+	}
 	return card, nil
 }
 
@@ -1118,11 +1302,18 @@ func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOve
 		if strings.TrimSpace(p.NewContent) == "" {
 			return nil, errors.New("new_content is required when target_kind is prompt_template")
 		}
+		serviceKey := ""
+		if p.ServiceKey != nil {
+			serviceKey = strings.TrimSpace(*p.ServiceKey)
+			if serviceKey == "" {
+				return nil, genhighbay.MakeInvalidPrompt(errors.New("service_key must not be blank when provided; omit service_key to auto-route unique prompts"))
+			}
+		}
 		lt, err := c.boundLive()
 		if err != nil {
 			return nil, err
 		}
-		return c.draftLive(ctx, lt, strings.TrimSpace(*p.PromptID), p.NewContent)
+		return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(*p.PromptID), p.NewContent)
 	default:
 		return nil, fmt.Errorf("unsupported target_kind %q", p.TargetKind)
 	}
@@ -1166,8 +1357,19 @@ func StrictJSONRequestDecoder(r *http.Request) goahttp.Decoder {
 
 // computeCanonicalRevision computes a collision-free SHA-256 hex digest over
 // the canonical JSON encoding of the ChangeCardResult, its owner principal, and
-// its inspected design source.
+// its inspected design source without transitive DesignDeps.
 func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSource string) (string, error) {
+	return computeCanonicalRevisionWithDeps(card, owner, designSource, nil)
+}
+
+// computeCanonicalRevisionWithDeps computes a collision-free SHA-256 hex digest
+// over the canonical JSON encoding of card, owner, designSource, and (when
+// non-empty) key-sorted transitive DesignDeps.
+func computeCanonicalRevisionWithDeps(
+	card *genhighbay.ChangeCardResult,
+	owner, designSource string,
+	designDeps map[string]string,
+) (string, error) {
 	keys := make([]string, 0, len(card.Answers))
 	for k := range card.Answers {
 		keys = append(keys, k)
@@ -1180,6 +1382,21 @@ func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSo
 			Answer: card.Answers[k],
 		})
 	}
+	var deps []canonicalDepPair
+	if len(designDeps) > 0 {
+		depKeys := make([]string, 0, len(designDeps))
+		for k := range designDeps {
+			depKeys = append(depKeys, k)
+		}
+		slices.Sort(depKeys)
+		deps = make([]canonicalDepPair, 0, len(depKeys))
+		for _, k := range depKeys {
+			deps = append(deps, canonicalDepPair{
+				Module: k,
+				Digest: designDeps[k],
+			})
+		}
+	}
 	var confirmedBy string
 	if card.ConfirmedBy != nil {
 		confirmedBy = *card.ConfirmedBy
@@ -1190,6 +1407,7 @@ func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSo
 		Status:             card.Status,
 		Prompt:             card.Prompt,
 		DesignSource:       designSource,
+		DesignDeps:         deps,
 		Stories:            canonicalStorySummariesFromItems(card.Stories),
 		Summary:            card.Summary,
 		Ambiguities:        card.Ambiguities,

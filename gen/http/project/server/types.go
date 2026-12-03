@@ -632,6 +632,8 @@ type ApplyUpdateUnprocessableResponseBody struct {
 type ProjectTeamRoleResponseBody struct {
 	// Trusted role.
 	Role string `form:"role" json:"role" xml:"role"`
+	// Scoped service key when this role is a service-slice builder.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Stable Chorus handle and Highbay actor identity.
 	Handle string `form:"handle" json:"handle" xml:"handle"`
 	// True when this role is backed by a live or owned herdr-core (hc) terminal.
@@ -645,6 +647,9 @@ type ProjectTeamRoleResponseBody struct {
 type TeamRoleStateResponseBody struct {
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
+	// Assigned service slice key when a multi-service builder worker is bound to
+	// one service.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered Chorus handle.
 	Handle string `form:"handle" json:"handle" xml:"handle"`
 	// True when this role has a managed or attached herdr-core terminal that can

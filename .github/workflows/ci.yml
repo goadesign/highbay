@@ -77,7 +77,7 @@ jobs:
             | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
 
   small-modules:
-    name: Linux / Story and Orders evaluator
+    name: Linux / Story and Incidents evaluator
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -96,14 +96,14 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         id: evaluator-go
         with:
-          go-version-file: examples/orders-eval/go.mod
+          go-version-file: examples/incidents/eval/go.mod
           cache: false
-      - name: Run all ordinary Orders evaluator tests
-        working-directory: examples/orders-eval
+      - name: Run all ordinary Incidents evaluator tests
+        working-directory: examples/incidents/eval
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
 
-  orders:
-    name: Linux / Orders
+  incidents:
+    name: Linux / Incidents
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -111,13 +111,13 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         id: go
         with:
-          go-version-file: examples/orders/go.mod
+          go-version-file: examples/incidents/go.mod
           cache: false
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
-      - name: Run all ordinary Orders tests
-        working-directory: examples/orders
+      - name: Run all ordinary Incidents tests
+        working-directory: examples/incidents
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
 
   profiles:
@@ -181,10 +181,13 @@ jobs:
         run: |
           npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
           npm --prefix ui/checkpoint run typecheck </dev/null
-          go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design </dev/null
-          go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-          (cd examples/orders && go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/examples/orders/design) </dev/null
-          (cd examples/orders-eval && go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/examples/orders-eval/design) </dev/null
+          mkdir -p "$RUNNER_TEMP/gen-bin"
+          go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
+          go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
+          "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design </dev/null
+          "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
+          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
+          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
           node ui/checkpoint/build.mjs --check </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"
@@ -192,7 +195,7 @@ jobs:
           fi
 
       - name: Test generated page contract consumers
-        run: node --test ui/checkpoint/build_test.mjs </dev/null
+        run: node --test ui/checkpoint/build_test.mjs ui/checkpoint/studio_test.mjs ui/checkpoint/studio_work_test.mjs ui/checkpoint/studio_page_test.mjs ui/checkpoint/flows_test.mjs ui/checkpoint/system_test.mjs </dev/null
 
       - name: Test Highbay npm launcher
         run: node --test npm/highbay/test_cli.mjs </dev/null

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -52,7 +53,11 @@ func validateStoredCoverage(saved buildFile) error {
 			return fmt.Errorf("stored coverage example: %w", err)
 		}
 	}
-	return testwriter.ValidateCoverageReferences(saved.TestWriter.CoverageStatements, saved.Answers, saved.Examples)
+	scenarios, _, err := designeval.StoryScenarios(saved.Stories)
+	if err != nil {
+		return fmt.Errorf("stored coverage scenarios: %w", err)
+	}
+	return testwriter.ValidateCoverageReferences(saved.TestWriter.CoverageStatements, saved.Answers, saved.Examples, scenarios)
 }
 
 // coverageScenarioFindings joins statements only to IDs from the checked tree.

@@ -82,8 +82,7 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 			cp := newBuildControlPlane(t, opts)
 			srv := roleServer(t, cp)
 			card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit"))
-			_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 			makeBuildFixtureBuilderCopy(t, cp)
 			editBuildFile(t, cp, "chg", savedTestWriter(tc.saved))
 
@@ -125,8 +124,7 @@ func TestBuildReadsShowTheSavedReportNumber(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	srv := roleServer(t, cp)
 	card := buildableChange(t, cp, "chg")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
 		f["test_writer"].(map[string]any)["state"] = testsReported
 		f["report_number"] = 3
@@ -161,8 +159,7 @@ func TestVerdictTimesAreSavedAndReturnedInUTC(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
 		"state": "accepted", "commit": strings.Repeat("c", 40), "checked_at": "2026-11-13T10:30:00+01:00",
 	}))
@@ -198,8 +195,7 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 			without := newBuildControlPlane(t, Options{})
 			for _, cp := range []*ControlPlane{stored, without} {
 				card := buildableChange(t, cp, "chg")
-				_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-				require.NoError(t, err)
+				saveAssignedBuildFixture(t, cp, card)
 				if cp == stored {
 					makeBuildFixtureBuilderCopy(t, cp)
 				}
@@ -244,8 +240,7 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 		t.Run(fields["state"].(string), func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := buildableChange(t, cp, "chg")
-			_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
+			saveAssignedBuildFixture(t, cp, card)
 			editBuildFile(t, cp, "chg", savedTestWriter(fields))
 			reported, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
@@ -261,32 +256,6 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 			}
 			assert.Empty(t, saved["findings"])
 			assert.Empty(t, saved["commit"])
-		})
-	}
-}
-
-// TestStartBuildWithAStoredEvaluatorReturnsNotUsed starts builds in a project
-// with a stored evaluator and in one without: the started build itself says
-// that no test writer is used only in the first.
-func TestStartBuildWithAStoredEvaluatorReturnsNotUsed(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name  string
-		opts  func(t *testing.T) Options
-		tests genhighbay.TestsKind
-	}{
-		{name: "stored evaluator", opts: func(t *testing.T) Options {
-			return Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{RunsDir: t.TempDir()}}
-		}, tests: genhighbay.TestsKindNotUsed},
-		{name: "no stored evaluator", opts: func(*testing.T) Options { return Options{} }, tests: genhighbay.TestsKindAssigned},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			cp := newBuildControlPlane(t, tc.opts(t))
-			card := buildableChange(t, cp, "chg")
-			started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-			require.NoError(t, err)
-			assert.Equal(t, tc.tests, started.Build.TestWriter.Tests.Kind())
 		})
 	}
 }

@@ -1,0 +1,844 @@
+// This file implements the canonical 4-layer System Studio Agreement gate and
+// StudioAgreementReadiness computation shared by GetStudioSnapshot and
+// ConfirmIntent, including Day-2 multi-service Flow/Example coverage checks and
+// one-time committed baseline evaluation at ProposeChange.
+package controlplane
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+)
+
+// validateStudioAgreementGate enforces the 4-layer System Studio Agreement
+// rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
+// diagnostics on declared Services, Containers, Docs, and finished Flows,
+// at least one new/modified finished Flow (or a new/modified Example on an
+// existing finished Flow exercising each changed Day-2 service), every
+// Decision on finished Flows confirmed (or superseded by a later confirmed
+// Decision), every non-stale landed Skeptic needs_decision finding dismissed or
+// addressed by a confirmed Decision, and Skeptic review either finished or
+// explicitly waived while pending/running.
+func validateStudioAgreementGate(
+	base storedRevision,
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+	opState, opDiag string,
+	waiveSkeptic bool,
+) (string, error) {
+	if base.systemEval == nil {
+		if opState == storyRefreshStateFailed {
+			msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+			if opDiag != "" {
+				msg = fmt.Sprintf("system design evaluation failed: %s", opDiag)
+			}
+			return "", errors.New(msg)
+		}
+		if opState == storyRefreshStateRunning {
+			return "", errors.New("system design evaluation is currently running; wait for it to finish before confirming Agreement")
+		}
+		if waiveSkeptic {
+			return "", errors.New("waive_skeptic applies only to System Studio revisions with a pending or running Skeptic review")
+		}
+		return base.skepticStatus, nil
+	}
+
+	defaultStatus := skepticStatusDidNotRun
+	if isCompleteStudioDraft(base.systemEval) {
+		defaultStatus = skepticStatusPending
+	}
+	status := cmp.Or(base.skepticStatus, defaultStatus)
+	switch status {
+	case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusDidNotRun,
+		skepticStatusWaivedWhileRunning, skepticStatusPending, skepticStatusRunning:
+	default:
+		return "", fmt.Errorf("unknown skeptic_status %q", status)
+	}
+
+	refreshState, allDiagnostics := effectiveProposalRefreshState(
+		base.systemEval,
+		base.designSource != "",
+		opState,
+		opDiag,
+	)
+	readiness := computeStudioAgreementReadiness(
+		base,
+		baselineEval,
+		baselineAuthored,
+		refreshState,
+		allDiagnostics,
+		status,
+	)
+	switch readiness.State {
+	case "blocked":
+		return "", errors.New(readiness.Blockers[0].Message)
+	case "skeptic_running":
+		if !waiveSkeptic {
+			return "", errors.New(readiness.Blockers[0].Message)
+		}
+		return skepticStatusWaivedWhileRunning, nil
+	case "ready":
+		if waiveSkeptic && status != skepticStatusWaivedWhileRunning {
+			return "", fmt.Errorf("Skeptic review already finished (%s); waive_skeptic applies only while Skeptic review is pending or running", status)
+		}
+		return status, nil
+	default:
+		return "", fmt.Errorf("unexpected StudioAgreementReadiness state %q", readiness.State)
+	}
+}
+
+// effectiveProposalRefreshState merges a saved revision's SystemEvaluation
+// outcome and diagnostics with any in-progress or failed workspace refresh_story
+// operation so GetStudioSnapshot and ConfirmIntent evaluate identical state.
+func effectiveProposalRefreshState(
+	eval *designeval.SystemEvaluation,
+	hasDesignSource bool,
+	opState, opDiag string,
+) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnosticItem) {
+	refreshState = storyRefreshStateNone
+	if eval != nil {
+		refreshState = cmp.Or(eval.Outcome, storyRefreshStateSucceeded)
+		allDiagnostics = slices.Clone(eval.Diagnostics)
+	} else if hasDesignSource {
+		refreshState = storyRefreshStateSucceeded
+	}
+	switch opState {
+	case storyRefreshStateRunning:
+		refreshState = storyRefreshStateRunning
+	case storyRefreshStateFailed:
+		refreshState = storyRefreshStateFailed
+		if opDiag != "" {
+			allDiagnostics = append(allDiagnostics, &genhighbay.StudioDesignDiagnosticItem{
+				Code:    "compile_error",
+				Message: opDiag,
+			})
+		}
+	}
+	return refreshState, allDiagnostics
+}
+
+// computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
+// for a proposed revision, ordering blockers by priority: user choices first
+// (decision, review_note), then evaluation state (evaluation_failed,
+// evaluation_not_run), then team obligations (diagnostic, missing_specification,
+// missing_flow_or_example), and skeptic_running last only when no other blocker exists.
+func computeStudioAgreementReadiness(
+	base storedRevision,
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+	refreshState string,
+	allDiagnostics []*genhighbay.StudioDesignDiagnosticItem,
+	skepticStatus string,
+) *genhighbay.StudioAgreementReadiness {
+	blockers := []*genhighbay.StudioAgreementBlockerItem{}
+	var unfinishedFlows map[string]bool
+	if base.systemEval != nil {
+		unfinishedFlows = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
+	}
+
+	answersByKey := make(map[string]*genhighbay.DecisionAnswerStateItem, len(base.decisionAnswers))
+	for _, ans := range base.decisionAnswers {
+		if ans != nil {
+			answersByKey[ans.DecisionKey] = ans
+		}
+	}
+
+	// 1. User decisions on finished Flows.
+	if base.systemEval != nil {
+		for _, dec := range base.systemEval.Decisions {
+			if dec == nil || (dec.FlowKey != "" && unfinishedFlows[dec.FlowKey]) {
+				continue
+			}
+			decKey := dec.Key
+			ans := answersByKey[decKey]
+			if ans == nil {
+				blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+					Kind:      "decision",
+					TargetKey: &decKey,
+					Message:   fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt),
+				})
+				continue
+			}
+			if isDecisionResolvedForAgreement(ans, answersByKey) {
+				continue
+			}
+			var msg string
+			switch ans.Status {
+			case decisionStatusSuperseded:
+				msg = fmt.Sprintf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
+			case decisionStatusOptionsUpdated:
+				msg = fmt.Sprintf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
+			case decisionStatusDraft:
+				msg = fmt.Sprintf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
+			default:
+				msg = fmt.Sprintf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
+			}
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "decision",
+				TargetKey: &decKey,
+				Message:   msg,
+			})
+		}
+	}
+
+	// 2. Landed non-stale Skeptic needs_decision review notes (never waived by waive_skeptic).
+	findings := cloneSkepticFindings(base.skepticFindings)
+	if base.systemEval != nil {
+		linkSkepticFindingsToDecisions(findings, base.systemEval.Decisions)
+	}
+	for _, f := range findings {
+		if f == nil || f.Status != "needs_decision" || f.StaleTarget {
+			continue
+		}
+		if f.DismissedReason != nil && strings.TrimSpace(*f.DismissedReason) != "" {
+			continue
+		}
+		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
+			continue
+		}
+		fid := f.ID
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:      "review_note",
+			TargetKey: &fid,
+			Message: fmt.Sprintf(
+				"Skeptic finding %q (%s) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)",
+				f.ID, f.Title,
+			),
+		})
+	}
+
+	// 3 & 4. Evaluation failed or not yet completed.
+	evalFailed := refreshState == storyRefreshStateFailed ||
+		(base.systemEval != nil && base.systemEval.Outcome == designeval.OutcomeFailed)
+	evalNotRun := !evalFailed &&
+		(refreshState == storyRefreshStateNone || refreshState == storyRefreshStateRunning)
+	switch {
+	case evalFailed:
+		msg := "system design evaluation failed; fix the design compilation errors and run refresh_story before confirming Agreement"
+		for _, d := range allDiagnostics {
+			if d != nil && d.Code == "compile_error" && d.Message != "" {
+				msg = fmt.Sprintf("system design evaluation failed: %s", d.Message)
+				break
+			}
+		}
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:    "evaluation_failed",
+			Message: msg,
+		})
+	case evalNotRun:
+		msg := "system design has not been evaluated yet; run refresh_story before confirming Agreement"
+		if refreshState == storyRefreshStateRunning {
+			msg = "system design evaluation is currently running; wait for it to finish before confirming Agreement"
+		}
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:    "evaluation_not_run",
+			Message: msg,
+		})
+	}
+
+	// 5 & 6. Non-exempt system design diagnostics and missing service specifications.
+	if base.systemEval != nil && !evalFailed && !evalNotRun {
+		var diagBlockers, specBlockers []*genhighbay.StudioDesignDiagnosticItem
+		for _, d := range allDiagnostics {
+			if d == nil || d.Code == "compile_error" || isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
+				continue
+			}
+			if d.Code == "missing_service_doc" {
+				specBlockers = append(specBlockers, d)
+			} else {
+				diagBlockers = append(diagBlockers, d)
+			}
+		}
+		for _, d := range diagBlockers {
+			var target *string
+			if d.TargetKey != nil {
+				t := *d.TargetKey
+				target = &t
+			}
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "diagnostic",
+				TargetKey: target,
+				Message: fmt.Sprintf(
+					"system design still has unresolved diagnostic [%s]: %s; ask your Architect to resolve it and revise the change before confirming Agreement",
+					d.Code, d.Message,
+				),
+			})
+		}
+		for _, d := range specBlockers {
+			var target *string
+			if d.TargetKey != nil {
+				t := *d.TargetKey
+				target = &t
+			}
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "missing_specification",
+				TargetKey: target,
+				Message:   d.Message,
+			})
+		}
+
+		// 7. Finished Flow / Day-2 service Example requirement.
+		if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, base.designSource); err != nil {
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:    "missing_flow_or_example",
+				Message: err.Error(),
+			})
+		}
+	}
+
+	if len(blockers) > 0 {
+		return &genhighbay.StudioAgreementReadiness{
+			State:    "blocked",
+			Blockers: blockers,
+		}
+	}
+
+	// 8. Skeptic review running (only when nothing else blocks Agreement).
+	if base.systemEval != nil && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
+		return &genhighbay.StudioAgreementReadiness{
+			State: "skeptic_running",
+			Blockers: []*genhighbay.StudioAgreementBlockerItem{
+				{
+					Kind:    "skeptic_running",
+					Message: "Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)",
+				},
+			},
+		}
+	}
+
+	return &genhighbay.StudioAgreementReadiness{
+		State:    "ready",
+		Blockers: []*genhighbay.StudioAgreementBlockerItem{},
+	}
+}
+
+// isExemptUnfinishedFlowDiagnostic reports whether d is an unbound Story draft
+// note scoped via flow_key to an unfinished Flow (exempt from blocking
+// Agreement on finished Flows without colliding with service/C4 target_keys).
+func isExemptUnfinishedFlowDiagnostic(
+	d *genhighbay.StudioDesignDiagnosticItem,
+	unfinishedFlows map[string]bool,
+) bool {
+	if d.Code != "unresolved_key" && d.Code != "missing_c4_edge" {
+		return false
+	}
+	return d.FlowKey != nil && unfinishedFlows[*d.FlowKey]
+}
+
+// hasNonExemptStudioDiagnostics reports whether sysEval carries any diagnostic
+// other than unfinished-flow unresolved_key or missing_c4_edge notes.
+func hasNonExemptStudioDiagnostics(sysEval *designeval.SystemEvaluation) bool {
+	if sysEval == nil || len(sysEval.Diagnostics) == 0 {
+		return false
+	}
+	unfinishedFlows := uniqueUnfinishedFlowKeys(sysEval.Flows)
+	for _, d := range sysEval.Diagnostics {
+		if d != nil && !isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
+			return true
+		}
+	}
+	return false
+}
+
+// isDecisionResolvedForAgreement reports whether ans satisfies Agreement:
+// either confirmed directly or superseded by a later Decision that is itself
+// resolved for Agreement (without cycles).
+func isDecisionResolvedForAgreement(
+	ans *genhighbay.DecisionAnswerStateItem,
+	answersByKey map[string]*genhighbay.DecisionAnswerStateItem,
+) bool {
+	seen := map[string]bool{}
+	for cur := ans; cur != nil; {
+		if seen[cur.DecisionKey] {
+			return false
+		}
+		seen[cur.DecisionKey] = true
+		switch cur.Status {
+		case decisionStatusConfirmed:
+			return true
+		case decisionStatusSuperseded:
+			if cur.SupersededBy == nil || *cur.SupersededBy == "" || *cur.SupersededBy == "intervening_edit" {
+				return false
+			}
+			cur = answersByKey[*cur.SupersededBy]
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// uniqueUnfinishedFlowKeys returns the set of Flow keys that appear once in
+// flows and have Complete == false (explicitly unfinished draft flows).
+func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlowItem) map[string]bool {
+	counts := make(map[string]int, len(flows))
+	incomplete := make(map[string]bool, len(flows))
+	for _, f := range flows {
+		if f == nil || f.Key == "" {
+			continue
+		}
+		counts[f.Key]++
+		if !f.Complete {
+			incomplete[f.Key] = true
+		}
+	}
+	out := make(map[string]bool)
+	for key, count := range counts {
+		if count == 1 && incomplete[key] {
+			out[key] = true
+		}
+	}
+	return out
+}
+
+// checkStudioFlowOrExampleChange enforces Plan §1.3 Rule 2: every agreed
+// 4-layer Studio revision must declare at least one complete Flow, and when
+// revising an existing 4-layer baseline must cover every changed service via
+// either a new/structurally-modified complete Flow touching that service or a
+// new/modified Example on an existing complete Flow touching that service.
+func checkStudioFlowOrExampleChange(
+	baselineEval *designeval.SystemEvaluation,
+	baselineAuthored map[string]string,
+	afterEval *designeval.SystemEvaluation,
+	afterDesignSource string,
+) error {
+	if len(afterEval.ServiceContracts) == 0 {
+		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
+	}
+	completeAfter := make(map[string]*genhighbay.StudioFlowItem)
+	for _, f := range afterEval.Flows {
+		if f != nil && f.Complete {
+			completeAfter[f.Key] = f
+		}
+	}
+	if len(completeAfter) == 0 {
+		return fmt.Errorf("at least one Studio Flow must reach a complete outcome before confirming Agreement")
+	}
+	if baselineEval == nil || (len(baselineEval.Flows) == 0 && len(baselineEval.ServiceContracts) == 0) {
+		return nil
+	}
+
+	completeBefore := make(map[string]*genhighbay.StudioFlowItem)
+	for _, f := range baselineEval.Flows {
+		if f != nil && f.Complete {
+			completeBefore[f.Key] = f
+		}
+	}
+
+	var afterAuthored map[string]string
+	if afterDesignSource != "" {
+		var decoded map[string]string
+		if err := json.Unmarshal([]byte(afterDesignSource), &decoded); err == nil {
+			afterAuthored = decoded
+		}
+	}
+	changedServices := designeval.AffectedServices(baselineEval, afterEval, baselineAuthored, afterAuthored)
+	if len(changedServices) == 0 {
+		for key, afterFlow := range completeAfter {
+			beforeFlow, existed := completeBefore[key]
+			if !existed || !sameFinishedFlowStructure(beforeFlow, afterFlow) || !sameFlowExamples(beforeFlow.Examples, afterFlow.Examples) {
+				return nil
+			}
+		}
+		return fmt.Errorf("system design modifies no finished Flow, Flow Example, or service contract relative to the base design; add or update a finished Flow or Example before confirming Agreement")
+	}
+
+	afterContracts := make(map[string]*genhighbay.StudioServiceContractItem, len(afterEval.ServiceContracts))
+	for _, sc := range afterEval.ServiceContracts {
+		if sc != nil {
+			afterContracts[sc.ServiceKey] = sc
+		}
+	}
+	for _, svc := range changedServices {
+		sc := afterContracts[svc]
+		if flowStructureChangedTouchingService(completeBefore, completeAfter, svc, sc) {
+			continue
+		}
+		if hasChangedExampleTouchingService(completeBefore, completeAfter, svc, sc) {
+			continue
+		}
+		return fmt.Errorf(
+			"Day-2 change modifies service %q without updating any Flow structure; add or update an Example on a finished Flow exercising %q before confirming Agreement",
+			svc, svc,
+		)
+	}
+	return nil
+}
+
+// sameFinishedFlowStructure compares two complete StudioFlowItems ignoring Examples.
+func sameFinishedFlowStructure(a, b *genhighbay.StudioFlowItem) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	cpA := *a
+	cpB := *b
+	cpA.Examples = nil
+	cpB.Examples = nil
+	return jsonFingerprint(cpA) == jsonFingerprint(cpB)
+}
+
+// sameFlowExamples reports whether two StudioFlowExampleItem slices are identical.
+func sameFlowExamples(a, b []*genhighbay.StudioFlowExampleItem) bool {
+	return jsonFingerprint(a) == jsonFingerprint(b)
+}
+
+// flowStructureChangedTouchingService reports whether any newly added or
+// structurally modified complete Flow exercises svc.
+func flowStructureChangedTouchingService(
+	beforeFlows, afterFlows map[string]*genhighbay.StudioFlowItem,
+	svc string,
+	sc *genhighbay.StudioServiceContractItem,
+) bool {
+	for key, afterFlow := range afterFlows {
+		if !flowTouchesService(afterFlow, svc, sc) {
+			continue
+		}
+		beforeFlow, existed := beforeFlows[key]
+		if !existed || !sameFinishedFlowStructure(beforeFlow, afterFlow) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasChangedExampleTouchingService reports whether at least one complete Flow
+// exercising svc has a new or modified Example.
+func hasChangedExampleTouchingService(
+	beforeFlows, afterFlows map[string]*genhighbay.StudioFlowItem,
+	svc string,
+	sc *genhighbay.StudioServiceContractItem,
+) bool {
+	for key, afterFlow := range afterFlows {
+		if !flowTouchesService(afterFlow, svc, sc) {
+			continue
+		}
+		beforeFlow := beforeFlows[key]
+		if beforeFlow == nil || !sameFlowExamples(beforeFlow.Examples, afterFlow.Examples) {
+			return true
+		}
+	}
+	return false
+}
+
+// flowTouchesService reports whether any step in flow exercises svc via its
+// hosted Areas, synchronous RPC/MCP Calls, Goa-AI Agents, Pulse streams, or
+// Pulse worker pools.
+func flowTouchesService(
+	flow *genhighbay.StudioFlowItem,
+	svc string,
+	sc *genhighbay.StudioServiceContractItem,
+) bool {
+	if flow == nil {
+		return false
+	}
+	areas := map[string]bool{}
+	agents := map[string]bool{}
+	streams := map[string]bool{}
+	pools := map[string]bool{}
+	if sc != nil {
+		for _, a := range sc.AreaKeys {
+			areas[a] = true
+		}
+		for _, ag := range sc.Agents {
+			if ag != nil && ag.AgentID != "" {
+				agents[ag.AgentID] = true
+				if _, short, ok := strings.Cut(ag.AgentID, "."); ok && short != "" {
+					agents[short] = true
+				}
+			}
+		}
+		for _, ev := range sc.Publishes {
+			if ev != nil {
+				streams[ev.StreamKey+"\x00"+ev.Topic] = true
+			}
+		}
+		for _, ev := range sc.Subscribes {
+			if ev != nil {
+				streams[ev.StreamKey+"\x00"+ev.Topic] = true
+			}
+		}
+		for _, job := range sc.Dispatches {
+			if job != nil {
+				pools[job.PoolKey+"\x00"+job.JobType] = true
+			}
+		}
+		for _, job := range sc.Processes {
+			if job != nil {
+				pools[job.PoolKey+"\x00"+job.JobType] = true
+			}
+		}
+	}
+	for _, st := range flow.Steps {
+		if st == nil {
+			continue
+		}
+		if st.AreaKey != nil && areas[*st.AreaKey] {
+			return true
+		}
+		if st.ByAgent != nil && agents[*st.ByAgent] {
+			return true
+		}
+		for _, call := range st.Calls {
+			if call != nil && call.ServiceKey == svc {
+				return true
+			}
+		}
+		for _, pub := range st.Publishes {
+			if pub != nil && streams[pub.StreamKey+"\x00"+pub.Topic] {
+				return true
+			}
+		}
+		for _, disp := range st.Dispatches {
+			if disp != nil && pools[disp.PoolKey+"\x00"+disp.JobType] {
+				return true
+			}
+		}
+		for _, proc := range st.Processes {
+			if proc != nil && pools[proc.PoolKey+"\x00"+proc.JobType] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isActiveWorkspaceProposal reports whether changeID is owner's active target
+// of .highbay-draft in records. When 4-layer Studio cards carry monotonic
+// draftSeq values (assigned exclusively on ProposeChange and ReviseChange, never
+// updated by Skeptic reviews, Decision answers, or layout saves), only the
+// unconfirmed proposal holding the maximum draftSeq across all of owner's cards
+// receives workspace refresh_story diagnostics.
+func isActiveWorkspaceProposal(records []storedChangeCard, owner, changeID string) bool {
+	var maxDraftSeq uint64
+	var targetDraftSeq uint64
+	var targetUnconfirmed bool
+	var foundTarget bool
+	for _, rec := range records {
+		if rec.owner != owner {
+			continue
+		}
+		maxDraftSeq = max(maxDraftSeq, rec.draftSeq)
+		if rec.proposed != nil {
+			maxDraftSeq = max(maxDraftSeq, rec.proposed.draftSeq)
+		}
+		if rec.card.ChangeID == changeID {
+			foundTarget = true
+			if rec.proposed != nil {
+				targetUnconfirmed = true
+				targetDraftSeq = rec.proposed.draftSeq
+			} else if rec.card.Status != StatusConfirmed {
+				targetUnconfirmed = true
+				targetDraftSeq = rec.draftSeq
+			}
+		}
+	}
+	if maxDraftSeq > 0 {
+		if !foundTarget {
+			return true
+		}
+		return targetUnconfirmed && targetDraftSeq == maxDraftSeq
+	}
+	var latestID string
+	var latestSaved storedChangeCard
+	for _, rec := range records {
+		if rec.owner != owner {
+			continue
+		}
+		if rec.proposed == nil && rec.card.Status == StatusConfirmed {
+			continue
+		}
+		if latestID == "" || rec.savedAt.After(latestSaved.savedAt) {
+			latestID = rec.card.ChangeID
+			latestSaved = rec
+		}
+	}
+	return latestID == "" || latestID == changeID
+}
+
+// nextDraftSeqLocked returns the next monotonic Architect draft sequence number
+// for a 4-layer Studio proposal or revision. Callers hold c.mu.
+func (c *ControlPlane) nextDraftSeqLocked() uint64 {
+	if c.lastDraftSeq == 0 {
+		if records, err := c.cards.all(); err == nil {
+			for _, rec := range records {
+				c.lastDraftSeq = max(c.lastDraftSeq, rec.draftSeq)
+				if rec.proposed != nil {
+					c.lastDraftSeq = max(c.lastDraftSeq, rec.proposed.draftSeq)
+				}
+			}
+		}
+	}
+	c.lastDraftSeq++
+	return c.lastDraftSeq
+}
+
+// activeProposalOpState returns the bound workspace's Story refresh operation
+// state and diagnostic when changeID is owner's active open proposal.
+func (c *ControlPlane) activeProposalOpState(
+	owner, changeID, wsDir string,
+	wsDev, wsIno uint64,
+) (state, diagnostic string) {
+	c.mu.RLock()
+	records, err := c.cards.all()
+	c.mu.RUnlock()
+	if err == nil && !isActiveWorkspaceProposal(records, owner, changeID) {
+		return "", ""
+	}
+	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
+}
+
+// activeProposalOpStateLocked is activeProposalOpState while the caller holds c.mu.
+func (c *ControlPlane) activeProposalOpStateLocked(
+	owner, changeID, wsDir string,
+	wsDev, wsIno uint64,
+) (state, diagnostic string) {
+	records, err := c.cards.all()
+	if err == nil && !isActiveWorkspaceProposal(records, owner, changeID) {
+		return "", ""
+	}
+	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
+}
+
+// studioComparisonBaseline selects the comparison mode ("none", "base_commit",
+// or "confirmed_revision"), optional 40-hex base commit SHA, and baseline
+// SystemEvaluation + DesignSource for targetRev under c.mu so GetStudioSnapshot
+// and ConfirmIntent evaluate Agreement and StudioChanges against one baseline.
+func (c *ControlPlane) studioComparisonBaseline(
+	record storedChangeCard,
+	targetRev storedRevision,
+	adopting bool,
+) (
+	comparedWith, baseCommit string,
+	baseEval *designeval.SystemEvaluation,
+	baseDesignSource string,
+	err error,
+) {
+	if adopting && record.systemEval != nil {
+		// Recovery compares an unchanged agreed design with the commit the new
+		// draft came from. Without a usable baseline, it still compares against
+		// the confirmed revision in force.
+		usableBaseline := targetRev.baselineDesignSource == "" ||
+			(targetRev.baselineEval != nil && targetRev.baselineEval.Outcome != designeval.OutcomeFailed)
+		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.Dropped != nil &&
+			targetRev.baselineCommit != "" && usableBaseline &&
+			record.designSource == targetRev.designSource && record.goMod == targetRev.goMod &&
+			maps.Equal(record.designDeps, targetRev.designDeps) {
+			provenance, _, err := c.cards.loadMadeFrom()
+			if err != nil {
+				return "", "", nil, "", err
+			}
+			if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
+				if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
+					return "base_commit", targetRev.baselineCommit, targetRev.baselineEval, targetRev.baselineDesignSource, nil
+				}
+				return "none", "", targetRev.baselineEval, targetRev.baselineDesignSource, nil
+			}
+		}
+		return "confirmed_revision", "", record.systemEval, record.designSource, nil
+	}
+
+	eval := targetRev.baselineEval
+	src := targetRev.baselineDesignSource
+	commit := targetRev.baselineCommit
+	if eval == nil && targetRev.madeFrom == nil && record.baselineEval != nil {
+		eval = record.baselineEval
+		src = record.baselineDesignSource
+		commit = record.baselineCommit
+	}
+	if commit == "" && eval != nil {
+		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
+			commit = targetRev.madeFrom.Start.ProjectCommit
+		} else if targetRev.madeFrom == nil && record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
+			commit = record.madeFrom.Start.ProjectCommit
+		}
+	}
+	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
+		return "none", "", nil, "", nil
+	}
+	if commitIDPattern.MatchString(commit) {
+		return "base_commit", commit, eval, src, nil
+	}
+	return "none", "", eval, src, nil
+}
+
+// studioAgreementBaseline selects the design to compare against for Agreement.
+// The caller holds c.mu, so the card and any Drop come from the same state.
+func (c *ControlPlane) studioAgreementBaseline(
+	record storedChangeCard, base storedRevision, adopting bool,
+) (*designeval.SystemEvaluation, map[string]string, error) {
+	if !adopting && record.card.Status == StatusConfirmed {
+		return nil, nil, nil
+	}
+	_, _, baseEval, baseSrc, err := c.studioComparisonBaseline(record, base, adopting)
+	if err != nil || baseEval == nil {
+		return nil, nil, err
+	}
+	authored, err := decodeDesignSource(baseSrc)
+	return baseEval, authored, err
+}
+
+// evaluateProjectCommitBaseline evaluates the committed 4-layer system design
+// at commit once during ProposeChange. It propagates actual Git, workspace, or
+// context errors. It keeps the committed authored design when evaluation fails,
+// so recovery can distinguish a new system from one that needs repair.
+func (c *ControlPlane) evaluateProjectCommitBaseline(
+	ctx context.Context,
+	commit string,
+) (*designeval.SystemEvaluation, string, error) {
+	if commit == "" {
+		return nil, "", nil
+	}
+	wsDir, _, _ := c.currentWorkspaceTarget()
+	if wsDir == "" {
+		return nil, "", nil
+	}
+	repo, prefix, _, err := currentProjectCommit(ctx, wsDir)
+	if err != nil {
+		return nil, "", err
+	}
+	if repo == "" {
+		return nil, "", nil
+	}
+	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(authored) == 0 {
+		return nil, "", nil
+	}
+	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
+	if err != nil {
+		return nil, "", err
+	}
+	goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
+	if err != nil {
+		return nil, "", err
+	}
+	goSumBytes, hasSum, err := readGitBlob(ctx, repo, commit, prefix+"go.sum")
+	if err != nil {
+		return nil, "", err
+	}
+	if !hasMod || !hasSum {
+		return nil, encodedAuthored, nil
+	}
+	manifests := map[string]string{
+		"go.mod": string(goModBytes),
+		"go.sum": string(goSumBytes),
+	}
+	eval, err := c.evaluator.EvaluateSystem(ctx, authored, manifests)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
+		}
+		return nil, encodedAuthored, nil
+	}
+	return eval, encodedAuthored, nil
+}

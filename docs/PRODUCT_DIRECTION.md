@@ -64,12 +64,21 @@ The user engages as little or as much as they want:
 
 - **A little.** Accept the proposal and decide only the choices Highbay
   raises.
-- **Some.** Walk through the choices with the guide.
+- **Some.** Walk through the choices with the **Architect**, the coding
+  agent that drafts the design.
 - **A lot.** Reshape the architecture, by saying what to change or by
   editing the diagram, and have Highbay check the result.
 
 Between the user's decisions the agent continues on its own. It stops for a
 decision only the user can make, and for a verdict.
+
+A second agent, the **Skeptic**, reviews every complete proposal and never
+edits it. It runs on a different coding agent from the Architect when one is
+installed, and its review records when both run on the same one. Each of its
+notes names the flow, service or relationship it concerns. A note that needs
+the user's choice blocks agreement until the user decides it or dismisses it
+with a reason. The user may also agree without waiting for the review, and
+the record says so.
 
 ### Best practices are built in and drive the design
 
@@ -87,59 +96,68 @@ proposal. A choice the playbook settles is not offered as a choice.
 
 ### Major work starts from what happens
 
-For a new platform or a major feature, the guide first drafts a timeline of
-domain events — what happens in the user's domain — before proposing
-architecture for it. The method is Event Storming. A small change skips
-this step.
+For a new platform or a major feature, the Architect first drafts **flows** of
+what happens in the user's domain, from cause to effect, before the rest of
+the architecture takes shape. The method borrows Event Storming's causal
+discovery and leaves out its workshop ceremony. A small change that alters
+no flow skips this step.
 
-- **Plain labels.** The timeline's notes are named in plain words — for
-  example "what happens" rather than "domain event" — and the interface
-  does not use the method's own vocabulary.
-- **The user edits it first.** Before Highbay proposes architecture, the
-  user can add, change and remove notes on the timeline. They do it on the
-  timeline itself or by messaging the guide from **Conversation**. Both
-  update the timeline that Highbay uses to propose the architecture.
-- **Its flows become end-to-end tests.** A flow on the timeline is a path
-  from what starts it to an outcome — for example, an unhealthy production
-  deploy is detected, an on-call engineer approves the rollback, and the
-  service rolls back.
-  Each flow results in an end-to-end test of the built platform. An agent
-  that did not write the platform code, the test writer, writes the tests.
+- **Plain labels.** A flow's steps are named in plain words: a
+  **Trigger** starts it, **What happens** records a fact, and a
+  **Reaction** responds to one. The interface does not use the method's own
+  vocabulary, such as "domain event" or "aggregate".
+- **Flows come first.** The page shows the flows and the first decisions as
+  soon as the Architect's Story evaluates, while the Architect is still
+  writing the services, diagram and contracts. The user changes a step on
+  the flow itself, which sends the Architect a request about that step, or by
+  messaging the Architect. Either way the Architect edits the source and
+  Highbay redraws.
+- **Its flows become end-to-end tests.** A flow is a path from what starts it
+  to an outcome. For example, an alert opens an incident, the correlator
+  links a recent deploy, and the commander pauses for on-call approval
+  before rolling it back. Each finished flow results in an end-to-end test
+  of the built platform. An agent that did not write the platform code, the
+  **Tester**, writes the tests.
 - **Finished flows are built; drafts wait.** Highbay builds and tests the
   flows that are finished. A flow that is still a draft stays editable, is
   left out of that build, and is clearly shown as untested. A draft does
   not stop the finished flows from being built, and the user never has to
   delete a draft idea to build.
 - **Later edits wait until adopted.** Once a change is agreed, a later
-  edit of the timeline stays a draft until the user adopts it. The agreed
+  edit of the flows stays a draft until the user adopts it. The agreed
   change, its answers, confirmation, and test results stay valid for the
-  timeline that was agreed, and the test writer's work is judged against
-  the copy of it saved with the build rather than the project's current
-  files (see
+  flows that were agreed. The Tester's work is judged against the copy of
+  them saved with the build rather than the project's current files (see
   [Story flows and the tests a build requires](STORY_TEST_DESIGN.md#from-a-story-to-the-required-tests)).
-  Adopting the edited timeline creates a new revision that needs
+  Adopting the edited flows creates a new revision that needs
   confirmation.
-- **It leads to the architecture.** Open questions on the timeline become
-  the choices Highbay raises, unless the playbook already settles them. How
-  the notes group suggests where boundaries could go; the user and the
-  guide settle them.
-- **It stays.** The timeline stays current as a view of the platform after
-  the architecture exists, and is meant to be linked to the diagrams.
+- **It leads to the architecture.** An open choice becomes a **Decision**
+  pinned to the flow or step it affects, unless the playbook already
+  settles it. Each option declares what it would add, change or remove in
+  the architecture, and the user can preview that before choosing. Steps
+  belong to **Areas**, groups of business rules. Areas suggest where
+  boundaries could go; the user and the Architect settle which Areas share a
+  service.
+- **It stays linked.** Each step names its Area and the call, event or job
+  that carries it, so the flows stay a current view of the platform after
+  the architecture exists. Stepping through a flow with one of its examples
+  highlights the same step on the flow and on the diagram.
 
-The timeline's source, called the Story, is written in a Go domain-specific
+The flows' source, called the Story, is written in a Go domain-specific
 language (DSL) and versioned in the platform's repository. Highbay evaluates
-that source and, for each finished flow,
-generates a test scenario and the hook method the test writer implements
-for it; it writes no stub. This generation lives in Highbay and must remain
-easy to move if it later needs its own home.
+that source and, for each finished flow, generates a test scenario and the
+hook method the Tester implements for it; it writes no stub. This
+generation lives in Highbay and must remain easy to move if it later needs
+its own home.
 
-When the user edits the Story on the timeline or by telling the guide, the
-guide changes its source code. Highbay runs the changed Story code in the
-background and redraws the timeline. Drafts and incomplete flows must still
-run without errors so the user can refine them in place. Each step in a flow
-has an explicit stable key: an on-call approval step can keep `approve-rollback`
-when its label changes. Actors name roles such as an on-call engineer or remediation agent,
-rather than architecture elements such as an API or worker.
+When the user changes the Story on the page or by telling the Architect,
+the Architect changes its source code. Highbay runs the changed Story code in the
+background and redraws the flows. Drafts and incomplete flows must still
+run without errors so the user can refine them in place. Each step in a
+flow has an explicit stable key: an on-call approval step can keep
+`approve-rollback` when its label changes. Actors name roles such as an
+on-call engineer or remediation agent, rather than architecture elements
+such as an API or worker.
 
 ### Domain-driven design, without the vocabulary
 
@@ -148,11 +166,13 @@ user to know them. Each appears in plain words, with the established term
 available to those who look for it.
 
 - **Boundaries follow meaning.** A boundary is drawn where a set of words
-  and rules stays consistent (a bounded context). The groups on the
-  timeline inform where boundaries go; a group is not automatically one
-  service.
+  and rules stays consistent (a bounded context). On the flows, such a
+  group is an **Area**. Areas live inside services, and an Area is not
+  automatically one service: a platform with one service and several Areas
+  is a complete design. Work that crosses Areas inside one service stays in
+  process; work that crosses services needs a declared contract.
 - **Within a boundary, one name for one thing.** Inside each boundary, the
-  same words name each thing on the timeline and in its design, code and
+  same words name each thing on the flows and in its design, code and
   docs (ubiquitous language). Two boundaries may use the same word
   differently.
 - **A service knows only what another exposes.** That is its API and its
@@ -187,9 +207,9 @@ software architecture, not Highbay's internal terms.
 
 ### The builder never grades its own work
 
-The verifier is independent of the agents that wrote the code, and hidden
-scenarios stay hidden from them. This holds for infrastructure code as
-well as application code.
+An agent that did not write the design reviews it, and the verifier is
+independent of the agents that wrote the code. Hidden scenarios stay hidden
+from them. This holds for infrastructure code as well as application code.
 
 ### Highbay knows no cloud, and never deploys
 
@@ -203,8 +223,9 @@ well as application code.
   and checked independently of the agent that wrote it.
 - **Deployment is separate and explicit.** Highbay does not run
   `terraform plan`, apply infrastructure or deploy. Planning, applying and
-  the credentials they need stay with the user. Recording an approval does
-  not merge, deploy or apply anything.
+  the credentials they need stay with the user. Approving and merging puts
+  the verified commit on the user's local branch; it does not deploy or
+  apply anything.
 - **A deployed copy can be checked, never created.** The user deploys the
   platform however they choose and gives Highbay its address. Highbay runs the
   same flow tests there and reports the result under that environment's own
@@ -223,13 +244,14 @@ The user changes the architecture in either of two ways, and the design
 code stays the source of truth for both.
 
 - **By saying.** The user selects an element or says what to change. The
-  guide edits the design code and the diagram redraws with the difference
+  Architect edits the design code and the diagram redraws with the difference
   marked.
-- **On the diagram.** The user adds, edits and removes elements and
-  relationships through diagram gestures. A gesture gives the guide an
-  instruction to edit the design code; Highbay evaluates that code and
-  redraws the diagram. When the user moves an element to improve its layout,
-  Highbay saves the new position directly, without the guide. Highbay reuses
+- **On the flows and the diagram.** The user adds, rewords, moves and
+  removes flow steps, and adds, edits and removes diagram elements and
+  relationships, through gestures. A gesture gives the Architect an instruction
+  to edit the design code; Highbay evaluates that code and redraws the flows
+  and the diagram. When the user moves an element to improve its layout,
+  Highbay saves the new position directly, without the Architect. Highbay reuses
   Model's diagram editor, or pieces of it, where that is practical.
 
 ### Every view says what it shows
@@ -268,11 +290,8 @@ diagram.
   have real effects there, outside services are real instead of simulated,
   and Highbay needs a way to call the platform's API in that environment.
   None of these is decided.
-- **Linking a step to the design.** The [Story language](../story/README.md)
-  marks where a flow starts and its outcomes, and each finished flow is
-  linked to its test by name. How a step stays linked to the design
-  elements that implement it is not decided.
-- **How editing instructions reach the guide.** The guide edits source
-  for Story and architecture changes. The user can message the guide about
-  a selected diagram element or Story flow. Direct editing gestures remain
-  open.
+- **Diagram gestures.** A change requested on a flow step reaches the
+  Architect as an instruction about that step, and the user can ask the
+  Architect about any diagram element. How gestures that add, change or
+  remove diagram elements and relationships reach the Architect is not
+  decided.

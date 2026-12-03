@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"goa.design/goa-ai/eval"
@@ -50,6 +51,10 @@ type (
 		// Env is the complete environment as KEY=VALUE entries, after HOME
 		// and TMPDIR; nothing is inherited from the caller.
 		Env []string
+		// ExtraFiles are borrowed until the start call returns (Exec) or the
+		// run completes (Run or Output). The child receives them starting at
+		// descriptor 3. The caller closes its own copies.
+		ExtraFiles []*os.File
 		// StateDir is the process's working directory, HOME and TMPDIR. It
 		// must exist.
 		StateDir string
@@ -75,16 +80,14 @@ type (
 	// BuildSpec describes one offline compile of candidate source.
 	BuildSpec struct {
 		// SourceDir is the caller's source root, such as the candidate module
-		// or a whole checkout whose modules replace each other. A go.work file
-		// in ModuleDir, in SourceDir or in a folder between them applies to
-		// Build and BuildTest; one above SourceDir does not (GoWork).
-		// BuildModule ignores workspace files and retains the same source root.
+		// or a whole checkout whose modules replace each other. All builds use
+		// ModuleDir's go.mod and go.sum and keep the rest of the checkout visible.
 		SourceDir string
 		// ModuleDir is the directory of the module being built. It must
 		// resolve inside SourceDir.
 		ModuleDir string
 		// Package is the package to build, relative to ModuleDir, such as
-		// "./cmd/orders".
+		// "./services/incidents/cmd/incidents".
 		Package string
 		// Out is the output binary path; its directory must exist.
 		Out string
@@ -220,8 +223,8 @@ func (a Artifact) Digest() string {
 // which the suite receives as `--artifact name=path`. highbay verify accepts a
 // scenario only when its result carries one such record for every bound
 // binary, with the digest the verifier measured. For example, the binary bound
-// as orders with digest 9f2c… yields
-// eval.Artifact{Name: "candidate:orders", URI: "sha256:9f2c…"}.
+// as incidents with digest 9f2c… yields
+// eval.Artifact{Name: "candidate:incidents", URI: "sha256:9f2c…"}.
 func (a Artifact) Evidence(name string) eval.Artifact {
 	return eval.Artifact{Name: "candidate:" + name, URI: "sha256:" + a.digest}
 }
@@ -233,20 +236,18 @@ func (a Artifact) Evidence(name string) eval.Artifact {
 // the caller's process group: a caller that must stop them owns that group, as
 // a verification run's supervisor does.
 func Exec(ctx context.Context, a Artifact, spec Spec) (*Process, error) {
-	cmd, logFile, err := prepare(ctx, a, spec)
-	if err != nil {
-		return nil, err
+	return execCandidate(ctx, a, spec, 0)
+}
+
+// ExecGracefully verifies and starts a candidate like Exec. When ctx ends,
+// it sends SIGTERM and lets the candidate release its dependencies for up to
+// grace before killing it. The caller waits for the returned process before
+// removing its state directory or stopping its dependencies.
+func ExecGracefully(ctx context.Context, a Artifact, spec Spec, grace time.Duration) (*Process, error) {
+	if grace <= 0 {
+		return nil, errors.New("candidate shutdown grace must be positive")
 	}
-	cmd.Stdout, cmd.Stderr = logFile, logFile
-	if err := cmd.Start(); err != nil {
-		return nil, errors.Join(fmt.Errorf("start candidate %s: %w", a.path, err), logFile.Close())
-	}
-	p := &Process{cmd: cmd, logFile: logFile.Name(), done: make(chan struct{})}
-	go func() {
-		p.waitErr = errors.Join(cmd.Wait(), logFile.Close())
-		close(p.done)
-	}()
-	return p, nil
+	return execCandidate(ctx, a, spec, grace)
 }
 
 // Run runs the artifact to completion as described by spec, with its standard
@@ -316,7 +317,7 @@ func ExcerptFile(path string, maxBytes int64) (string, bool, error) {
 // Build compiles source offline. The Go toolchain may start its own compiler,
 // assembler and linker. The fixed environment (buildEnv) keeps the build from
 // downloading anything, switching toolchains, using cgo, reading the user's Go
-// settings or applying a go.work file above SourceDir. The build is an
+// settings or applying a go.work file. The build is an
 // ordinary process of the user: a directive in candidate source, such as an
 // assembly #include of an outside file, a link or a replace directive that
 // leaves the module, reads whatever the user can read. Build compiles to a
@@ -338,26 +339,18 @@ func ExcerptFile(path string, maxBytes int64) (string, bool, error) {
 // group, which its supervisor stops; a caller without such a group passes a
 // runner that gives the build its own group and stops it.
 func Build(ctx context.Context, spec BuildSpec, run func(*exec.Cmd) error) error {
-	b, err := resolveBuild(spec)
-	if err != nil {
-		return err
-	}
-	return b.build(ctx, workFile(b.spec.SourceDir, b.spec.ModuleDir), run)
+	return BuildModule(ctx, spec, run)
 }
 
-// BuildModule compiles a standalone module offline with GOWORK=off, ignoring
-// go.work files both inside the module and elsewhere in SourceDir. Highbay's
-// report checker and written-test verification use it so the module's go.mod
-// and go.sum own its dependencies. SourceDir remains the whole checkout, so
-// local replacements can still read sibling modules. Path validation, fixed
-// offline environment, staging, publication, runner lifetime and errors are
-// otherwise the same as Build.
+// BuildModule compiles the selected module offline with GOWORK=off. It keeps
+// sibling `replace` paths available under SourceDir and uses the same staging,
+// process ownership, and error contract as Build.
 func BuildModule(ctx context.Context, spec BuildSpec, run func(*exec.Cmd) error) error {
 	b, err := resolveBuild(spec)
 	if err != nil {
 		return err
 	}
-	return b.build(ctx, "off", run)
+	return b.build(ctx, run)
 }
 
 // BuildTest compiles the tests of one candidate package into a single test
@@ -413,32 +406,10 @@ func BuildTest(ctx context.Context, spec BuildSpec, run func(*exec.Cmd) error) (
 	}
 	defer os.RemoveAll(stageDir)
 	stageOut := filepath.Join(stageDir, filepath.Base(out))
-	if err := b.goRun(ctx, run, workFile(b.spec.SourceDir, b.spec.ModuleDir), stageOut, "test", "-c", "-trimpath", "-vet=off"); err != nil {
+	if err := b.goRun(ctx, run, stageOut, "test", "-c", "-trimpath", "-vet=off"); err != nil {
 		return false, fmt.Errorf("test build of %s: %w", spec.Package, err)
 	}
 	return publishStagedTestBinary(stageOut, out)
-}
-
-// GoWork returns the GOWORK value Build and BuildTest give the build of the
-// module at moduleDir from the source root sourceDir: the go.work file the go
-// command finds searching upward from moduleDir when it lies in moduleDir, in
-// sourceDir or in a folder between them, and "off" otherwise, so a go.work
-// above the source root never applies. A caller that downloads the module's
-// dependencies before the offline build gives the download this value, so
-// both select the same modules. moduleDir must resolve inside sourceDir.
-func GoWork(sourceDir, moduleDir string) (string, error) {
-	src, err := abspath.Eval(sourceDir)
-	if err != nil {
-		return "", fmt.Errorf("resolve source directory: %w", err)
-	}
-	mod, err := abspath.Eval(moduleDir)
-	if err != nil {
-		return "", fmt.Errorf("resolve module directory: %w", err)
-	}
-	if err := checkInside(src, mod); err != nil {
-		return "", err
-	}
-	return workFile(src, mod), nil
 }
 
 // Kill sends SIGKILL to the started process and waits for it to exit.
@@ -484,6 +455,35 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
+// execCandidate starts the admitted artifact and reaps it exactly once.
+func execCandidate(ctx context.Context, a Artifact, spec Spec, grace time.Duration) (*Process, error) {
+	cmd, logFile, err := prepare(ctx, a, spec)
+	if err != nil {
+		return nil, err
+	}
+	if grace > 0 {
+		cmd.Cancel = func() error {
+			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+				return err
+			}
+			// exec.Cmd preserves a successful exit when Cancel returns this
+			// sentinel. The child reports any failure to stop in its exit status.
+			return os.ErrProcessDone
+		}
+		cmd.WaitDelay = grace
+	}
+	cmd.Stdout, cmd.Stderr = logFile, logFile
+	if err := cmd.Start(); err != nil {
+		return nil, errors.Join(fmt.Errorf("start candidate %s: %w", a.path, err), logFile.Close())
+	}
+	p := &Process{cmd: cmd, logFile: logFile.Name(), done: make(chan struct{})}
+	go func() {
+		p.waitErr = errors.Join(cmd.Wait(), logFile.Close())
+		close(p.done)
+	}()
+	return p, nil
+}
+
 // prepare verifies the artifact, resolves spec's state directory and log file,
 // opens the log, and returns the command that runs the artifact with spec's
 // arguments, its state directory as working directory, and HOME, TMPDIR and
@@ -515,6 +515,7 @@ func prepare(ctx context.Context, a Artifact, spec Spec) (*exec.Cmd, *os.File, e
 	cmd := exec.CommandContext(ctx, a.path, spec.Args...)
 	cmd.Dir = stateDir
 	cmd.Env = append([]string{"HOME=" + stateDir, "TMPDIR=" + stateDir}, spec.Env...)
+	cmd.ExtraFiles = spec.ExtraFiles
 	return cmd, logFile, nil
 }
 
@@ -629,15 +630,15 @@ func publishStagedOutputAllowMissing(stagedOut, outPath string, allowMissing boo
 }
 
 // build owns the shared compile, staging and publication of Build and
-// BuildModule. goWork is the fixed-off or checkout-selected value of its entry.
-func (b resolvedBuild) build(ctx context.Context, goWork string, run func(*exec.Cmd) error) error {
+// BuildModule.
+func (b resolvedBuild) build(ctx context.Context, run func(*exec.Cmd) error) error {
 	stageDir, err := os.MkdirTemp(b.spec.WorkDir, ".highbay-stage-*")
 	if err != nil {
 		return fmt.Errorf("create build staging directory: %w", err)
 	}
 	defer os.RemoveAll(stageDir)
 	stageOut := filepath.Join(stageDir, filepath.Base(b.spec.Out))
-	if err := b.goRun(ctx, run, goWork, stageOut, "build", "-trimpath"); err != nil {
+	if err := b.goRun(ctx, run, stageOut, "build", "-trimpath"); err != nil {
 		return fmt.Errorf("build of %s: %w", b.spec.Package, err)
 	}
 	if err := publishStagedOutput(stageOut, b.spec.Out); err != nil {
@@ -653,14 +654,14 @@ func (b resolvedBuild) build(ctx context.Context, goWork string, run func(*exec.
 // the build offline (GOPROXY=off), on the selected toolchain (GOTOOLCHAIN=local),
 // unable to change go.mod (-mod=readonly), with cgo off as Highbay's builds have
 // always had it (turning it on would link C code into binaries that never had
-// it), with the entry-selected workspace or fixed off for BuildModule, and
+// it), with Go workspaces off, and
 // with TMPDIR in WorkDir, GOCACHE in BuildCacheDir and no HOME, so os.UserConfigDir leaves Go
 // telemetry disabled without starting its detached child process. A build gets
 // -buildvcs=false, so it never runs git and stamps no version-control facts.
 func (b resolvedBuild) goRun(
 	ctx context.Context,
 	run func(*exec.Cmd) error,
-	goWork, outPath string,
+	outPath string,
 	args ...string,
 ) error {
 	spec := b.spec
@@ -697,13 +698,13 @@ func (b resolvedBuild) goRun(
 	goArgs = append(goArgs, "-o", outPath, spec.Package)
 	cmd := exec.CommandContext(ctx, filepath.Join(spec.GOROOT, "bin", "go"), goArgs...)
 	cmd.Dir = spec.ModuleDir
-	cmd.Env = b.buildEnv(goWork)
+	cmd.Env = b.buildEnv()
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	return run(cmd)
 }
 
-// buildEnv fixes the offline build environment with its entry's workspace.
-func (b resolvedBuild) buildEnv(goWork string) []string {
+// buildEnv fixes the offline module build environment.
+func (b resolvedBuild) buildEnv() []string {
 	spec := b.spec
 	return []string{
 		"PATH=" + filepath.Join(spec.GOROOT, "bin") + ":/usr/bin:/bin",
@@ -712,7 +713,7 @@ func (b resolvedBuild) buildEnv(goWork string) []string {
 		"GOCACHE=" + spec.BuildCacheDir,
 		"GOMODCACHE=" + spec.ModCache,
 		"GOTOOLCHAIN=local",
-		"GOWORK=" + goWork,
+		"GOWORK=off",
 		"GOFLAGS=-mod=readonly",
 		"GOPROXY=off",
 		"GONOSUMDB=*",
@@ -727,22 +728,6 @@ func checkInside(sourceDir, moduleDir string) error {
 		return fmt.Errorf("module directory %s is outside source directory %s", moduleDir, sourceDir)
 	}
 	return nil
-}
-
-// workFile returns the go.work file the go command would find searching upward
-// from the resolved moduleDir, stopping after the resolved sourceDir, which
-// contains it, or "off" when that search finds none. Like the go command, it
-// takes only a go.work that exists and is not a directory.
-func workFile(sourceDir, moduleDir string) string {
-	for dir := moduleDir; ; dir = filepath.Dir(dir) {
-		path := filepath.Join(dir, "go.work")
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return path
-		}
-		if dir == sourceDir || filepath.Dir(dir) == dir {
-			return "off"
-		}
-	}
 }
 
 // fileDigest returns the lowercase hex SHA-256 of the file's bytes.

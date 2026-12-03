@@ -15,10 +15,16 @@ enables the journey. Record commands run by the participant, the coding
 agents, and the study harness separately.
 
 Judge the browser workspace by what it shows while the participant is
-working. Include **Conversation** and each **Terminal** the participant opens.
-If studying guide attachment, also record the original coding session
-where the participant sees it. Observe how long the participant waits and
-what signals they can see before providing any help.
+working. Include the design views it moves between (**Flows**, **System
+(C4)** and **Design Doc**), the Decisions and review notes it must settle,
+the conversation with the Architect, the **Team** rail, and each
+**Terminal** the participant opens. Two agents shape the design before
+anything is built: the Architect drafts it and the Skeptic reviews it
+without editing it.
+If the study attaches an existing coding session as the Architect, also
+record that original session where the participant sees it. Observe how
+long the participant waits and what signals they can see before providing
+any help.
 
 That person also knows only what they asked for. A new project starts
 blank, and they have never seen its starting files, Highbay's worked example,
@@ -104,7 +110,13 @@ source out of its view.
   them outside attempt cleanup;
 - the version of Highbay installed by the README and the version its starter
   module will download. Record whether they match the commit under test;
-- the versions of `go`, `goa`, and `temporal`, or that they are missing;
+- the versions of `go`, `goa`, `temporal`, `protoc`, and `redis-server` or
+  `valkey-server`, or that they are missing, and whether `highbay up
+  -protobuf` or `highbay up -temporal` ran. Highbay does not install Redis
+  or Valkey; a design with event streams or worker pools needs version 7 or
+  newer to verify;
+- which coding agent runs the Architect and which runs the Skeptic, and
+  whether they are the same one;
 - which credentials are set, such as `ANTHROPIC_API_KEY`. Record that each is
   set, never its value;
 - any personal instruction files your harness loads into every subagent, such
@@ -134,8 +146,8 @@ source out of its view.
   observe its original session. Use documented entry points and record
   any harness-only launches separately;
 - **how the study sees and uses the screen.** Record the tools for viewing,
-  clicking, typing, and capturing the Highbay tab, including Conversation
-  and the Terminal drawer. Use an isolated browser window or profile if the
+  clicking, typing, and capturing the Highbay tab, including the
+  conversation with the Architect, the Team rail and the Terminal drawer. Use an isolated browser window or profile if the
   study can control the window Highbay opens. Capture only the study's
   surface, and keep captured frames in the tester's folder. If the tool
   cannot see Highbay's original tab, say how that limits the startup
@@ -144,8 +156,8 @@ source out of its view.
 - **what each mid-build change needs** (see the tester brief's "Mid-build
   changes"), recorded as two separate facts: what this machine provides,
   such as model credentials or the access a live demo needs, and what the
-  commit under test provides, such as an operation that regenerates code after a
-  design change. The tester uses them to tell "not supported on this
+  commit under test provides, such as a way to try prompt wording on a
+  running copy of the product without rebuilding it. The tester uses them to tell "not supported on this
   machine" apart from "blocked by a missing Highbay capability".
 
 ## 2. Put the session on the screen and record it
@@ -166,7 +178,10 @@ file, and exact heading or status text.
 | At 2, 5 and 10 seconds after sending | The visible message, any startup feedback, and which view still has focus. |
 | During setup, proposal, build, and verification | Visible text every 15 seconds, with a frame for heading or status changes and at least once a minute. |
 | When a role asks for help | The attention notice, what opening its Terminal displays, and what changes after the participant responds. |
-| Before every human decision | The full text the participant can read, including the expanded questions, options, and examples. |
+| Before every human decision | The full text the participant can read, including each Decision and its options, review notes, and the flow's examples. |
+| Before answering each Decision | The diagram while an option is previewed, by hovering over or focusing it. |
+| While the Skeptic is reviewing | The status line and the primary button. If the participant agrees without waiting for the review, capture the screen before and after. |
+| During each build | The build's progress for each service, and the verification evidence before the participant approves. |
 | After a click, reload or reopening | The state just before, then at about 2 and 10 seconds after the action. Record whether the browser retained sign-in and recovered the current task. |
 
 Look at each kept frame during the round it was captured. Mark evidence of
@@ -285,9 +300,11 @@ limitations that leaks were only self-reported.
 
 **When an attempt or the session ends**, do two things:
 
-- In the workspace's **Team** view, stop only the managed role terminals
-  this attempt started. Then run `highbay stop` in the attempt's project. For
-  any other process the participant reported, such as a Temporal dev server,
+- Run `highbay stop` in the attempt's project. It stops that project's
+  server; the agents' terminals keep running in Herdr Core, because they
+  belong to the user's Herdr session. Record each terminal this attempt
+  started, with its role and folder, as a leftover. For any other process
+  the participant reported, such as a Temporal dev server or a Redis server,
   check that its PID still matches the command and folder from this attempt
   before stopping it. Leave other projects and shared companion services
   running.
@@ -363,12 +380,18 @@ Report separate outcomes for installing and setting up Highbay, building,
 verifying, approving, and merging the product. Identify participant
 commands, agent commands, harness invocations, and steps completed with
 help. Record the path exercised and the evidence for each step. Where
-applicable, cover starting a guide from the browser, attaching an existing
-guide, sending a message and seeing a reply, answering a Terminal prompt,
-reloading during work, reviewing a proposed revision, and recovering from a
+applicable, cover starting the Architect from the browser, attaching an
+existing coding session as the Architect, sending a message and seeing a
+reply, answering a Terminal prompt, reloading during work, reviewing a proposed revision, and recovering from a
 refused merge. Include which agent choices were available and whether the
-configured tests called for a test writer. Use the moderator's transcript and
-screen evidence to support each severity rating.
+configured tests called for a Tester. Report how the design was settled:
+whether the Skeptic ran on a different coding agent from the Architect,
+whether its review finished before agreement or the participant agreed
+without it, how each Decision and review note was settled, and whether an
+answer needed the Architect to revise the design. Report how many services
+each build covered and whether each service's part was checked before
+verification. Use the moderator's transcript and screen evidence to support
+each severity rating.
 
 When the tester decides `end_session`, it sends the participant its debrief
 questions. Relay the questions and the answers. Then send the tester the text

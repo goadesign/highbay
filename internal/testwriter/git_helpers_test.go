@@ -41,7 +41,7 @@ func newProject(t *testing.T, files map[string]string) (string, string) {
 	for _, hook := range hookNames {
 		require.NoError(t, os.Chmod(filepath.Join(repo, ".githooks", hook), 0o755))
 	}
-	runGit(t, repo, "init", "--quiet")
+	runGit(t, repo, "init", "--quiet", "-b", "main")
 	runGit(t, repo, "config", "user.name", "Test User")
 	runGit(t, repo, "config", "user.email", "test@example.com")
 	runGit(t, repo, "config", "commit.gpgsign", "false")

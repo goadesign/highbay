@@ -330,8 +330,8 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		assert.Equal(t, approved.Approval, read.UnverifiedApproval.Approval)
 		assert.Contains(t, read.UnverifiedApproval.Reason, "because the release binaries could not be read")
 		assert.Contains(t, read.UnverifiedApproval.Reason, "in a folder named after the commit")
-		assert.Contains(t, read.UnverifiedApproval.Reason, "Check current approval")
-		assert.Contains(t, read.UnverifiedApproval.Reason, "Approve this result")
+		assert.Contains(t, read.UnverifiedApproval.Reason, "Check again in Verification evidence")
+		assert.Contains(t, read.UnverifiedApproval.Reason, "Approve & Merge")
 		assert.Contains(t, read.UnverifiedApproval.Reason, "highbay promotion remove")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "/")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "get_change")
@@ -492,15 +492,15 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		{"measured binary differs", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
 			target.artifacts = map[string]string{"orders": "rebuilt"}
 			return target.report.Digest
-		}, "publish the binaries the run built, whose folder the run's Proof view shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings", true, http.StatusUnprocessableEntity},
+		}, "publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings", true, http.StatusUnprocessableEntity},
 		{"report cannot be loaded", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
 			target.loadErr = errors.New("no report under that digest")
 			return target.report.Digest
 		}, "no report under that digest", false, http.StatusInternalServerError},
 		{"current artifacts cannot be measured", aliceCtx, "alice-token", func(_ *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
-			target.artifactsErr = errors.New("open release directory for commit " + commit + ": no such file or directory: publish the binaries the run built, whose folder the run's Proof view shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
+			target.artifactsErr = errors.New("open release directory for commit " + commit + ": no such file or directory: publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings")
 			return target.report.Digest
-		}, "publish the binaries the run built, whose folder the run's Proof view shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings", false, http.StatusUnprocessableEntity},
+		}, "publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings", false, http.StatusUnprocessableEntity},
 		{"chosen suite commit differs from report", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCardResult) string {
 			cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
 			return target.report.Digest
@@ -725,13 +725,11 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				}
 				cp := newBuildControlPlane(t, opts)
 				card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
-				user := asCaller("alice@example.com", CallerUser)
 				if tc.stored {
 					saveStoredBuildFixture(t, cp, card)
 				}
 				if tc.startBuild {
-					_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-					require.NoError(t, err)
+					saveAssignedBuildFixture(t, cp, card)
 				}
 				if tc.tw != nil {
 					saveTestWriter(t, cp, "chg", *tc.tw)
@@ -828,8 +826,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
 	candidate := commitBuilderCandidateFixture(t, cp, card)
 
@@ -864,8 +861,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	assert.Nil(t, read.UnverifiedApproval)
 
 	// 3. Rebuild and accept T again -> returned.
-	_, err = startBuildAgain(t, cp, user, "chg", card.RequestRevision)
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	assert.Nil(t, read.Approval, "hidden while the rebuilt tests are not yet accepted")
@@ -900,8 +896,7 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 	})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits"))
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
+	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
 	candidate := commitBuilderCandidateFixture(t, cp, card)
 	target.report = passingReport(t, card.RequestRevision, candidate, reportSpec{
@@ -919,7 +914,7 @@ func TestApproveMergeRejectsAcceptanceChangedDuringReportLoad(t *testing.T) {
 	acceptTests(t, cp, "chg", commitU)
 	close(target.release)
 
-	err = <-errc
+	err := <-errc
 	assertRefusalSays(t, err, "conflict", "the accepted tests changed while approving: approve again")
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
@@ -1111,8 +1106,8 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
 		assert.Contains(t, got.UnverifiedApproval.Reason, "because the release binaries could not be read")
 		assert.Contains(t, got.UnverifiedApproval.Reason, "in a folder named after the commit")
-		assert.Contains(t, got.UnverifiedApproval.Reason, "Check current approval")
-		assert.Contains(t, got.UnverifiedApproval.Reason, "Approve this result")
+		assert.Contains(t, got.UnverifiedApproval.Reason, "Check again in Verification evidence")
+		assert.Contains(t, got.UnverifiedApproval.Reason, "Approve & Merge")
 		assert.Contains(t, got.UnverifiedApproval.Reason, "highbay promotion remove")
 		assert.NotContains(t, got.UnverifiedApproval.Reason, "get_change")
 		assert.NotContains(t, got.UnverifiedApproval.Reason, "approve_merge")

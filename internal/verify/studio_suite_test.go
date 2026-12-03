@@ -1,0 +1,320 @@
+// This file tests Studio multi-binary verification preparation and execution:
+// GOWORK=off candidate compilation, stripped ContractFilesClosure parent staging
+// beside eval/, go.work refusal, local replace restrictions, symlink refusal,
+// and multi-binary verification binding.
+package verify
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// studioVerifyProgram is a self-contained Studio eval program that imports
+// example.com/studiov/gen/alpha (allowed inside ContractFilesClosure), reports
+// every bound candidate binary digest, and passes when both binaries are present.
+const studioVerifyProgram = `package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	genalpha "example.com/studiov/gen/alpha"
+)
+
+type artifact struct {
+	Name string ` + "`json:\"name\"`" + `
+	URI  string ` + "`json:\"uri\"`" + `
+}
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--describe" {
+		fmt.Printf(` + "`" + `{"id":%q,"environment":"sim","scenarios":[{"id":"multi_binary","tags":[]}]}` + "`" + `+"\n", genalpha.SuiteTag)
+		return
+	}
+	var artifacts []artifact
+	for i := 1; i+1 < len(os.Args); i += 2 {
+		if os.Args[i] != "--artifact" {
+			continue
+		}
+		name, p, _ := strings.Cut(os.Args[i+1], "=")
+		b, err := os.ReadFile(p)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		sum := sha256.Sum256(b)
+		artifacts = append(artifacts, artifact{Name: "candidate:" + name, URI: "sha256:" + hex.EncodeToString(sum[:])})
+	}
+	now := time.Now().UTC()
+	report := map[string]any{
+		"suite_id": genalpha.SuiteTag, "started_at": now, "duration": 0, "passed": true,
+		"scenarios": []any{map[string]any{
+			"id": "multi_binary", "started_at": now, "duration": 0, "passed": true,
+			"result": map[string]any{"artifacts": artifacts, "output": genalpha.SuiteTag},
+		}},
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
+		os.Exit(2)
+	}
+}
+`
+
+// TestStudioSuitePrepareIsolationAndMultiBinary exercises Prepare and Run on a
+// Studio multi-binary repository with BaseCommit set:
+//   - a compliant suite importing gen/alpha passes multi-binary verification
+//     and binds both alpha and beta binary digests;
+//   - a suite importing services/alpha/secretimpl fails build because stripped
+//     parent staging omits service implementations;
+//   - a candidate committing go.work is refused;
+//   - an eval/go.mod declaring a local replace other than parent ".." is refused;
+//   - a symlink inside ContractFilesClosure is refused.
+func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
+	t.Parallel()
+	baseFiles := map[string]string{
+		"go.mod":                             "module example.com/studiov\n\ngo 1.24\n",
+		"design/design.go":                   "package design\n",
+		"gen/alpha/types.go":                 "package alpha\n\nconst SuiteTag = \"studiov_acceptance\"\n",
+		"services/alpha/secretimpl/sec.go":   "package secretimpl\n\nconst Secret = \"do-not-import\"\n",
+		"services/alpha/cmd/alpha/main.go":   "package main\n\nimport _ \"example.com/studiov/services/alpha/secretimpl\"\n\nfunc main() {}\n",
+		"services/beta/cmd/beta/main.go":     "package main\n\nfunc main() {}\n",
+		"eval/go.mod":                        "module example.com/studiov/eval\n\ngo 1.24\n\nrequire example.com/studiov v0.0.0\n\nreplace example.com/studiov => ..\n",
+		"eval/gen/cmd/studiov-evals/main.go": studioVerifyProgram,
+	}
+
+	makeRepo := func(t *testing.T, extra map[string]string) (string, string) {
+		t.Helper()
+		repo, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+		for rel, content := range baseFiles {
+			studioVerifyWriteFile(t, repo, rel, content)
+		}
+		for rel, content := range extra {
+			studioVerifyWriteFile(t, repo, rel, content)
+		}
+		studioVerifyGit(t, repo, "init", "-q")
+		studioVerifyGit(t, repo, "add", ".")
+		studioVerifyGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "base")
+		return repo, strings.TrimSpace(studioVerifyGit(t, repo, "rev-parse", "HEAD"))
+	}
+
+	t.Run("multi-binary passes with stripped ContractFilesClosure", func(t *testing.T) {
+		t.Parallel()
+		repo, base := makeRepo(t, nil)
+		work := t.TempDir()
+		report, err := Run(t.Context(), Plan{
+			CandidateRepo:   repo,
+			CandidateCommit: base,
+			CandidateModule: ".",
+			BaseCommit:      base,
+			Binaries: map[string]string{
+				"alpha": "./services/alpha/cmd/alpha",
+				"beta":  "./services/beta/cmd/beta",
+			},
+			SuiteRepo:       repo,
+			SuiteCommit:     base,
+			SuiteModule:     "eval",
+			SuiteCommand:    "./gen/cmd/studiov-evals",
+			RequestRevision: "rev-studio-1",
+			WorkDir:         filepath.Join(work, "work"),
+			ReportDir:       filepath.Join(work, "reports"),
+			Tests:           TestsWritten,
+		}, os.Environ(), t.TempDir())
+		require.NoError(t, err)
+		assert.True(t, report.Passed)
+		assert.Contains(t, report.Binding.Artifacts, "alpha")
+		assert.Contains(t, report.Binding.Artifacts, "beta")
+	})
+
+	t.Run("eval importing services implementation fails stripped build", func(t *testing.T) {
+		t.Parallel()
+		repo, base := makeRepo(t, map[string]string{
+			"eval/gen/cmd/studiov-evals/main.go": "package main\n\nimport _ \"example.com/studiov/services/alpha/secretimpl\"\n\nfunc main() {}\n",
+		})
+		_, err := Prepare(t.Context(), Plan{
+			CandidateRepo:   repo,
+			CandidateCommit: base,
+			CandidateModule: ".",
+			BaseCommit:      base,
+			Binaries: map[string]string{
+				"alpha": "./services/alpha/cmd/alpha",
+				"beta":  "./services/beta/cmd/beta",
+			},
+			SuiteRepo:    repo,
+			SuiteCommit:  base,
+			SuiteModule:  "eval",
+			SuiteCommand: "./gen/cmd/studiov-evals",
+			WorkDir:      filepath.Join(t.TempDir(), "work"),
+			Tests:        TestsWritten,
+		}, t.TempDir())
+		var stage *StageError
+		require.ErrorAs(t, err, &stage)
+		assert.Equal(t, StageBuild, stage.Stage)
+	})
+
+	t.Run("candidate with go.work is refused", func(t *testing.T) {
+		t.Parallel()
+		repo, base := makeRepo(t, nil)
+		studioVerifyWriteFile(t, repo, "go.work", "go 1.24\n\nuse .\n")
+		studioVerifyGit(t, repo, "add", "go.work")
+		studioVerifyGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "add go.work")
+		cand := strings.TrimSpace(studioVerifyGit(t, repo, "rev-parse", "HEAD"))
+
+		_, err := Prepare(t.Context(), Plan{
+			CandidateRepo:   repo,
+			CandidateCommit: cand,
+			CandidateModule: ".",
+			BaseCommit:      base,
+			Binaries:        map[string]string{"alpha": "./services/alpha/cmd/alpha"},
+			SuiteRepo:       repo,
+			SuiteCommit:     base,
+			SuiteModule:     "eval",
+			SuiteCommand:    "./gen/cmd/studiov-evals",
+			WorkDir:         filepath.Join(t.TempDir(), "work"),
+			Tests:           TestsWritten,
+		}, t.TempDir())
+		var stage *StageError
+		require.ErrorAs(t, err, &stage)
+		assert.Equal(t, StageCheckout, stage.Stage)
+		assert.ErrorContains(t, err, "go.work")
+	})
+
+	t.Run("eval with arbitrary local replace is refused", func(t *testing.T) {
+		t.Parallel()
+		repo, base := makeRepo(t, map[string]string{
+			"eval/go.mod": "module example.com/studiov/eval\n\ngo 1.24\n\nrequire example.com/studiov v0.0.0\n\nreplace example.com/studiov => ..\nreplace example.com/other => /tmp/evil\n",
+		})
+		_, err := Prepare(t.Context(), Plan{
+			CandidateRepo:   repo,
+			CandidateCommit: base,
+			CandidateModule: ".",
+			BaseCommit:      base,
+			Binaries:        map[string]string{"alpha": "./services/alpha/cmd/alpha"},
+			SuiteRepo:       repo,
+			SuiteCommit:     base,
+			SuiteModule:     "eval",
+			SuiteCommand:    "./gen/cmd/studiov-evals",
+			WorkDir:         filepath.Join(t.TempDir(), "work"),
+			Tests:           TestsWritten,
+		}, t.TempDir())
+		var stage *StageError
+		require.ErrorAs(t, err, &stage)
+		assert.Equal(t, StageBuild, stage.Stage)
+		assert.ErrorContains(t, err, "only replace")
+	})
+
+	t.Run("symlink inside ContractFilesClosure is refused", func(t *testing.T) {
+		t.Parallel()
+		src := t.TempDir()
+		studioVerifyWriteFile(t, src, "go.mod", "module example.com/studiov\n\ngo 1.24\n")
+		require.NoError(t, os.MkdirAll(filepath.Join(src, "gen"), 0o700))
+		require.NoError(t, os.Symlink("/etc/hosts", filepath.Join(src, "gen", "leak.go")))
+		err := stageContractClosureParent(src, t.TempDir(), "eval")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "symbolic link")
+	})
+
+	t.Run("symlinked services root is refused", func(t *testing.T) {
+		t.Parallel()
+		src := t.TempDir()
+		studioVerifyWriteFile(t, src, "go.mod", "module example.com/studiov\n\ngo 1.24\n")
+		require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(src, "services")))
+		err := stageContractClosureParent(src, t.TempDir(), "eval")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "symbolic link")
+	})
+
+	t.Run("manifest validation rejects versioned parent replace, missing parent replace, and parent local replace", func(t *testing.T) {
+		t.Parallel()
+		parentDir := t.TempDir()
+		suiteDir := t.TempDir()
+		studioVerifyWriteFile(t, parentDir, "go.mod", "module example.com/studiov\n\ngo 1.24\n")
+		studioVerifyWriteFile(t, suiteDir, "go.mod", "module example.com/studiov/eval\n\ngo 1.24\n\nrequire example.com/studiov v0.0.0\n\nreplace example.com/studiov => attacker.example/fake v1.0.0\n")
+		err := validateStudioSuiteManifest(parentDir, suiteDir, "..")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "only replace")
+
+		studioVerifyWriteFile(t, suiteDir, "go.mod", "module example.com/studiov/eval\n\ngo 1.24\n\nrequire example.com/studiov v0.0.0\n")
+		err = validateStudioSuiteManifest(parentDir, suiteDir, "..")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "without replace")
+
+		badParentDir := t.TempDir()
+		studioVerifyWriteFile(t, badParentDir, "go.mod", "module example.com/studiov\n\ngo 1.24\n\nreplace example.com/other => /tmp/evil\n")
+		studioVerifyWriteFile(t, suiteDir, "go.mod", "module example.com/studiov/eval\n\ngo 1.24\n\nrequire example.com/studiov v0.0.0\n\nreplace example.com/studiov => ..\n")
+		err = validateStudioSuiteManifest(badParentDir, suiteDir, "..")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "local path")
+	})
+
+	t.Run("supplementSuiteGoSum merges missing parent checksum entries without duplicating existing ones", func(t *testing.T) {
+		t.Parallel()
+		parentDir := t.TempDir()
+		suiteDir := t.TempDir()
+		studioVerifyWriteFile(t, parentDir, "go.sum", "example.com/a v1.0.0 h1:aaa=\nexample.com/b v1.0.0 h1:bbb=\n")
+		studioVerifyWriteFile(t, suiteDir, "go.sum", "example.com/a v1.0.0 h1:aaa=\n")
+		require.NoError(t, supplementSuiteGoSum(parentDir, suiteDir))
+		got, err := os.ReadFile(filepath.Join(suiteDir, "go.sum"))
+		require.NoError(t, err)
+		assert.Equal(t, "example.com/a v1.0.0 h1:aaa=\nexample.com/b v1.0.0 h1:bbb=\n", string(got))
+	})
+
+	t.Run("studioModuleIdentity validates version, checksum, and replacements", func(t *testing.T) {
+		t.Parallel()
+		id, err := studioModuleIdentity(studioListedModule{Path: "example.com/a", Version: "v1.2.3", Sum: "h1:abc="})
+		require.NoError(t, err)
+		assert.Equal(t, "v1.2.3#h1:abc=", id)
+
+		id, err = studioModuleIdentity(studioListedModule{
+			Path:    "example.com/a",
+			Version: "v1.2.3",
+			Replace: &studioListedModule{Path: "example.com/fork", Version: "v1.2.4", Sum: "h1:def="},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "example.com/fork@v1.2.4#h1:def=", id)
+
+		id, err = studioModuleIdentity(studioListedModule{
+			Path:    "example.com/parent",
+			Replace: &studioListedModule{Path: ".."},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "local:..", id)
+
+		_, err = studioModuleIdentity(studioListedModule{Path: "example.com/a", Version: "v1.2.3"})
+		require.ErrorContains(t, err, "archive checksum")
+		_, err = studioModuleIdentity(studioListedModule{Path: "example.com/a", Sum: "h1:abc="})
+		require.ErrorContains(t, err, "version or archive checksum")
+		_, err = studioModuleIdentity(studioListedModule{
+			Path:    "example.com/a",
+			Replace: &studioListedModule{Path: "example.com/fork", Version: "v1.2.4"},
+		})
+		require.ErrorContains(t, err, "archive checksum")
+	})
+}
+
+// studioVerifyWriteFile writes rel under dir, creating parent directories.
+func studioVerifyWriteFile(t *testing.T, dir, rel, content string) {
+	t.Helper()
+	full := filepath.Join(dir, filepath.FromSlash(rel))
+	require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o700))
+	require.NoError(t, os.WriteFile(full, []byte(content), 0o600))
+}
+
+// studioVerifyGit runs a git command in repo and returns stdout.
+func studioVerifyGit(t *testing.T, repo string, args ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git %v: %s", args, out)
+	return string(out)
+}

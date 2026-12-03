@@ -71,6 +71,12 @@ type Endpoints struct {
 	SetBuildQueue               goa.Endpoint
 	SetBuildPaused              goa.Endpoint
 	ReviewVerification          goa.Endpoint
+	GetStudioSnapshot           goa.Endpoint
+	AnswerDecision              goa.Endpoint
+	DismissSkepticFinding       goa.Endpoint
+	SubmitDesignReview          goa.Endpoint
+	SaveDiagramLayout           goa.Endpoint
+	WriteBaselineLayout         goa.Endpoint
 }
 
 // AttachRoleTerminalEndpointInput holds both the payload and the server stream
@@ -142,6 +148,12 @@ func NewEndpoints(s Service) *Endpoints {
 		SetBuildQueue:               NewSetBuildQueueEndpoint(s),
 		SetBuildPaused:              NewSetBuildPausedEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
+		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
+		AnswerDecision:              NewAnswerDecisionEndpoint(s),
+		DismissSkepticFinding:       NewDismissSkepticFindingEndpoint(s),
+		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
+		SaveDiagramLayout:           NewSaveDiagramLayoutEndpoint(s),
+		WriteBaselineLayout:         NewWriteBaselineLayoutEndpoint(s),
 	}
 }
 
@@ -203,6 +215,12 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SetBuildQueue = m(e.SetBuildQueue)
 	e.SetBuildPaused = m(e.SetBuildPaused)
 	e.ReviewVerification = m(e.ReviewVerification)
+	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
+	e.AnswerDecision = m(e.AnswerDecision)
+	e.DismissSkepticFinding = m(e.DismissSkepticFinding)
+	e.SubmitDesignReview = m(e.SubmitDesignReview)
+	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
+	e.WriteBaselineLayout = m(e.WriteBaselineLayout)
 }
 
 // NewGoldenPathEndpoint returns an endpoint function that calls the method
@@ -690,5 +708,58 @@ func NewReviewVerificationEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetVerificationPayload)
 		return s.ReviewVerification(ctx, p)
+	}
+}
+
+// NewGetStudioSnapshotEndpoint returns an endpoint function that calls the
+// method "get_studio_snapshot" of service "highbay".
+func NewGetStudioSnapshotEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetStudioSnapshotPayload)
+		return s.GetStudioSnapshot(ctx, p)
+	}
+}
+
+// NewAnswerDecisionEndpoint returns an endpoint function that calls the method
+// "answer_decision" of service "highbay".
+func NewAnswerDecisionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AnswerDecisionPayload)
+		return s.AnswerDecision(ctx, p)
+	}
+}
+
+// NewDismissSkepticFindingEndpoint returns an endpoint function that calls the
+// method "dismiss_skeptic_finding" of service "highbay".
+func NewDismissSkepticFindingEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*DismissSkepticFindingPayload)
+		return s.DismissSkepticFinding(ctx, p)
+	}
+}
+
+// NewSubmitDesignReviewEndpoint returns an endpoint function that calls the
+// method "submit_design_review" of service "highbay".
+func NewSubmitDesignReviewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SubmitDesignReviewPayload)
+		return s.SubmitDesignReview(ctx, p)
+	}
+}
+
+// NewSaveDiagramLayoutEndpoint returns an endpoint function that calls the
+// method "save_diagram_layout" of service "highbay".
+func NewSaveDiagramLayoutEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SaveDiagramLayoutPayload)
+		return s.SaveDiagramLayout(ctx, p)
+	}
+}
+
+// NewWriteBaselineLayoutEndpoint returns an endpoint function that calls the
+// method "write_baseline_layout" of service "highbay".
+func NewWriteBaselineLayoutEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.WriteBaselineLayout(ctx)
 	}
 }

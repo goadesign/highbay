@@ -117,11 +117,12 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 	// boundary; it has no credential purpose and never enters this role policy.
 	published = slices.DeleteFunc(published, func(name string) bool { return name == "exchange_browser_link" })
 	assert.ElementsMatch(t, published, slices.Collect(maps.Keys(operationRoles)), "only published operations have a policy")
-	roles := []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter, CallerManagement, ""}
+	roles := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerManagement, ""}
 	common := []CallerKind{CallerUser, CallerGuide, CallerBuilder}
+	designReads := []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}
 	runReads := []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}
 	expected := map[string][]CallerKind{
-		"golden_path":    {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
+		"golden_path":    {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
 		"confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser}, "hand_over_model_settings": {CallerManagement},
 		"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 		"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
@@ -131,8 +132,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"propose_change":      {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder},
 		"stop_live_target": {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
-		"get_change": common, "preview_architecture": common, "diff": common, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "read_check_output": common, "get_story_refresh": common,
-		"list_changes": common, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
+		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "read_check_output": common, "get_story_refresh": designReads,
+		"list_changes": designReads, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
 		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
@@ -143,7 +144,13 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
 		"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},
 		"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
-		"report_tests_finished": {CallerTestWriter},
+		"report_tests_finished":   {CallerTestWriter},
+		"get_studio_snapshot":     designReads,
+		"answer_decision":         {CallerUser},
+		"dismiss_skeptic_finding": {CallerUser},
+		"submit_design_review":    {CallerSkeptic},
+		"save_diagram_layout":     {CallerUser},
+		"write_baseline_layout":   {CallerUser},
 	}
 	assert.Len(t, expected, len(genhighbay.MethodNames))
 	for _, name := range genhighbay.MethodNames {

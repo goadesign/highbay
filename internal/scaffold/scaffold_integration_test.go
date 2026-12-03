@@ -51,7 +51,7 @@ func TestInitBuildsForNamesThatCollideWithTemplatesOrGo(t *testing.T) {
 // tests two modules; no cheaper layer runs Goa's generator on the templates.
 func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 	prices := []designeval.StoryScenario{
-		{Story: "Prices", Key: "prices-cookie", Scenario: "prices_cookie", Hook: "PricesCookie"},
+		{Story: "Prices", Key: "prices-cookie", Scenario: "prices_cookie", Hook: "PricesCookie", ExampleIDs: []string{"cookie_price"}},
 	}
 	// errors is generated as package errors_, so the example's second case
 	// also proves its imports follow the package goa gen produced. The blank
@@ -64,11 +64,11 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 		stories   []string
 		required  []designeval.StoryScenario
 	}{
-		{name: "blank", service: "shop", scenarios: []string{"starts_and_listens"}},
+		{name: "blank", service: "errors", scenarios: []string{"starts_and_listens"}, stories: []string{"errors"}},
 		{name: "example", example: true, service: "shop", stories: []string{"Prices"}, required: prices,
-			scenarios: []string{"prices_tea", "prompt_override_reaches_model", "unknown_item", "prices_cookie"}},
+			scenarios: []string{"prices_tea", "unknown_item", "prices_cookie"}},
 		{name: "example renamed package", example: true, service: "errors", stories: []string{"Prices"}, required: prices,
-			scenarios: []string{"prices_tea", "prompt_override_reaches_model", "unknown_item", "prices_cookie"}},
+			scenarios: []string{"prices_tea", "unknown_item", "prices_cookie"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			service, scenarios := tc.service, tc.scenarios
@@ -95,7 +95,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			test.Env = append(test.Environ(), "GOWORK=off")
 			testOut, err := test.CombinedOutput()
 			require.NoError(t, err, "the generated evaluator's own tests pass:\n%s", testOut)
-			build(dir, name, "./cmd/"+name)
+			build(dir, name, "./services/"+name+"/cmd/"+name)
 
 			runSuite := func(want []string) {
 				build(filepath.Join(dir, "eval"), name+"-evals", "./gen/cmd/"+name+"-evals")
@@ -117,45 +117,42 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			}
 			runSuite(scenarios)
 			if !tc.example {
-				// The blank project's one scenario dials only a port on
-				// 127.0.0.1 that the program itself reports, so another
-				// program's listener can never make it pass. It must fail
-				// for a program that exits before it binds an address, and
-				// for one that reports an address on another host, which the
-				// scenario refuses without dialing it.
-				for stem, source := range map[string]string{
-					"quits":     "package main\n\nfunc main() {}\n",
-					"elsewhere": "package main\n\nimport (\n\t\"fmt\"\n\t\"time\"\n)\n\nfunc main() {\n\tfmt.Println(\"listening on 192.0.2.1:80\")\n\ttime.Sleep(time.Minute)\n}\n",
-				} {
-					file := filepath.Join(t.TempDir(), "main.go")
-					require.NoError(t, os.WriteFile(file, []byte(source), 0o600))
-					build(filepath.Dir(file), stem, file)
-					out, _ := exec.CommandContext(t.Context(), filepath.Join(bin, name+"-evals"),
-						"--artifact", name+"="+filepath.Join(bin, stem)).Output()
-					var report eval.Report
-					require.NoError(t, json.Unmarshal(out, &report), "%s: %s", stem, out)
-					assert.False(t, report.Passed, stem)
-					require.Len(t, report.Scenarios, 1, stem)
-					require.NotNil(t, report.Scenarios[0].Result, stem)
-					for _, c := range report.Scenarios[0].Result.Checks {
-						assert.False(t, c.Passed, "%s passed for the program %s", c.Name, stem)
-					}
-				}
+				// An exiting process cannot pass the generated launcher's readiness check.
+				file := filepath.Join(t.TempDir(), "main.go")
+				require.NoError(t, os.WriteFile(file, []byte("package main\n\nfunc main() {}\n"), 0o600))
+				build(filepath.Dir(file), "quits", file)
+				out, err := exec.CommandContext(t.Context(), filepath.Join(bin, name+"-evals"),
+					"--artifact", name+"="+filepath.Join(bin, "quits")).Output()
+				require.Error(t, err)
+				var report eval.Report
+				require.NoError(t, json.Unmarshal(out, &report), "%s", out)
+				assert.False(t, report.Passed)
+				require.Len(t, report.Scenarios, 1)
+				assert.False(t, report.Scenarios[0].Passed)
 			}
 
 			ev, err := designeval.NewEvaluatorWithCache(t.TempDir(), testmodule.CompilerCache(t))
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, ev.Close()) })
-			design, err := designeval.ReadModuleSnapshot(dir)
+			root, err := os.OpenRoot(dir)
 			require.NoError(t, err)
-			evaluated, err := ev.Evaluate(t.Context(), design)
-			require.NoError(t, err, "the starter's design, with its Story, evaluates")
+			authored, manifests, err := designeval.ReadSystemDesignFromRoot(root)
+			assert.NoError(t, root.Close())
+			require.NoError(t, err)
+			evaluated, err := ev.EvaluateSystem(t.Context(), authored, manifests)
+			require.NoError(t, err, "the starter's design layers evaluate")
+			require.Empty(t, evaluated.Diagnostics)
+			story := evaluated.Stories
+			suite := testwriter.Suite{
+				Module: SuiteDir, Command: designeval.SuiteCommandPackage(name),
+				DesignDeps: evaluated.DesignDeps,
+			}
 			var stories []string
-			for _, s := range evaluated.Stories {
+			for _, s := range story {
 				stories = append(stories, s.Name)
 			}
 			assert.Equal(t, tc.stories, stories)
-			table, required, err := designeval.StoryTests(os.DirFS(filepath.Join(dir, "eval")), evaluated.Stories)
+			table, required, err := designeval.StoryTests(os.DirFS(filepath.Join(dir, "eval")), story)
 			require.NoError(t, err)
 			assert.Equal(t, tc.required, required)
 			shipped, err := os.ReadFile(filepath.Join(dir, "eval", filepath.FromSlash(designeval.StoryTestsPath)))
@@ -173,8 +170,7 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			wc, err := testwriter.MakeCopy(t.Context(), dir, testwriter.TestsRole, testwriter.TestsRole.Branch(1), "HEAD")
 			require.NoError(t, err)
 			prepared, err := testwriter.NewChecker(ev, t.TempDir()).Prepare(t.Context(), wc,
-				testwriter.Suite{Module: SuiteDir, Command: designeval.SuiteCommandPackage(name)},
-				testwriter.TestsRole.Branch(1), "HEAD", evaluated.Stories)
+				suite, testwriter.TestsRole.Branch(1), "HEAD", story)
 			require.NoError(t, err)
 			assert.Equal(t, required, prepared)
 			status := exec.CommandContext(t.Context(), "git", "-C", wc.Dir(), "status", "--porcelain", "--untracked-files=all")

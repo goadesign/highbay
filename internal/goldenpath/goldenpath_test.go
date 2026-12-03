@@ -10,22 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestResourceMarkdownServesThePlaybookThenTheDecisionCatalog verifies that the
-// highbay://golden-path resource starts with the embedded GOLDEN_PATH.md
-// verbatim and ends with the generated decision catalog verbatim, so a caller
-// composing an analysis's ui_composition reads the same component list the
-// views page renders with.
-func TestResourceMarkdownServesThePlaybookThenTheDecisionCatalog(t *testing.T) {
+// TestResourceMarkdownServesThePlaybook verifies that the highbay://golden-path
+// resource serves the embedded GOLDEN_PATH.md verbatim.
+func TestResourceMarkdownServesThePlaybook(t *testing.T) {
 	t.Parallel()
 
 	require.NotEmpty(t, strings.TrimSpace(playbookMarkdown))
-	require.NotEmpty(t, strings.TrimSpace(decisionCatalog))
-	md := ResourceMarkdown()
-	assert.True(t, strings.HasPrefix(md, playbookMarkdown), "the resource must start with the playbook verbatim")
-	assert.True(t, strings.HasSuffix(md, decisionCatalog), "the resource must end with the decision catalog verbatim")
-	assert.Contains(t, md, "analysis.ui_composition", "the catalog section must name the field it serves")
-	assert.Contains(t, md, "1-based position", "a composition must reference items by position, not by invented IDs")
-	assert.Contains(t, md, "DecisionWorkspace(", "the component signatures must be served")
+	assert.Equal(t, playbookMarkdown, ResourceMarkdown())
 }
 
 // TestPlaybookLeavesConfirmationToTheUser verifies that the playbook every
@@ -49,15 +40,46 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	assert.NotContains(t, md, "and confirm the revised card")
 }
 
-// TestPlaybookRegeneratesWithHighbayGenAndKeepsTheGRPCRoute verifies that the
-// playbook's executable regeneration step, which the highbay://golden-path
-// resource carries, names highbay gen, and that the module-pinned
-// goa gen route remains for gRPC designs highbay gen refuses.
-func TestPlaybookRegeneratesWithHighbayGenAndKeepsTheGRPCRoute(t *testing.T) {
+// TestPlaybookAsksSystemChoicesAsDecisions verifies that the playbook every
+// role reads tells the guide to pin a system design's open choices as
+// Decisions in the Story, with no Change Card ambiguities, so the guide is
+// never told to ask the same question two ways.
+func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
+	t.Parallel()
+
+	md := ResourceMarkdown()
+	assert.Contains(t, md, "every open choice for the user is a `Decision` in the Story (`design/stories/`), pinned to the flow or step it affects, never a Change Card ambiguity: send `analysis.ambiguities: []`")
+	assert.Contains(t, md, "The ambiguity rules that follow apply only to a project without a system design.")
+	// Every earlier instruction to ask through ambiguities is scoped the same
+	// way: a one-service system is still a system design.
+	assert.Contains(t, md, "a `Decision` in a system design, or an entry in `ambiguities` in a project without one")
+	assert.NotContains(t, md, "which capabilities are in scope in `ambiguities`")
+	assert.NotContains(t, md, "single-service project's Change Card")
+	// A draft with diagram/ or services/ is a system design before it has a
+	// Story, so no instruction may define one by design/stories/ alone.
+	assert.NotContains(t, md, "without a system design (no `design/stories/`)")
+	// How an answer is settled is the server's rule: a structural option is
+	// checked on the revision that makes its changes; a draft option or the
+	// user's own words is declared as an option that changes nothing.
+	assert.Contains(t, md, "For an option with structural changes, revise the design to apply the option's promised changes")
+	assert.NotContains(t, md, "so it makes exactly those changes")
+	assert.Contains(t, md, "For a `DraftOption` or the user's own words, revise the design to implement the answer and declare it as an `Option` with `NoStructuralChange()`")
+	assert.NotContains(t, md, "which revises the design so the Decision's options match it")
+	assert.NotContains(t, md, "Studio 4-layer systems")
+}
+
+// TestPlaybookRegeneratesEveryDesignWithHighbay verifies that the playbook's
+// executable regeneration step, which the highbay://golden-path resource
+// carries, names highbay gen for every design, including gRPC designs that use
+// Highbay's pinned protobuf tools, and no longer sends agents to a separate goa
+// command that skips the generated C4 clients and service commands.
+func TestPlaybookRegeneratesEveryDesignWithHighbay(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
 	assert.Contains(t, md, "highbay gen -dir")
-	assert.Contains(t, md, "gRPC")
-	assert.Contains(t, md, "go run goa.design/goa/v3/cmd/goa gen")
+	assert.Contains(t, md, "for gRPC designs, Highbay's pinned protobuf compiler and Go plugins, which `highbay up -protobuf -yes` installs")
+	assert.Contains(t, md, "never a separately installed `goa` or `protoc`")
+	assert.NotContains(t, md, "go run goa.design/goa/v3/cmd/goa gen")
+	assert.NotContains(t, md, "refuses a design with gRPC")
 }

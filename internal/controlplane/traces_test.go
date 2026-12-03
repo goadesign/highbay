@@ -825,12 +825,11 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 	workspace := t.TempDir()
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace})
 	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
 	srv := httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{
 		"user": {ID: "alice@example.com", CallerID: "user", Kind: CallerUser},
 	})))
 	t.Cleanup(srv.Close)
-	status, body := httpCall(t, srv.URL, "user", http.MethodPost, "/changes/chg/build", `{"request_revision":"`+card.RequestRevision+`"}`)
-	require.Equal(t, http.StatusOK, status, body)
 	build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
 	require.False(t, build.Builder.Read || build.TestWriter.Read, "the fixture's assignments start unread")
 

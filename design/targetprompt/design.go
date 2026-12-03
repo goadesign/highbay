@@ -1,9 +1,6 @@
-// Package targetprompt describes, from Highbay's side, the one operation Highbay
-// calls on a live CP3 target to change a prompt's text. It is not part of the
-// highbay API. The target declares the same method in its own design and owns
-// its implementation, its prompt state and its validation; Highbay generates
-// only the client it uses from this design, so neither module depends on the
-// other. The contract is documented in docs/REFERENCE.md.
+// Package targetprompt describes how Highbay lists and edits the prompts
+// registered by a live evaluation target. Each target owns its prompt state
+// and validates edits before putting them into use.
 package targetprompt
 
 import (
@@ -18,8 +15,8 @@ import (
 const nonBlankPattern = "[^ \t\n\v\f\r\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
 
 var _ = API("targetprompt", func() {
-	Title("CP3 live target prompt operation")
-	Description("The operation a CP3 live target serves so Highbay can replace a registered prompt's text while it runs.")
+	Title("Live target prompts")
+	Description("The operations a live target serves so Highbay can discover registered prompts and replace their text while it runs.")
 	Version("1.0.0")
 })
 
@@ -30,14 +27,35 @@ var LiveKey = APIKeySecurity("live_key", func() {
 })
 
 var _ = Service("prompts", func() {
-	Description("Prompt text a live target lets Highbay replace. Each call replaces the text of one prompt the target registered, for every caller of that target process, until the process exits.")
+	Description("Prompts registered by this live target. An override replaces a prompt's text for callers of this process until the target exits.")
 	Error("unauthorized", String, "The key is missing or is not this target's key.")
-	Error("unknown_prompt", ErrorResult, "No prompt with this ID is registered.")
-	Error("invalid_prompt", ErrorResult, "The template does not render with the prompt's registered spec.")
+
+	Method("list_prompts", func() {
+		Description("List the prompt IDs registered by this live target so the evaluator can route prompt edits to it. Returns an empty list when this service has no registered prompts.")
+		Security(LiveKey)
+		Payload(func() {
+			// Missing keys reach APIKeyAuth and receive the same refusal as wrong keys.
+			APIKey("live_key", "key", String, "This live target's key.")
+		})
+		Result(func() {
+			Attribute("prompt_ids", ArrayOf(String, func() { MinLength(1) }), "IDs of prompts this process can edit.", func() {
+				Meta("struct:field:name", "PromptIDs")
+			})
+			Required("prompt_ids")
+		})
+		HTTP(func() {
+			GET("/prompts")
+			Header("key:X-Live-Target-Key")
+			Response(StatusOK)
+			Response("unauthorized", StatusUnauthorized)
+		})
+	})
 
 	Method("override_prompt", func() {
 		Description("Replace the text of a registered prompt. The target renders the template with the prompt's registered spec before it saves it, so text that does not render is rejected and the text in use stays the same. Returns the version of the accepted text.")
 		Security(LiveKey)
+		Error("unknown_prompt", ErrorResult, "No prompt with this ID is registered.")
+		Error("invalid_prompt", ErrorResult, "The template does not render with the prompt's registered spec.")
 		Payload(func() {
 			APIKey("live_key", "key", String, "This live target's key.")
 			Attribute("prompt_id", String, "Registered prompt to replace.", func() {
@@ -47,7 +65,7 @@ var _ = Service("prompts", func() {
 			Attribute("template", String, "New prompt text, as a Go text/template.", func() {
 				MinLength(1)
 			})
-			Required("key", "prompt_id", "template")
+			Required("prompt_id", "template")
 		})
 		Result(func() {
 			Attribute("prompt_id", String, "The prompt whose text was replaced.")

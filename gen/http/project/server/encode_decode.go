@@ -716,6 +716,7 @@ func EncodeApplyUpdateError(encoder func(context.Context, http.ResponseWriter) g
 func marshalProjectProjectTeamRoleToProjectTeamRoleResponseBody(v *project.ProjectTeamRole) *ProjectTeamRoleResponseBody {
 	res := &ProjectTeamRoleResponseBody{
 		Role:        v.Role,
+		ServiceKey:  v.ServiceKey,
 		Handle:      v.Handle,
 		HasTerminal: v.HasTerminal,
 		Running:     v.Running,
@@ -729,6 +730,7 @@ func marshalProjectProjectTeamRoleToProjectTeamRoleResponseBody(v *project.Proje
 func marshalProjectTeamRoleStateToTeamRoleStateResponseBody(v *project.TeamRoleState) *TeamRoleStateResponseBody {
 	res := &TeamRoleStateResponseBody{
 		Role:            v.Role,
+		ServiceKey:      v.ServiceKey,
 		Handle:          v.Handle,
 		HasTerminal:     v.HasTerminal,
 		TerminalManaged: v.TerminalManaged,

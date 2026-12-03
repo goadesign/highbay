@@ -7,7 +7,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { roleChoiceError } from "../agent-choices";
 import type {
-  ArchitecturePreviewResult,
   ChangeCardResult,
   ChangeList,
   ChangeListItem,
@@ -125,7 +124,6 @@ export interface ConversationRailProps {
   storyRefresh: StoryRefreshResult | null;
   changes: readonly ChangeListItem[];
   activeCard: ChangeCardResult | null;
-  activeArchitecture: ArchitecturePreviewResult | null;
   sessionSentPrompts: readonly SentPromptEntry[];
   awaitingSentMessageId: string | null;
   awaitingRecipient?: ComposerRecipient | null;
@@ -231,6 +229,12 @@ export function describeComposerContext(
         "Journey: " +
         (ctx.value.flow_key !== undefined ? humanizeSlug(ctx.value.flow_key) : ctx.value.story)
       );
+    case "studio_key":
+      return (
+        humanizeSlug(ctx.value.target_kind) +
+        ": " +
+        humanizeSlug(ctx.value.target_key)
+      );
   }
 }
 
@@ -313,7 +317,6 @@ export function ConversationRail(props: ConversationRailProps) {
     storyRefresh,
     changes,
     activeCard,
-    activeArchitecture,
     sessionSentPrompts,
     awaitingSentMessageId,
     awaitingRecipient = null,
@@ -634,7 +637,6 @@ export function ConversationRail(props: ConversationRailProps) {
   const contextOptions = buildAttachContextOptions(
     changes,
     activeCard,
-    activeArchitecture,
     effectiveRecipient
   );
   const railBounds = computeRailWidthBounds();
@@ -818,7 +820,9 @@ export function ConversationRail(props: ConversationRailProps) {
             if (dragPointerIdRef.current !== event.pointerId) {
               return;
             }
-            const gridEl = document.getElementById("highbay-workspace-columns");
+            // The rail is a column of the Studio's body; its width is measured
+            // from that body's edge.
+            const gridEl = event.currentTarget.closest(".studio-body");
             const rect = gridEl?.getBoundingClientRect();
             const rightEdge = rect !== undefined ? rect.right : window.innerWidth || 1280;
             const rtl =
@@ -1849,6 +1853,8 @@ function recipientLabel(to: ComposerRecipient): string {
   switch (to) {
     case "guide":
       return "Architect";
+    case "skeptic":
+      return "Skeptic";
     case "builder":
       return "Builder";
     case "test_writer":
@@ -1858,16 +1864,21 @@ function recipientLabel(to: ComposerRecipient): string {
   }
 }
 
+// recipientPlaceholder names whom the composer's message goes to. It stays
+// short enough not to be cut in a narrow rail; the empty conversation says
+// how to send and recall earlier prompts.
 function recipientPlaceholder(to: ComposerRecipient): string {
   switch (to) {
     case "guide":
-      return "Ask or steer the Architect… (Enter to send, ↑ for history)";
+      return "Ask or steer the Architect…";
+    case "skeptic":
+      return "Message Skeptic…";
     case "builder":
-      return "Message Builder… (Enter to send, ↑ for history)";
+      return "Message Builder…";
     case "test_writer":
-      return "Message Tester… (Enter to send, ↑ for history)";
+      return "Message Tester…";
     case "team":
-      return "Message the whole team… (Enter to send, ↑ for history)";
+      return "Message the whole team…";
   }
 }
 
@@ -1926,6 +1937,8 @@ function senderInitial(role: TeamMessage["sender_role"]): string {
       return "Y";
     case "guide":
       return "A";
+    case "skeptic":
+      return "S";
     case "builder":
       return "B";
     case "test_writer":
@@ -2181,7 +2194,6 @@ async function readUploadedFileBytes(file: File): Promise<Uint8Array> {
 function buildAttachContextOptions(
   changes: readonly ChangeListItem[],
   activeCard: ChangeCardResult | null,
-  activeArchitecture: ArchitecturePreviewResult | null,
   recipient: ComposerRecipient = "guide",
 ): AttachContextOption[] {
   const options: AttachContextOption[] = [];
@@ -2224,22 +2236,6 @@ function buildAttachContextOptions(
           },
         });
       }
-    }
-
-    for (const elem of (activeArchitecture?.containers ?? []).slice(0, 3)) {
-      options.push({
-        key: "arch:" + elem.id,
-        group: "Component",
-        label: elem.name,
-        context: {
-          type: "architecture_element",
-          value: {
-            change_id: activeCard.change_id,
-            element_id: elem.id,
-            element_name: elem.name,
-          },
-        },
-      });
     }
   }
 
@@ -2687,10 +2683,25 @@ function MarkdownCodeBlock({ language, code }: { language: string; code: string 
   );
 }
 
+// MarkdownOptions adapts renderMessageMarkdown to a document.
+export interface MarkdownOptions {
+  // text renders a run of text in place of the text itself: a document view
+  // uses it to turn the references it knows into links. It receives the
+  // plain text between inline marks, the text of bold marks and link
+  // labels, and the text of inline code with inCode true. key is unique
+  // among the runs of one line.
+  text?: (text: string, key: string, inCode: boolean) => React.ReactNode;
+  // headingLevel makes "#" headings real headings, "#" being this level (3
+  // for <h3>) and each further "#" one level down, as far as <h6>. Without
+  // it a heading is a bold paragraph, as in a message.
+  headingLevel?: number;
+}
+
 // renderMessageMarkdown renders safe React elements for CommonMark / GFM blocks
 // (headings, lists, blockquotes, tables, horizontal rules, and fenced code blocks)
 // without injecting raw HTML.
-export function renderMessageMarkdown(text: string): React.ReactNode {
+export function renderMessageMarkdown(text: string, options: MarkdownOptions = {}): React.ReactNode {
+  const renderInlineMarkdown = (line: string) => renderInline(line, options.text);
   const normalized = text.replace(/\r\n/g, "\n");
   const blocks: React.ReactNode[] = [];
   const lines = normalized.split("\n");
@@ -2741,10 +2752,17 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
     const headingMatch = /^(#{1,4})\s+(\S.*)$/.exec(line);
     if (headingMatch !== null) {
       const level = headingMatch[1].length;
+      const headingClass = `highbay-md-heading highbay-md-h${level}`;
       blocks.push(
-        <p key={"h-" + index} className={`highbay-md-heading highbay-md-h${level}`}>
-          <strong>{renderInlineMarkdown(headingMatch[2])}</strong>
-        </p>
+        options.headingLevel === undefined ? (
+          <p key={"h-" + index} className={headingClass}>
+            <strong>{renderInlineMarkdown(headingMatch[2])}</strong>
+          </p>
+        ) : (
+          <MarkdownHeading key={"h-" + index} level={options.headingLevel + level - 1} className={headingClass}>
+            {renderInlineMarkdown(headingMatch[2])}
+          </MarkdownHeading>
+        )
       );
       index++;
       continue;
@@ -2883,8 +2901,33 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
   return blocks.length > 0 ? blocks : <p className="highbay-md-p">{text}</p>;
 }
 
-function renderInlineMarkdown(line: string): React.ReactNode[] {
+// MarkdownHeading renders a heading of a document at the given level, from
+// 2 to 6; a level outside that range is drawn at the nearest one.
+function MarkdownHeading({ level, className, children }: { level: number; className: string; children: React.ReactNode }) {
+  switch (Math.max(2, Math.min(6, level))) {
+    case 2:
+      return <h2 className={className}>{children}</h2>;
+    case 3:
+      return <h3 className={className}>{children}</h3>;
+    case 4:
+      return <h4 className={className}>{children}</h4>;
+    case 5:
+      return <h5 className={className}>{children}</h5>;
+    default:
+      return <h6 className={className}>{children}</h6>;
+  }
+}
+
+// renderInline renders the inline marks of one line: code, bold and links.
+// With plain, every run of text, inside the marks or between them, is
+// rendered by plain.
+function renderInline(
+  line: string,
+  plain?: (text: string, key: string, inCode: boolean) => React.ReactNode
+): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
+  const text = (run: string, at: number, inCode = false): React.ReactNode =>
+    plain === undefined ? run : plain(run, "t-" + at, inCode);
   const tokenPattern =
     /(`[^`]+`|\*\*[^*]+\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
   let lastIndex = 0;
@@ -2892,17 +2935,17 @@ function renderInlineMarkdown(line: string): React.ReactNode[] {
 
   while ((match = tokenPattern.exec(line)) !== null) {
     if (match.index > lastIndex) {
-      nodes.push(line.slice(lastIndex, match.index));
+      nodes.push(text(line.slice(lastIndex, match.index), lastIndex));
     }
     const token = match[0];
     if (token.startsWith("`") && token.endsWith("`")) {
       nodes.push(
         <code key={"c-" + match.index} className="highbay-md-inline-code">
-          {token.slice(1, -1)}
+          {text(token.slice(1, -1), match.index, true)}
         </code>
       );
     } else if (token.startsWith("**") && token.endsWith("**")) {
-      nodes.push(<strong key={"b-" + match.index}>{token.slice(2, -2)}</strong>);
+      nodes.push(<strong key={"b-" + match.index}>{text(token.slice(2, -2), match.index)}</strong>);
     } else if (match[2] !== undefined && match[3] !== undefined) {
       nodes.push(
         <a
@@ -2912,7 +2955,7 @@ function renderInlineMarkdown(line: string): React.ReactNode[] {
           rel="noopener noreferrer"
           className="highbay-md-link"
         >
-          {match[2]}
+          {text(match[2], match.index)}
         </a>
       );
     } else {
@@ -2921,7 +2964,7 @@ function renderInlineMarkdown(line: string): React.ReactNode[] {
     lastIndex = match.index + token.length;
   }
   if (lastIndex < line.length) {
-    nodes.push(line.slice(lastIndex));
+    nodes.push(text(line.slice(lastIndex), lastIndex));
   }
   return nodes;
 }

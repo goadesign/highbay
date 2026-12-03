@@ -157,31 +157,53 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 	if err != nil {
 		return nil, err
 	}
-	active := make([]heldBuild, 0, len(builds))
+	items := make([]*genhighbay.BuilderAssignment, 0, len(builds))
 	for _, held := range builds {
-		hasWork, err := c.builderHasWork(principal.ID, held)
+		hasWork, err := c.builderHasWork(ctx, principal.ID, held)
 		if err != nil {
 			return nil, err
 		}
-		if hasWork {
-			active = append(active, held)
+		if !hasWork {
+			continue
 		}
-	}
-	items := make([]*genhighbay.BuilderAssignment, len(active))
-	if len(active) > 0 {
 		work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-		defer cancel()
-		_, folder, copyRoot, err := builderCopyFolder(work, c.activeWorkspaceDir)
-		if err != nil {
-			return nil, err
+		if held.file.StudioBuild {
+			slot, slotOK := resolveBuilderSlot(held.file, principal.CallerID)
+			if !slotOK {
+				cancel()
+				continue
+			}
+			slotWork := studioSlotHasWork(held.file, slot, hasWork)
+			repairPending, rErr := c.slotHasUnrepairedStudioFailure(ctx, held.file, held.record, principal.ID, slot)
+			if rErr != nil {
+				cancel()
+				return nil, rErr
+			}
+			if !slotWork && !repairPending {
+				cancel()
+				continue
+			}
+			_, folder, _, fErr := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
+			cancel()
+			if fErr != nil {
+				return nil, fErr
+			}
+			assign := studioBuilderAssignmentForSlot(held, slot, folder)
+			if repairPending {
+				assign.Read = false
+			}
+			items = append(items, assign)
+			continue
 		}
-		folder, goworkOff, err := builderWorkingFolder(folder, copyRoot)
-		if err != nil {
-			return nil, err
+		_, folder, copyRoot, fErr := builderCopyFolder(work, c.activeWorkspaceDir)
+		cancel()
+		if fErr != nil {
+			return nil, fErr
 		}
-		for i, held := range active {
-			items[i] = builderAssignmentResult(held, folder, goworkOff)
+		if fErr := validateBuilderFolder(folder, copyRoot); fErr != nil {
+			return nil, fErr
 		}
+		items = append(items, builderAssignmentResult(held, folder))
 	}
 	return &genhighbay.BuilderAssignmentList{Assignments: items}, nil
 }
@@ -258,10 +280,17 @@ func startedBuild(held heldBuild, taking genhighbay.BuildTaking) (*genhighbay.St
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
 	}
+	var baseGen *int
+	if held.file.StudioBuild {
+		bg := held.file.BaseGeneration
+		baseGen = &bg
+	}
 	return &genhighbay.StartedBuild{
 		RequestRevision:    held.file.RequestRevision,
 		StartedAt:          held.file.StartedAt.UTC().Format(time.RFC3339Nano),
 		InForce:            held.inForce,
+		BaseGeneration:     baseGen,
+		Slices:             studioSliceProgressItems(held.file),
 		Builder:            builderProgress(held.file.Builder, held.file.Number),
 		TestWriter:         testWriterProgress(held),
 		RequiredTestCount:  len(required),
@@ -282,17 +311,21 @@ func requiredStoryTests(stories []designeval.StorySummary) ([]*genhighbay.Requir
 	}
 	required := make([]*genhighbay.RequiredTest, len(scenarios))
 	for i, scenario := range scenarios {
-		required[i] = &genhighbay.RequiredTest{
+		item := &genhighbay.RequiredTest{
 			Story: scenario.Story, FlowKey: scenario.Key,
 			Scenario: scenario.Scenario, Hook: scenario.Hook,
 		}
+		if len(scenario.ExampleIDs) > 0 {
+			item.ExampleIds = slices.Clone(scenario.ExampleIDs)
+		}
+		required[i] = item
 	}
 	return required, nil
 }
 
 // builderAssignmentResult converts a held build into the builder's
 // assignment.
-func builderAssignmentResult(held heldBuild, folder string, goworkOff bool) *genhighbay.BuilderAssignment {
+func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderAssignment {
 	return &genhighbay.BuilderAssignment{
 		ChangeID:        held.file.ChangeID,
 		RequestRevision: held.file.RequestRevision,
@@ -300,7 +333,6 @@ func builderAssignmentResult(held heldBuild, folder string, goworkOff bool) *gen
 		Read:            held.file.Builder.Read,
 		WrittenTests:    writtenTests(held),
 		WorkingFolder:   folder,
-		GoworkOff:       goworkOff,
 	}
 }
 
@@ -337,11 +369,16 @@ func (c *ControlPlane) builderBranchHead(ctx context.Context, saved buildFile) (
 	if err != nil {
 		return "", err
 	}
-	tips, err := buildBranchTips(work, repo, saved.Number)
+	branch := testwriter.BuilderRole.Branch(saved.Number)
+	tipBytes, err := runGitRead(work, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
 	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return "", nil
+		}
 		return "", err
 	}
-	if tip := tips[testwriter.BuilderRole.Branch(saved.Number)]; tip != saved.Base {
+	if tip := strings.TrimSpace(string(tipBytes)); tip != saved.Base {
 		return tip, nil
 	}
 	return "", nil
@@ -398,7 +435,7 @@ func writtenTests(held heldBuild) genhighbay.WrittenTests {
 // build uses Highbay's test writer and its tests are not yet accepted.
 func testWriterHasWork(held heldBuild) bool {
 	return !held.storedEvaluator &&
-		held.file.Roles == buildRolesBuilderAndTestWriter &&
+		(held.file.Roles == buildRolesBuilderAndTestWriter || held.file.Roles == buildRolesTestWriterOnly) &&
 		held.file.TestWriter.State != testsAccepted
 }
 
@@ -530,14 +567,15 @@ func (c *ControlPlane) ownedBuilds(owner string) ([]heldBuild, error) {
 // Callers pass a build validated by decodeBuild or constructed at StartBuild.
 func (c *ControlPlane) usableBuild(saved buildFile) bool {
 	return saved.Roles == buildRolesBuilderAndTestWriter ||
-		saved.Roles == buildRolesBuilderOnly && c.storedEvaluator()
+		saved.Roles == buildRolesBuilderOnly && c.storedEvaluator() ||
+		saved.Roles == buildRolesTestWriterOnly && !c.storedEvaluator()
 }
 
 // newestPassedBuild reads every run of this change and returns the newest pass
 // accepted for this start's revision, including one accepted exactly at start.
 // A later failed run never erases a pass. Missing run storage proves no pass.
-func (c *ControlPlane) newestPassedBuild(owner string, saved buildFile) (*verifyrun.Run, error) {
-	runs, err := c.eligibleBuildRuns(owner, saved)
+func (c *ControlPlane) newestPassedBuild(ctx context.Context, owner string, saved buildFile) (*verifyrun.Run, error) {
+	runs, err := c.eligibleBuildRuns(ctx, owner, saved)
 	if err != nil || len(runs) == 0 {
 		return nil, err
 	}
@@ -548,13 +586,19 @@ func (c *ControlPlane) newestPassedBuild(owner string, saved buildFile) (*verify
 // of this start's change and revision accepted at or after StartedAt has
 // passed with inputs that are still current (verificationInputsCurrent). A
 // failed run read returns an error rather than reporting no work.
-func (c *ControlPlane) builderHasWork(owner string, held heldBuild) (bool, error) {
-	runs, err := c.eligibleBuildRuns(owner, held.file)
+func (c *ControlPlane) builderHasWork(ctx context.Context, owner string, held heldBuild) (bool, error) {
+	if held.file.TestWriterOnly {
+		return false, nil
+	}
+	if held.file.StudioBuild && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
+		return true, nil
+	}
+	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
 	if err != nil {
 		return false, err
 	}
 	for _, run := range runs {
-		if c.verificationInputsCurrent(held.record, held.file, true, run.Request.Plan) {
+		if c.verificationInputsCurrent(held.record, held.file, true, run.Request) {
 			return false, nil
 		}
 	}
@@ -584,7 +628,7 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		if err != nil {
 			return nil, err
 		}
-		tips, err := buildBranchTips(work, repo, held.file.Number)
+		tips, err := buildBranchTips(work, repo, held.file.Number, held.file.StudioBuild)
 		if err != nil {
 			return nil, err
 		}
@@ -594,7 +638,7 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		}
 		return startedBuild(held, genhighbay.NewBuildTakingDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
 	}
-	runs, err := c.eligibleBuildRuns(owner, held.file)
+	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
 	if err != nil {
 		return nil, err
 	}

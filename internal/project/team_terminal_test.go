@@ -492,14 +492,16 @@ func TestTerminalOverTheProjectServer(t *testing.T) {
 	for _, refused := range []struct {
 		name string
 		// fresh mints a new ticket for the builder's terminal first.
-		fresh  bool
-		origin string
-		role   string
+		fresh      bool
+		origin     string
+		role       string
+		serviceKey *string
 	}{
 		{name: "the ticket a stream already used", origin: state.Origin(), role: "builder"},
 		{name: "a fresh ticket from another origin", fresh: true, origin: "http://127.0.0.1:1", role: "builder"},
 		{name: "a fresh ticket without an origin", fresh: true, role: "builder"},
 		{name: "a fresh ticket for another role's terminal", fresh: true, origin: state.Origin(), role: "test_writer"},
+		{name: "a fresh ticket scoped to an unregistered service_key", fresh: true, origin: state.Origin(), role: "builder", serviceKey: func() *string { s := "correlator"; return &s }()},
 	} {
 		t.Run(refused.name, func(t *testing.T) {
 			presented := ticket.Ticket
@@ -509,7 +511,9 @@ func TestTerminalOverTheProjectServer(t *testing.T) {
 				presented = minted.Ticket
 			}
 			other, dialer := page(refused.origin)
-			_, err := other.AttachRoleTerminal(t.Context(), &genhighbay.AttachRoleTerminalPayload{Role: refused.role, Ticket: presented, Cols: 120, Rows: 40})
+			_, err := other.AttachRoleTerminal(t.Context(), &genhighbay.AttachRoleTerminalPayload{
+				Role: refused.role, ServiceKey: refused.serviceKey, Ticket: presented, Cols: 120, Rows: 40,
+			})
 			assert.Error(t, err)
 			assert.NotEqual(t, http.StatusSwitchingProtocols, dialer.status)
 			assert.Len(t, fakes.core.attaches, 1, "a refused upgrade reached herdr-core")

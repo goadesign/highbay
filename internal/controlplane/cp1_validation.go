@@ -65,7 +65,8 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if p == nil || strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.RequestRevision) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
-	record, changed, err := c.confirm(principal, p)
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	record, changed, err := c.confirm(principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
 	}
@@ -81,13 +82,17 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 // proposedCardContent turns a proposal's analysis into Change Card content.
 // It numbers the ambiguities <changeID>-ambiguity-NN and the examples check_NN
 // in list order and returns the preserved behaviors as a new non-nil slice, so
-// a card without any hashes them as an empty list. The generated decoders have
-// already checked the analysis's structure; the error reports the one rule
-// left, an ambiguity that repeats an option.
+// a card without any hashes them as an empty list. Non-Studio proposals
+// (allowEmptyExamples == false) require at least one card-level example; Studio
+// proposals carry concrete examples on evaluated Story Flows and may send [].
 func proposedCardContent(
 	changeID string,
 	in *genhighbay.CP1Analysis,
+	allowEmptyExamples bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
+	if !allowEmptyExamples && len(in.Examples) == 0 {
+		return nil, nil, nil, errors.New("examples: at least one example is required")
+	}
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, nil)
 	if err != nil {
 		return nil, nil, nil, err
@@ -110,7 +115,10 @@ func proposedCardContent(
 // example ID to appear exactly once, either as an examples[].prior_id or in
 // removed_example_ids, and every ID named there to be a prior example. Kept
 // or edited examples keep their prior IDs; each new example gets the lowest
-// check_NN ID absent from both the prior and the resulting tables.
+// check_NN ID absent from both the prior and the resulting tables. Non-Studio
+// revisions (allowEmptyExamples == false) require at least one card-level
+// example; Studio revisions may send [] while accounting for any retired prior
+// card examples in removed_example_ids.
 // Ambiguities are checked as for a proposal; a question whose text is
 // unchanged keeps its prior ID (questionIDs). The preserved behaviors are
 // returned as a new non-nil slice. The error names the first broken rule.
@@ -118,7 +126,11 @@ func revisedCardContent(
 	changeID string,
 	prior *genhighbay.ChangeCardResult,
 	in *genhighbay.CP1RevisionAnalysis,
+	allowEmptyExamples bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.ExampleItem, []string, error) {
+	if !allowEmptyExamples && len(in.Examples) == 0 {
+		return nil, nil, nil, errors.New("examples: at least one example is required")
+	}
 	priorExamples := prior.Examples
 	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, prior.Ambiguities)
 	if err != nil {
@@ -351,9 +363,14 @@ func validateAmbiguityAnswers(questions []*genhighbay.AmbiguityQuestion, answers
 }
 
 // validateConfirmedExamples validates that every confirmed ExampleItem has a
-// unique non-empty ID and valid fields.
-func validateConfirmedExamples(in []*genhighbay.ExampleItem) ([]*genhighbay.ExampleItem, error) {
-	if len(in) == 0 {
+// unique non-empty ID and valid fields. Studio revisions (allowEmpty == true)
+// may confirm an empty card example table because concrete examples live on
+// evaluated Story Flows; non-Studio revisions require at least one example.
+func validateConfirmedExamples(in []*genhighbay.ExampleItem, allowEmpty bool) ([]*genhighbay.ExampleItem, error) {
+	if in == nil {
+		return nil, errors.New("examples is required")
+	}
+	if !allowEmpty && len(in) == 0 {
 		return nil, errors.New("at least one example is required")
 	}
 	seenIDs := make(map[string]bool, len(in)*2)
@@ -431,10 +448,15 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 // c.mu, queues the agreed revision to build, so a later confirmation's pin
 // can never be replaced by an earlier one's. When the queue cannot be saved,
 // the confirmation is still saved and the error says so.
-func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
+func (c *ControlPlane) confirm(
+	principal Principal,
+	p *genhighbay.ConfirmIntentPayload,
+	wsDir string,
+	wsDev, wsIno uint64,
+) (storedChangeCard, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p)
+	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -449,7 +471,12 @@ func (c *ControlPlane) confirm(principal Principal, p *genhighbay.ConfirmIntentP
 // confirmLocked applies a confirm_intent submission; callers hold c.mu. It returns the
 // saved change and true when the submission adopted the proposal or changed
 // the answers or examples, or the unchanged saved change and false.
-func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmIntentPayload) (storedChangeCard, bool, error) {
+func (c *ControlPlane) confirmLocked(
+	principal Principal,
+	p *genhighbay.ConfirmIntentPayload,
+	wsDir string,
+	wsDev, wsIno uint64,
+) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -462,10 +489,7 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 	}
 	// base is the revision these answers and examples confirm: the proposal
 	// when the request adopts it, otherwise the revision in force.
-	base := storedRevision{
-		card: record.card, designSource: record.designSource, stories: record.stories,
-		architecture: record.architecture, goMod: record.goMod, madeFrom: record.madeFrom,
-	}
+	base := record.revisionInForce()
 	adopting := record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision
 	switch {
 	case adopting:
@@ -480,18 +504,28 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
+	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(record, base, adopting)
+	if err != nil {
+		return storedChangeCard{}, false, err
+	}
 
+	var opState, opDiag string
+	if adopting || record.card.Status != StatusConfirmed {
+		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
+	}
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, opState, opDiag, p.WaiveSkeptic)
+	if err != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
+	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
-	examples, err := validateConfirmedExamples(p.Examples)
+	examples, err := validateConfirmedExamples(p.Examples, base.systemEval != nil)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(fmt.Errorf("invalid confirmed examples: %w", err))
 	}
-	// confirmed carries no ui_composition: a composition describes only the
-	// revision it was composed for, and changed answers or examples produce a
-	// new revision. An unchanged submission returns existing, composition
-	// included, below.
+	// Changed answers or examples produce a new revision; an unchanged
+	// submission returns existing below.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCardResult{
 		ChangeID:           existing.ChangeID,
@@ -506,7 +540,17 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		Stories:            storySummaryItemsOrNil(base.stories),
 		ConfirmedBy:        &confirmedBy,
 	}
-	rev, err := computeCanonicalRevision(confirmed, record.owner, base.designSource)
+	if effectiveSkepticStatus != "" {
+		s := effectiveSkepticStatus
+		confirmed.SkepticStatus = &s
+	}
+	if len(base.skepticFindings) > 0 || effectiveSkepticStatus != "" {
+		confirmed.SkepticFindings = cloneSkepticFindings(base.skepticFindings)
+		if confirmed.SkepticFindings == nil {
+			confirmed.SkepticFindings = []*genhighbay.SkepticFindingItem{}
+		}
+	}
+	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designSource, base.designDeps)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -514,8 +558,15 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		// Same answers and examples on an already confirmed card. Agreeing
 		// to it again takes back a change to an answer the user had asked
 		// for and not yet received.
-		if record.answers != nil {
-			record.answers = nil
+		needSave := record.answers != nil
+		record.answers = nil
+		if effectiveSkepticStatus != "" && record.skepticStatus != effectiveSkepticStatus {
+			record.skepticStatus = effectiveSkepticStatus
+			s := effectiveSkepticStatus
+			record.card.SkepticStatus = &s
+			needSave = true
+		}
+		if needSave {
 			if err := c.cards.save(record); err != nil {
 				return storedChangeCard{}, false, err
 			}
@@ -523,16 +574,51 @@ func (c *ControlPlane) confirmLocked(principal Principal, p *genhighbay.ConfirmI
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev
+	revTargets := cloneRevisionTargets(record.revisionTargets)
+	revDecOpts := cloneRevisionTargets(record.revisionDecisionOptions)
+	if base.systemEval != nil {
+		if isCompleteStudioDraft(base.systemEval) {
+			if revTargets == nil {
+				revTargets = make(map[string]map[string]string, 1)
+			}
+			revTargets[rev] = allTargetFingerprints(base.systemEval)
+		}
+		if opts := decisionOptionsFingerprints(base.systemEval); len(opts) > 0 {
+			if revDecOpts == nil {
+				revDecOpts = make(map[string]map[string]string, 1)
+			}
+			revDecOpts[rev] = opts
+		}
+	}
+	var revOrder []string
+	if base.systemEval != nil || len(record.revisionOrder) > 0 {
+		revOrder = recordRevisionOrder(record.revisionOrder, rev)
+	}
 	// Adopting empties the proposal slot; the adopted revision carries no
 	// approval, since the user has approved no result of it.
 	saved := storedChangeCard{
-		card:         confirmed,
-		owner:        record.owner,
-		designSource: base.designSource,
-		stories:      cloneStorySummaries(base.stories),
-		architecture: base.architecture,
-		goMod:        base.goMod,
-		madeFrom:     base.madeFrom,
+		card:                    confirmed,
+		owner:                   record.owner,
+		designSource:            base.designSource,
+		designDeps:              maps.Clone(base.designDeps),
+		stories:                 cloneStorySummaries(base.stories),
+		architecture:            base.architecture,
+		systemEval:              base.systemEval,
+		goMod:                   base.goMod,
+		madeFrom:                base.madeFrom,
+		baselineCommit:          base.baselineCommit,
+		baselineDesignSource:    base.baselineDesignSource,
+		baselineEval:            base.baselineEval,
+		skepticStatus:           effectiveSkepticStatus,
+		skepticFindings:         cloneSkepticFindings(base.skepticFindings),
+		decisionAnswers:         cloneDecisionAnswers(base.decisionAnswers),
+		pendingOptionChecks:     maps.Clone(base.pendingOptionChecks),
+		verifiedTransitions:     slices.Clone(base.verifiedTransitions),
+		revisionTargets:         revTargets,
+		revisionDecisionOptions: revDecOpts,
+		revisionOrder:           revOrder,
+		draftSeq:                base.draftSeq,
+		diagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 	}
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err

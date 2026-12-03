@@ -503,7 +503,7 @@ func newMergeFixture(t *testing.T, source, failure string) *mergeFixture {
 				Plan: verify.Plan{
 					CandidateRepo: "/repos/candidate", CandidateModule: ".", Binaries: map[string]string{"orders": "./cmd/orders"},
 					SuiteRepo: "/repos/suite", SuiteCommit: strings.Repeat("b", 40), SuiteModule: "eval",
-					SuiteCommand: "./cmd/orders-evals", ReportDir: filepath.Join(tmpRoot, "reports"),
+					SuiteCommand: "./cmd/fixture-evals", ReportDir: filepath.Join(tmpRoot, "reports"),
 				},
 				Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
 				Timeout: time.Hour,

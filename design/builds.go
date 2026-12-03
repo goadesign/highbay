@@ -144,12 +144,37 @@ var BuildDropped = Type("BuildDropped", func() {
 	Required("kept_branches")
 })
 
+// BuilderSliceProgressItem reports one per-service implementation slice in an adaptive multi-service build.
+var BuilderSliceProgressItem = Type("BuilderSliceProgressItem", func() {
+	Description("Observed assignment, immutable base_generation, check verdict, and branch state of one service slice in a build.")
+	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice.", func() { MinLength(1) })
+	Attribute("state", String, "Slice lifecycle state: queued, active, checked, or needs_changes.", func() {
+		Enum("queued", "active", "checked", "needs_changes")
+	})
+	Attribute("worker_handle", String, "Chorus handle of the Builder worker currently owning or having completed this slice.")
+	Attribute("branch", String, "Git branch where this slice commits its work.")
+	Attribute("base_generation", Int, "Immutable numbered base commit generation (highbay/base-<n>-g<k>) this slice is bound to.", func() {
+		Minimum(0)
+	})
+	Attribute("slice_commit", String, "Verified commit ID of this slice when state is checked.", func() {
+		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
+	})
+	Attribute("last_check_passed", Boolean, "Whether the latest completed check_project on this slice passed.")
+	Attribute("last_check_at", String, "Timestamp when the latest check_project on this slice completed.", func() { Format(FormatDateTime) })
+	Attribute("finding_count", Int, "Number of repair or check findings currently open on this slice.", func() { Minimum(0) })
+	Required("service_key", "state", "base_generation", "finding_count")
+})
+
 // StartedBuild is a change's build as the user started it.
 var StartedBuild = Type("StartedBuild", func() {
 	Description("The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.")
 	Attribute("request_revision", String, "Change Card revision the user built.")
 	Attribute("started_at", String, "When the user started this build.", func() { Format(FormatDateTime) })
 	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.")
+	Attribute("base_generation", Int, "Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.", func() {
+		Minimum(0)
+	})
+	Attribute("slices", ArrayOf(BuilderSliceProgressItem), "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.")
 	Attribute("builder", BuilderProgress, "The builder's assignment.")
 	Attribute("test_writer", TestWriterProgress, "The test writer's assignment.")
 	Attribute("required_test_count", Int, "Number of finished flows in the agreed Story. Zero means no test of this change's Story was required.", func() { Minimum(0) })
@@ -194,7 +219,7 @@ var CopyOffBranch = Type("CopyOffBranch", func() {
 	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
 	Attribute("message", String, "The facts and the goal in words, ending with the call to make again. A name the agent chose is shown shell-quoted when it is printable, and as \"a name that is not shown\" otherwise.")
 	Attribute("branch", String, "The branch checked out in the copy, as message shows it; absent when the copy is detached.")
-	Attribute("build_branch", String, "The build's own branch, highbay/build-<n> or highbay/tests-<n>; absent before the copy joined the build.")
+	Attribute("build_branch", String, "The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>. Absent until the copy joins the build.")
 	Attribute("operation", String, "The Git operation in progress in the copy, read from the folder the project's repository keeps for it. A bisect is none.", func() {
 		Enum("none", "merge", "rebase", "am", "cherry_pick", "revert")
 	})
@@ -217,9 +242,21 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 		Attribute("not_yet_accepted", TestsNotYetAccepted)
 		Attribute("accepted", TestsAccepted)
 	})
-	Attribute("working_folder", String, "Absolute path of the folder to build in: the project's folder inside your working copy .highbay-build, on the build's branch highbay/build-<n>. Run git and go there, never in the project folder.")
-	Attribute("gowork_off", Boolean, "True when no go.work lies in working_folder or in a folder between it and the working copy's root: run every go command there as GOWORK=off go …, so a go.work of the project folder around your copy does not take it over.")
-	Required("change_id", "request_revision", "in_force", "read", "working_folder", "gowork_off", "written_tests")
+	Attribute("working_folder", String, "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.")
+	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.", func() {
+		MinLength(1)
+	})
+	Attribute("slice_branch", String, "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.", func() {
+		MinLength(1)
+	})
+	Attribute("base_generation", Int, "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.", func() {
+		Minimum(0)
+	})
+	Attribute("assembled_commit", String, "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.", func() {
+		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
+	})
+	Attribute("findings", ArrayOf(String), "Open check, ownership, rebase, or verification repair findings on this slice assignment.")
+	Required("change_id", "request_revision", "in_force", "read", "working_folder", "written_tests")
 })
 
 // BuilderAssignmentList lists the builder's assignments.
@@ -247,11 +284,12 @@ var TestWriterAssignmentWait = Type("TestWriterAssignmentWait", func() {
 
 // RequiredTest names one test a build's Story requires.
 var RequiredTest = Type("RequiredTest", func() {
-	Description("One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow and the hook method the test writer implements for it.")
+	Description("One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow, the hook method the test writer implements for it, and any concrete Example IDs declared on that flow.")
 	Attribute("story", String, "Name of the Story the flow belongs to.")
 	Attribute("flow_key", String, "Key of the finished flow.")
 	Attribute("scenario", String, "Scenario name the evaluation suite declares for the flow.")
 	Attribute("hook", String, "Hook method the test writer implements for the scenario.")
+	Attribute("example_ids", ArrayOfRequired(String, func() { MinLength(1) }), "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.")
 	Required("story", "flow_key", "scenario", "hook")
 })
 
@@ -295,7 +333,7 @@ var TestWriterAssignment = Type("TestWriterAssignment", func() {
 	Attribute("stories", ArrayOf(StorySummaryItem), "The Story as agreed at request_revision, in declaration order. It does not change when the change is revised later.")
 	Attribute("required_tests", ArrayOf(RequiredTest), "One test per finished flow of stories, in declaration order; unfinished flows require none.")
 	Attribute("answers", ArrayOf(ConfirmedAnswer), "Each question of the change as agreed at request_revision with the answer the user confirmed, in question order, copied when this build started; empty when the agreed revision asked none. The tests must hold the service to every answer.")
-	Attribute("examples", ArrayOf(ExampleItem), "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started. The tests must hold the service to each expected outcome.")
+	Attribute("examples", ArrayOf(ExampleItem), "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.")
 	Attribute("preserved_behaviors", ArrayOf(String), "The existing behaviors the change as agreed at request_revision keeps, copied when this build started; empty when it names none. The tests must hold the service to each.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "Statements submitted with the latest report, retained for correction after findings or a check that could not run; empty before any report or when none were stated.")
 	Required("change_id", "request_revision", "in_force", "progress", "findings", "working_folder", "design_source", "stories", "required_tests", "answers", "examples", "preserved_behaviors", "coverage_statements")
@@ -317,7 +355,7 @@ var TestFindings = Type("TestFindings", func() {
 // assignment operations of the builder and the test writer.
 func buildMethods() {
 	Method("start_build", func() {
-		Description("The user starts building a confirmed change at its agreed revision, the one in force, on the project owner's bound team. A project has one open build. Building another change is refused with previous_change_open until the user has merged a passed run of the open build into the branch checked out in the project folder or dropped it with drop_build. Building the open build's own change again keeps its number and base and replaces its assignments; while no verification of it has passed, replaces must name the open build the page showed, else unfinished_build_open; once that build is merged or dropped, building its change again starts a new build. Highbay first checks, without effects, merge or drop, a revision drafted before a drop, and the agreed design against the project's commit; numbers a new build one more than any highbay/build-<n> or highbay/tests-<n> branch and the open build; and saves it with its base, the project's commit, by one rename. Then it makes a missing working copy (.highbay-build, and .highbay-tests when a test writer is used) on the build's own branch and registers the builder and the test writer in their copies. Build moves no existing copy: each joins the build's branch when its worker first reads the assignment. A refused start saves nothing; after the save, a server stop leaves the build saved, and building again makes a missing copy and registers the roles. After the start's turns are released, bringing the team up has its own 45-second limit. get_build reads the saved build without this start's transient team outcome.")
+		Description("Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.")
 		Payload(func() {
 			Attribute("change_id", String, "Confirmed Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "The Change Card's agreed revision, the one in force (not a waiting proposal's).", func() { MinLength(1) })
@@ -398,7 +436,7 @@ func buildMethods() {
 	Method("list_builder_assignments", func() {
 		Description("List the builder's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.")
 		Result(BuilderAssignmentList)
-		Tool("list_builder_assignments", "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_builder_assignment(change_id) before working.")
+		Tool("list_builder_assignments", "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_builder_assignment(change_id) before working.")
 		HTTP(func() {
 			GET("/assignments/builder")
 			Response(StatusOK)
@@ -411,7 +449,7 @@ func buildMethods() {
 			Attribute("since_version", String, "version returned by your last wait_for_builder_assignment call. Omit it on the first call.", func() { MaxLength(128) })
 		})
 		Result(BuilderAssignmentWait)
-		Tool("wait_for_builder_assignment", "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs you (the list is empty: say so and stop), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.")
+		Tool("wait_for_builder_assignment", "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs your work (the list is empty), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.")
 		HTTP(func() {
 			GET("/assignment-updates/builder")
 			Param("since_version")
@@ -446,7 +484,7 @@ func buildMethods() {
 	Method("list_test_writer_assignments", func() {
 		Description("List the test writer's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.")
 		Result(TestWriterAssignmentList)
-		Tool("list_test_writer_assignments", "List your assignment for the project's open build while it needs your work. An empty list means no build needs you: say so and stop. Read the assignment in full with get_test_writer_assignment(change_id) before working.")
+		Tool("list_test_writer_assignments", "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_test_writer_assignment(change_id) before working.")
 		HTTP(func() {
 			GET("/assignments/test-writer")
 			Response(StatusOK)
@@ -479,7 +517,7 @@ func buildMethods() {
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("working_copy_busy", ErrorResult, "Highbay is checking the tests in your working folder; call get_test_writer_assignment again when the check has ended.")
-		Tool("get_test_writer_assignment", "Read your test assignment for a change: the working folder, the design and Story as agreed, the user's confirmed answers, examples and preserved behaviors, one required test per finished flow, and your state with any findings to fix. Your tests must hold the service to every answer, example and preserved behavior, not only to the Story's flows. Align the service interface in your copy with the agreed design and write tests inside its test module, eval/ in the working folder. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story and generates the module at each read that marks the assignment read and again at each report; leave that file as it is. After changing the module's design, report to have it generated again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check your work with GOWORK=off go build ./... in eval/, then call report_tests_finished with change_id, request_revision and coverage_statements; Highbay's check is the judge, and its verdict appears here. Never build or start the application itself, which is every program under cmd/, and never run your tests against it: Highbay's verification builds and runs the application. Stay on the branch checked out in your working copy and do not commit: Highbay commits what it accepts. Run every go command as GOWORK=off go …, as Highbay's tests check does. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts.")
+		Tool("get_test_writer_assignment", "Read your test assignment for a change: the working folder, the design and Story as agreed, the user's confirmed answers, examples and preserved behaviors, one required test per finished flow, and your state with any findings to fix. Your tests must hold the service to every answer, example and preserved behavior, not only to the Story's flows. Use the agreed service contracts already in your working copy and write tests only inside eval/. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story and generates the module at each read that marks the assignment read and again at each report; leave that file as it is. After changing the module's design, report to have it generated again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check your work with GOWORK=off go build ./... in eval/, then call report_tests_finished with change_id, request_revision and coverage_statements; Highbay's check is the judge, and its verdict appears here. Never build or start the application's service commands in this working copy or run your tests against them. Highbay's verification builds and runs the services. Stay on the branch checked out in your working copy and do not commit: Highbay commits what it accepts. Run every go command as GOWORK=off go …, as Highbay's tests check does. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id or that scenario's required_tests[].example_ids, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts.")
 		HTTP(func() {
 			GET("/assignments/test-writer/{change_id}")
 			Response(StatusOK)
@@ -507,7 +545,7 @@ func buildMethods() {
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("assignment_unread", ErrorResult, "A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment for its change.")
 		Error("invalid_coverage", ErrorResult, "A supplied coverage statement repeats a scenario or reference, names no requirement, or names a question/example outside the built agreement. Nothing changed.")
-		Tool("report_tests_finished", "Report that your tests for the assignment's change_id and request_revision are finished. It returns at once with state reported and the new report number. Highbay then checks your tests; read its verdict, with any findings to fix, in get_test_writer_assignment. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts.")
+		Tool("report_tests_finished", "Report that your tests for the assignment's change_id and request_revision are finished. It returns at once with state reported and the new report number. Highbay then checks your tests; read its verdict, with any findings to fix, in get_test_writer_assignment. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id or that scenario's required_tests[].example_ids, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts.")
 		HTTP(func() {
 			POST("/assignments/test-writer/{change_id}/finished")
 			Response(StatusOK)

@@ -19,6 +19,17 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+type (
+	// pendingNoticeBatch groups unnotified assignment generations that resolve to
+	// the same Chorus recipient handle and wakeup text within one supervisor pass.
+	pendingNoticeBatch struct {
+		handle string
+		role   string
+		text   string
+		owed   []controlplane.AssignmentGeneration
+	}
+)
+
 const (
 	// teamRetryDelay is the pause before herdr-core or Chorus is tried again
 	// after a failure. The loops retry for as long as the server runs.
@@ -42,6 +53,9 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 	// changed asks for a fresh assignment read after the terminals or the
 	// swarm changed; one pending request is enough.
 	changed := make(chan struct{}, 1)
+	s.team.Lock()
+	s.team.wakeAssignments = changed
+	s.team.Unlock()
 	var loops sync.WaitGroup
 	loops.Go(func() { s.followTerminals(ctx, changed) })
 	loops.Go(func() { s.followChorus(ctx, changed) })
@@ -50,12 +64,21 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 	return nil
 }
 
-// assignmentNotice is the fixed text that tells a worker to read its
-// assignment. The guide has none.
-func assignmentNotice(role string) string {
+// assignmentNotice is the fixed text that tells a role to read its pending
+// review, build, or verification repair assignment. The guide has none.
+func assignmentNotice(role, noticeKind string) string {
 	switch role {
+	case "skeptic":
+		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to find every Change Card revision whose skeptic_status is pending or running, call submit_design_review for each at its exact reviewed_revision, and wait on `chorus watch` once none remain. Highbay reads no replies."
 	case "builder":
-		return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
+		switch noticeKind {
+		case controlplane.NoticeVerificationRepair:
+			return "Highbay: verification did not pass for the assembled candidate. Use list_builder_assignments, get_builder_assignment, list_verifications, and get_verification to reopen your service slice and inspect the public findings, repair the slice, run check_project, and call verify_change again. Highbay reads no replies."
+		case controlplane.NoticeVerificationHoldout:
+			return "Highbay: build-level verification did not pass on a hidden holdout check. Use list_builder_assignments, get_builder_assignment, and get_verification to reopen your service slice, review the agreed design, Story flows, and cross-service behavior, repair any gaps, run check_project, and call verify_change again. Highbay reads no replies."
+		default:
+			return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
+		}
 	case "test_writer":
 		return "Highbay: you have an unread assignment. Use list_test_writer_assignments and get_test_writer_assignment to read it. Highbay reads no replies."
 	}
@@ -98,6 +121,20 @@ func waitTeamRetry(ctx context.Context) bool {
 	case <-timer.C:
 		return true
 	}
+}
+
+// owedNoticeKey distinguishes per-handle Studio Builder notices from role-wide notices.
+func owedNoticeKey(owed controlplane.AssignmentGeneration) string {
+	if owed.Handle != "" {
+		return owed.Role + "/" + owed.Handle
+	}
+	return owed.Role
+}
+
+// owedGenerationKey pairs owedNoticeKey with owed.Generation so overlapping
+// Change Card reviews track independent notification state per revision.
+func owedGenerationKey(owed controlplane.AssignmentGeneration) [2]string {
+	return [2]string{owedNoticeKey(owed), owed.Generation}
 }
 
 // followTerminals keeps a subscription to this project's terminals open,
@@ -223,24 +260,44 @@ func (s *Server) refreshAssignments(ctx context.Context, read controlplane.Assig
 	s.notifyAssignments(ctx, assignments)
 }
 
-// notifyAssignments posts one Chorus message per unread assignment
-// generation, mentioning the worker that owes the read. Chorus wakes an idle
-// agent for a mention. A worker that has not joined the channel yet is told
-// on a later pass: a post made before it joins would never reach it.
+// notifyAssignments posts at most one Chorus message per recipient handle and
+// wakeup text across newly unread assignment generations, mentioning the worker
+// that owes the read. Chorus wakes an idle agent for a mention. A worker that
+// has not joined the channel yet is told on a later pass: a post made before it
+// joins would never reach it.
 func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane.TeamAssignments) {
 	record, roles := s.currentTeam()
 	channel := "#" + record.Team
+	var batches []pendingNoticeBatch
 	for _, owed := range assignments.Unread {
 		var worker teamRole
 		for _, role := range roles {
-			if role.Role == owed.Role {
+			if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
 				worker = role
 			}
 		}
-		text := assignmentNotice(owed.Role)
+		text := assignmentNotice(owed.Role, owed.NoticeKind)
 		if worker.Handle == "" || text == "" || s.team.observed.notifiedOf(owed) || !s.team.observed.listening(worker.Handle, channel) {
 			continue
 		}
+		merged := false
+		for i := range batches {
+			if batches[i].handle == worker.Handle && batches[i].role == owed.Role && batches[i].text == text {
+				batches[i].owed = append(batches[i].owed, owed)
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			batches = append(batches, pendingNoticeBatch{
+				handle: worker.Handle,
+				role:   owed.Role,
+				text:   text,
+				owed:   []controlplane.AssignmentGeneration{owed},
+			})
+		}
+	}
+	for _, batch := range batches {
 		chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 		if err != nil {
 			return
@@ -248,10 +305,10 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		title := "Highbay"
 		_, err = chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 			Swarm: record.Team, Sender: highbayHandle(record), Kind: "service", Role: &title,
-			To: channel, Text: "@" + worker.Handle + " " + text,
+			To: channel, Text: "@" + batch.handle + " " + batch.text,
 		})
 		_, span := otel.Tracer("highbay/project").Start(ctx, "highbay.team.assignment_notice")
-		span.SetAttributes(attribute.String("team.role", owed.Role))
+		span.SetAttributes(attribute.String("team.role", batch.role))
 		if err != nil {
 			s.team.chorus.forget(chorus)
 			// Chorus's own text stays out of the span.
@@ -261,7 +318,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 			return
 		}
 		span.End()
-		s.team.observed.markNotified(owed)
+		s.team.observed.markNotified(batch.owed...)
 	}
 }
 
@@ -276,15 +333,17 @@ func (o *teamObservation) terminalsSeen() bool {
 func (o *teamObservation) notifiedOf(owed controlplane.AssignmentGeneration) bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	return o.notified[owed.Role] == owed.Generation
+	return o.notified[owedGenerationKey(owed)]
 }
 
-// markNotified records that Highbay posted a notice for owed.
-func (o *teamObservation) markNotified(owed controlplane.AssignmentGeneration) {
+// markNotified records that Highbay posted a notice covering owed.
+func (o *teamObservation) markNotified(owed ...controlplane.AssignmentGeneration) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.notified == nil {
-		o.notified = make(map[string]string)
+		o.notified = make(map[[2]string]bool, len(owed))
 	}
-	o.notified[owed.Role] = owed.Generation
+	for _, item := range owed {
+		o.notified[owedGenerationKey(item)] = true
+	}
 }

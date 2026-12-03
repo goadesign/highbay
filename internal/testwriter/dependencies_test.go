@@ -16,6 +16,8 @@ import (
 const (
 	unreachable            = "example.com/unreachable"
 	unreachableRequirement = "require " + unreachable + " v1.0.0\n"
+	// plainEvaluatorMod names the valid sibling evaluator and its agreed parent.
+	plainEvaluatorMod = "module example.com/shop/eval\n\ngo 1.27.3\n\nreplace example.com/shop => ..\n"
 )
 
 // failingDownload is a stand-in for the dependency download that fails as
@@ -48,7 +50,7 @@ func TestALoadFailureOutsideTheModuleIsNotTheAuthorsFinding(t *testing.T) {
 	// No go command of this test may reach the network.
 	t.Setenv("GOPROXY", "off")
 	const (
-		plainMod   = "module example.com/shop/eval\n\ngo 1.24\n"
+		plainMod   = plainEvaluatorMod
 		plain      = "package design\n"
 		importing  = "package design\n\nimport _ \"" + unreachable + "/dsl\"\n"
 		unloadable = plainMod + "\n" + unreachableRequirement
@@ -89,7 +91,10 @@ func TestALoadFailureOutsideTheModuleIsNotTheAuthorsFinding(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			files := map[string]string{}
+			files := map[string]string{
+				"go.mod": "module example.com/shop\n\ngo 1.27.3\n", "go.sum": "",
+				"design/design.go": "package design\n",
+			}
 			for p, content := range tc.project {
 				files["eval/"+p] = content
 			}
@@ -263,7 +268,9 @@ func TestDependencyFailureComparesWithTheProjectsOwnLists(t *testing.T) {
 			c.workDir = t.TempDir()
 			c.download = failingDownload(tc.failsFor, &downloads)
 
-			compared, err := c.dependencyFailure(t.Context(), wc, base, "go", "eval", tc.current)
+			compared, err := c.dependencyFailure(t.Context(), wc, base, "go", "eval", tc.current, map[string]string{
+				"go.mod": "module example.com/shop\n\ngo 1.27.3\n",
+			})
 			assert.Equal(t, tc.wantDownloads, downloads)
 			left, readErr := os.ReadDir(c.workDir)
 			require.NoError(t, readErr)
@@ -310,7 +317,7 @@ func TestDownloadDependenciesFailsForAModuleItCannotFetch(t *testing.T) {
 func TestPrepareAttributesCommittedDependencyChanges(t *testing.T) {
 	t.Setenv("GOPROXY", "off")
 	const (
-		plainMod   = "module example.com/shop/eval\n\ngo 1.24\n"
+		plainMod   = plainEvaluatorMod
 		plain      = "package design\n"
 		importing  = "package design\n\nimport _ \"" + unreachable + "/dsl\"\n"
 		unloadable = plainMod + "\n" + unreachableRequirement
@@ -322,7 +329,9 @@ func TestPrepareAttributesCommittedDependencyChanges(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			repo, _ := newProject(t, map[string]string{
-				"eval/go.mod": plainMod, "eval/go.sum": "", "eval/design/design.go": plain,
+				"go.mod": "module example.com/shop\n\ngo 1.27.3\n", "go.sum": "",
+				"design/design.go": "package design\n",
+				"eval/go.mod":      plainMod, "eval/go.sum": "", "eval/design/design.go": plain,
 			})
 			base := runGit(t, repo, "rev-parse", "HEAD")
 			branch := TestsRole.Branch(1)

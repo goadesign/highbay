@@ -198,17 +198,20 @@ func newStdioSession(runtime projectRuntime, cwd, terminal string, diagnostics i
 
 // stdioWorkerRole reports the worker role whose working copy holds the
 // physical folder dir, and that copy's folder name: the innermost
-// .highbay-build component makes a builder and .highbay-tests a test writer.
-// Any other folder is a guide's. A worker never becomes a guide, even when
-// no project owns its copy.
+// .highbay-build (or .highbay-build-1..4) component makes a builder,
+// .highbay-tests a test writer, and .highbay-skeptic a read-only skeptic.
+// Any other folder is a guide's. A worker never becomes a guide, even when no
+// project owns its copy.
 func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 	parts := strings.Split(filepath.ToSlash(dir), "/")
 	for i := len(parts) - 1; i >= 0; i-- {
-		switch parts[i] {
-		case testwriter.BuilderRole.Folder:
+		switch {
+		case testwriter.IsBuilderFolder(parts[i]):
 			return controlplane.CallerBuilder, parts[i]
-		case testwriter.TestsRole.Folder:
+		case parts[i] == testwriter.TestsRole.Folder:
 			return controlplane.CallerTestWriter, parts[i]
+		case parts[i] == project.SkepticFolder:
+			return controlplane.CallerSkeptic, parts[i]
 		}
 	}
 	return controlplane.CallerGuide, ""
