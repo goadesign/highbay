@@ -117,14 +117,19 @@ func (c *ControlPlane) restoreInPlaceWorkspace(wf workspaceFile, workspaceFD, st
 // finishInPlaceWorkspace rolls forward a durable record. Once the record has
 // been written, errors leave it and all remaining entries for startup
 // recovery. A missing staging directory is valid when every move is complete.
+// Recovery checks live entries against c.initialWorkspaceDev rather than the
+// persisted device IDs in wf, because operating systems such as macOS APFS
+// can reassign st_dev across reboots while keeping inodes and same-volume
+// locality intact.
 func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, stageParentFD, stageFD int) error {
 	stagePath := filepath.Join(wf.StageDir, wf.Staging)
+	liveDev := c.initialWorkspaceDev
 	if stageFD >= 0 {
 		var st unix.Stat_t
 		if err := unix.Fstat(stageFD, &st); err != nil {
 			return fmt.Errorf("stat in-place staging directory: %w", err)
 		}
-		if uint64(st.Dev) != wf.StageDev || st.Ino != wf.StageIno {
+		if uint64(st.Dev) != liveDev || st.Ino != wf.StageIno {
 			return fmt.Errorf("in-place staging directory %s was replaced", stagePath)
 		}
 	}
@@ -141,12 +146,12 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 	// A replay of an already published Git directory must find the complete
 	// starter before moving anything else.
 	git := wf.Entries[len(wf.Entries)-1]
-	gitPublished, err := inPlaceEntryPresent(workspaceFD, wf.WSDev, git)
+	gitPublished, err := inPlaceEntryPresent(workspaceFD, liveDev, git)
 	if err != nil {
 		return err
 	}
 	if gitPublished {
-		if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries); err != nil {
+		if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries); err != nil {
 			return err
 		}
 	}
@@ -154,11 +159,11 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 		if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, stagePath); err != nil {
 			return err
 		}
-		staged, err := inPlaceEntryPresent(stageFD, wf.StageDev, entry)
+		staged, err := inPlaceEntryPresent(stageFD, liveDev, entry)
 		if err != nil {
 			return err
 		}
-		published, err := inPlaceEntryPresent(workspaceFD, wf.WSDev, entry)
+		published, err := inPlaceEntryPresent(workspaceFD, liveDev, entry)
 		if err != nil {
 			return err
 		}
@@ -177,7 +182,7 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 			if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries[i:]); err != nil {
 				return err
 			}
-			if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries[:i]); err != nil {
+			if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries[:i]); err != nil {
 				return err
 			}
 			if err := errors.Join(unix.Fsync(workspaceFD), unix.Fsync(stageFD)); err != nil {
@@ -203,7 +208,7 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 	if err := checkInPlaceWorkspaceNames(workspaceFD, workspace, wf.Entries); err != nil {
 		return err
 	}
-	if err := verifyInPlaceEntries(workspaceFD, wf.WSDev, wf.Entries); err != nil {
+	if err := verifyInPlaceEntries(workspaceFD, liveDev, wf.Entries); err != nil {
 		return err
 	}
 
@@ -221,19 +226,30 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 		c.initStepHook("after_in_place_stage_removal")
 	}
 	return c.writeWorkspaceRecord(workspaceFile{
-		Dir: wf.Dir, InPlace: true, WSDev: wf.WSDev, WSIno: wf.WSIno,
+		Dir: wf.Dir, InPlace: true, WSDev: liveDev, WSIno: wf.WSIno,
 	})
 }
 
 // validateInPlaceWorkspaceRecord validates the schema and the binding to the
 // workspace inode observed at startup. A finalized record drops the manifest
 // so normal project edits need not preserve starter entry identities.
+// Persisted WSDev is checked for schema validity (non-zero, and equal to
+// StageDev while staged) rather than against c.initialWorkspaceDev, because
+// volume device numbers can change across OS reboots.
 func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
 	if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 {
 		return errors.New("in-place workspace.json has child publication fields")
 	}
-	if wf.WSDev == 0 || wf.WSIno == 0 || wf.WSDev != c.initialWorkspaceDev || wf.WSIno != c.initialWorkspaceIno {
-		return errors.New("in-place workspace no longer matches its recorded (dev, ino) identity")
+	if wf.WSDev == 0 || wf.WSIno == 0 {
+		return errors.New("in-place workspace.json is missing non-zero workspace identity")
+	}
+	if wf.WSIno != c.initialWorkspaceIno {
+		return fmt.Errorf(
+			"%w: %s no longer matches the directory Highbay initialized (recorded in %s)",
+			ErrWorkspaceReplaced,
+			c.initialWorkspaceRoot,
+			filepath.Join(c.cards.dir, workspaceRecordFile),
+		)
 	}
 	if wf.Staging == "" {
 		if wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {

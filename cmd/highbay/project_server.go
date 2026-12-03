@@ -281,7 +281,29 @@ func attachOrStartProject(
 	if err != nil {
 		return nil, false, err
 	}
-	defer func() { err = errors.Join(err, lock.Close()) }()
+	defer func() {
+		if lock != nil {
+			err = errors.Join(err, lock.Close())
+		}
+	}()
+	// When the workspace folder was deleted and recreated empty, retire the
+	// stale stopped state directory and re-lock the fresh directory before
+	// initializing a new project.
+	retired, err := state.RetireIfReplacedEmpty(ctx, lock)
+	if err != nil {
+		return nil, false, err
+	}
+	if retired {
+		closeErr := lock.Close()
+		lock = nil
+		if closeErr != nil {
+			return nil, false, closeErr
+		}
+		lock, err = state.StartLock(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+	}
 	created, err = state.Initialize(fmt.Sprintf("uid:%d", os.Geteuid()))
 	if err != nil {
 		return nil, created, err
@@ -650,6 +672,13 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	opts.Stopping = ctx
 	cp, err = controlplane.New(opts)
 	if err != nil {
+		if errors.Is(err, controlplane.ErrWorkspaceReplaced) {
+			return nil, fmt.Errorf(
+				"%w; restore the original folder, or remove %s and run highbay again to start a fresh project",
+				err,
+				state.Dir,
+			)
+		}
 		return nil, err
 	}
 	management.BindStatusReader(cp.ProjectStatus)

@@ -69,8 +69,75 @@ const (
 	workspaceStagingWriteFile = "workspace.json.tmp"
 )
 
-// commitIDPattern matches a full 40- or 64-character lowercase hex Git commit ID.
-var commitIDPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+var (
+	// ErrWorkspaceReplaced reports that a workspace directory recorded in
+	// workspace.json was deleted or replaced by a different directory inode.
+	// Callers that own the private project state directory (such as highbay serve)
+	// match this error with errors.Is to append the exact state-reset recovery step.
+	ErrWorkspaceReplaced = errors.New("workspace directory was replaced")
+
+	// commitIDPattern matches a full 40- or 64-character lowercase hex Git commit ID.
+	commitIDPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+)
+
+// WorkspaceStateStaleForEmptyDir reports whether private project state under
+// cardsDir and runsDir belongs to a previously initialized or active project
+// whose workspace directory has since been replaced by a brand-new empty folder
+// with inode workspaceIno. It performs read-only checks without creating files
+// or taking locks; callers must hold the project start lock and idle card-store
+// lock before retiring state based on a true result. Corrupt files, unreadable
+// state, or an in-flight init_project record (non-empty staging) always return
+// false so startup fails closed instead of discarding work.
+func WorkspaceStateStaleForEmptyDir(cardsDir, runsDir string, workspaceIno uint64) (bool, error) {
+	if workspaceIno == 0 {
+		return false, nil
+	}
+	wf, hasRecord, err := readWorkspaceRecordFromDir(cardsDir)
+	if err != nil {
+		// Fail closed on corrupt or unreadable workspace.json so controlplane.New
+		// surfaces the exact error rather than deleting damaged state.
+		return false, nil
+	}
+	if hasRecord {
+		if wf.Staging != "" || wf.StageDir != "" {
+			return false, nil
+		}
+		if wf.InPlace {
+			if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 ||
+				wf.WSDev == 0 || wf.WSIno == 0 ||
+				wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
+				return false, nil
+			}
+			return wf.WSIno != workspaceIno, nil
+		}
+		if validateInitDirName(wf.Dir) != nil || wf.Dev == 0 || wf.Ino == 0 ||
+			wf.WSDev != 0 || wf.WSIno != 0 ||
+			wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
+			return false, nil
+		}
+		// The caller verified the workspace root has zero entries, so the
+		// finalized child directory recorded in workspace.json no longer exists.
+		return true, nil
+	}
+
+	// No workspace.json: an existing repository initialized outside init_project
+	// leaves Change Cards with captured design files or verification runs.
+	if cardsDir != "" {
+		hasCards, err := hasWorkspaceCardsWithFilesInDir(cardsDir)
+		if err != nil {
+			if !errors.Is(err, fs.ErrNotExist) {
+				return false, nil
+			}
+		} else if hasCards {
+			return true, nil
+		}
+	}
+	hasRuns, err := hasVerificationRuns(runsDir)
+	if err != nil {
+		return false, nil
+	}
+	return hasRuns, nil
+}
 
 // openWorkspaceRootAndStat resolves dir to a physical non-symlink directory,
 // opens an os.Root handle to verify its open-descriptor identity, and returns
@@ -211,25 +278,29 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 	}
 
 	targetPath := filepath.Join(c.initialWorkspaceRoot, wf.Dir)
+	liveDev := c.initialWorkspaceDev
 	var targetStat unix.Stat_t
 	targetErr := unix.Fstatat(workspaceFD, wf.Dir, &targetStat, unix.AT_SYMLINK_NOFOLLOW)
 	switch {
 	case targetErr == nil:
 		isDir := targetStat.Mode&unix.S_IFMT == unix.S_IFDIR
-		if isDir && uint64(targetStat.Dev) == wf.Dev && targetStat.Ino == wf.Ino {
-			// Target directory exists with the exact recorded (Dev, Ino).
+		// Check live same-volume locality (liveDev) and durable inode (wf.Ino)
+		// rather than persisted wf.Dev, which operating systems such as macOS
+		// APFS can reassign across reboots.
+		if isDir && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino {
+			// Target directory exists with the expected inode on the workspace's volume.
 			if wf.Staging != "" {
 				if err := unix.Fsync(workspaceFD); err != nil {
 					return fmt.Errorf("sync restored workspace %s: %w", c.initialWorkspaceRoot, err)
 				}
 			}
 			c.activeWorkspaceDir = targetPath
-			c.boundWorkspaceDev = wf.Dev
+			c.boundWorkspaceDev = liveDev
 			c.boundWorkspaceIno = wf.Ino
 			if wf.Staging != "" {
 				var cleanErr error
 				if stageParentFD >= 0 {
-					if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, wf.Dev, wf.Ino); err != nil {
+					if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
 						var foreignErr foreignStagingError
 						if !errors.As(err, &foreignErr) {
 							cleanErr = errors.Join(cleanErr, err)
@@ -240,7 +311,7 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 					cleanErr,
 					c.writeWorkspaceRecord(workspaceFile{
 						Dir: wf.Dir,
-						Dev: wf.Dev,
+						Dev: liveDev,
 						Ino: wf.Ino,
 					}),
 				)
@@ -250,11 +321,11 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			}
 			return nil
 		}
-		// Target directory exists, but its (Dev, Ino) does not match wf.
+		// Target directory exists, but its identity does not match wf.
 		if wf.Staging != "" {
 			// Uncommitted initialization collided with a separately created target directory.
 			if stageParentFD >= 0 {
-				if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, wf.Dev, wf.Ino); err != nil {
+				if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
 					var foreignErr foreignStagingError
 					if !errors.As(err, &foreignErr) {
 						return err
@@ -263,13 +334,23 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			}
 			return c.removeWorkspaceRecord()
 		}
-		// Previously published target directory was replaced with a different inode.
-		return fmt.Errorf("bound workspace directory %s no longer matches its initialized (dev, ino) identity", targetPath)
+		// Previously published target directory was replaced with a different directory.
+		return fmt.Errorf(
+			"%w: %s no longer matches the directory Highbay initialized (recorded in %s)",
+			ErrWorkspaceReplaced,
+			targetPath,
+			filepath.Join(c.cards.dir, workspaceRecordFile),
+		)
 
 	case errors.Is(targetErr, unix.ENOENT):
 		if wf.Staging == "" {
 			// Previously published workspace directory was deleted.
-			return fmt.Errorf("bound workspace directory %s does not exist", targetPath)
+			return fmt.Errorf(
+				"%w: %s does not exist (recorded in %s)",
+				ErrWorkspaceReplaced,
+				targetPath,
+				filepath.Join(c.cards.dir, workspaceRecordFile),
+			)
 		}
 		if stageParentFD < 0 {
 			return c.removeWorkspaceRecord()
@@ -283,11 +364,11 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		if stageErr != nil {
 			return fmt.Errorf("stat staged workspace %s: %w", filepath.Join(wf.StageDir, wf.Staging), stageErr)
 		}
-		if stageStat.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(stageStat.Dev) != wf.Dev || stageStat.Ino != wf.Ino {
-			// Staging path holds a different inode; leave it untouched and remove the uncommitted record.
+		if stageStat.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(stageStat.Dev) != liveDev || stageStat.Ino != wf.Ino {
+			// Staging path holds a different directory; leave it untouched and remove the uncommitted record.
 			return c.removeWorkspaceRecord()
 		}
-		// Target directory is missing and the staged directory still matches (wf.Dev, wf.Ino): roll forward publication.
+		// Target directory is missing and the staged directory still matches (liveDev, wf.Ino): roll forward publication.
 		stageFD, err := unix.Openat(stageParentFD, wf.Staging, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 		if err != nil {
 			return fmt.Errorf("open staged workspace %s: %w", filepath.Join(wf.StageDir, wf.Staging), err)
@@ -300,25 +381,25 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			return err
 		}
 		if pathErr != nil || gotStagePath != filepath.Join(wf.StageDir, wf.Staging) ||
-			uint64(openStat.Dev) != wf.Dev || openStat.Ino != wf.Ino {
+			uint64(openStat.Dev) != liveDev || openStat.Ino != wf.Ino {
 			return c.removeWorkspaceRecord()
 		}
 		if err := renameat.NoReplace(stageParentFD, wf.Staging, workspaceFD, wf.Dir); err != nil {
 			return fmt.Errorf("recover staged workspace into %s: %w", targetPath, err)
 		}
 		syncErr := errors.Join(unix.Fsync(workspaceFD), unix.Fsync(stageParentFD))
-		if err := verifyPublishedTarget(workspaceFD, wf.Dir, wf.Dev, wf.Ino); err != nil {
+		if err := verifyPublishedTarget(workspaceFD, wf.Dir, liveDev, wf.Ino); err != nil {
 			return errors.Join(err, c.removeWorkspaceRecord(), syncErr)
 		}
 		c.activeWorkspaceDir = targetPath
-		c.boundWorkspaceDev = wf.Dev
+		c.boundWorkspaceDev = liveDev
 		c.boundWorkspaceIno = wf.Ino
 		if syncErr != nil {
 			return syncErr
 		}
 		if err := c.writeWorkspaceRecord(workspaceFile{
 			Dir: wf.Dir,
-			Dev: wf.Dev,
+			Dev: liveDev,
 			Ino: wf.Ino,
 		}); err != nil {
 			recordWorkspaceCleanupFailure("highbay.controlplane.finalize_restored_workspace", err)
@@ -335,7 +416,16 @@ func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 	if c.cards == nil || c.cards.lock == nil {
 		return workspaceFile{}, false, errCardsClosed
 	}
-	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
+	return readWorkspaceRecordFromDir(c.cards.dir)
+}
+
+// readWorkspaceRecordFromDir reads and strictly decodes `<dir>/workspace.json`
+// without creating files or taking locks.
+func readWorkspaceRecordFromDir(dir string) (workspaceFile, bool, error) {
+	if dir == "" {
+		return workspaceFile{}, false, nil
+	}
+	recPath := filepath.Join(dir, workspaceRecordFile)
 	raw, err := readCardRegularFileNoFollow(recPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return workspaceFile{}, false, nil

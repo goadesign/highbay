@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -78,6 +79,85 @@ func SweepRemovedProjects(
 		}
 	}
 	return removed, errors.Join(errs...)
+}
+
+// RetireIfReplacedEmpty atomically retires s's private project state when the
+// workspace folder was deleted and recreated as an empty directory, allowing a
+// fresh project to start cleanly at the same path. The caller must hold lock
+// (acquired via StartLock). It leaves state untouched and returns false whenever
+// project.json is absent or damaged, the workspace has any entry, a server or
+// detached verification/check/live operation is active, an init_project WAL is
+// pending, or the saved state is not stale for the current directory inode.
+// When it returns true, s.Dir has been retired and s.Record is reset to only
+// Directory, so the caller must close lock and re-acquire StartLock before
+// calling Initialize.
+func (s *State) RetireIfReplacedEmpty(ctx context.Context, lock *Lock) (retired bool, err error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	var current Record
+	if err := readJSON(filepath.Join(s.Dir, "project.json"), &current); err != nil {
+		// Absent or damaged project.json is left for Initialize to create or report.
+		return false, nil
+	}
+	if err := validateRecord(current, s.Record.Directory); err != nil {
+		return false, nil
+	}
+	liveIno, empty, err := emptyWorkspaceIno(current.Directory)
+	if err != nil || !empty {
+		return false, nil
+	}
+	runsDir := filepath.Join(s.Dir, "runs")
+	stale, err := controlplane.WorkspaceStateStaleForEmptyDir(s.CardsDir(), runsDir, liveIno)
+	if err != nil || !stale {
+		return false, err
+	}
+	rootDir := filepath.Dir(s.Dir)
+	if err := privateDirectory(rootDir); err != nil {
+		return false, stateFolderError(rootDir, err)
+	}
+	root, err := os.OpenRoot(rootDir)
+	if err != nil {
+		return false, fmt.Errorf("open project state root: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+
+	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() error {
+		inUse, err := verifyrun.RunsInUse(runsDir)
+		if err != nil || inUse {
+			return err
+		}
+		inUse, err = controlplane.CheckOperationsInUse(s.CardsDir())
+		if err != nil || inUse {
+			return err
+		}
+		leftovers, err := verifyrun.LeftoverLiveDirs(controlplane.LiveRoot(s.CardsDir()))
+		if err != nil || len(leftovers) > 0 {
+			return err
+		}
+		// Recheck emptiness and staleness under both locks before moving state.
+		recheckedIno, stillEmpty, err := emptyWorkspaceIno(current.Directory)
+		if err != nil || !stillEmpty {
+			return nil
+		}
+		stillStale, err := controlplane.WorkspaceStateStaleForEmptyDir(s.CardsDir(), runsDir, recheckedIno)
+		if err != nil || !stillStale {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		moved, err := retireReplacedProjectState(root, &State{Dir: s.Dir, Record: current}, lock)
+		retired = moved
+		return err
+	})
+	if err != nil || !idle || !retired {
+		return false, err
+	}
+	s.mu.Lock()
+	s.Record = Record{Directory: current.Directory}
+	s.mu.Unlock()
+	return true, nil
 }
 
 // sweepRemovedProject reloads the record under the start lock and excludes the
@@ -268,33 +348,92 @@ func mountDevice(path string) (uint64, error) {
 	return uint64(stat.Dev), nil
 }
 
+// emptyWorkspaceIno opens directory without following symlinks and returns its
+// inode and empty=true only when directory resolves to the exact physical path
+// and currently contains zero entries.
+func emptyWorkspaceIno(directory string) (ino uint64, empty bool, err error) {
+	fd, err := unix.Open(directory, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return 0, false, err
+	}
+	dir := os.NewFile(uintptr(fd), directory)
+	defer func() { err = errors.Join(err, dir.Close()) }()
+	if gotPath, pathErr := abspath.FDPath(fd); pathErr != nil || gotPath != directory {
+		return 0, false, nil
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return 0, false, err
+	}
+	if st.Ino == 0 {
+		return 0, false, nil
+	}
+	entries, err := dir.ReadDir(1)
+	if errors.Is(err, io.EOF) || (err == nil && len(entries) == 0) {
+		return st.Ino, true, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return 0, false, nil
+}
+
+// retireReplacedProjectState stamps the absence marker required by
+// removeRetiredProject and retires state out of discovery. If moving state
+// fails before rename, any newly created marker is removed.
+func retireReplacedProjectState(root *os.Root, state *State, lock *Lock) (bool, error) {
+	marker := filepath.Join(state.Dir, missingSinceFile)
+	_, statErr := os.Lstat(marker)
+	wroteMarker := errors.Is(statErr, os.ErrNotExist)
+	if err := writePrivate(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano))); err != nil {
+		return false, err
+	}
+	moved, _, err := retireProjectStateUnit(root, state, lock)
+	if !moved && wroteMarker {
+		err = errors.Join(err, clearProjectAbsence(marker))
+	}
+	if err != nil {
+		return false, err
+	}
+	return moved, nil
+}
+
 // retireProjectState moves the checked state as a unit before removing it.
 // The start lock protects the old inode until this operation returns.
-func retireProjectState(root *os.Root, state *State, lock *Lock) (removed bool, err error) {
+func retireProjectState(root *os.Root, state *State, lock *Lock) (bool, error) {
+	_, removed, err := retireProjectStateUnit(root, state, lock)
+	return removed, err
+}
+
+// retireProjectStateUnit atomically renames state.Dir into its retired slot
+// under lock and removes its contents, reporting both whether the directory was
+// moved out of discovery and whether deletion finished.
+func retireProjectStateUnit(root *os.Root, state *State, lock *Lock) (moved, removed bool, err error) {
 	name := filepath.Base(state.Dir)
 	held, err := lock.file.Stat()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	current, err := root.Lstat(filepath.Join(name, "start.lock"))
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if !os.SameFile(held, current) {
-		return false, fmt.Errorf("project start lock changed before removing state")
+		return false, false, fmt.Errorf("project start lock changed before removing state")
 	}
 
 	parent, err := root.Open(".")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer func() { err = errors.Join(err, parent.Close()) }()
 	retired := retiredProjectPrefix + state.Record.ID
 	fd := int(parent.Fd())
 	if err := renameat.NoReplace(fd, name, fd, retired); err != nil {
-		return false, fmt.Errorf("retire project state: %w", err)
+		return false, false, fmt.Errorf("retire project state: %w", err)
 	}
-	return removeRetiredProject(root, retired)
+	removed, err = removeRetiredProject(root, retired)
+	return true, removed, err
 }
 
 // finishRetiredRemovals retries deletion only for directories already moved

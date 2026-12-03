@@ -286,7 +286,8 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 			WorkspaceDir:   wsDir,
 			HighbayVersion: testHighbayVersion,
 		})
-		require.ErrorContains(t, err, "no longer matches its initialized (dev, ino) identity")
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "no longer matches the directory Highbay initialized")
 		gotTarget, readErr := os.ReadFile(targetKeep)
 		require.NoError(t, readErr)
 		assert.Equal(t, "important", string(gotTarget))
@@ -316,7 +317,95 @@ func TestWorkspaceWALReconciliationStates(t *testing.T) {
 			WorkspaceDir:   wsDir,
 			HighbayVersion: testHighbayVersion,
 		})
-		require.ErrorContains(t, err, "does not exist")
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "does not exist")
+	})
+
+	t.Run("committed_child_record_survives_device_id_shift_across_reboot", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		targetDir := filepath.Join(wsDir, "shop")
+		require.NoError(t, os.MkdirAll(targetDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(targetDir, &st))
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir: "shop",
+			Dev: uint64(st.Dev) ^ 0x4,
+			Ino: st.Ino,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		cp, err := New(Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			HighbayVersion: testHighbayVersion,
+		})
+		require.NoError(t, err)
+		defer cp.Close()
+
+		gotDir, gotDev, gotIno := cp.currentWorkspaceTarget()
+		assert.Equal(t, "shop", filepath.Base(gotDir))
+		assert.Equal(t, uint64(st.Dev), gotDev)
+		assert.Equal(t, st.Ino, gotIno)
+		_, opened, err := openModuleRootWithIdentity(gotDir, gotDev, gotIno)
+		require.NoError(t, err)
+		require.NoError(t, opened.Close())
+	})
+
+	t.Run("staged_child_wal_recovers_across_device_id_shift_after_reboot", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		wsDir := filepath.Join(root, "workspace")
+		cardsDir := filepath.Join(root, "cards")
+		stageParent := filepath.Join(root, "init-stage")
+		require.NoError(t, os.MkdirAll(wsDir, 0o755))
+		require.NoError(t, os.MkdirAll(cardsDir, 0o700))
+		require.NoError(t, os.MkdirAll(stageParent, 0o700))
+
+		evalStageParent, err := abspath.Eval(stageParent)
+		require.NoError(t, err)
+		stagedDir := filepath.Join(evalStageParent, ".highbay-init-reboot")
+		require.NoError(t, os.MkdirAll(stagedDir, 0o700))
+		var st unix.Stat_t
+		require.NoError(t, unix.Lstat(stagedDir, &st))
+
+		walBytes, err := json.Marshal(workspaceFile{
+			Dir:      "shop",
+			StageDir: evalStageParent,
+			Staging:  ".highbay-init-reboot",
+			Dev:      uint64(st.Dev) ^ 0x4,
+			Ino:      st.Ino,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cardsDir, workspaceRecordFile), walBytes, 0o600))
+
+		cp, err := New(Options{
+			Team:           testTeamBinding(),
+			CardsDir:       cardsDir,
+			WorkspaceDir:   wsDir,
+			InitStageDir:   stageParent,
+			HighbayVersion: testHighbayVersion,
+		})
+		require.NoError(t, err)
+		defer cp.Close()
+
+		gotDir, gotDev, gotIno := cp.currentWorkspaceTarget()
+		assert.Equal(t, "shop", filepath.Base(gotDir))
+		assert.Equal(t, uint64(st.Dev), gotDev)
+		assert.Equal(t, st.Ino, gotIno)
+		_, err = os.Stat(stagedDir)
+		assert.ErrorIs(t, err, os.ErrNotExist)
+		var wf workspaceFile
+		rawWAL, err := os.ReadFile(filepath.Join(cardsDir, workspaceRecordFile))
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(rawWAL, &wf))
+		assert.Equal(t, workspaceFile{Dir: "shop", Dev: uint64(st.Dev), Ino: st.Ino}, wf)
 	})
 
 	t.Run("uncommitted_wal_with_foreign_staging_preserves_foreign_staging_and_removes_wal", func(t *testing.T) {

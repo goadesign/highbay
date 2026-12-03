@@ -752,3 +752,122 @@ func TestRuntimeRootsAreIndependent(t *testing.T) {
 	}
 	assert.NotEqual(t, identities[0], identities[1])
 }
+
+// TestAttachRetiresStaleStateForRecreatedEmptyFolder proves the CLI launcher
+// automatically retires stale stopped state when a previously initialized
+// folder is deleted and recreated empty, and starts a fresh project cleanly.
+func TestAttachRetiresStaleStateForRecreatedEmptyFolder(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(root, 0o700))
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	workspace := filepath.Join(parent, "jarvis")
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+
+	oldState := initializedProject(t, root, workspace)
+	oldID := oldState.Record.ID
+	info, err := os.Lstat(workspace)
+	require.NoError(t, err)
+	oldIno := info.Sys().(*syscall.Stat_t).Ino
+	require.NoError(t, os.MkdirAll(oldState.CardsDir(), 0o700))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(oldState.CardsDir(), "workspace.json"),
+		[]byte(fmt.Sprintf(`{"dir":".","in_place":true,"ws_dev":16777234,"ws_ino":%d}`, oldIno)),
+		0o600,
+	))
+
+	// Delete and recreate the workspace as a brand-new empty folder.
+	require.NoError(t, os.Remove(workspace))
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+
+	discovered, err := project.Discover(root, workspace)
+	require.NoError(t, err)
+	assert.Equal(t, oldID, discovered.Record.ID)
+
+	var server *http.Server
+	var cp *controlplane.ControlPlane
+	serveDone := make(chan error, 1)
+	t.Cleanup(func() {
+		if server != nil {
+			assert.NoError(t, server.Close())
+			if err := <-serveDone; err != nil {
+				assert.ErrorIs(t, err, http.ErrServerClosed)
+			}
+		}
+		if cp != nil {
+			assert.NoError(t, cp.Close())
+		}
+	})
+	launch := func(ctx context.Context, state *project.State) (string, error) {
+		var err error
+		management, err := project.NewServer(state, func() {}, fixtureTeamDependencies(state))
+		if err != nil {
+			return "", err
+		}
+		cp, err = controlplane.New(fixtureProjectOptions(state, management))
+		if err != nil {
+			return "", errors.Join(err, management.Close())
+		}
+		ln, err := net.Listen("tcp", state.Address())
+		if err != nil {
+			return "", err
+		}
+		if err := management.PublishRunning(os.Getpid(), ""); err != nil {
+			return "", errors.Join(err, ln.Close())
+		}
+		server = &http.Server{
+			Handler:           management.Handler(controlplane.NewHTTPHandler(cp, management.Authenticate)),
+			ReadHeaderTimeout: time.Second,
+		}
+		go func() { serveDone <- server.Serve(ln) }()
+		return "in-process test server", nil
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, created, err := attachOrStartProject(ctx, discovered, launch)
+	require.NoError(t, err)
+	assert.True(t, created, "recreated empty folder should initialize a fresh project")
+	assert.NotEqual(t, oldID, discovered.Record.ID)
+	assert.NoFileExists(t, filepath.Join(discovered.CardsDir(), "workspace.json"))
+}
+
+// TestServeWrapsReplacedNonEmptyWorkspaceWithResetStep proves that when a
+// previously initialized workspace is replaced with a non-empty folder, serve
+// fails closed with an actionable error naming the exact state folder to clear.
+func TestServeWrapsReplacedNonEmptyWorkspaceWithResetStep(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(root, 0o700))
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	workspace := filepath.Join(parent, "jarvis")
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+
+	state := initializedProject(t, root, workspace)
+	info, err := os.Lstat(workspace)
+	require.NoError(t, err)
+	oldIno := info.Sys().(*syscall.Stat_t).Ino
+	require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(state.CardsDir(), "workspace.json"),
+		[]byte(fmt.Sprintf(`{"dir":".","in_place":true,"ws_dev":16777234,"ws_ino":%d}`, oldIno)),
+		0o600,
+	))
+
+	// Replace with a non-empty folder so automatic retirement does not discard state.
+	require.NoError(t, os.Remove(workspace))
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(workspace, "README.md"), []byte("different repo"), 0o600))
+
+	runtime := testProjectRuntimeAt(root)
+	runtime.teamDependencies = func(context.Context, []string) (project.TeamDependencies, error) {
+		return fixtureTeamDependencies(state), nil
+	}
+	_, err = runtime.serveUntilStopped(state.Dir, serverHandoff{})
+	require.ErrorIs(t, err, controlplane.ErrWorkspaceReplaced)
+	assert.Contains(t, err.Error(), "restore the original folder")
+	assert.Contains(t, err.Error(), state.Dir)
+	assert.Contains(t, err.Error(), "run highbay again to start a fresh project")
+}

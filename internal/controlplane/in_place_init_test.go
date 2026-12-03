@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -108,7 +109,8 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	require.NoError(t, os.Rename(root, root+"-saved"))
 	require.NoError(t, os.Mkdir(root, 0o755))
 	_, err = New(opts)
-	require.ErrorContains(t, err, "workspace no longer matches its recorded (dev, ino) identity")
+	require.ErrorIs(t, err, ErrWorkspaceReplaced)
+	assert.ErrorContains(t, err, "no longer matches the directory Highbay initialized")
 	assert.DirExists(t, filepath.Join(root+"-saved", ".git"))
 	assert.NoDirExists(t, filepath.Join(root, ".git"))
 }
@@ -751,4 +753,220 @@ func TestInitWaitsForAListReadAlreadyAtTheWorkspace(t *testing.T) {
 		t.Fatal("init_project did not continue after the list read ended")
 	}
 	assert.Nil(t, cp.initPhase.Load())
+}
+
+// TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot verifies that an in-place
+// workspace record survives an OS-assigned st_dev shift across reboots (such as
+// macOS APFS volume mount reordering) for both finalized records and pending
+// WAL recovery, while binding the live device ID in memory.
+func TestInPlaceInitSurvivesDeviceIDChangeAcrossReboot(t *testing.T) {
+	t.Parallel()
+
+	t.Run("finalized_record", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		cp := newControlPlane(t, opts)
+		res, err := initInPlaceForTest(cp)
+		require.NoError(t, err)
+		wsDir, liveDev, liveIno := cp.currentWorkspaceTarget()
+		assert.Equal(t, opts.WorkspaceDir, res.Dir)
+		require.NoError(t, cp.Close())
+
+		shifted, err := json.Marshal(workspaceFile{
+			Dir: ".", InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), shifted, 0o600))
+
+		reopened := newControlPlane(t, opts)
+		gotDir, gotDev, gotIno := reopened.currentWorkspaceTarget()
+		assert.Equal(t, wsDir, gotDir)
+		assert.Equal(t, liveDev, gotDev)
+		assert.Equal(t, liveIno, gotIno)
+		_, opened, err := openModuleRootWithIdentity(gotDir, gotDev, gotIno)
+		require.NoError(t, err)
+		require.NoError(t, opened.Close())
+	})
+
+	t.Run("pending_wal_recovery", func(t *testing.T) {
+		t.Parallel()
+		opts := inPlaceInitOptions(t)
+		cp := newControlPlane(t, opts)
+		cp.initStepHook = func(step string) {
+			if step == "after_in_place_move" {
+				panic(step)
+			}
+		}
+		require.PanicsWithValue(t, "after_in_place_move", func() {
+			_, err := initInPlaceForTest(cp)
+			assert.NoError(t, err)
+		})
+		wf := pendingInPlaceRecord(t, cp)
+		liveDev := wf.WSDev
+		require.NoError(t, cp.Close())
+
+		wf.WSDev = liveDev ^ 0x4
+		wf.StageDev = liveDev ^ 0x4
+		raw, err := json.Marshal(wf)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), raw, 0o600))
+
+		reopened := newControlPlane(t, opts)
+		assert.Equal(t, opts.WorkspaceDir, reopened.currentWorkspaceDir())
+		assert.DirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
+		assert.NoDirExists(t, filepath.Join(wf.StageDir, wf.Staging))
+		final, ok, err := reopened.readWorkspaceRecord()
+		require.NoError(t, err)
+		require.True(t, ok)
+		assert.Equal(t, workspaceFile{Dir: ".", InPlace: true, WSDev: liveDev, WSIno: wf.WSIno}, final)
+	})
+}
+
+// TestWorkspaceStateStaleForEmptyDir verifies that the read-only empty-folder
+// stale-state probe identifies replaced finalized workspaces and orphaned
+// cards/runs while failing closed on pending WALs, matching inodes, and corrupt
+// records.
+func TestWorkspaceStateStaleForEmptyDir(t *testing.T) {
+	t.Parallel()
+	const currentIno uint64 = 9001
+
+	writeFile := func(t *testing.T, path string, data []byte) {
+		t.Helper()
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+	}
+	mustJSON := func(t *testing.T, v any) []byte {
+		t.Helper()
+		raw, err := json.Marshal(v)
+		require.NoError(t, err)
+		return raw
+	}
+
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, cardsDir, runsDir string)
+		want  bool
+	}{
+		{
+			name:  "empty_state_not_stale",
+			setup: func(*testing.T, string, string) {},
+			want:  false,
+		},
+		{
+			name: "finalized_in_place_same_inode_even_with_shifted_dev",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
+					Dir: ".", InPlace: true, WSDev: 16777234, WSIno: currentIno,
+				}))
+			},
+			want: false,
+		},
+		{
+			name: "finalized_in_place_replaced_inode",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
+					Dir: ".", InPlace: true, WSDev: 16777234, WSIno: currentIno + 1,
+				}))
+			},
+			want: true,
+		},
+		{
+			name: "finalized_child_project_missing_from_empty_root",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
+					Dir: "shop", Dev: 16777234, Ino: 4242,
+				}))
+			},
+			want: true,
+		},
+		{
+			name: "pending_in_place_wal_preserved",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
+					Dir: ".", InPlace: true, StageDir: "/tmp/stage", Staging: ".highbay-init-1",
+					WSDev: 16777234, WSIno: currentIno + 1, StageDev: 16777234, StageIno: 7777,
+				}))
+			},
+			want: false,
+		},
+		{
+			name: "pending_child_wal_preserved",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), mustJSON(t, workspaceFile{
+					Dir: "shop", StageDir: "/tmp/stage", Staging: ".highbay-init-1", Dev: 16777234, Ino: 4242,
+				}))
+			},
+			want: false,
+		},
+		{
+			name: "corrupt_workspace_json_fails_closed",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, workspaceRecordFile), []byte("{corrupt"))
+			},
+			want: false,
+		},
+		{
+			name: "saved_card_without_design_source_not_stale",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				opts := inPlaceInitOptions(t)
+				opts.CardsDir = cardsDir
+				cp := newControlPlane(t, opts)
+				saveProposedCardFixture(t, cp, "alice", "chg_empty", "Draft in empty folder", refundAnalysis("Draft in empty folder"))
+				require.NoError(t, cp.Close())
+			},
+			want: false,
+		},
+		{
+			name: "saved_card_with_captured_design_source",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				opts := inPlaceInitOptions(t)
+				opts.CardsDir = cardsDir
+				cp := newControlPlane(t, opts)
+				designSource := `{"design/design.go":"package design"}`
+				card := &genhighbay.ChangeCardResult{
+					ChangeID: "chg_1",
+					Status:   StatusNeedsConfirmation,
+					Prompt:   "Add endpoint",
+					Summary:  "Add endpoint",
+				}
+				rev, err := computeCanonicalRevision(card, "alice", designSource)
+				require.NoError(t, err)
+				card.RequestRevision = rev
+				require.NoError(t, cp.cards.save(storedChangeCard{
+					card:         card,
+					owner:        "alice",
+					designSource: designSource,
+				}))
+				require.NoError(t, cp.Close())
+			},
+			want: true,
+		},
+		{
+			name: "corrupt_card_fails_closed",
+			setup: func(t *testing.T, cardsDir, _ string) {
+				writeFile(t, filepath.Join(cardsDir, strings.Repeat("a", 64)+".json"), []byte("{bad"))
+			},
+			want: false,
+		},
+		{
+			name: "orphaned_verification_run_marks_stale",
+			setup: func(t *testing.T, _, runsDir string) {
+				require.NoError(t, os.MkdirAll(filepath.Join(runsDir, strings.Repeat("b", 32)), 0o700))
+			},
+			want: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := realTempDir(t)
+			cardsDir := filepath.Join(root, "cards")
+			runsDir := filepath.Join(root, "runs")
+			tc.setup(t, cardsDir, runsDir)
+			got, err := WorkspaceStateStaleForEmptyDir(cardsDir, runsDir, currentIno)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
