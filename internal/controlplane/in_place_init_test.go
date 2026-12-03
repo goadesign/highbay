@@ -303,17 +303,18 @@ func TestInPlaceInitRejectsForeignEntry(t *testing.T) {
 }
 
 // TestInPlaceInitRejectsReplacedStagingDirectory verifies recovery refuses a
-// symbolic link at the exact stage path even if it points to the owned tree.
+// symbolic link at the exact stage path even if it points to the owned tree,
+// and resumes publication once the owned staging directory returns.
 func TestInPlaceInitRejectsReplacedStagingDirectory(t *testing.T) {
 	t.Parallel()
 	opts := inPlaceInitOptions(t)
 	cp := newControlPlane(t, opts)
 	cp.initStepHook = func(step string) {
-		if step == "after_wal" {
+		if step == "after_in_place_move" {
 			panic(step)
 		}
 	}
-	require.PanicsWithValue(t, "after_wal", func() {
+	require.PanicsWithValue(t, "after_in_place_move", func() {
 		_, err := initInPlaceForTest(cp)
 		assert.NoError(t, err)
 	})
@@ -329,13 +330,90 @@ func TestInPlaceInitRejectsReplacedStagingDirectory(t *testing.T) {
 	got, err := os.Readlink(stage)
 	require.NoError(t, err)
 	assert.Equal(t, saved, got)
-	assert.FileExists(t, filepath.Join(saved, "go.mod"))
-	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, "go.mod"))
+	assert.DirExists(t, filepath.Join(saved, ".git"))
+	assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 
 	require.NoError(t, os.Remove(stage))
 	require.NoError(t, os.Rename(saved, stage))
 	assert.Equal(t, opts.WorkspaceDir, newControlPlane(t, opts).currentWorkspaceDir())
 	assert.DirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
+}
+
+// TestInPlaceInitAbortsUnstartedWALWithoutPublishing proves that when an
+// in-place initialization crashes after writing its WAL but before moving any
+// entry into the workspace, recovery cleans up our owned staging directory and
+// WAL without moving files into the workspace (so even a recreated directory
+// with a reused inode on Linux ext4 never receives staged files).
+func TestInPlaceInitAbortsUnstartedWALWithoutPublishing(t *testing.T) {
+	t.Parallel()
+	opts := inPlaceInitOptions(t)
+	cp := newControlPlane(t, opts)
+	cp.initStepHook = func(step string) {
+		if step == "after_wal" {
+			panic(step)
+		}
+	}
+	require.PanicsWithValue(t, "after_wal", func() {
+		_, err := initInPlaceForTest(cp)
+		assert.NoError(t, err)
+	})
+	wf := pendingInPlaceRecord(t, cp)
+	require.NoError(t, cp.Close())
+
+	// A symlink at staging still fails closed without touching saved staging.
+	stage := filepath.Join(wf.StageDir, wf.Staging)
+	saved := filepath.Join(wf.StageDir, "saved")
+	require.NoError(t, os.Rename(stage, saved))
+	require.NoError(t, os.Symlink(saved, stage))
+	_, err := New(opts)
+	require.ErrorContains(t, err, "open in-place staging directory")
+	assert.FileExists(t, filepath.Join(saved, "go.mod"))
+	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, "go.mod"))
+
+	// Restoring the verified staging directory aborts cleanly without writing
+	// to the workspace.
+	require.NoError(t, os.Remove(stage))
+	require.NoError(t, os.Rename(saved, stage))
+	reopened := newControlPlane(t, opts)
+	assert.Equal(t, opts.WorkspaceDir, reopened.currentWorkspaceDir())
+	assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
+	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, "go.mod"))
+	assert.NoDirExists(t, stage)
+	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+}
+
+// TestInPlaceInitPartiallyPublishedRefusesEmptiedWorkspace simulates an
+// interrupted in-place move whose destination workspace was deleted and
+// recreated with the same inode (as on Linux ext4): the already-moved entry is
+// missing from both staging and the workspace, so recovery fails closed before
+// moving any remaining entry into the workspace.
+func TestInPlaceInitPartiallyPublishedRefusesEmptiedWorkspace(t *testing.T) {
+	t.Parallel()
+	opts := inPlaceInitOptions(t)
+	cp := newControlPlane(t, opts)
+	cp.initStepHook = func(step string) {
+		if step == "after_in_place_move" {
+			panic(step)
+		}
+	}
+	require.PanicsWithValue(t, "after_in_place_move", func() {
+		_, err := initInPlaceForTest(cp)
+		assert.NoError(t, err)
+	})
+	wf := pendingInPlaceRecord(t, cp)
+	require.NoError(t, cp.Close())
+
+	// Remove the single entry already published into workspace while keeping
+	// workspace's (dev, ino) identical.
+	require.NoError(t, os.RemoveAll(filepath.Join(opts.WorkspaceDir, wf.Entries[0].Name)))
+
+	_, err := New(opts)
+	require.ErrorContains(t, err, "must exist in exactly one of staging and the workspace")
+	entries, readErr := os.ReadDir(opts.WorkspaceDir)
+	require.NoError(t, readErr)
+	assert.Empty(t, entries, "recovery must not move any remaining staged entry into an emptied workspace")
+	assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging), "staging remains intact on refusal")
+	assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile), "WAL remains intact on refusal")
 }
 
 // TestInitProjectEmptyDirStillUsesChild covers an explicit empty parameter.

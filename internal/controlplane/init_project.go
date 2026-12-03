@@ -187,7 +187,12 @@ func (c *ControlPlane) InitProject(
 		))
 	}
 
-	workspaceFD, err := openVerifiedDirFD(c.initialWorkspaceRoot, c.initialWorkspaceDev, c.initialWorkspaceIno)
+	workspaceFD, liveVolID, err := openVerifiedDirFD(
+		c.initialWorkspaceRoot,
+		c.initialWorkspaceDev,
+		c.initialWorkspaceIno,
+		c.initialWorkspaceVolumeID,
+	)
 	if err != nil {
 		return nil, failInitFault(span, "open bound workspace failed", err)
 	}
@@ -363,7 +368,12 @@ func (c *ControlPlane) InitProject(
 	}
 	stageDev := uint64(stageStat.Dev)
 	stageIno := stageStat.Ino
-	if stageDev != uint64(entryStat.Dev) || stageIno != entryStat.Ino || stageDev != c.initialWorkspaceDev {
+	stageVolID, err := volumeIDForFD(stageFD)
+	if err != nil {
+		return nil, failInitFault(span, "read staged project volume identity failed", fmt.Errorf("read staged project volume identity %s: %w", stagePath, err))
+	}
+	if stageDev != uint64(entryStat.Dev) || stageIno != entryStat.Ino ||
+		stageDev != c.initialWorkspaceDev || stageVolID != liveVolID {
 		return nil, failInitFault(span, "verify staged project identity failed", fmt.Errorf("staged project %s does not match expected device/inode identity", stagePath))
 	}
 
@@ -391,16 +401,15 @@ func (c *ControlPlane) InitProject(
 	}
 
 	wal := workspaceFile{
-		Dir:       targetBase,
-		StageDir:  stageParentDir,
-		Staging:   stageName,
-		VolumeID:  c.initialWorkspaceVolumeID,
-		Dev:       stageDev,
-		Ino:       stageIno,
-		ParentIno: c.initialWorkspaceIno,
+		Dir:      targetBase,
+		StageDir: stageParentDir,
+		Staging:  stageName,
+		VolumeID: liveVolID,
+		Dev:      stageDev,
+		Ino:      stageIno,
 	}
 	if inPlace {
-		wal, err = c.prepareInPlaceRecord(initCtx, workspaceFD, stageFD, wal)
+		wal, err = c.prepareInPlaceRecord(initCtx, workspaceFD, stageFD, liveVolID, wal)
 		if err == nil {
 			err = initCtx.Err()
 		}
@@ -430,7 +439,7 @@ func (c *ControlPlane) InitProject(
 		c.initStepHook("after_wal")
 	}
 	if inPlace {
-		if err := c.finishInPlaceWorkspace(wal, workspaceFD, stageParentFD, stageFD); err != nil {
+		if err := c.finishInPlaceWorkspace(wal, liveVolID, workspaceFD, stageParentFD, stageFD); err != nil {
 			return nil, failInitFault(span, "in-place publication interrupted; restart Highbay to recover the workspace", err)
 		}
 		return c.initializedProject(principal.ID, span, targetPath, modulePath, builtService, initialCommit), nil
@@ -523,7 +532,7 @@ func (c *ControlPlane) InitProject(
 	}
 	final := workspaceFile{
 		Dir:      targetBase,
-		VolumeID: c.initialWorkspaceVolumeID,
+		VolumeID: liveVolID,
 		Dev:      stageDev,
 		Ino:      stageIno,
 	}
@@ -594,32 +603,42 @@ func validateInitDirName(name string) error {
 	return nil
 }
 
-// openVerifiedDirFD opens dir with O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC
-// and verifies that both its descriptor Stat and kernel path match dir and
-// (expectedDev, expectedIno).
-func openVerifiedDirFD(dir string, expectedDev, expectedIno uint64) (int, error) {
+// openVerifiedDirFD opens dir with O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC,
+// verifies on the open descriptor itself that its kernel path, `(dev, ino)`,
+// and durable OS volume ID match `(dir, expectedDev, expectedIno,
+// expectedVolID)`, and returns the open descriptor alongside that verified
+// live volume ID.
+func openVerifiedDirFD(dir string, expectedDev, expectedIno uint64, expectedVolID string) (int, string, error) {
 	if expectedDev == 0 || expectedIno == 0 {
-		return -1, fmt.Errorf("bound workspace directory %s has no recorded device/inode identity", dir)
+		return -1, "", fmt.Errorf("bound workspace directory %s has no recorded device/inode identity", dir)
 	}
 	fd, err := unix.Open(dir, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return -1, fmt.Errorf("bound workspace directory %s was replaced or removed after startup: %w", dir, err)
+		return -1, "", fmt.Errorf("bound workspace directory %s was replaced or removed after startup: %w", dir, err)
 	}
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
-		return -1, errors.Join(
+		return -1, "", errors.Join(
 			fmt.Errorf("bound workspace directory %s was replaced or removed after startup: %w", dir, err),
 			unix.Close(fd),
 		)
 	}
+	liveVolID, volErr := volumeIDForFD(fd)
+	if volErr != nil {
+		return -1, "", errors.Join(
+			fmt.Errorf("read bound workspace volume identity %s: %w", dir, volErr),
+			unix.Close(fd),
+		)
+	}
 	gotPath, pathErr := abspath.FDPath(fd)
-	if pathErr != nil || gotPath != dir || uint64(st.Dev) != expectedDev || st.Ino != expectedIno {
-		return -1, errors.Join(
+	if pathErr != nil || gotPath != dir || uint64(st.Dev) != expectedDev ||
+		st.Ino != expectedIno || liveVolID != expectedVolID {
+		return -1, "", errors.Join(
 			fmt.Errorf("bound workspace directory %s was replaced or removed after startup", dir),
 			unix.Close(fd),
 		)
 	}
-	return fd, nil
+	return fd, liveVolID, nil
 }
 
 // checkWorkspaceUninitialized rejects an existing project or a collision

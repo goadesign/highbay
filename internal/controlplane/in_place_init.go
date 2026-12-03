@@ -39,7 +39,7 @@ var inPlaceReservedNames = []string{
 // prepareInPlaceRecord snapshots the staged names and identities and checks
 // again for collisions before accepting publication.
 func (c *ControlPlane) prepareInPlaceRecord(
-	ctx context.Context, workspaceFD, stageFD int, wf workspaceFile,
+	ctx context.Context, workspaceFD, stageFD int, liveVolID string, wf workspaceFile,
 ) (workspaceFile, error) {
 	workspace := c.initialWorkspaceRoot
 	if err := verifyInPlaceDirs(workspaceFD, stageFD, workspace, filepath.Join(wf.StageDir, wf.Staging)); err != nil {
@@ -55,7 +55,7 @@ func (c *ControlPlane) prepareInPlaceRecord(
 	wf.InPlace = true
 	wf.WSDev, wf.WSIno = c.initialWorkspaceDev, c.initialWorkspaceIno
 	wf.StageDev, wf.StageIno = wf.Dev, wf.Ino
-	wf.Dev, wf.Ino, wf.ParentIno = 0, 0, 0
+	wf.Dev, wf.Ino = 0, 0
 	var git workspaceEntry
 	for _, entry := range entries {
 		name := entry.Name()
@@ -86,32 +86,71 @@ func (c *ControlPlane) prepareInPlaceRecord(
 	}
 	slices.SortFunc(wf.Entries, func(a, b workspaceEntry) int { return strings.Compare(a.Name, b.Name) })
 	wf.Entries = append(wf.Entries, git)
-	if err := c.validateInPlaceWorkspaceRecord(wf); err != nil {
+	if err := c.validateInPlaceWorkspaceRecord(wf, liveVolID); err != nil {
 		return workspaceFile{}, err
 	}
 	return wf, nil
 }
 
-// restoreInPlaceWorkspace checks the original workspace identity and resumes
-// pending moves using the same publication path as InitProject.
-func (c *ControlPlane) restoreInPlaceWorkspace(wf workspaceFile, workspaceFD, stageParentFD int) (err error) {
+// restoreInPlaceWorkspace resumes a partially published in-place WAL, or aborts
+// an unstarted WAL when every manifest entry is still in staging so startup
+// recovery never writes into a directory whose inode was reused after
+// recreation.
+func (c *ControlPlane) restoreInPlaceWorkspace(
+	wf workspaceFile, liveVolID string, workspaceFD, stageParentFD int,
+) (err error) {
 	if wf.Staging == "" {
 		return nil
 	}
 	stageFD := -1
 	if stageParentFD >= 0 {
-		fd, err := unix.Openat(stageParentFD, wf.Staging, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-		if err != nil && !errors.Is(err, unix.ENOENT) {
-			return fmt.Errorf("open in-place staging directory %q: %w", wf.Staging, err)
+		fd, openErr := unix.Openat(stageParentFD, wf.Staging, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+		if openErr != nil && !errors.Is(openErr, unix.ENOENT) {
+			return fmt.Errorf("open in-place staging directory %q: %w", wf.Staging, openErr)
 		}
-		if err == nil {
+		if openErr == nil {
 			stageFD = fd
 		}
 	}
+	stageClosed := false
 	if stageFD >= 0 {
-		defer func() { err = errors.Join(err, unix.Close(stageFD)) }()
+		defer func() {
+			if !stageClosed {
+				err = errors.Join(err, unix.Close(stageFD))
+			}
+		}()
+		liveDev := c.initialWorkspaceDev
+		stagePath := filepath.Join(wf.StageDir, wf.Staging)
+		var st unix.Stat_t
+		if err := unix.Fstat(stageFD, &st); err != nil {
+			return fmt.Errorf("stat in-place staging directory: %w", err)
+		}
+		if uint64(st.Dev) != liveDev || st.Ino != wf.StageIno {
+			return fmt.Errorf("in-place staging directory %s was replaced", stagePath)
+		}
+		if err := verifyInPlaceDirs(workspaceFD, stageFD, c.initialWorkspaceRoot, stagePath); err != nil {
+			return err
+		}
+		allStaged, err := allInPlaceEntriesStaged(stageFD, liveDev, wf.Entries)
+		if err != nil {
+			return err
+		}
+		if allStaged {
+			// Zero entries moved into workspaceFD before the interruption;
+			// abort and clean up our verified staging directory rather than
+			// writing into a directory that may have been recreated with a
+			// reused inode.
+			if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries); err != nil {
+				return err
+			}
+			stageClosed = true
+			if err := removeOwnedStagingDir(stageParentFD, stageFD, wf.StageDir, wf.Staging, liveDev, wf.StageIno); err != nil {
+				return err
+			}
+			return c.removeWorkspaceRecord()
+		}
 	}
-	return c.finishInPlaceWorkspace(wf, workspaceFD, stageParentFD, stageFD)
+	return c.finishInPlaceWorkspace(wf, liveVolID, workspaceFD, stageParentFD, stageFD)
 }
 
 // finishInPlaceWorkspace rolls forward a durable record. Once the record has
@@ -121,7 +160,9 @@ func (c *ControlPlane) restoreInPlaceWorkspace(wf workspaceFile, workspaceFD, st
 // persisted device IDs in wf, because operating systems such as macOS APFS
 // can reassign st_dev across reboots while keeping inodes and same-volume
 // locality intact.
-func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, stageParentFD, stageFD int) error {
+func (c *ControlPlane) finishInPlaceWorkspace(
+	wf workspaceFile, liveVolID string, workspaceFD, stageParentFD, stageFD int,
+) error {
 	stagePath := filepath.Join(wf.StageDir, wf.Staging)
 	liveDev := c.initialWorkspaceDev
 	if stageFD >= 0 {
@@ -140,6 +181,23 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 	if stageFD >= 0 {
 		if err := checkInPlaceStageNames(stageFD, stagePath, wf.Entries); err != nil {
 			return err
+		}
+	}
+
+	// Verify the exact staged/published partition for every manifest entry
+	// before moving any file so a missing or foreign entry fails closed
+	// without partial publication.
+	for _, entry := range wf.Entries {
+		staged, err := inPlaceEntryPresent(stageFD, liveDev, entry)
+		if err != nil {
+			return err
+		}
+		published, err := inPlaceEntryPresent(workspaceFD, liveDev, entry)
+		if err != nil {
+			return err
+		}
+		if staged == published {
+			return fmt.Errorf("in-place entry %q must exist in exactly one of staging and the workspace", entry.Name)
 		}
 	}
 
@@ -227,7 +285,7 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 	}
 	return c.writeWorkspaceRecord(workspaceFile{
 		Dir:      wf.Dir,
-		VolumeID: c.initialWorkspaceVolumeID,
+		VolumeID: liveVolID,
 		InPlace:  true,
 		WSDev:    liveDev,
 		WSIno:    wf.WSIno,
@@ -235,14 +293,14 @@ func (c *ControlPlane) finishInPlaceWorkspace(wf workspaceFile, workspaceFD, sta
 }
 
 // validateInPlaceWorkspaceRecord validates the schema and the binding to the
-// workspace volume and inode observed at startup. A finalized record drops the
-// manifest so normal project edits need not preserve starter entry identities.
-// On filesystems with a durable volume ID (such as Darwin APFS), exact volume
-// ID equality survives st_dev reassignment across reboots while rejecting any
-// different volume that happens to share an inode; on other filesystems strict
-// st_dev equality applies.
-func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
-	if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 || wf.ParentIno != 0 {
+// workspace volume and inode observed on the live open workspace descriptor. A
+// finalized record drops the manifest so normal project edits need not preserve
+// starter entry identities. On filesystems with a durable volume ID (such as
+// Darwin APFS), exact volume ID equality survives st_dev reassignment across
+// reboots while rejecting any different volume that happens to share an inode;
+// on other filesystems strict st_dev equality applies.
+func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile, liveVolID string) error {
+	if wf.Dir != "." || wf.Dev != 0 || wf.Ino != 0 {
 		return errors.New("in-place workspace.json has child publication fields")
 	}
 	if wf.WSDev == 0 || wf.WSIno == 0 {
@@ -255,7 +313,7 @@ func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile) error {
 	if wf.WSIno != c.initialWorkspaceIno {
 		return workspaceReplacedError(c.initialWorkspaceRoot, recPath)
 	}
-	if !samePersistedVolume(wf.WSDev, wf.VolumeID, c.initialWorkspaceDev, c.initialWorkspaceVolumeID) {
+	if !samePersistedVolume(wf.WSDev, wf.VolumeID, c.initialWorkspaceDev, liveVolID) {
 		return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath)
 	}
 	if wf.Staging == "" {
@@ -356,6 +414,22 @@ func inPlaceEntryPresent(fd int, dev uint64, entry workspaceEntry) (bool, error)
 	}
 	if uint64(st.Dev) != dev || st.Ino != entry.Ino || uint32(st.Mode)&unix.S_IFMT != entry.Type {
 		return false, fmt.Errorf("in-place entry %q no longer matches its recorded identity", entry.Name)
+	}
+	return true, nil
+}
+
+// allInPlaceEntriesStaged reports whether every manifest entry still exists in
+// stageFD with its exact recorded device, inode, and file type. Any mismatched
+// entry at a manifest name returns an error.
+func allInPlaceEntriesStaged(stageFD int, dev uint64, entries []workspaceEntry) (bool, error) {
+	for _, entry := range entries {
+		staged, err := inPlaceEntryPresent(stageFD, dev, entry)
+		if err != nil {
+			return false, err
+		}
+		if !staged {
+			return false, nil
+		}
 	}
 	return true, nil
 }
