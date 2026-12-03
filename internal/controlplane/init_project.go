@@ -377,6 +377,30 @@ func (c *ControlPlane) InitProject(
 		return nil, failInitFault(span, "verify staged project identity failed", fmt.Errorf("staged project %s does not match expected device/inode identity", stagePath))
 	}
 
+	wsToken, err := generateWorkspaceToken()
+	if err != nil {
+		stageClosed = true
+		return nil, failInitFault(
+			span,
+			"generate workspace identity token failed",
+			errors.Join(
+				err,
+				removeOwnedStagingDir(stageParentFD, stageFD, stageParentDir, stageName, stageDev, stageIno),
+			),
+		)
+	}
+	if err := writeWorkspaceGitID(stageFD, stageDev, wsToken); err != nil {
+		stageClosed = true
+		return nil, failInitFault(
+			span,
+			"write workspace git identity marker failed",
+			errors.Join(
+				err,
+				removeOwnedStagingDir(stageParentFD, stageFD, stageParentDir, stageName, stageDev, stageIno),
+			),
+		)
+	}
+
 	if err := syncDirTreeFD(stageFD, stageDev); err != nil {
 		stageClosed = true
 		return nil, failInitFault(
@@ -405,6 +429,7 @@ func (c *ControlPlane) InitProject(
 		StageDir: stageParentDir,
 		Staging:  stageName,
 		VolumeID: liveVolID,
+		Token:    wsToken,
 		Dev:      stageDev,
 		Ino:      stageIno,
 	}
@@ -508,7 +533,7 @@ func (c *ControlPlane) InitProject(
 	if c.initStepHook != nil {
 		c.initStepHook("after_rename")
 	}
-	if err := verifyPublishedTarget(workspaceFD, targetBase, stageDev, stageIno); err != nil {
+	if err := verifyPublishedTarget(workspaceFD, targetBase, stageDev, stageIno, wsToken); err != nil {
 		// renameat.NoReplace already succeeded, so preserve workspace.json
 		// rather than dropping the only record of the published child inode.
 		return nil, failInitFault(
@@ -535,6 +560,7 @@ func (c *ControlPlane) InitProject(
 	final := workspaceFile{
 		Dir:      targetBase,
 		VolumeID: liveVolID,
+		Token:    wsToken,
 		Dev:      stageDev,
 		Ino:      stageIno,
 	}
@@ -818,21 +844,26 @@ func validateInitStageParentDir(dir string, wsDev uint64, workspaceRoot string) 
 }
 
 // verifyPublishedTarget performs a non-destructive open-descriptor check that
-// `(workspaceFD, targetBase)` still has `(expectedDev, expectedIno)` immediately
-// after `renameat.NoReplace` succeeds. It never moves or deletes any directory inside
-// the workspace.
-func verifyPublishedTarget(workspaceFD int, targetBase string, expectedDev, expectedIno uint64) error {
+// `(workspaceFD, targetBase)` still has `(expectedDev, expectedIno)` and
+// matching `.git/highbay-workspace-id` immediately after `renameat.NoReplace`
+// succeeds. It never moves or deletes any directory inside the workspace.
+func verifyPublishedTarget(workspaceFD int, targetBase string, expectedDev, expectedIno uint64, expectedToken string) error {
 	pubFD, err := unix.Openat(workspaceFD, targetBase, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication: %w", targetBase, err)
 	}
 	var pubStat unix.Stat_t
 	statErr := unix.Fstat(pubFD, &pubStat)
+	var markerOK bool
+	var markerErr error
+	if statErr == nil && uint64(pubStat.Dev) == expectedDev && pubStat.Ino == expectedIno {
+		markerOK, markerErr = workspaceGitIDPresent(pubFD, expectedDev, expectedToken)
+	}
 	closeErr := unix.Close(pubFD)
-	if err := errors.Join(statErr, closeErr); err != nil {
+	if err := errors.Join(statErr, markerErr, closeErr); err != nil {
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication: %w", targetBase, err)
 	}
-	if uint64(pubStat.Dev) != expectedDev || pubStat.Ino != expectedIno {
+	if uint64(pubStat.Dev) != expectedDev || pubStat.Ino != expectedIno || !markerOK {
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication", targetBase)
 	}
 	return nil
@@ -840,13 +871,14 @@ func verifyPublishedTarget(workspaceFD int, targetBase string, expectedDev, expe
 
 // ownedStagingDirPresent reports whether `(stageParentFD, stageName)` still
 // points to our exact non-symlink staging directory at
-// `filepath.Join(stageParentDir, stageName)` with `(expectedDev, expectedIno)`.
-// Missing or foreign entries return (false, nil); unexpected filesystem errors
-// are returned directly.
+// `filepath.Join(stageParentDir, stageName)` with `(expectedDev, expectedIno)`
+// and matching `.git/highbay-workspace-id` token. Missing or foreign entries
+// return (false, nil); unexpected filesystem errors are returned directly.
 func ownedStagingDirPresent(
 	stageParentFD int,
 	stageParentDir, stageName string,
 	expectedDev, expectedIno uint64,
+	expectedToken string,
 ) (bool, error) {
 	if stageParentFD < 0 {
 		return false, nil
@@ -873,12 +905,19 @@ func ownedStagingDirPresent(
 	var st unix.Stat_t
 	statErr := unix.Fstat(fd, &st)
 	gotPath, pathErr := abspath.FDPath(fd)
+	expectedPath := filepath.Join(stageParentDir, stageName)
+	var markerOK bool
+	var markerErr error
+	if statErr == nil && pathErr == nil && gotPath == expectedPath &&
+		uint64(st.Dev) == expectedDev && st.Ino == expectedIno {
+		markerOK, markerErr = workspaceGitIDPresent(fd, expectedDev, expectedToken)
+	}
 	closeErr := unix.Close(fd)
 	if err := errors.Join(statErr, closeErr); err != nil {
 		return false, err
 	}
-	expectedPath := filepath.Join(stageParentDir, stageName)
-	if pathErr != nil || gotPath != expectedPath || uint64(st.Dev) != expectedDev || st.Ino != expectedIno {
+	if pathErr != nil || gotPath != expectedPath || uint64(st.Dev) != expectedDev ||
+		st.Ino != expectedIno || markerErr != nil || !markerOK {
 		return false, nil
 	}
 	return true, nil

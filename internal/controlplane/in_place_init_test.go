@@ -83,7 +83,21 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	wf, ok, err := reopened.readWorkspaceRecord()
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, workspaceFile{Dir: ".", VolumeID: reopened.initialWorkspaceVolumeID, InPlace: true, WSDev: dev, WSIno: ino}, wf)
+	assert.Equal(t, workspaceFile{
+		Dir:      ".",
+		VolumeID: reopened.initialWorkspaceVolumeID,
+		Token:    pending.Token,
+		InPlace:  true,
+		WSDev:    dev,
+		WSIno:    ino,
+	}, wf)
+	gitMarker, err := os.ReadFile(filepath.Join(root, ".git", workspaceGitIDFile))
+	require.NoError(t, err)
+	assert.Equal(t, pending.Token, string(gitMarker))
+	statusOut, err := inPlaceTestGit(t.Context(), root, "status", "--porcelain").Output()
+	require.NoError(t, err)
+	assert.NotContains(t, string(statusOut), workspaceGitIDFile)
+	assert.NotContains(t, string(statusOut), inPlaceTxFile)
 	head, err := inPlaceTestGit(t.Context(), root, "rev-parse", "HEAD").Output()
 	require.NoError(t, err)
 	assert.Equal(t, result.Commit, strings.TrimSpace(string(head)))
@@ -215,7 +229,12 @@ func TestInPlaceInitConflictsBeforeWAL(t *testing.T) {
 // entries that still match their recorded identities.
 func TestInPlaceInitRecoversAfterInterruption(t *testing.T) {
 	t.Parallel()
-	for _, point := range []string{"after_in_place_move", "after_rename", "after_in_place_stage_removal"} {
+	for _, point := range []string{
+		"after_in_place_move",
+		"after_rename",
+		"after_in_place_stage_removal",
+		"after_in_place_tx_unlink",
+	} {
 		t.Run(point, func(t *testing.T) {
 			t.Parallel()
 			opts := inPlaceInitOptions(t)
@@ -235,6 +254,10 @@ func TestInPlaceInitRecoversAfterInterruption(t *testing.T) {
 			if point == "after_in_place_move" {
 				assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 			}
+			if point == "after_in_place_tx_unlink" {
+				assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, inPlaceTxFile))
+				assert.FileExists(t, filepath.Join(opts.WorkspaceDir, ".git", workspaceGitIDFile))
+			}
 			require.NoError(t, cp.Close())
 
 			reopened := newControlPlane(t, opts)
@@ -246,7 +269,14 @@ func TestInPlaceInitRecoversAfterInterruption(t *testing.T) {
 			final, ok, err := reopened.readWorkspaceRecord()
 			require.NoError(t, err)
 			require.True(t, ok)
-			assert.Equal(t, workspaceFile{Dir: ".", VolumeID: reopened.initialWorkspaceVolumeID, InPlace: true, WSDev: wf.WSDev, WSIno: wf.WSIno}, final)
+			assert.Equal(t, workspaceFile{
+				Dir:      ".",
+				VolumeID: reopened.initialWorkspaceVolumeID,
+				Token:    wf.Token,
+				InPlace:  true,
+				WSDev:    wf.WSDev,
+				WSIno:    wf.WSIno,
+			}, final)
 		})
 	}
 }
@@ -432,7 +462,7 @@ func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReus
 		opts, wf := newInterrupted(t)
 		txPath := filepath.Join(opts.WorkspaceDir, inPlaceTxFile)
 		require.NoError(t, os.Remove(txPath))
-		require.NoError(t, os.WriteFile(txPath, []byte(strings.Repeat("0", len(wf.TxToken))), 0o600))
+		require.NoError(t, os.WriteFile(txPath, []byte(strings.Repeat("0", len(wf.Token))), 0o600))
 
 		_, err := New(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
@@ -899,10 +929,13 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		require.NoError(t, err)
 		wsDir, liveDev, liveIno := cp.currentWorkspaceTarget()
 		assert.Equal(t, opts.WorkspaceDir, res.Dir)
+		saved, ok, err := cp.readWorkspaceRecord()
+		require.NoError(t, err)
+		require.True(t, ok)
 		require.NoError(t, cp.Close())
 
 		shifted, err := json.Marshal(workspaceFile{
-			Dir: ".", VolumeID: volID, InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
+			Dir: ".", VolumeID: volID, Token: saved.Token, InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), shifted, 0o600))
@@ -948,11 +981,14 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		reopened := newControlPlane(t, opts)
 		assert.Equal(t, opts.WorkspaceDir, reopened.currentWorkspaceDir())
 		assert.DirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
+		assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, inPlaceTxFile))
 		assert.NoDirExists(t, filepath.Join(wf.StageDir, wf.Staging))
 		final, ok, err := reopened.readWorkspaceRecord()
 		require.NoError(t, err)
 		require.True(t, ok)
-		assert.Equal(t, workspaceFile{Dir: ".", VolumeID: volID, InPlace: true, WSDev: liveDev, WSIno: wf.WSIno}, final)
+		assert.Equal(t, workspaceFile{
+			Dir: ".", VolumeID: volID, Token: wf.Token, InPlace: true, WSDev: liveDev, WSIno: wf.WSIno,
+		}, final)
 	})
 
 	t.Run("finalized_record_with_different_volume_id_fails_closed", func(t *testing.T) {
@@ -963,10 +999,13 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		_, err := initInPlaceForTest(cp)
 		require.NoError(t, err)
 		_, liveDev, liveIno := cp.currentWorkspaceTarget()
+		saved, ok, err := cp.readWorkspaceRecord()
+		require.NoError(t, err)
+		require.True(t, ok)
 		require.NoError(t, cp.Close())
 
 		otherVol, err := json.Marshal(workspaceFile{
-			Dir: ".", VolumeID: differentVolID(volID), InPlace: true, WSDev: liveDev, WSIno: liveIno,
+			Dir: ".", VolumeID: differentVolID(volID), Token: saved.Token, InPlace: true, WSDev: liveDev, WSIno: liveIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), otherVol, 0o600))
@@ -983,10 +1022,13 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		_, err := initInPlaceForTest(cp)
 		require.NoError(t, err)
 		_, liveDev, liveIno := cp.currentWorkspaceTarget()
+		saved, ok, err := cp.readWorkspaceRecord()
+		require.NoError(t, err)
+		require.True(t, ok)
 		require.NoError(t, cp.Close())
 
 		shifted, err := json.Marshal(workspaceFile{
-			Dir: ".", InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
+			Dir: ".", Token: saved.Token, InPlace: true, WSDev: liveDev ^ 0x4, WSIno: liveIno,
 		})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(opts.CardsDir, workspaceRecordFile), shifted, 0o600))
@@ -994,5 +1036,33 @@ func TestInPlaceInitVolumeIdentityAndRebootRecovery(t *testing.T) {
 		_, err = New(opts)
 		require.ErrorIs(t, err, ErrWorkspaceReplaced)
 		assert.ErrorContains(t, err, "different filesystem volume")
+	})
+
+	t.Run("finalized_record_refuses_same_inode_replacement_missing_or_forged_git_marker", func(t *testing.T) {
+		t.Parallel()
+		for _, mode := range []string{"missing_git_marker", "wrong_git_marker"} {
+			t.Run(mode, func(t *testing.T) {
+				t.Parallel()
+				opts := inPlaceInitOptions(t)
+				cp := newControlPlane(t, opts)
+				_, err := initInPlaceForTest(cp)
+				require.NoError(t, err)
+				require.NoError(t, cp.Close())
+
+				// Keep the workspace directory at the exact same (volume_id, dev, ino),
+				// matching Linux ext4 inode reuse after rm -rf + mkdir, while removing
+				// or altering `.git/highbay-workspace-id`.
+				markerPath := filepath.Join(opts.WorkspaceDir, ".git", workspaceGitIDFile)
+				if mode == "missing_git_marker" {
+					require.NoError(t, os.Remove(markerPath))
+				} else {
+					require.NoError(t, os.WriteFile(markerPath, []byte(strings.Repeat("0", 32)), 0o600))
+				}
+
+				_, err = New(opts)
+				require.ErrorIs(t, err, ErrWorkspaceReplaced)
+				assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+			})
+		}
 	})
 }

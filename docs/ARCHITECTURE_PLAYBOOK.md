@@ -235,17 +235,23 @@ delegates the status read to the control plane, which selects the change and
 derives the stage from the saved build and verification evidence. It may
 read Git to detect a manual merge. It reads role state from the team cache.
 
-In-place `init_project` stages and checks the starter before publication.
-The control plane records the workspace volume and directory identity, the
-staged entry identities, and a random per-transaction marker file. It moves
-that marker into the workspace first, moves starter entries without replacing
-existing names (publishing `.git` last), writes the finalized workspace record,
-and removes the marker. On restart, an unstarted publication whose marker and
+`init_project` stages and checks the starter before publication and writes a
+random workspace identity token into `.git/highbay-workspace-id` (inside Git
+metadata so it never appears in the working tree) alongside the volume and
+directory identity in `workspace.json`. On finalized startup both child and
+in-place bindings verify that durable marker as well as volume and inode
+identity, rejecting recreated folders even when the OS reuses directory inodes.
+For in-place publication, the control plane also creates a temporary
+`.highbay-init-tx` marker carrying the same token, moves it into the workspace
+first, moves starter entries without replacing existing names (publishing
+`.git` last), removes empty staging, removes `.highbay-init-tx`, and then
+writes the finalized `workspace.json` so a finalized working tree never keeps
+an untracked marker. On restart, an unstarted publication whose marker and
 entries are still in staging aborts durably before removing staging so the
 caller can retry `init_project`; a partially published workspace resumes only
-when the marker and moved entries verify in place, and any replaced or
-ambiguous workspace fails closed while preserving its saved record and staging
-directory.
+when the transaction marker (or, after marker removal, `.git/highbay-workspace-id`)
+and moved entries verify in place, and any replaced or ambiguous workspace
+fails closed while preserving its saved record and staging directory.
 
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 

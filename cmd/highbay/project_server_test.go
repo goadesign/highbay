@@ -771,7 +771,11 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 				// Linux ext4 cannot reuse it for the newly created folder.
 				require.NoError(t, os.Rename(workspace, workspace+"-original"))
 				require.NoError(t, os.Mkdir(workspace, 0o700))
-				return fmt.Sprintf(`{"dir":".","in_place":true,"ws_dev":%d,"ws_ino":%d}`, oldDev, oldIno)
+				return fmt.Sprintf(
+					`{"dir":".","token":"0123456789abcdef0123456789abcdef","in_place":true,"ws_dev":%d,"ws_ino":%d}`,
+					oldDev,
+					oldIno,
+				)
 			},
 			wantContain: "no longer matches the directory Highbay initialized",
 		},
@@ -779,7 +783,7 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 			name: "different_filesystem_volume",
 			setup: func(t *testing.T, _ string, oldDev, oldIno uint64) string {
 				return fmt.Sprintf(
-					`{"dir":".","volume_id":"apfs:ffffffffffffffffffffffffffffffff","in_place":true,"ws_dev":%d,"ws_ino":%d}`,
+					`{"dir":".","volume_id":"apfs:ffffffffffffffffffffffffffffffff","token":"0123456789abcdef0123456789abcdef","in_place":true,"ws_dev":%d,"ws_ino":%d}`,
 					oldDev,
 					oldIno,
 				)

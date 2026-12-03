@@ -1919,13 +1919,20 @@ unrelated symlinks; it refuses a folder that already holds a Go or Highbay
 project entry (`go.mod`, `go.sum`, `go.work`, `go.work.sum`, any `*.go` file,
 `.git`, `.gitignore`, any `.highbay*` entry, `AGENTS_QUICKSTART.md`, `cmd`,
 `design`, `diagram`, `docs`, `eval`, `gen`, `internal` or `services`) or an
-entry at a path the starter generates. It writes a per-transaction marker
-before moving starter entries (publishing `.git` last) and removes the marker
-after recording the bound workspace. On restart, an unstarted publication that
-has not moved any entry aborts cleanly so the caller can call `init_project`
-again; an in-progress publication resumes only when the workspace holds that
-transaction's marker, and any replaced or ambiguous folder fails closed while
-preserving the saved record and staging directory.
+entry at a path the starter generates. Every initialized project stores a
+random workspace identity token in `.git/highbay-workspace-id` (outside the
+Git working tree) alongside its volume and directory identity in
+`workspace.json`, so startup rejects recreated folders even when the OS reuses
+inodes. For in-place publication, Highbay moves a temporary `.highbay-init-tx`
+marker into the workspace first, moves starter entries with `.git` last,
+removes empty staging, and removes `.highbay-init-tx` before writing the
+finalized `workspace.json` so a finalized working tree never retains a root
+marker. On restart, an unstarted publication that has not moved any entry
+aborts durably before cleaning up staging so the caller can call `init_project`
+again; an in-progress publication resumes only when the workspace still holds
+that transaction's marker (or, after marker removal, `.git/highbay-workspace-id`),
+and any replaced or ambiguous folder fails closed while preserving the saved
+record and staging directory.
 
 | Refusal | When |
 | --- | --- |
