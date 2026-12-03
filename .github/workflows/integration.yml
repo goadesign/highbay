@@ -33,9 +33,10 @@ jobs:
     name: Full / compiler-inputs (${{ matrix.os }})
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
-    # Cold preparation has taken up to fourteen minutes before setup/save.
-    # Bound it separately from the unchanged full-test jobs.
-    timeout-minutes: 20
+    # Cold preparation on macos-latest can exceed twenty minutes when PrimeCache
+    # downloads and compiles updated Goa/Goa-AI/model dependencies. Bound it in
+    # line with the sibling native-platform and native-root backstops (30m).
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:

@@ -18,7 +18,7 @@ import (
 const (
 	studioJourneyModule = "example.com/ticketrouting"
 	// Generated service and evaluation programs use these public runner APIs.
-	studioJourneyRuntime = "v0.0.0-20261201022035-f61ab8aa1449"
+	studioJourneyRuntime = testmodule.StudioHighbayVersion
 	studioJourneyID      = "route-tickets"
 )
 
