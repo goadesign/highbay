@@ -695,22 +695,27 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 			{
 				name:    "node position rejects route-only auto flag",
 				in:      `{"concierge":{"x":10,"y":20,"auto":true}}`,
-				wantErr: `unknown field "auto"`,
+				wantErr: `unknown object member name "auto"`,
 			},
 			{
 				name:    "e-* node position also rejects route-only auto flag",
 				in:      `{"e-mail":{"x":10,"y":20,"auto":true}}`,
-				wantErr: `unknown field "auto"`,
+				wantErr: `unknown object member name "auto"`,
 			},
 			{
 				name:    "node position rejects case-folded coordinate field",
 				in:      `{"concierge":{"x":10,"y":20,"X":99}}`,
-				wantErr: `unknown field "X"`,
+				wantErr: `unknown object member name "X"`,
+			},
+			{
+				name:    "node position rejects duplicate coordinate field",
+				in:      `{"concierge":{"x":"bad","x":10,"y":20}}`,
+				wantErr: `cannot unmarshal`,
 			},
 			{
 				name:    "node position rejects null coordinate",
 				in:      `{"concierge":{"x":null,"y":20}}`,
-				wantErr: "expected a finite number",
+				wantErr: "x and y coordinates are required",
 			},
 			{
 				name:    "node missing y coordinate",
@@ -720,17 +725,37 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 			{
 				name:    "route point rejects unknown field",
 				in:      `{"e-concierge_home":[{"x":10,"y":20,"extra":1}]}`,
-				wantErr: `unknown field "extra"`,
+				wantErr: `unknown object member name "extra"`,
 			},
 			{
 				name:    "route point rejects case-folded auto field",
 				in:      `{"e-concierge_home":[{"x":120,"y":240,"auto":true,"Auto":false}]}`,
-				wantErr: `unknown field "Auto"`,
+				wantErr: `unknown object member name "Auto"`,
 			},
 			{
 				name:    "route point rejects case-folded label field",
 				in:      `{"e-concierge_home":[{"x":120,"y":240,"Label":true}]}`,
-				wantErr: `unknown field "Label"`,
+				wantErr: `unknown object member name "Label"`,
+			},
+			{
+				name:    "route point rejects duplicate coordinate member with invalid first value",
+				in:      `{"e-route":[{"x":"bad","x":1,"y":2}]}`,
+				wantErr: `cannot unmarshal`,
+			},
+			{
+				name:    "route point rejects duplicate valid coordinate member",
+				in:      `{"e-route":[{"x":1,"x":2,"y":3}]}`,
+				wantErr: `duplicate object member name "x"`,
+			},
+			{
+				name:    "route point rejects duplicate auto member after null",
+				in:      `{"e-route":[{"x":1,"y":2,"auto":null,"auto":true}]}`,
+				wantErr: `duplicate object member name "auto"`,
+			},
+			{
+				name:    "route point rejects unicode-escaped duplicate auto member",
+				in:      `{"e-route":[{"x":1,"y":2,"auto":true,"\u0061uto":false}]}`,
+				wantErr: `duplicate object member name "auto"`,
 			},
 			{
 				name:    "route point rejects null auto flag",
@@ -750,7 +775,7 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 			{
 				name:    "route array rejects null point element",
 				in:      `{"e-concierge_home":[null]}`,
-				wantErr: "expected a JSON object",
+				wantErr: "x and y coordinates are required",
 			},
 			{
 				name:    "non-edge key rejects route array",

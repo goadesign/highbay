@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -38,14 +39,27 @@ type (
 	// diagramLayoutPoint is one finite 2D coordinate inside a C4 ViewLayout.
 	diagramLayoutPoint struct {
 		// X is the horizontal canvas coordinate.
-		X float64 `json:"x"`
+		X *float64 `json:"x"`
 		// Y is the vertical canvas coordinate.
-		Y float64 `json:"y"`
+		Y *float64 `json:"y"`
 	}
 
-	// diagramRoutePoint is one bend point inside an "e-<key>" relationship
-	// route, carrying finite 2D coordinates plus optional ModelViewer label and
-	// automatic-layout flags.
+	// diagramRoutePointInput decodes one raw bend-point object so required
+	// coordinates and explicit null optional flags are validated strictly.
+	diagramRoutePointInput struct {
+		// X is the horizontal canvas coordinate.
+		X *float64 `json:"x"`
+		// Y is the vertical canvas coordinate.
+		Y *float64 `json:"y"`
+		// Label holds the raw optional label flag JSON token when present.
+		Label json.RawMessage `json:"label"`
+		// Auto holds the raw optional auto flag JSON token when present.
+		Auto json.RawMessage `json:"auto"`
+	}
+
+	// diagramRoutePoint is one canonical bend point inside an "e-<key>"
+	// relationship route, carrying finite 2D coordinates plus optional
+	// ModelViewer label and automatic-layout flags.
 	diagramRoutePoint struct {
 		// X is the horizontal canvas coordinate.
 		X float64 `json:"x"`
@@ -362,22 +376,25 @@ func validateAndCanonicalizeViewLayout(raw []byte) (json.RawMessage, error) {
 		trimmed := bytes.TrimSpace(val)
 		switch trimmed[0] {
 		case '{':
-			pt, err := parseDiagramLayoutPoint(trimmed)
-			if err != nil {
+			var pt diagramLayoutPoint
+			if err := jsonv2.Unmarshal(trimmed, &pt, jsonv2.RejectUnknownMembers(true)); err != nil {
 				return nil, fmt.Errorf("element %q must be an {x, y} object: %w", key, err)
+			}
+			if _, _, err := validateFinitePoint(pt.X, pt.Y); err != nil {
+				return nil, fmt.Errorf("element %q: %w", key, err)
 			}
 			normalized[key] = pt
 		case '[':
 			if !isEdgeRouteKey(key) {
 				return nil, fmt.Errorf("element %q must be an {x, y} object (only \"e-<key>\" routes accept bend-point arrays)", key)
 			}
-			var rawPts []json.RawMessage
-			if err := json.Unmarshal(trimmed, &rawPts); err != nil {
+			var rawPts []diagramRoutePointInput
+			if err := jsonv2.Unmarshal(trimmed, &rawPts, jsonv2.RejectUnknownMembers(true)); err != nil {
 				return nil, fmt.Errorf("route %q must be an array of {x, y, label?, auto?} bend points: %w", key, err)
 			}
 			pts := make([]diagramRoutePoint, len(rawPts))
 			for i, rawPt := range rawPts {
-				pt, err := parseDiagramRoutePoint(rawPt)
+				pt, err := validateRoutePoint(rawPt)
 				if err != nil {
 					return nil, fmt.Errorf("route %q[%d]: %w", key, i, err)
 				}
@@ -432,107 +449,41 @@ func decodeStrictRawObject(raw []byte) (map[string]json.RawMessage, error) {
 	return out, nil
 }
 
-// parseDiagramLayoutPoint decodes one strict node position object with exact
-// field names "x" and "y" and finite numeric values.
-func parseDiagramLayoutPoint(raw []byte) (diagramLayoutPoint, error) {
-	fields, err := decodeStrictRawObject(raw)
-	if err != nil {
-		return diagramLayoutPoint{}, err
+// validateFinitePoint checks that x and y are present and finite numbers.
+func validateFinitePoint(x, y *float64) (float64, float64, error) {
+	if x == nil || y == nil {
+		return 0, 0, errors.New("x and y coordinates are required")
 	}
-	var (
-		pt         diagramLayoutPoint
-		hasX, hasY bool
-	)
-	for name, val := range fields {
-		switch name {
-		case "x":
-			x, err := decodeFiniteFloat(val)
-			if err != nil {
-				return diagramLayoutPoint{}, fmt.Errorf("field %q: %w", name, err)
-			}
-			pt.X = x
-			hasX = true
-		case "y":
-			y, err := decodeFiniteFloat(val)
-			if err != nil {
-				return diagramLayoutPoint{}, fmt.Errorf("field %q: %w", name, err)
-			}
-			pt.Y = y
-			hasY = true
-		default:
-			return diagramLayoutPoint{}, fmt.Errorf("unknown field %q", name)
-		}
+	if math.IsNaN(*x) || math.IsInf(*x, 0) || math.IsNaN(*y) || math.IsInf(*y, 0) {
+		return 0, 0, errors.New("x and y coordinates must be finite numbers")
 	}
-	if !hasX || !hasY {
-		return diagramLayoutPoint{}, errors.New("x and y coordinates are required")
-	}
-	return pt, nil
+	return *x, *y, nil
 }
 
-// parseDiagramRoutePoint decodes one strict bend-point object with exact field
-// names "x", "y", and optional boolean "label" and "auto".
-func parseDiagramRoutePoint(raw []byte) (diagramRoutePoint, error) {
-	fields, err := decodeStrictRawObject(raw)
+// validateRoutePoint checks that in specifies finite coordinates and valid
+// optional boolean label/auto flags (rejecting explicit null) and returns its
+// canonical encoded representation.
+func validateRoutePoint(in diagramRoutePointInput) (diagramRoutePoint, error) {
+	x, y, err := validateFinitePoint(in.X, in.Y)
 	if err != nil {
 		return diagramRoutePoint{}, err
 	}
-	var (
-		pt         diagramRoutePoint
-		hasX, hasY bool
-	)
-	for name, val := range fields {
-		switch name {
-		case "x":
-			x, err := decodeFiniteFloat(val)
-			if err != nil {
-				return diagramRoutePoint{}, fmt.Errorf("field %q: %w", name, err)
-			}
-			pt.X = x
-			hasX = true
-		case "y":
-			y, err := decodeFiniteFloat(val)
-			if err != nil {
-				return diagramRoutePoint{}, fmt.Errorf("field %q: %w", name, err)
-			}
-			pt.Y = y
-			hasY = true
-		case "label":
-			b, err := decodeStrictBool(val)
-			if err != nil {
-				return diagramRoutePoint{}, fmt.Errorf("field %q: %w", name, err)
-			}
-			pt.Label = &b
-		case "auto":
-			b, err := decodeStrictBool(val)
-			if err != nil {
-				return diagramRoutePoint{}, fmt.Errorf("field %q: %w", name, err)
-			}
-			pt.Auto = &b
-		default:
-			return diagramRoutePoint{}, fmt.Errorf("unknown field %q", name)
+	out := diagramRoutePoint{X: x, Y: y}
+	if len(in.Label) > 0 {
+		b, err := decodeStrictBool(in.Label)
+		if err != nil {
+			return diagramRoutePoint{}, fmt.Errorf("field %q: %w", "label", err)
 		}
+		out.Label = &b
 	}
-	if !hasX || !hasY {
-		return diagramRoutePoint{}, errors.New("x and y coordinates are required")
+	if len(in.Auto) > 0 {
+		b, err := decodeStrictBool(in.Auto)
+		if err != nil {
+			return diagramRoutePoint{}, fmt.Errorf("field %q: %w", "auto", err)
+		}
+		out.Auto = &b
 	}
-	return pt, nil
-}
-
-// decodeFiniteFloat decodes one JSON number token into a finite float64,
-// rejecting null, non-number tokens, and non-finite magnitudes.
-func decodeFiniteFloat(raw []byte) (float64, error) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || (trimmed[0] != '-' && (trimmed[0] < '0' || trimmed[0] > '9')) {
-		return 0, errors.New("expected a finite number")
-	}
-	var n float64
-	if err := json.Unmarshal(trimmed, &n); err != nil {
-		return 0, err
-	}
-	if math.IsNaN(n) || math.IsInf(n, 0) {
-		return 0, errors.New("expected a finite number")
-	}
-	return n, nil
+	return out, nil
 }
 
 // decodeStrictBool decodes one JSON boolean literal ("true" or "false"),
