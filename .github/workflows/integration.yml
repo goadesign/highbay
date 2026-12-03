@@ -320,8 +320,8 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Real browser and headless Herdr lifetimes need their native tools.
-    # Package alarms (5m browser + 5m herdr) exclude setup; hosted npm/tool
-    # setup can add ~5m on uncached runners.
+    # Package alarms (5m browser + 5m herdr) exclude setup; 20m is a cold
+    # setup backstop while hosted warm/cold setup timings are tracked.
     timeout-minutes: 20
     env:
       BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest|TestStudioFrameInARealBrowser)$'
