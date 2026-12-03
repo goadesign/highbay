@@ -238,20 +238,27 @@ read Git to detect a manual merge. It reads role state from the team cache.
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
 metadata so it never appears in the working tree) alongside the volume and
-directory identity in `workspace.json`. On finalized startup both child and
-in-place bindings verify that durable marker as well as volume and inode
-identity, rejecting recreated folders even when the OS reuses directory inodes.
-For in-place publication, the control plane also creates a temporary
+directory identity in `workspace.json`. Authenticated workspace binding begins
+once publication enters the workspace (moving `.highbay-init-tx` into the
+workspace for in-place mode, or moving the child directory into place for child
+mode) and continues across the entire finalized lifetime: both finalized child
+and in-place startup verify `.git/highbay-workspace-id` alongside volume and
+inode identity, rejecting recreated folders even when the OS reuses directory
+inodes. For in-place publication, the control plane creates a temporary
 `.highbay-init-tx` marker carrying the same token, moves it into the workspace
 first, moves starter entries without replacing existing names (publishing
-`.git` last), removes empty staging, removes `.highbay-init-tx`, and then
-writes the finalized `workspace.json` so a finalized working tree never keeps
-an untracked marker. On restart, an unstarted publication whose marker and
-entries are still in staging aborts durably before removing staging so the
-caller can retry `init_project`; a partially published workspace resumes only
-when the transaction marker (or, after marker removal, `.git/highbay-workspace-id`)
-and moved entries verify in place, and any replaced or ambiguous workspace
-fails closed while preserving its saved record and staging directory.
+`.git` last), removes empty staging, unlinks and fsyncs `.highbay-init-tx`, and
+only then writes the finalized `workspace.json` so a finalized working tree
+never keeps an untracked marker. Before publication enters the workspace (an
+uninitialized folder or an unstarted WAL whose marker and staged entries are
+still in staging), no workspace binding exists yet: restart aborts the
+unstarted WAL durably before removing private staging without writing to the
+workspace, returning to that path's pre-init state so the caller can retry
+`init_project`. A partially published workspace resumes only when the
+transaction marker (or, after marker removal and directory sync,
+`.git/highbay-workspace-id`) and moved entries verify in place, and any
+replaced or ambiguous post-publication workspace fails closed while preserving
+its saved record and staging directory.
 
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 

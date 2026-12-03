@@ -1922,17 +1922,22 @@ project entry (`go.mod`, `go.sum`, `go.work`, `go.work.sum`, any `*.go` file,
 entry at a path the starter generates. Every initialized project stores a
 random workspace identity token in `.git/highbay-workspace-id` (outside the
 Git working tree) alongside its volume and directory identity in
-`workspace.json`, so startup rejects recreated folders even when the OS reuses
-inodes. For in-place publication, Highbay moves a temporary `.highbay-init-tx`
-marker into the workspace first, moves starter entries with `.git` last,
-removes empty staging, and removes `.highbay-init-tx` before writing the
-finalized `workspace.json` so a finalized working tree never retains a root
-marker. On restart, an unstarted publication that has not moved any entry
-aborts durably before cleaning up staging so the caller can call `init_project`
-again; an in-progress publication resumes only when the workspace still holds
-that transaction's marker (or, after marker removal, `.git/highbay-workspace-id`),
-and any replaced or ambiguous folder fails closed while preserving the saved
-record and staging directory.
+`workspace.json`. Once publication enters the workspace—moving `.highbay-init-tx`
+first for in-place mode, or moving the child directory into place for child
+mode—and across the entire finalized lifetime, startup verifies that binding
+and rejects recreated folders even when the OS reuses inodes. For in-place
+publication, Highbay moves `.highbay-init-tx` into the workspace first, moves
+starter entries with `.git` last, removes empty staging, unlinks and fsyncs
+`.highbay-init-tx`, and only then writes the finalized `workspace.json` so a
+finalized working tree never retains a root marker. Before publication enters
+the workspace (an uninitialized folder or an unstarted WAL whose marker and
+entries are still in staging), no workspace binding exists yet: restart aborts
+the unstarted WAL durably before cleaning up private staging without writing to
+the folder (returning to that path's pre-init state so the caller can call
+`init_project` again). An in-progress publication resumes only when the
+workspace holds that transaction's marker (or, after marker removal,
+`.git/highbay-workspace-id`), and any replaced or ambiguous post-publication
+folder fails closed while preserving the saved record and staging directory.
 
 | Refusal | When |
 | --- | --- |

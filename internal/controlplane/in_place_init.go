@@ -181,10 +181,11 @@ func (c *ControlPlane) restoreInPlaceWorkspace(
 	}
 	switch {
 	case txInStage && !txInWorkspace && !gitIDInWorkspace:
-		// Marker never entered workspaceFD: verify staging still holds every
+		// Publication never entered workspaceFD (no workspace binding exists
+		// yet, matching a pre-init folder): verify staging still holds every
 		// manifest entry, its `.git/highbay-workspace-id` token, and nothing
 		// unexpected; durably remove workspace.json FIRST, then remove our
-		// owned staging directory.
+		// owned staging directory without writing to workspaceFD.
 		allStaged, err := allInPlaceEntriesStaged(stageFD, liveDev, wf.Entries)
 		if err != nil {
 			return err
@@ -290,6 +291,12 @@ func (c *ControlPlane) finishInPlaceWorkspace(
 			return err
 		} else if !ok {
 			return fmt.Errorf("in-place workspace %s is missing .git/%s", workspace, workspaceGitIDFile)
+		}
+		// Ensure the earlier `.highbay-init-tx` unlink is durable on disk
+		// before writing finalized workspace.json so a crash cannot resurrect
+		// the marker beside a finalized record.
+		if err := unix.Fsync(workspaceFD); err != nil {
+			return fmt.Errorf("sync in-place workspace before finalization: %w", err)
 		}
 		return c.writeWorkspaceRecord(workspaceFile{
 			Dir:      wf.Dir,
