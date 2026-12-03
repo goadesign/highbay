@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -320,7 +321,9 @@ func (j *wholeJourney) startServer(t *testing.T, runtime projectRuntime) {
 	j.t.Cleanup(func() {
 		select {
 		case err := <-served:
-			assert.NoError(j.t, err, "the project server ended early")
+			if err != nil {
+				retainAndExit(fmt.Errorf("the project server ended early: %w", err), state.Dir, j.dir)
+			}
 			return
 		default:
 		}
@@ -329,7 +332,9 @@ func (j *wholeJourney) startServer(t *testing.T, runtime projectRuntime) {
 		stopErr := projectClient(state).Stop(ctx)
 		select {
 		case err := <-served:
-			assert.NoError(j.t, err, "the project server stopped with an error")
+			if err != nil {
+				retainAndExit(fmt.Errorf("the project server stopped with an error: %w", err), state.Dir, j.dir)
+			}
 		case <-ctx.Done():
 			retainAndExit(errors.Join(errors.New("the project server did not stop"), stopErr),
 				state.Dir, j.dir)
