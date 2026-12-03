@@ -645,7 +645,7 @@ func openVerifiedDirFD(dir string, expectedDev, expectedIno uint64, expectedVolI
 // with the selected destination before preparing the starter.
 func checkWorkspaceUninitialized(ctx context.Context, workspaceFD int, workspaceDir, targetBase string) error {
 	if targetBase == "." {
-		if err := checkInPlaceWorkspaceNames(workspaceFD, workspaceDir, nil); err != nil {
+		if err := checkInPlaceWorkspaceNames(workspaceFD, workspaceDir, nil, false); err != nil {
 			return err
 		}
 	} else {
@@ -834,6 +834,52 @@ func verifyPublishedTarget(workspaceFD int, targetBase string, expectedDev, expe
 		return fmt.Errorf("target directory %q was moved or replaced concurrently after publication", targetBase)
 	}
 	return nil
+}
+
+// ownedStagingDirPresent reports whether `(stageParentFD, stageName)` still
+// points to our exact non-symlink staging directory at
+// `filepath.Join(stageParentDir, stageName)` with `(expectedDev, expectedIno)`.
+// Missing or foreign entries return (false, nil); unexpected filesystem errors
+// are returned directly.
+func ownedStagingDirPresent(
+	stageParentFD int,
+	stageParentDir, stageName string,
+	expectedDev, expectedIno uint64,
+) (bool, error) {
+	if stageParentFD < 0 {
+		return false, nil
+	}
+	var entryStat unix.Stat_t
+	if err := unix.Fstatat(stageParentFD, stageName, &entryStat, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return false, nil
+		}
+		return false, fmt.Errorf("stat staged workspace %s: %w", filepath.Join(stageParentDir, stageName), err)
+	}
+	if entryStat.Mode&unix.S_IFMT != unix.S_IFDIR ||
+		uint64(entryStat.Dev) != expectedDev ||
+		entryStat.Ino != expectedIno {
+		return false, nil
+	}
+	fd, err := unix.Openat(stageParentFD, stageName, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		if errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.ELOOP) {
+			return false, nil
+		}
+		return false, fmt.Errorf("open staged workspace %s: %w", filepath.Join(stageParentDir, stageName), err)
+	}
+	var st unix.Stat_t
+	statErr := unix.Fstat(fd, &st)
+	gotPath, pathErr := abspath.FDPath(fd)
+	closeErr := unix.Close(fd)
+	if err := errors.Join(statErr, closeErr); err != nil {
+		return false, err
+	}
+	expectedPath := filepath.Join(stageParentDir, stageName)
+	if pathErr != nil || gotPath != expectedPath || uint64(st.Dev) != expectedDev || st.Ino != expectedIno {
+		return false, nil
+	}
+	return true, nil
 }
 
 // removeOwnedStagingDir removes an unpublished staging directory `(stageParentFD, stageName)`

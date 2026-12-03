@@ -72,6 +72,7 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	require.NotEmpty(t, pending.Entries)
 	assert.Equal(t, ".git", pending.Entries[len(pending.Entries)-1].Name)
 	assert.NoDirExists(t, filepath.Join(pending.StageDir, pending.Staging))
+	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, inPlaceTxFile))
 	require.NoError(t, cp.Close())
 
 	reopened := newControlPlane(t, opts)
@@ -240,6 +241,7 @@ func TestInPlaceInitRecoversAfterInterruption(t *testing.T) {
 			assert.Equal(t, opts.WorkspaceDir, reopened.currentWorkspaceDir())
 			assert.DirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 			assert.FileExists(t, filepath.Join(opts.WorkspaceDir, "go.mod"))
+			assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, inPlaceTxFile))
 			assert.NoDirExists(t, filepath.Join(wf.StageDir, wf.Staging))
 			final, ok, err := reopened.readWorkspaceRecord()
 			require.NoError(t, err)
@@ -378,42 +380,78 @@ func TestInPlaceInitAbortsUnstartedWALWithoutPublishing(t *testing.T) {
 	assert.Equal(t, opts.WorkspaceDir, reopened.currentWorkspaceDir())
 	assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
 	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, "go.mod"))
+	assert.NoFileExists(t, filepath.Join(opts.WorkspaceDir, inPlaceTxFile))
 	assert.NoDirExists(t, stage)
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 }
 
-// TestInPlaceInitPartiallyPublishedRefusesEmptiedWorkspace simulates an
-// interrupted in-place move whose destination workspace was deleted and
-// recreated with the same inode (as on Linux ext4): the already-moved entry is
-// missing from both staging and the workspace, so recovery fails closed before
-// moving any remaining entry into the workspace.
-func TestInPlaceInitPartiallyPublishedRefusesEmptiedWorkspace(t *testing.T) {
+// TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReuse
+// covers interrupted partial in-place publication when the destination
+// workspace is replaced on a filesystem that reuses directory inodes (such as
+// Linux ext4): even if both workspace and the first moved entry keep identical
+// (dev, ino), missing or mismatched `.highbay-init-tx` fails closed without
+// grafting `.git` or any remaining staged entries into the replacement.
+func TestInPlaceInitPartiallyPublishedRefusesReplacedWorkspaceEvenWhenInodesReuse(t *testing.T) {
 	t.Parallel()
-	opts := inPlaceInitOptions(t)
-	cp := newControlPlane(t, opts)
-	cp.initStepHook = func(step string) {
-		if step == "after_in_place_move" {
-			panic(step)
+	newInterrupted := func(t *testing.T) (Options, workspaceFile) {
+		t.Helper()
+		opts := inPlaceInitOptions(t)
+		cp := newControlPlane(t, opts)
+		cp.initStepHook = func(step string) {
+			if step == "after_in_place_move" {
+				panic(step)
+			}
 		}
+		require.PanicsWithValue(t, "after_in_place_move", func() {
+			_, err := initInPlaceForTest(cp)
+			assert.NoError(t, err)
+		})
+		wf := pendingInPlaceRecord(t, cp)
+		require.NoError(t, cp.Close())
+		return opts, wf
 	}
-	require.PanicsWithValue(t, "after_in_place_move", func() {
-		_, err := initInPlaceForTest(cp)
-		assert.NoError(t, err)
+
+	t.Run("missing_tx_marker_even_with_matching_workspace_and_entry_inodes", func(t *testing.T) {
+		t.Parallel()
+		opts, wf := newInterrupted(t)
+		// Keep workspace and Entries[0] at their exact (dev, ino) while
+		// removing the unguessable per-transaction marker, matching ext4 inode
+		// reuse after deleting and recreating workspace + Entries[0].
+		require.NoError(t, os.Remove(filepath.Join(opts.WorkspaceDir, inPlaceTxFile)))
+
+		_, err := New(opts)
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.ErrorContains(t, err, "pending in-place transaction marker")
+		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"), "must not graft .git into replacement")
+		assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging), "staging remains intact on refusal")
+		assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile), "WAL remains intact on refusal")
 	})
-	wf := pendingInPlaceRecord(t, cp)
-	require.NoError(t, cp.Close())
 
-	// Remove the single entry already published into workspace while keeping
-	// workspace's (dev, ino) identical.
-	require.NoError(t, os.RemoveAll(filepath.Join(opts.WorkspaceDir, wf.Entries[0].Name)))
+	t.Run("forged_tx_marker_with_wrong_token", func(t *testing.T) {
+		t.Parallel()
+		opts, wf := newInterrupted(t)
+		txPath := filepath.Join(opts.WorkspaceDir, inPlaceTxFile)
+		require.NoError(t, os.Remove(txPath))
+		require.NoError(t, os.WriteFile(txPath, []byte(strings.Repeat("0", len(wf.TxToken))), 0o600))
 
-	_, err := New(opts)
-	require.ErrorContains(t, err, "must exist in exactly one of staging and the workspace")
-	entries, readErr := os.ReadDir(opts.WorkspaceDir)
-	require.NoError(t, readErr)
-	assert.Empty(t, entries, "recovery must not move any remaining staged entry into an emptied workspace")
-	assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging), "staging remains intact on refusal")
-	assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile), "WAL remains intact on refusal")
+		_, err := New(opts)
+		require.ErrorIs(t, err, ErrWorkspaceReplaced)
+		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
+		assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging))
+		assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+	})
+
+	t.Run("missing_already_moved_entry_fails_closed_before_moving_remaining", func(t *testing.T) {
+		t.Parallel()
+		opts, wf := newInterrupted(t)
+		require.NoError(t, os.RemoveAll(filepath.Join(opts.WorkspaceDir, wf.Entries[0].Name)))
+
+		_, err := New(opts)
+		require.ErrorContains(t, err, "must exist in exactly one of staging and the workspace")
+		assert.NoDirExists(t, filepath.Join(opts.WorkspaceDir, ".git"))
+		assert.DirExists(t, filepath.Join(wf.StageDir, wf.Staging))
+		assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+	})
 }
 
 // TestInitProjectEmptyDirStillUsesChild covers an explicit empty parameter.

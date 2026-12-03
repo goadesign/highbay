@@ -58,6 +58,12 @@ type (
 		// StageDev and StageIno identify the container for the staged entries.
 		StageDev uint64 `json:"stage_dev,omitempty"`
 		StageIno uint64 `json:"stage_ino,omitempty"`
+		// TxToken and TxIno bind a pending in-place WAL to the unguessable
+		// random transaction marker file (.highbay-init-tx) moved into the
+		// workspace before any starter entry so recovery proves the workspace
+		// is the exact transaction incarnation even if the OS reuses inodes.
+		TxToken string `json:"tx_token,omitempty"`
+		TxIno   uint64 `json:"tx_ino,omitempty"`
 		// Entries records each generated root entry in publication order.
 		Entries []workspaceEntry `json:"entries,omitempty"`
 	}
@@ -217,7 +223,8 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		if wf.Dev == 0 || wf.Ino == 0 {
 			return errors.New("workspace.json is missing non-zero dev/ino identity")
 		}
-		if wf.WSDev != 0 || wf.WSIno != 0 || wf.StageDev != 0 || wf.StageIno != 0 || len(wf.Entries) != 0 {
+		if wf.WSDev != 0 || wf.WSIno != 0 || wf.StageDev != 0 || wf.StageIno != 0 ||
+			wf.TxToken != "" || wf.TxIno != 0 || len(wf.Entries) != 0 {
 			return errors.New("child workspace.json has in-place publication fields")
 		}
 	}
@@ -309,7 +316,14 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			c.boundWorkspaceDev = liveDev
 			c.boundWorkspaceIno = wf.Ino
 			if wf.Staging != "" {
-				var cleanErr error
+				// Durably finalize workspace.json first, then clean up any
+				// stray owned staging entry if still present.
+				cleanErr := c.writeWorkspaceRecord(workspaceFile{
+					Dir:      wf.Dir,
+					VolumeID: liveVolID,
+					Dev:      liveDev,
+					Ino:      wf.Ino,
+				})
 				if stageParentFD >= 0 {
 					if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
 						var foreignErr foreignStagingError
@@ -318,15 +332,6 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 						}
 					}
 				}
-				cleanErr = errors.Join(
-					cleanErr,
-					c.writeWorkspaceRecord(workspaceFile{
-						Dir:      wf.Dir,
-						VolumeID: liveVolID,
-						Dev:      liveDev,
-						Ino:      wf.Ino,
-					}),
-				)
 				if cleanErr != nil {
 					recordWorkspaceCleanupFailure("highbay.controlplane.finalize_restored_workspace", cleanErr)
 				}
@@ -338,16 +343,29 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 			if !volumeMatches {
 				return workspaceVolumeMismatchError(targetPath, recPath)
 			}
-			// Uncommitted initialization collided with a separately created target directory.
-			if stageParentFD >= 0 {
-				if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
-					var foreignErr foreignStagingError
-					if !errors.As(err, &foreignErr) {
-						return err
-					}
+			// Only abort when our verified staging directory is still present
+			// in stageParentFD, proving atomic rename never published it.
+			// Otherwise the rename may have succeeded before target was
+			// replaced, so preserve workspace.json and fail closed.
+			ownedStage, err := ownedStagingDirPresent(stageParentFD, wf.StageDir, wf.Staging, liveDev, wf.Ino)
+			if err != nil {
+				return err
+			}
+			if !ownedStage {
+				return workspaceReplacedError(targetPath, recPath)
+			}
+			// Make abort durable before recursively deleting staging so a
+			// crash mid-cleanup cannot leave an ambiguous WAL behind.
+			if err := c.removeWorkspaceRecord(); err != nil {
+				return err
+			}
+			if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
+				var foreignErr foreignStagingError
+				if !errors.As(err, &foreignErr) {
+					recordWorkspaceCleanupFailure("highbay.controlplane.cleanup_aborted_staging", err)
 				}
 			}
-			return c.removeWorkspaceRecord()
+			return nil
 		}
 		if isDir && uint64(targetStat.Dev) == liveDev && targetStat.Ino == wf.Ino && !volumeMatches {
 			return workspaceVolumeMismatchError(targetPath, recPath)
@@ -368,19 +386,37 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 		if !volumeMatches {
 			return workspaceVolumeMismatchError(c.initialWorkspaceRoot, recPath)
 		}
-		// Child publication is a single atomic rename. When target is absent on
-		// restart, publication never entered workspaceFD; abort and remove our
-		// own uncommitted staging directory rather than rolling forward into a
-		// directory whose inode could have been reused after recreation.
-		if stageParentFD >= 0 {
-			if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
-				var foreignErr foreignStagingError
-				if !errors.As(err, &foreignErr) {
-					return err
-				}
+		// Child publication is a single atomic rename. Only when our verified
+		// staging directory is still present in stageParentFD do we have proof
+		// that publication never happened; abort durably before removing
+		// staging rather than rolling forward into a directory whose inode
+		// could have been reused after recreation. If both target and staging
+		// are absent or foreign, publication may have succeeded before the
+		// child directory was moved aside, so preserve workspace.json and fail
+		// closed.
+		ownedStage, err := ownedStagingDirPresent(stageParentFD, wf.StageDir, wf.Staging, liveDev, wf.Ino)
+		if err != nil {
+			return err
+		}
+		if !ownedStage {
+			return fmt.Errorf(
+				"%w: %s does not exist and pending staging directory %s is missing or replaced (recorded in %s)",
+				ErrWorkspaceReplaced,
+				targetPath,
+				filepath.Join(wf.StageDir, wf.Staging),
+				recPath,
+			)
+		}
+		if err := c.removeWorkspaceRecord(); err != nil {
+			return err
+		}
+		if err := removeOwnedStagingDir(stageParentFD, -1, wf.StageDir, wf.Staging, liveDev, wf.Ino); err != nil {
+			var foreignErr foreignStagingError
+			if !errors.As(err, &foreignErr) {
+				recordWorkspaceCleanupFailure("highbay.controlplane.cleanup_aborted_staging", err)
 			}
 		}
-		return c.removeWorkspaceRecord()
+		return nil
 
 	default:
 		return fmt.Errorf("stat workspace target %s: %w", targetPath, targetErr)
