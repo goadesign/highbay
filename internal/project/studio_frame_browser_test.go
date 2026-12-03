@@ -318,6 +318,11 @@ type (
 		ListTitle            string `json:"list_title"`
 		ListKeyboardOnSheet  bool   `json:"list_keyboard_on_sheet"`
 		ListKeyboardReturned bool   `json:"list_keyboard_returned"`
+		// OverflowY is how far the document extends past the window vertically
+		// once the diagram is drawn, and ScrollY is how far the window itself
+		// scrolled.
+		OverflowY float64 `json:"overflow_y"`
+		ScrollY   float64 `json:"scroll_y"`
 	}
 
 	// studioFrameExpectedSystem is what a fixture gives the System (C4)
@@ -472,8 +477,10 @@ type (
 		// showed the next view and moved the keyboard to its tab.
 		ArrowMovesTab *bool `json:"arrow_moves_tab,omitempty"`
 		// DecisionsLinkFocusesOpenItem tells whether pressing the count
-		// of decisions left moved the keyboard to an open item on screen.
-		DecisionsLinkFocusesOpenItem *bool `json:"decisions_link_focuses_open_item,omitempty"`
+		// of decisions left moved the keyboard to an open item on screen,
+		// and DecisionsLinkPageScrollY how far that scrolled the window.
+		DecisionsLinkFocusesOpenItem *bool    `json:"decisions_link_focuses_open_item,omitempty"`
+		DecisionsLinkPageScrollY     *float64 `json:"decisions_link_page_scroll_y,omitempty"`
 		// RailReopenKeepsFocus tells whether reopening the collapsed
 		// rail from its strip left the keyboard on the Team pill.
 		RailReopenKeepsFocus *bool `json:"rail_reopen_keeps_focus,omitempty"`
@@ -488,9 +495,12 @@ type (
 		ShortestPane  float64 `json:"shortest_pane"`
 		// DiagramNodes counts the elements the diagram beside the flow
 		// draws once Split is on, and DiagramWhole tells whether every one
-		// shows inside its viewer.
-		DiagramNodes int  `json:"diagram_nodes"`
-		DiagramWhole bool `json:"diagram_whole"`
+		// shows inside its viewer. OverflowY and ScrollY report whether
+		// mounting the diagram grew or scrolled the root document.
+		DiagramNodes int     `json:"diagram_nodes"`
+		DiagramWhole bool    `json:"diagram_whole"`
+		OverflowY    float64 `json:"overflow_y"`
+		ScrollY      float64 `json:"scroll_y"`
 		// WithRailReopened is the stage once the user reopened a rail
 		// that Split had collapsed.
 		WithRailReopened *studioFrameSplit `json:"with_rail_reopened,omitempty"`
@@ -679,6 +689,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Nil(t, c.System)
 				} else if assert.NotNil(t, c.System) && assert.NotNil(t, c.ExpectedSystem) {
 					assert.Equal(t, c.ExpectedSystem.Nodes, c.System.Nodes, "elements drawn in the diagram")
+					assert.LessOrEqual(t, c.System.OverflowY, 0.0, "drawing the diagram overflows the page vertically")
+					assert.Zero(t, c.System.ScrollY, "drawing the diagram scrolls the window")
 					// A view the change marks, or one on a narrow viewer,
 					// is first shown whole.
 					if c.ExpectedSystem.Nodes > 0 && (c.ExpectedSystem.Marked || c.System.Narrow) {
@@ -793,6 +805,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.True(t, *c.Keyboard.DecisionsLinkFocusesOpenItem,
 						"the count of decisions left does not lead to an open item on screen")
 				}
+				if assert.NotNil(t, c.Keyboard.DecisionsLinkPageScrollY) {
+					assert.Zero(t, *c.Keyboard.DecisionsLinkPageScrollY,
+						"the count of decisions left scrolls the window instead of the pane")
+				}
 			} else {
 				assert.Nil(t, c.Keyboard.DecisionsLinkFocusesOpenItem, "a count of decisions left is offered")
 			}
@@ -819,6 +835,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			assert.Equal(t, 2, c.AfterSplit.Panes)
 			assert.Equal(t, "side", c.AfterSplit.Split)
 			assert.GreaterOrEqual(t, c.AfterSplit.NarrowestPane, 600.0, "each view side by side")
+			assert.LessOrEqual(t, c.AfterSplit.OverflowY, 0.0, "Split overflows the page vertically")
+			assert.Zero(t, c.AfterSplit.ScrollY, "Split scrolls the window")
 			// Beside the flow, the diagram is an overview: shown whole.
 			if c.AfterSplit.DiagramNodes > 0 {
 				assert.True(t, c.AfterSplit.DiagramWhole, "the diagram beside the flow is not shown whole")

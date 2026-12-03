@@ -33,9 +33,11 @@ jobs:
     name: Full / compiler-inputs (${{ matrix.os }})
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
-    # Cold preparation has taken up to fourteen minutes before setup/save.
-    # Bound it separately from the unchanged full-test jobs.
-    timeout-minutes: 20
+    # Temporary stopgap across cold compilation plus both archive saves on
+    # macos-latest (which reached the 20m job wall-clock bound right after the
+    # final compile step before saving either archive); follow up by recording
+    # hosted phase/save timings and trimming redundant cold work.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:

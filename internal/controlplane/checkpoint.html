@@ -437,6 +437,20 @@ html, body {
   overflow-x: hidden;
 }
 
+/* Collapse the vendored goa.design/model viewer's offscreen text-measurement
+   <svg> (svg-text.ts getMeasurementSVG appends an unsized 300x150 <svg
+   aria-hidden="true"> to document.body) so it never extends documentElement
+   scrollHeight or shifts the window on scrollIntoView; remove once
+   goa.design/model sizes its measurement SVG to 0x0 and model-viewer is
+   re-vendored. */
+body > svg[aria-hidden="true"] {
+  top: 0;
+  left: 0;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+}
+
 h1, h2, h3, h4 {
   margin: 0;
   font-weight: 600;
