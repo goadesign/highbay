@@ -285,6 +285,7 @@ const KEYBOARD =
             }
             facts.decisions_link_focuses_open_item =
               open && box.height > 0 && box.top >= shown - 1 && box.top < end && (box.height > end - shown || box.bottom <= end + 1);
+            facts.decisions_link_page_scroll_y = window.scrollY;
           });
       })
       .then(() => {
@@ -705,6 +706,8 @@ const SPLIT =
           ...after,
           diagram_whole: shown,
           diagram_nodes: document.querySelectorAll(".studio-system-viewer g.node").length,
+          overflow_y: document.documentElement.scrollHeight - window.innerHeight,
+          scroll_y: window.scrollY,
         }))
       )
       .then((after) => {

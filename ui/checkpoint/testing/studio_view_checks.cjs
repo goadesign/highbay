@@ -115,6 +115,8 @@ async function systemView(tab, expected, whileSheetOpen, whenFirstDrawn = async 
     list_title: "",
     list_keyboard_on_sheet: false,
     list_keyboard_returned: false,
+    overflow_y: await evaluate(tab, "document.documentElement.scrollHeight - window.innerHeight"),
+    scroll_y: await evaluate(tab, "window.scrollY"),
   };
   if (facts.nodes === 0) {
     return facts;

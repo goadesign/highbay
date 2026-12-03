@@ -33,9 +33,10 @@ jobs:
     name: Full / compiler-inputs (${{ matrix.os }})
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
-    # Cold preparation on macos-latest can exceed twenty minutes when PrimeCache
-    # downloads and compiles updated Goa/Goa-AI/model dependencies. Bound it in
-    # line with the sibling native-platform and native-root backstops (30m).
+    # Temporary stopgap across cold compilation plus both archive saves on
+    # macos-latest (which reached the 20m job wall-clock bound right after the
+    # final compile step before saving either archive); follow up by recording
+    # hosted phase/save timings and trimming redundant cold work.
     timeout-minutes: 35
     strategy:
       fail-fast: false
