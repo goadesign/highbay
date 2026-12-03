@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -41,6 +42,19 @@ type (
 		X *float64 `json:"x"`
 		// Y is the vertical canvas coordinate.
 		Y *float64 `json:"y"`
+	}
+
+	// diagramRoutePoint is one bend point inside an "e-<key>" relationship
+	// route, carrying finite 2D coordinates plus optional ModelViewer label and
+	// automatic-layout boolean flags.
+	diagramRoutePoint struct {
+		diagramLayoutPoint
+		// Label holds the optional boolean flag marking a bend point that anchors
+		// the relationship label.
+		Label json.RawMessage `json:"label,omitempty"`
+		// Auto holds the optional boolean flag marking an automatically generated
+		// bend point.
+		Auto json.RawMessage `json:"auto,omitempty"`
 	}
 
 	// expectedDiagramLayoutTarget records the preflight state of
@@ -330,8 +344,11 @@ func (c *ControlPlane) WriteBaselineLayout(ctx context.Context) (*genhighbay.Wri
 }
 
 // validateAndCanonicalizeViewLayout validates one ModelViewer ViewLayout JSON
-// object (node {x, y} coordinates, "e-<key>" point arrays, and "e-<key>-deleted"
-// booleans) and returns its compact canonical JSON bytes.
+// object (node {x, y} coordinates, "e-<key>" bend-point arrays with optional
+// boolean label/auto flags, and "e-<key>-deleted" booleans) and returns its
+// compact canonical JSON bytes. Entry kinds are selected by JSON value shape so
+// nodes whose key starts with "e-" (such as "e-mail") do not collide with
+// relationship routes.
 func validateAndCanonicalizeViewLayout(raw []byte) (json.RawMessage, error) {
 	entries, err := decodeStrictRawObject(raw)
 	if err != nil {
@@ -342,37 +359,49 @@ func validateAndCanonicalizeViewLayout(raw []byte) (json.RawMessage, error) {
 		if strings.TrimSpace(key) == "" {
 			return nil, errors.New("layout entry key must not be empty")
 		}
-		switch {
-		case strings.HasPrefix(key, "e-") && strings.HasSuffix(key, "-deleted"):
-			var deleted bool
-			if err := decodeStrictJSONValue(val, &deleted); err != nil {
+		trimmed := bytes.TrimSpace(val)
+		switch trimmed[0] {
+		case '{':
+			var pt diagramLayoutPoint
+			if err := jsonv2.Unmarshal(trimmed, &pt, jsonv2.RejectUnknownMembers(true)); err != nil {
+				return nil, fmt.Errorf("element %q must be an {x, y} object: %w", key, err)
+			}
+			if err := validateFinitePoint(pt); err != nil {
+				return nil, fmt.Errorf("element %q: %w", key, err)
+			}
+			normalized[key] = pt
+		case '[':
+			if !isEdgeRouteKey(key) {
+				return nil, fmt.Errorf("element %q must be an {x, y} object (only \"e-<key>\" routes accept bend-point arrays)", key)
+			}
+			var pts []diagramRoutePoint
+			if err := jsonv2.Unmarshal(trimmed, &pts, jsonv2.RejectUnknownMembers(true)); err != nil {
+				return nil, fmt.Errorf("route %q must be an array of {x, y, label?, auto?} bend points: %w", key, err)
+			}
+			for i, pt := range pts {
+				if err := validateRoutePoint(pt); err != nil {
+					return nil, fmt.Errorf("route %q[%d]: %w", key, i, err)
+				}
+			}
+			normalized[key] = pts
+		case 't', 'f':
+			if !isDeletedEdgeKey(key) {
+				return nil, fmt.Errorf("entry %q cannot be a boolean; only \"e-<key>-deleted\" keys accept deleted-route flags", key)
+			}
+			deleted, err := decodeStrictBool(trimmed)
+			if err != nil {
 				return nil, fmt.Errorf("entry %q must be a boolean: %w", key, err)
 			}
 			normalized[key] = deleted
-		case strings.HasPrefix(key, "e-"):
-			var pts []diagramLayoutPoint
-			if err := decodeStrictJSONValue(val, &pts); err != nil {
-				return nil, fmt.Errorf("route %q must be an array of {x, y} points: %w", key, err)
-			}
-			cleanPts := make([]map[string]float64, len(pts))
-			for i, pt := range pts {
-				x, y, ptErr := validateFinitePoint(pt)
-				if ptErr != nil {
-					return nil, fmt.Errorf("route %q[%d]: %w", key, i, ptErr)
-				}
-				cleanPts[i] = map[string]float64{"x": x, "y": y}
-			}
-			normalized[key] = cleanPts
 		default:
-			var pt diagramLayoutPoint
-			if err := decodeStrictJSONValue(val, &pt); err != nil {
-				return nil, fmt.Errorf("element %q must be an {x, y} object: %w", key, err)
+			switch {
+			case isDeletedEdgeKey(key):
+				return nil, fmt.Errorf("entry %q must be a boolean, route array, or {x, y} object", key)
+			case isEdgeRouteKey(key):
+				return nil, fmt.Errorf("entry %q must be a route array or {x, y} object", key)
+			default:
+				return nil, fmt.Errorf("element %q must be an {x, y} object", key)
 			}
-			x, y, ptErr := validateFinitePoint(pt)
-			if ptErr != nil {
-				return nil, fmt.Errorf("element %q: %w", key, ptErr)
-			}
-			normalized[key] = map[string]float64{"x": x, "y": y}
 		}
 	}
 	encoded, err := json.Marshal(normalized)
@@ -403,29 +432,72 @@ func decodeStrictRawObject(raw []byte) (map[string]json.RawMessage, error) {
 	return out, nil
 }
 
-// decodeStrictJSONValue strictly decodes raw into dst with DisallowUnknownFields.
-func decodeStrictJSONValue(raw []byte, dst any) error {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		return err
+// validateFinitePoint checks that pt specifies finite x and y coordinates.
+func validateFinitePoint(pt diagramLayoutPoint) error {
+	if pt.X == nil || pt.Y == nil {
+		return errors.New("x and y coordinates are required")
 	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return errors.New("unexpected trailing JSON data")
+	if math.IsNaN(*pt.X) || math.IsInf(*pt.X, 0) || math.IsNaN(*pt.Y) || math.IsInf(*pt.Y, 0) {
+		return errors.New("x and y coordinates must be finite numbers")
 	}
 	return nil
 }
 
-// validateFinitePoint checks that pt specifies finite x and y coordinates.
-func validateFinitePoint(pt diagramLayoutPoint) (float64, float64, error) {
-	if pt.X == nil || pt.Y == nil {
-		return 0, 0, errors.New("x and y coordinates are required")
+// validateRoutePoint checks that pt specifies finite coordinates and valid
+// optional boolean label/auto flags (rejecting explicit null).
+func validateRoutePoint(pt diagramRoutePoint) error {
+	if err := validateFinitePoint(pt.diagramLayoutPoint); err != nil {
+		return err
 	}
-	x, y := *pt.X, *pt.Y
-	if math.IsNaN(x) || math.IsInf(x, 0) || math.IsNaN(y) || math.IsInf(y, 0) {
-		return 0, 0, errors.New("x and y coordinates must be finite numbers")
+	if len(pt.Label) > 0 {
+		if _, err := decodeStrictBool(pt.Label); err != nil {
+			return fmt.Errorf("field %q: %w", "label", err)
+		}
 	}
-	return x, y, nil
+	if len(pt.Auto) > 0 {
+		if _, err := decodeStrictBool(pt.Auto); err != nil {
+			return fmt.Errorf("field %q: %w", "auto", err)
+		}
+	}
+	return nil
+}
+
+// decodeStrictBool decodes one JSON boolean literal ("true" or "false"),
+// rejecting null and non-boolean tokens.
+func decodeStrictBool(raw []byte) (bool, error) {
+	trimmed := bytes.TrimSpace(raw)
+	switch {
+	case bytes.Equal(trimmed, []byte("true")):
+		return true, nil
+	case bytes.Equal(trimmed, []byte("false")):
+		return false, nil
+	default:
+		return false, errors.New("expected a boolean")
+	}
+}
+
+// isEdgeRouteKey reports whether key names a relationship bend-point entry
+// ("e-<edgeKey>" with a non-blank edgeKey).
+func isEdgeRouteKey(key string) bool {
+	rest, ok := strings.CutPrefix(key, "e-")
+	return ok && strings.TrimSpace(rest) != ""
+}
+
+// isDeletedEdgeKey reports whether key names a deleted-route boolean entry
+// ("e-<edgeKey>-deleted" with a non-blank edgeKey).
+func isDeletedEdgeKey(key string) bool {
+	rest, ok := strings.CutPrefix(key, "e-")
+	if !ok {
+		return false
+	}
+	edge, ok := strings.CutSuffix(rest, "-deleted")
+	return ok && strings.TrimSpace(edge) != ""
+}
+
+// isJSONArray reports whether raw encodes a JSON array value.
+func isJSONArray(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && trimmed[0] == '['
 }
 
 // marshalMergedLayout merges override view layouts over base per
@@ -490,15 +562,22 @@ func mergeDiagramViewLayouts(
 		}
 		for elemKey, elemVal := range overElems {
 			combined[elemKey] = slices.Clone(elemVal)
-			if edgeKey, ok := strings.CutSuffix(elemKey, "-deleted"); ok && strings.HasPrefix(edgeKey, "e-") {
-				if string(bytes.TrimSpace(elemVal)) == "true" {
-					if _, hasRouteOverride := overElems[edgeKey]; !hasRouteOverride {
+			switch {
+			case isDeletedEdgeKey(elemKey) && bytes.Equal(bytes.TrimSpace(elemVal), []byte("true")):
+				edgeKey := strings.TrimSuffix(elemKey, "-deleted")
+				if _, hasRouteOverride := overElems[edgeKey]; !hasRouteOverride {
+					if existing, ok := combined[edgeKey]; ok && isJSONArray(existing) {
 						delete(combined, edgeKey)
 					}
 				}
-			} else if strings.HasPrefix(elemKey, "e-") {
-				if _, hasDelOverride := overElems[elemKey+"-deleted"]; !hasDelOverride {
-					delete(combined, elemKey+"-deleted")
+			case isEdgeRouteKey(elemKey) && isJSONArray(elemVal):
+				delKey := elemKey + "-deleted"
+				if _, hasDelOverride := overElems[delKey]; !hasDelOverride {
+					if existing, ok := combined[delKey]; ok {
+						if _, boolErr := decodeStrictBool(existing); boolErr == nil {
+							delete(combined, delKey)
+						}
+					}
 				}
 			}
 		}
