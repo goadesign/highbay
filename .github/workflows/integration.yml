@@ -320,8 +320,9 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Real browser and headless Herdr lifetimes need their native tools.
-    # Package alarms exclude setup; hosted timings stay visible.
-    timeout-minutes: 10
+    # Package alarms (5m browser + 5m herdr) exclude setup; hosted npm/tool
+    # setup can add ~5m on uncached runners.
+    timeout-minutes: 20
     env:
       BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest|TestStudioFrameInARealBrowser)$'
     steps:
@@ -337,6 +338,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
+          cache: npm
+          cache-dependency-path: ui/checkpoint/package-lock.json
       - name: Require the hosted browser
         # A missing browser is setup failure, rather than skipped native proof.
         run: |

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,6 +30,10 @@ func TestCheckModuleCacheFixtureCleanup(t *testing.T) {
 	})
 	_, err := os.Stat(root)
 	assert.ErrorIs(t, err, os.ErrNotExist)
+
+	t.Run("absent cache root", func(t *testing.T) {
+		registerCheckModuleCacheCleanup(t, filepath.Join(t.TempDir(), "check-modcache"))
+	})
 }
 
 // registerCheckModuleCacheCleanup restores directory write access solely for a
@@ -39,6 +44,9 @@ func registerCheckModuleCacheCleanup(t *testing.T, cache string) {
 	t.Cleanup(func() {
 		require.NoError(t, filepath.WalkDir(cache, func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
+				if path == cache && errors.Is(err, os.ErrNotExist) {
+					return nil
+				}
 				return err
 			}
 			if entry.IsDir() {
