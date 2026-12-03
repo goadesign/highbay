@@ -234,7 +234,18 @@ func initStudioStarter(t *testing.T, dir string, example bool) string {
 	require.NoError(t, err, "the printed commands %q: %s", commands, out)
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
 		"the printed Git commands commit every starter file")
+	seedRepoGitIdentity(t, dir)
 	return strings.TrimSpace(runTestGit(t, dir, "rev-parse", "HEAD"))
+}
+
+// seedRepoGitIdentity writes a repository-local Git identity and disables GPG
+// signing so server-owned merge commits (which strip GIT_* variables with
+// cleanGitEnv) succeed on runners without a global ~/.gitconfig.
+func seedRepoGitIdentity(t *testing.T, dir string) {
+	t.Helper()
+	runTestGit(t, dir, "config", "user.name", "Highbay Test")
+	runTestGit(t, dir, "config", "user.email", "test@example.com")
+	runTestGit(t, dir, "config", "commit.gpgsign", "false")
 }
 
 // newWholeJourney isolates the journey from the user's Highbay configuration,

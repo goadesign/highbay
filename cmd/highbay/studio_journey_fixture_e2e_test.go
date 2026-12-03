@@ -82,6 +82,7 @@ import (
 	writeJourneyFile(t, filepath.Join(dir, "eval/design/system.go"), systemImport)
 	writeJourneyFile(t, filepath.Join(dir, ".gitignore"), ".highbay*/\n")
 	runTestGit(t, dir, "init", "-b", "main")
+	seedRepoGitIdentity(t, dir)
 	physical, err := filepath.EvalSymlinks(dir)
 	require.NoError(t, err)
 	j.dir = physical
