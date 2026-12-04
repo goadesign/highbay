@@ -39,7 +39,7 @@ import type {
 } from "../types";
 import { Badge, Button, Select } from "../components/shadcn";
 import { CARD_WIDTH, type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
-import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
+import { MARK_TONES, MARK_WORDS, changeCount, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
 import { RemovedLine } from "./removed-line";
 import type { StudioPlace } from "./doc-refs";
 import type { StudioGesture } from "./gestures";
@@ -51,6 +51,7 @@ import { noteTarget } from "./note-target";
 import { stepCues, stepName } from "./steps";
 import { useElementWidth } from "./use-element-width";
 import { StepThrough } from "./walk-controls";
+import { plural } from "./words";
 import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 
 // CANVAS_FROM is the width from which the steps are drawn as a canvas. Under
@@ -117,8 +118,8 @@ export interface FlowsViewProps {
   // the flows as they were uses it to show what the change changes on the
   // diagram. Without it the line offers nothing to press there.
   onGo?: (place: StudioPlace) => void;
-  // onShowChange opens what the change on screen changes, from the button
-  // the user pressed; the same line offers it.
+  // onShowChange opens the list of what the change on screen changes, from
+  // the button the user pressed; the same line offers it.
   onShowChange?: (button: HTMLElement) => void;
   // decisionsRequest counts the times the user asked, from outside the
   // view, for what awaits their decision: each new count opens the first
@@ -209,6 +210,10 @@ export function FlowsView({
   const picking = useRef(false);
   const untouched = flowsUntouched(studio);
   const changedElement = useMemo(() => (untouched ? firstDiagramChange(studio) : undefined), [untouched, studio]);
+  const changed = changeCount(studio);
+  // The step the item open in the panel is about, while the panel shows it:
+  // the flow shows it in view and marked.
+  const deciding = panel.expanded ? panel.selected?.step : undefined;
   const needs = (
     <NeedsYou
       control={panel}
@@ -261,6 +266,9 @@ export function FlowsView({
         onOpenItem={(id) => panel.open(id, "outside")}
         shown={shown?.flowKey === flow.key ? shown : undefined}
         onShown={() => setShown(undefined)}
+        deciding={
+          deciding?.flowKey === flow.key ? { stepKey: deciding.stepKey, n: panel.focus?.n ?? 0 } : undefined
+        }
         picker={
           studio.flows.length > 1 ? (
             <label className="studio-flow-picker">
@@ -294,26 +302,30 @@ export function FlowsView({
         lines={
           <>
             {/* Where the stage scrolls as one, the panel is under the flow:
-                one line leads to it. */}
+                one line leads to its first open item. The bar says how
+                many there are. */}
             {queue.open > 0 && (
               <button type="button" className="studio-queue-jump" onClick={() => panel.reveal()}>
-                {queue.open} to decide · Answer next <span aria-hidden="true">→</span>
+                {queue.open > queue.notes.length ? "Answer the next decision" : "Decide the next review note"}{" "}
+                <span aria-hidden="true">↓</span>
               </button>
             )}
+            {/* A change that leaves the flows as they were says how much it
+                changes elsewhere, and leads to the list and to the diagram. */}
             {untouched && (
               <p className="studio-flows-untouched" role="note">
-                This change does not alter the flows.
+                {"This change does not alter the flows. It makes " + plural(changed, "change", "changes") + " to the design."}
+                {onShowChange !== undefined && (
+                  <Button className="studio-flows-see-change" onClick={(event) => onShowChange(event.currentTarget)}>
+                    {changed === 1 ? "See the change" : "See the " + changed + " changes"}
+                  </Button>
+                )}
                 {changedElement !== undefined && onGo !== undefined && (
                   <Button
                     className="studio-flows-show-change"
                     onClick={() => onGo({ view: "system", selectedKey: changedElement })}
                   >
-                    Show what changed on the diagram
-                  </Button>
-                )}
-                {onShowChange !== undefined && (
-                  <Button className="studio-flows-see-change" onClick={(event) => onShowChange(event.currentTarget)}>
-                    See what it changes
+                    {changed === 1 ? "Show it on the diagram" : "Show them on the diagram"}
                   </Button>
                 )}
               </p>
@@ -348,6 +360,7 @@ function Flow({
   onOpenItem,
   shown,
   onShown,
+  deciding,
   picker,
   lines,
 }: {
@@ -370,6 +383,10 @@ function Flow({
   // its count n changes; onShown says it was.
   shown: { readonly stepKey: string; readonly n: number } | undefined;
   onShown: () => void;
+  // deciding is the step the item open in the panel is about, marked while
+  // the item is open; each time its count n changes, as each item opens,
+  // the canvas brings it into view, leaving the keyboard where it is.
+  deciding: { readonly stepKey: string; readonly n: number } | undefined;
   // picker picks among the flows of the design, when it has more than one;
   // lines are what the head says of the view after the flow's description.
   picker: React.ReactNode | undefined;
@@ -425,6 +442,14 @@ function Flow({
     step?.focus({ preventScroll: true });
     onShown();
   }, [shown?.n]);
+  // An item opened in the panel brings its step into view on the canvas,
+  // leaving the keyboard in the panel. A list has no canvas: it scrolls
+  // with the stage, and the panel under it keeps the user's place.
+  useEffect(() => {
+    if (deciding !== undefined && drawn) {
+      items.current.get(deciding.stepKey)?.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  }, [deciding?.stepKey, deciding?.n, drawn]);
   const layout = useMemo(
     () =>
       layoutFlow(
@@ -693,6 +718,7 @@ function Flow({
                     data-kind={step.kind}
                     data-step-key={step.key}
                     data-walk={moments === undefined ? undefined : moments.get(step.key) ?? "outside"}
+                    data-deciding={deciding?.stepKey === step.key ? "true" : undefined}
                     aria-current={moments?.get(step.key) === "now" ? "step" : undefined}
                     style={drawn ? cardStyle(cards.get(step.key)) : undefined}
                     tabIndex={step.key === current ? 0 : -1}

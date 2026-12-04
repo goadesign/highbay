@@ -147,12 +147,14 @@ until a verification checks it. With a change open, its parts are:
     saying what you look at: **Proposal**, **Proposed revision**,
     **Building**, or **Checked · `<commit>`** once a verification passed.
     The change's title opens the **Changes** drawer, which starts with the
-    change's details (below) above the list of every change;
+    change's details (below) above the list of every change. When the change
+    is compared with an earlier design, the count of what it changes follows
+    the title, for example **· 7 changes**;
   - the view tabs **Flows**, **System (C4)** and **Design Doc**, and
     **Split**, which shows Flows and System (C4) together;
-  - one status line, for example **2 decisions left →**,
-    **Skeptic reviewing…**, **✓ Ready**, **Queued · #1**,
-    **Building · 1 of 3 checked…** or **✓ Verified**;
+  - one status line, for example **2 decisions left →** (outlined in amber,
+    as the next thing to press), **Skeptic reviewing…**, **✓ Ready**,
+    **Queued · #1**, **Building · 1 of 3 checked…** or **✓ Verified**;
   - one primary button, described in the table below;
   - **⋯**, with **Choose agent / model…** and **Support info…**.
 - **The change's details**, at the top of the **Changes** drawer: the
@@ -172,10 +174,12 @@ until a verification checks it. With a change open, its parts are:
   the documents of the Design Doc, which opens on the first document the
   change adds or changes. What a change removed is no longer drawn, so each
   view lists it on a **Removed** line instead. When a change leaves the
-  steps of the flows as they were, Flows says **This change does not alter
-  the flows.** on one line, with **See what it changes**, which opens these
-  details, and, when the change adds or changes something the diagram
-  draws, **Show what changed on the diagram**. Notices about the build and the latest
+  steps of the flows as they were, Flows says, for example, **This change
+  does not alter the flows. It makes 7 changes to the design.** on one line,
+  with **See the 7 changes**, which opens these details at **What it
+  changes**, and, when the change adds or changes something the diagram
+  draws, **Show them on the diagram** (**See the change** and **Show it on
+  the diagram** for one change). Notices about the build and the latest
   evaluation sit above the view you chose: an issue in the newest draft
   says the Architect must fix it before you can agree, and a step change
   you ask for on an agreed change says the Architect proposes it as a
@@ -190,8 +194,12 @@ until a verification checks it. With a change open, its parts are:
   **Status unavailable**), with a **Terminal** button when it has one. A
   Builder shows the service it builds, for example **Builder (intake)**. The
   line at the bottom says where the Skeptic's review stands, for example
-  **Review in progress**, or **Review finished · 2 review notes need your
-  decision →**, which opens the first of them on **Flows**.
+  **Review in progress**; **Review finished · 2 review notes need your
+  decision →** for notes no Decision addresses, or **Review finished · 2
+  review notes are on open decisions →** when each waits inside the Decision
+  that addresses it, either of which opens the first item that awaits you on
+  **Flows**; or **Review finished · nothing needs your decision**. On an
+  agreed change, once the review leaves nothing for you, the line goes away.
 - **The terminal drawer** under the stage, which shows the terminal of the
   agent you chose.
 
@@ -199,7 +207,7 @@ The primary button always names the one action that moves the work forward:
 
 | Button | When it appears | What it does |
 | --- | --- | --- |
-| **Agree & Build** | On a proposal. It stays outlined, with the server's reason on hover, until the server reports that nothing blocks agreement. | Agrees to the change and queues its build. |
+| **Agree & Build** | On a proposal. Until the server reports that nothing blocks agreement, it stays in its place as a plain label, without border or fill, with the server's reason on hover. | Agrees to the change and queues its build. |
 | **Agree without review** | On a proposal when the server reports that a Skeptic review still running is the only thing left. | Agrees and waives that running review. |
 | **Queue build** | On an agreed change that is not in the build queue. | Adds it to the end of the queue. |
 | **Resume builds** | On an agreed change waiting in a paused queue. | Resumes the queue. |
@@ -287,10 +295,11 @@ boundaries, consequential actions without a person's approval, and unbounded
 results, and records each finding against a key of the design, such as a
 step or a service. A note that **needs your decision** appears in the
 **Needs your decision** panel under the flow: inside the Decision that
-addresses it, or, when none does, as a row of its own, with a
-**Review note** mark on the step it is about. The panel lists the other
-notes under **Other review notes**, where a note the Skeptic only records
-says **Noted by the Skeptic**. When the Architect revises the change, notes carry
+addresses it, whose row carries a quiet **Review note** mark, or, when none
+does, as a row of its own, with a **Review note** mark on the step it is
+about. The panel lists the other notes under **Notes that need nothing from
+you**, where a note the Skeptic only records says **Noted by the
+Skeptic**. When the Architect revises the change, notes carry
 over to the new revision, and a note whose target changed says
 **the design changed since the review**; when nothing else settles it, it
 reads **Not needed for agreement**.
@@ -305,9 +314,11 @@ change to the design, the Architect asks you first.
 A Decision appears as a row of the **Needs your decision** panel under its
 flow, and as a mark on the step it is about, **Decision needed** until it is
 settled and **Decided** after. The row or the mark opens it in the panel,
-with **Previous** and **Next** to the other items and **← All** back to the
+with its place among the items that await you, for example **2 of 8**,
+**Previous** and **Next** through those items, and **← All** back to the
 list; once you answer it, the panel moves on to the next item that awaits
-you. It names the
+you. While it is open, Flows shows the step it is about, ringed in amber and
+brought into view. It names the
 step it is about, for example "About the step “Deploy controller rolls back
 suspect canary after responder confirmation”.", with **Show the step**,
 which brings that step into view. It shows the
@@ -404,7 +415,7 @@ Architect to make it.
 
 You agree on the proposal itself. The server decides whether you can agree,
 and the Studio bar shows what it reports: the status line, and the primary
-button with the server's reason while it stays outlined. Highbay refuses
+button with the server's reason while it waits. Highbay refuses
 agreement while any of these holds:
 
 1. A Decision on a finished flow has no settled answer. An answer is settled
@@ -468,8 +479,9 @@ the canvas, scroll it sideways, and **Whole flow** zooms it out to show
 every step at once (**Actual size** brings it back). Below 600 pixels of view width, the steps are a plain list.
 The **Needs your decision** panel sits under the flow and keeps its place
 while the canvas scrolls; where the stage scrolls as one, as on a phone, it
-follows the steps, and a line above them, for example
-**12 to decide · Answer next →**, opens the first item that awaits you.
+follows the steps, and a line above them, **Answer the next decision ↓**
+(**Decide the next review note ↓** when only review notes wait), opens the
+first item that awaits you.
 
 **▶ Step through** walks the flow with one of its Examples, chosen under
 **Example**. **Back**, **Next** and the slider move through the moments, for

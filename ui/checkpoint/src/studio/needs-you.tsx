@@ -16,8 +16,8 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import type { SkepticFindingItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { DecisionPanel } from "./decision-panel";
-import { answerState, decisionSettled } from "./decisions";
-import { type DecisionItem, type Queue, type QueueItem, firstOpen, nextOpen, queueItems } from "./needs-you-model";
+import { addresses, answerState, decisionSettled } from "./decisions";
+import { type DecisionItem, type Queue, type QueueItem, firstOpen, nextOpen, pager, queueItems } from "./needs-you-model";
 import { ReviewNoteLine } from "./review-note";
 import { stepName } from "./steps";
 import { plural } from "./words";
@@ -49,9 +49,10 @@ export interface NeedsYouControl {
   // subject changes.
   toggle(): void;
   // open shows the item with id, opening the panel and showing the flow of
-  // a decision. from says where the user asked: from outside the panel,
-  // which brings it into view; from a row, which gives the item the
-  // keyboard; or from Previous and Next, which keep it.
+  // a decision, or of the step a review note is about. from says where the
+  // user asked: from outside the panel, which brings it into view; from a
+  // row, which gives the item the keyboard; or from Previous and Next,
+  // which keep it.
   open(id: string, from: "outside" | "row" | "step"): void;
   // back shows the list again, with the keyboard on the row of the item
   // that was shown.
@@ -86,14 +87,15 @@ export function useNeedsYou(
   const selected = items.find((item) => item.id === selectedId);
   const moved = (to: Omit<Focus, "n">) => setFocus((was) => ({ ...to, n: (was?.n ?? 0) + 1 }));
 
-  // show opens an item, showing the flow of a decision when another is on
-  // screen.
+  // show opens an item, showing the flow of a decision, or of the step a
+  // review note is about, when another is on screen.
   const show = (item: QueueItem, to: "detail" | "stay", reveal: boolean) => {
     setSelectedId(item.id);
     setToggled(true);
     setVisited((was) => (was.has(item.id) ? was : new Set(was).add(item.id)));
-    if (item.kind === "decision" && item.decision.flow_key !== latest.current.shownFlowKey) {
-      onChooseFlow(item.decision.flow_key);
+    const flowKey = item.kind === "decision" ? item.decision.flow_key : item.step?.flowKey;
+    if (flowKey !== undefined && flowKey !== latest.current.shownFlowKey) {
+      onChooseFlow(flowKey);
     }
     moved({ to, reveal });
   };
@@ -206,24 +208,32 @@ export function NeedsYou({
   if (items.length === 0 && queue.others.length === 0) {
     return null;
   }
-  const position = selected === undefined ? -1 : items.indexOf(selected);
+  const paged = selected === undefined ? undefined : pager(queue, selected);
   const decisions = queue.groups.reduce((count, group) => count + group.items.filter((item) => item.open).length, 0);
   // The flow on screen comes first; the others follow in the design's order.
   const groups = [...queue.groups].sort(
     (a, b) => Number(b.flow.key === shownFlowKey) - Number(a.flow.key === shownFlowKey)
   );
-  const step = (to: number) => {
-    const item = items[to];
-    if (item !== undefined) {
-      control.open(item.id, "step");
+  const step = (to: QueueItem | undefined) => {
+    if (to !== undefined) {
+      control.open(to.id, "step");
     }
   };
-  // name says which item the panel shows, for the item itself and, as it
-  // changes under Previous and Next, for a screen reader.
+  // name says which item the panel shows, and where it stands among the
+  // open items when it is one, for the item itself and, as it changes under
+  // Previous and Next, for a screen reader.
+  const place = paged?.place;
   const name =
     selected === undefined
       ? ""
-      : (selected.kind === "decision" ? "Decision " : "Review note ") + (position + 1) + " of " + items.length;
+      : (selected.kind === "decision" ? "Decision" : "Review note") +
+        (place === undefined ? "" : " " + place.at + " of " + place.of);
+  // The notes listed for the record need nothing from the user, except on
+  // an agreed change, where a note nothing settled awaits the next revision
+  // among them: their title then calls them other notes, no more.
+  const othersTitle = queue.others.some((other) => other.awaiting)
+    ? "Other review notes"
+    : "Notes that need nothing from you";
   return (
     <section
       ref={section}
@@ -261,25 +271,27 @@ export function NeedsYou({
         {expanded && selected !== undefined && (
           <div className="studio-queue-nav" role="group" aria-label="Move between items">
             <Button variant="ghost" className="studio-queue-back" onClick={control.back}>
-              ← All ({items.length})
+              ← All
             </Button>
-            <span className="studio-queue-position" aria-hidden="true">
-              {position + 1} of {items.length}
-            </span>
+            {place !== undefined && (
+              <span className="studio-queue-position" aria-hidden="true">
+                {place.at} of {place.of}
+              </span>
+            )}
             <span className="highbay-visually-hidden" role="status">
               {name + ": " + (selected.kind === "decision" ? selected.decision.prompt : selected.note.title)}
             </span>
             <Button
               className="studio-queue-previous"
-              aria-disabled={position <= 0}
-              onClick={() => position > 0 && step(position - 1)}
+              aria-disabled={paged?.previous === undefined}
+              onClick={() => step(paged?.previous)}
             >
               Previous
             </Button>
             <Button
               className="studio-queue-next"
-              aria-disabled={position >= items.length - 1}
-              onClick={() => position < items.length - 1 && step(position + 1)}
+              aria-disabled={paged?.next === undefined}
+              onClick={() => step(paged?.next)}
             >
               Next
             </Button>
@@ -329,7 +341,9 @@ export function NeedsYou({
           )}
           {queue.others.length > 0 && (
             <details className="studio-queue-others">
-              <summary>Other review notes ({queue.others.length})</summary>
+              <summary>
+                {othersTitle} ({queue.others.length})
+              </summary>
               <ul className="studio-queue-other-list">
                 {queue.others.map((other) => (
                   <li key={other.note.id} className="studio-queue-other" data-note={other.note.id}>
@@ -385,22 +399,26 @@ export function NeedsYou({
 
 // QueueRow is one item of the list on one line: whether it awaits the user,
 // its question or title cut at the panel's edge, the answer of a decided
-// decision when there is room, and a mark that says it opens.
+// decision when there is room, a quiet mark on a decision that carries the
+// review note it addresses, and a mark that says it opens. Its name for
+// assistive technology says the same in one sentence, such as "Decision
+// needed, with a review note: When are quiet hours?".
 function QueueRow({ item, studio, onOpen }: { item: QueueItem; studio: StudioSnapshotResult; onOpen: () => void }) {
   const decided = item.kind === "decision" && !item.open && decisionSettled(studio, item.decision.key);
   const title = item.kind === "decision" ? item.decision.prompt : item.note.title;
   const answer = decided && item.kind === "decision" ? answerState(studio, item.decision.key)?.answer : undefined;
+  const noted = item.kind === "decision" && studio.skeptic_findings.some((finding) => addresses(item.decision, finding));
+  const badge = item.kind === "note" ? "Review note" : decided ? "Decided" : "Decision needed";
   return (
     <button
       type="button"
       className="studio-queue-row"
       data-item={item.id}
       data-open={item.open ? "true" : "false"}
+      aria-label={badge + (noted ? ", with a review note" : "") + ": " + title + (answer === undefined ? "" : " — " + answer)}
       onClick={onOpen}
     >
-      <Badge variant={item.kind === "note" ? "warning" : decided ? "success" : "warning"}>
-        {item.kind === "note" ? "Review note" : decided ? "Decided" : "Decision needed"}
-      </Badge>{" "}
+      <Badge variant={item.kind === "note" ? "warning" : decided ? "success" : "warning"}>{badge}</Badge>{" "}
       <span className="studio-queue-row-text">
         <span className="studio-queue-row-title" title={title}>
           {title}
@@ -412,6 +430,11 @@ function QueueRow({ item, studio, onOpen }: { item: QueueItem; studio: StudioSna
           </>
         )}
       </span>
+      {noted && (
+        <Badge variant="outline" className="studio-queue-row-note">
+          Review note
+        </Badge>
+      )}
       <span className="studio-queue-row-chevron" aria-hidden="true">
         ›
       </span>

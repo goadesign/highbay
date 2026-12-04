@@ -90,6 +90,14 @@ export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
   });
 }
 
+// changeCount counts what the subject changes in the design, as the
+// change's details list it: what the bar's change switcher and the line of
+// a change that leaves the flows as they were say. The server reports no
+// change for a subject compared with no baseline (a first design): 0.
+export function changeCount(studio: StudioSnapshotResult): number {
+  return listedChanges(studio).length;
+}
+
 // listedChanges returns the changes the change's details list: the server
 // reports a service and the container it runs as two items, and when both
 // change the same way they are one part of the design, listed once, as the

@@ -532,6 +532,22 @@ async function previewOption(tab, expected, split) {
 //     settled, and what it and a step's mark of a decision open;
 //   - show_step: a decision's line about its step, and the step Show the
 //     step brings into view with the keyboard on it;
+//   - count: at 1280x820, eight review notes no decision addresses beside
+//     a decided decision: what the panel's title and the bar say, how many
+//     decided rows there are, and, with the first note open, its place and
+//     the way back to the list;
+//   - heavy: at 1280x820, twelve open decisions over three flows, the
+//     first eight each addressing a review note: the Team rail's line, the
+//     rows marked as carrying a review note (by their badge and by their
+//     name), the panel's title and the bar; then, from the bar, the place
+//     of the first item and, after Next twice, of the third, what it says
+//     of its step, the steps marked as being decided, whether the marked
+//     step is inside the canvas's visible box clear of the names at its
+//     left, whether the keyboard stayed in the panel, and the steps marked
+//     once back on the list;
+//   - toggle_room: how far the nearest control of the stage lies from the
+//     button on the rail's edge, on Flows and on the System view at 1280
+//     and 1440 with the rail open and collapsed, and with Split on;
 //   - revision: a revision the Architect proposed while the change is built:
 //     what the banner offers on the revision in force and on the proposal,
 //     and what the page was handed when the user reviewed, adopted and
@@ -589,6 +605,9 @@ async function stageChecks(tab, page, fixtureText) {
     review: {},
     canvas: {},
     show_step: {},
+    count: {},
+    heavy: {},
+    toggle_room: [],
     errors: [],
   };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
@@ -810,6 +829,7 @@ async function stageChecks(tab, page, fixtureText) {
     await settle();
   };
   const panelList = async () => ({
+    others_title: await evaluate(tab, "(document.querySelector('.studio-queue-others summary') || { textContent: '' }).textContent"),
     note_rows: await evaluate(tab, "document.querySelectorAll('.studio-queue-row[data-item^=\"note:\"]').length"),
     others: await evaluate(tab, "document.querySelectorAll('.studio-queue-other').length"),
     awaiting: await evaluate(tab, "document.querySelectorAll('.studio-queue-other-state[data-awaiting=\"true\"]').length"),
@@ -993,6 +1013,163 @@ async function stageChecks(tab, page, fixtureText) {
   await settle();
   facts.panel.pin_opens = await evaluate(tab, SHOWN_ITEM);
   facts.panel.pin_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
+  await collect();
+
+  // One count of what awaits the user, said the same way everywhere, at the
+  // primary desktop size. Eight review notes no decision addresses, beside
+  // a decided decision: the panel's title, the bar and the place of the
+  // first note opened count the same eight, and the way back to the list
+  // names no count.
+  await setViewport(tab, 1280, 820, false);
+  const eightNotes = fixture("6_ready_to_agree");
+  for (const decision of [...eightNotes.studio.decisions, ...eightNotes.studio.flows.flatMap((flow) => flow.decisions)]) {
+    delete decision.addresses_finding_id;
+  }
+  const noteTemplate = eightNotes.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
+  const stepKeys = eightNotes.studio.flows[0].steps.map((step) => step.key);
+  eightNotes.studio.skeptic_findings = stepKeys.concat(stepKeys).slice(0, 8).map((key, index) => {
+    const finding = { ...structuredClone(noteTemplate), id: "finding_" + (index + 1), title: "Review note " + (index + 1), target_key: key };
+    delete finding.addressed_by_decision_key;
+    return finding;
+  });
+  eightNotes.studio.agreement = {
+    state: "blocked",
+    blockers: eightNotes.studio.skeptic_findings.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
+  };
+  await fresh(eightNotes);
+  facts.count.title = await textOf(".studio-needs-you-count");
+  facts.count.status = await textOf(".studio-status");
+  facts.count.decided_rows = await evaluate(
+    tab,
+    "document.querySelectorAll('.studio-queue-row[data-item^=\"decision:\"][data-open=\"false\"]').length"
+  );
+  await openInPanel(tab, '.studio-queue-row[data-item^="note:"]');
+  facts.count.position = await textOf(".studio-queue-position");
+  facts.count.back = await textOf(".studio-queue-back");
+  await collect();
+
+  // A design under review: three flows with four open decisions each, the
+  // first eight each addressing a review note. The Team rail's line says
+  // the notes are on open decisions, and as many rows say they carry one;
+  // the panel's title, the bar and the pager count the same twelve.
+  const heavyDesign = fixture("4_open_decisions_skeptic");
+  const flowTemplate = heavyDesign.studio.flows[0];
+  const findingTemplate = heavyDesign.studio.skeptic_findings.find((finding) => finding.id === "finding_01");
+  const heavyFlows = [];
+  const heavyNotes = [];
+  for (let flowIndex = 0; flowIndex < 3; flowIndex++) {
+    const flow = { ...structuredClone(flowTemplate), key: "flow_" + (flowIndex + 1), title: "Flow " + (flowIndex + 1), decisions: [] };
+    for (let index = 0; index < 4; index++) {
+      const n = flowIndex * 4 + index + 1;
+      const decision = {
+        ...structuredClone(flowTemplate.decisions[0]),
+        key: "decision_" + n,
+        flow_key: flow.key,
+        step_key: flow.steps[(index * 2 + 1) % flow.steps.length].key,
+        prompt: "Question " + n + "?",
+      };
+      delete decision.addresses_finding_id;
+      if (n <= 8) {
+        decision.addresses_finding_id = "finding_" + n;
+        heavyNotes.push({
+          ...structuredClone(findingTemplate),
+          id: "finding_" + n,
+          title: "Review note " + n,
+          target_key: decision.step_key,
+          addressed_by_decision_key: decision.key,
+          status: "needs_decision",
+        });
+      }
+      flow.decisions.push(decision);
+    }
+    heavyFlows.push(flow);
+  }
+  const heavyDecisions = heavyFlows.flatMap((flow) => flow.decisions);
+  heavyDesign.studio.flows = heavyFlows;
+  heavyDesign.studio.decisions = structuredClone(heavyDecisions);
+  heavyDesign.studio.skeptic_findings = heavyNotes;
+  heavyDesign.studio.decision_answers = [];
+  heavyDesign.studio.agreement = {
+    state: "blocked",
+    blockers: [
+      ...heavyDecisions.map((decision) => ({ kind: "decision", target_key: decision.key, message: "Answer " + decision.key })),
+      ...heavyNotes.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
+    ],
+  };
+  await fresh(heavyDesign);
+  facts.heavy.line = await textOf(".studio-review-line");
+  facts.heavy.noted_rows = await evaluate(tab, "document.querySelectorAll('.studio-queue-row > .studio-queue-row-note').length");
+  facts.heavy.noted_names = await evaluate(
+    tab,
+    "[...document.querySelectorAll('.studio-queue-row')].filter((row) => (row.getAttribute('aria-label') || '').startsWith('Decision needed, with a review note: ')).length"
+  );
+  facts.heavy.title = await textOf(".studio-needs-you-count");
+  facts.heavy.status = await textOf(".studio-status");
+  // The bar's count opens the first open decision, and Next twice the
+  // third, whose step lies past the right edge of the canvas: the canvas
+  // brings it into view, the only step marked, with the keyboard left in
+  // the panel. Back on the list, no step is marked.
+  await click(".studio-status-link");
+  facts.heavy.first_position = await textOf(".studio-queue-position");
+  await click(".studio-queue-next");
+  await click(".studio-queue-next");
+  await settle();
+  facts.heavy.position = await textOf(".studio-queue-position");
+  facts.heavy.about = await textOf(inShown(".studio-decision-step"));
+  facts.heavy.deciding = await evaluate(
+    tab,
+    "[...document.querySelectorAll('li.studio-step[data-deciding=\"true\"]')].map((step) => step.dataset.stepKey)"
+  );
+  facts.heavy.deciding_in_view = await evaluate(
+    tab,
+    "(() => { const step = document.querySelector('li.studio-step[data-deciding=\"true\"]'); const scroller = document.querySelector('.studio-flow-scroll');" +
+      " const names = document.querySelector('.studio-gutter-cell'); if (step === null || scroller === null) { return false; }" +
+      " const box = step.getBoundingClientRect(); const view = scroller.getBoundingClientRect(); const left = names === null ? view.left : names.getBoundingClientRect().right;" +
+      " return box.left >= left - 0.5 && box.right <= view.right + 0.5 && box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5; })()"
+  );
+  facts.heavy.keyboard_in_panel = await evaluate(tab, "document.activeElement !== null && document.activeElement.closest('.studio-needs-you') !== null");
+  const thirdDecision = heavyFlows[0].decisions[2];
+  facts.heavy.expected_step = thirdDecision.step_key;
+  facts.heavy.expected_about = flowTemplate.steps.find((step) => step.key === thirdDecision.step_key).summary;
+  facts.heavy.first_step = heavyFlows[0].decisions[0].step_key;
+  await click(".studio-queue-back");
+  facts.heavy.deciding_after_back = await evaluate(tab, "document.querySelectorAll('li.studio-step[data-deciding]').length");
+  await collect();
+
+  // The button on the rail's edge keeps clear of the controls beside it: on
+  // Flows and on the System view, at 1280 and 1440, with the rail open and
+  // collapsed, and with Split on at 1440, beside each other and stacked.
+  // gap is how far the nearest control of the stage (a button, a field, a
+  // link or a step) lies from the button.
+  const roomFrom =
+    "(() => { const toggle = document.querySelector('.studio-rail-toggle'); if (toggle === null) { return null; } const at = toggle.getBoundingClientRect();" +
+    " const controls = [...document.querySelectorAll('.studio-stage :is(button, select, input, textarea, a[href], li.studio-step)')]" +
+    ".map((control) => control.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);" +
+    " return Math.min(...controls.map((box) => Math.hypot(Math.max(0, at.left - box.right, box.left - at.right), Math.max(0, at.top - box.bottom, box.top - at.bottom)))); })()";
+  const room = async (where) => facts.toggle_room.push({ where, gap: await evaluate(tab, roomFrom) });
+  for (const [width, height] of [
+    [1280, 820],
+    [1440, 900],
+  ]) {
+    await setViewport(tab, width, height, false);
+    for (const rail of ["open", "collapsed"]) {
+      await fresh(fixture("6_ready_to_agree"));
+      if (rail === "collapsed") {
+        await click(".studio-rail-toggle");
+      }
+      await room(width + " Flows, rail " + rail);
+      await click("#studio-tab-system");
+      await waitFor("document.querySelector('.studio-system-export') !== null", 3000);
+      await room(width + " System (C4), rail " + rail);
+    }
+  }
+  await fresh(fixture("6_ready_to_agree"));
+  await click(".studio-split");
+  await waitFor(nodes + " > 0");
+  await room("1440 Split");
+  await click(".studio-rail-toggle");
+  await room("1440 Split, rail reopened");
+  await setViewport(tab, 1440, 900, false);
   await collect();
 
   // A decision names the step it is about; Show the step brings that step

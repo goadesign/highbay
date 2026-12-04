@@ -12,12 +12,12 @@ import { reviewLine } from "./needs-you-model";
 import type { StudioSubject } from "./studio-model";
 
 // TeamPanel lists the agents of the team with what each is doing, and under
-// them, when a change is on screen, where the Skeptic's review stands. With
-// terminalsOnly it lists only the agents that have a terminal.
-// onOpenTerminal opens an agent's terminal from the button that asked, or
-// closes it when it is the one open; without it the rows offer none.
-// terminalOpen names the role whose terminal is open, if any.
-// onShowDecisions shows the review notes that need the user's decision;
+// them, when a change is on screen and while it can matter, where the
+// Skeptic's review stands. With terminalsOnly it lists only the agents that
+// have a terminal. onOpenTerminal opens an agent's terminal from the button
+// that asked, or closes it when it is the one open; without it the rows
+// offer none. terminalOpen names the role whose terminal is open, if any.
+// onShowDecisions shows the review notes that await the user's decision;
 // without it the review line says how many and leads nowhere.
 export function TeamPanel({
   subject,
@@ -53,10 +53,14 @@ export function TeamPanel({
 }
 
 // ReviewLine says in one line where the Skeptic's review of the revision on
-// screen stands. Once the review finished with review notes that need the
-// user's decision, the line is a button that shows the first of them.
+// screen stands, or nothing once that no longer matters. Once the review
+// finished with review notes that await the user's decision, the line is a
+// button that shows the first item that awaits it.
 function ReviewLine({ subject, onShowDecisions }: { subject: StudioSubject; onShowDecisions?: () => void }) {
   const line = reviewLine(subject.studio);
+  if (line === undefined) {
+    return null;
+  }
   return (
     <p className="studio-review-line" data-review={subject.studio.skeptic_status}>
       {line.leads && onShowDecisions !== undefined ? (

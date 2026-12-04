@@ -30,7 +30,6 @@ import type {
   StudioDecisionOptionItem,
   VerificationReviewResult,
 } from "../types";
-import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
@@ -51,7 +50,7 @@ import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { architectRequest, refreshRequest } from "./build-notices";
-import { changeHeading } from "./change-details";
+import { switcherWords } from "./change-details";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
@@ -66,6 +65,11 @@ import { useNewChange } from "./new-change";
 
 // Drawer names a drawer the frame opens over the stage.
 type Drawer = "workstreams" | "live" | "evidence";
+
+// DrawerPart names the part of a drawer brought into view as it opens: its
+// top, or, in the Changes drawer, the row of the change's details that says
+// what the change changes.
+type DrawerPart = "top" | "changes";
 
 // StudioSurface names the one surface shown at a time on a small screen.
 export type StudioSurface = "design" | "team" | "terminals";
@@ -248,12 +252,17 @@ export function StudioFrame({
   }, []);
   const [split, setSplit] = useState(false);
   // opened is the drawer open over the stage, if one is, with the subject it
-  // opened on and the button that opened it, which gets the keyboard back
-  // when it closes. The evidence sheet belongs to its subject: it is closed
-  // once another subject is on screen.
-  const [opened, setOpened] = useState<{ readonly name: Drawer; readonly subjectId: string; readonly opener: HTMLElement } | null>(
-    null
-  );
+  // opened on, the button that opened it, which gets the keyboard back when
+  // it closes, and the part of it to bring into view as it opens: its top,
+  // or what the change changes, in the Changes drawer's details. The
+  // evidence sheet belongs to its subject: it is closed once another subject
+  // is on screen.
+  const [opened, setOpened] = useState<{
+    readonly name: Drawer;
+    readonly subjectId: string;
+    readonly opener: HTMLElement;
+    readonly part: DrawerPart;
+  } | null>(null);
   // The evidence sheet of a subject no longer on screen is closed for good,
   // so that it does not open again when that subject comes back.
   if (opened !== null && opened.name === "evidence" && opened.subjectId !== subjectId) {
@@ -376,10 +385,11 @@ export function StudioFrame({
   }, []);
 
   // openDrawer opens a drawer over the stage, showing the Design surface on
-  // a small screen, and remembers the button that opened it.
-  const openDrawer = (name: Drawer, opener: HTMLElement) => {
+  // a small screen, at the part asked, and remembers the button that opened
+  // it.
+  const openDrawer = (name: Drawer, opener: HTMLElement, part: DrawerPart = "top") => {
     setSurface("design");
-    setOpened({ name, subjectId, opener });
+    setOpened({ name, subjectId, opener, part });
   };
 
   // closeDrawer closes the drawer and gives the keyboard back to the button
@@ -597,7 +607,7 @@ export function StudioFrame({
   if (panes.some((pane) => !places.visited.has(pane))) {
     setPlaces({ ...places, visited: new Set([...places.visited, ...panes]) });
   }
-  const change = subject.change;
+  const switcher = switcherWords(subject);
 
   return (
     <div
@@ -623,19 +633,20 @@ export function StudioFrame({
               <span className="studio-crumb" aria-hidden="true">
                 /
               </span>
+              {/* The change's short title gives way first; the count of
+                  what it changes stays whole after it. */}
               <Button
                 ref={workstreamsButton}
                 variant="ghost"
                 className="studio-workstreams"
-                aria-label={change === null ? "Changes" : "Changes. " + changeHeading(subject) + ": " + change.summary}
+                aria-label={switcher.name}
                 aria-expanded={drawer === "workstreams"}
                 aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
-                title={change === null ? undefined : change.summary}
+                title={switcher.title}
                 onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
               >
-                <span className="studio-workstreams-label">
-                  {change === null ? "Changes" : changeShortTitle(change.summary, change.change_id, 48)}
-                </span>
+                <span className="studio-workstreams-label">{switcher.label}</span>
+                {switcher.count !== undefined && <span className="studio-workstreams-count">· {switcher.count}</span>}
                 <span className="studio-workstreams-chevron" aria-hidden="true">
                   ▾
                 </span>
@@ -682,6 +693,7 @@ export function StudioFrame({
             <div id={workstreamsId} className="studio-drawer-slot">
               <Workstreams
                 subject={subject}
+                showChanges={opened?.part === "changes"}
                 onClose={closeDrawer}
                 onOpenChange={
                   onOpenChange === undefined
@@ -801,7 +813,7 @@ export function StudioFrame({
                   onGesture={onGesture}
                   onDismissFinding={onDismissFinding}
                   onAskArchitect={askAboutChange}
-                  onShowChange={(button) => openDrawer("workstreams", button)}
+                  onShowChange={(button) => openDrawer("workstreams", button, "changes")}
                   decisionsRequest={decisionsAsked.subjectKey === askedOn ? decisionsAsked.count : 0}
                   asked={asked.subjectKey === askedOn ? asked.steps : NO_STEPS}
                   onAsked={recordAsked}

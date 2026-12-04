@@ -24,6 +24,10 @@ export interface WorkstreamsProps {
   // project's list of changes and the open build, each absent until the
   // page has read it.
   subject: StudioSubject;
+  // showChanges brings what the change on screen changes, in its details,
+  // into view as the drawer opens, as when the user asked to see the
+  // changes; otherwise the drawer opens at its top.
+  showChanges: boolean;
   onClose: () => void;
   onOpenChange?: (changeId: string) => void;
   // newChange is the user's request for a new change, kept by the frame so
@@ -41,6 +45,7 @@ export interface WorkstreamsProps {
 // Workstreams renders the drawer.
 export function Workstreams({
   subject,
+  showChanges,
   onClose,
   onOpenChange,
   newChange,
@@ -134,7 +139,7 @@ export function Workstreams({
         </p>
       )}
       {newChange !== undefined && newChange.composing && <NewChangeForm request={newChange} />}
-      <ChangeDetails subject={subject} />
+      <ChangeDetails subject={subject} showChanges={showChanges} />
       {groups === undefined ? (
         <p className="studio-empty">The list of changes is not loaded yet.</p>
       ) : (

@@ -31,14 +31,18 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     there says the proposal's question;
 //   - day2: the verified day-2 fixture (8_verified_day2_diff), whose change
 //     the server compared with its base commit: the switcher's accessible
-//     name, the details' heading and summary, what they say they compared
-//     with and the changes they list, the mark on the flow's title, the one
-//     line Flows says of a change that leaves the flows as they were, and
-//     where its two buttons lead (the Changes drawer with the change's
-//     details, giving the keyboard back to the button on Escape; the
-//     diagram's first changed element); and, with a service of the diagram
-//     reported changed too, how many marks the diagram draws; and what the
-//     details say of a compared change that changes nothing;
+//     name, its label and the count of changes after it, the details'
+//     heading and summary, what they say they compared with and the changes
+//     they list, the mark on the flow's title, the one line Flows says of a
+//     change that leaves the flows as they were, and where its two buttons
+//     lead (the Changes drawer with the change's details, giving the
+//     keyboard back to the button on Escape; the diagram's first changed
+//     element); and, with a service of the diagram reported changed too,
+//     how many marks the diagram draws; whether, with a request long enough
+//     to push it down, the details' row of what the change changes is in
+//     the window once the drawer is opened from the switcher and once from
+//     See the changes; and what the details say of a compared change that
+//     changes nothing;
 //   - marks: the same day-2 change with changes to its flow, a step and the
 //     Incident Intake service, some removed: the marks on the flow's title
 //     and steps, the line of what it removed from the flow, whether Flows
@@ -207,6 +211,8 @@ async function cardChecks(tab, page, fixtureText) {
   );
   await fresh(day2);
   facts.day2.switcher = await switcherSays();
+  facts.day2.switcher_count = await text(".studio-workstreams-count");
+  facts.day2.switcher_label = await text(".studio-workstreams-label");
   await switcher();
   facts.day2.heading = await text(".studio-change-details .studio-change-group-title");
   facts.day2.summary = await text(".studio-change-details .studio-details-summary");
@@ -296,7 +302,7 @@ async function cardChecks(tab, page, fixtureText) {
   const listedChanges = day2.studio.changes.filter((item) => item.kind !== "container" || !services.has(item.change + "/" + item.key));
   const flowChange = day2.studio.changes.find((item) => item.kind === "flow" && item.key === day2.studio.flows[0].key);
   facts.day2.expected = {
-    switcher: "Changes. This change: " + day2.change.summary,
+    switcher: "Changes. This change: " + day2.change.summary + " (" + listedChanges.length + " changes to the design)",
     summary: day2.change.summary,
     lines: listedChanges.length,
     changes: day2.studio.changes.length,
@@ -312,6 +318,31 @@ async function cardChecks(tab, page, fixtureText) {
     flow_mark: flowChange === undefined ? "" : flowChange.change.charAt(0).toUpperCase() + flowChange.change.slice(1),
     details: listedChanges.map((item) => ({ change: item.change, title: item.title, before: item.before || "", after: item.after || "" })),
   };
+  // A request long enough to push what the change changes below the first
+  // window of the drawer: opened from the switcher, the drawer shows its
+  // top; opened from See the changes, it shows that row.
+  const longRequest = fixture("8_verified_day2_diff");
+  longRequest.change.prompt = Array.from(
+    { length: 25 },
+    (_, index) => "Point " + (index + 1) + ": filter bounded error spans by the release tag the deploy controller reports for the suspect canary."
+  ).join(" ");
+  // changesRow reports whether the words "What it changes" show inside the
+  // window and the drawer (the term's box stretches to the whole row, as
+  // tall as the list beside it), or null without the row.
+  const changesRow =
+    "(() => { const row = [...document.querySelectorAll('.studio-change-details dt')].find((term) => term.textContent === 'What it changes');" +
+    " if (row === undefined) { return null; } const range = document.createRange(); range.selectNodeContents(row); const box = range.getBoundingClientRect();" +
+    " const drawer = document.querySelector('.studio-workstreams-drawer').getBoundingClientRect();" +
+    " return box.height > 0 && box.top >= Math.max(0, drawer.top) && box.bottom <= Math.min(window.innerHeight, drawer.bottom); })()";
+  await fresh(longRequest);
+  await switcher();
+  facts.day2.changes_row_from_switcher = await evaluate(tab, changesRow);
+  await fresh(longRequest);
+  await evaluate(tab, "(() => { const see = document.querySelector('.studio-flows-see-change'); if (see) { see.click(); } })()");
+  await settle();
+  facts.day2.changes_row_from_see = await evaluate(tab, changesRow);
+  await collect();
+
   // Compared, a change that changes nothing says so.
   const unchanged = fixture("8_verified_day2_diff");
   unchanged.studio.changes = [];

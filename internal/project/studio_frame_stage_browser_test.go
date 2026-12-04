@@ -241,6 +241,51 @@ type studioFrameStage struct {
 		ExpectedKey  string `json:"expected_key"`
 		ExpectedName string `json:"expected_name"`
 	} `json:"show_step"`
+	// Count is the panel with eight review notes no decision addresses
+	// beside a decided decision (DecidedRows): what its title and the bar
+	// say, and, with the first note open, its place and the way back.
+	Count struct {
+		Title       string `json:"title"`
+		Status      string `json:"status"`
+		DecidedRows int    `json:"decided_rows"`
+		Position    string `json:"position"`
+		Back        string `json:"back"`
+	} `json:"count"`
+	// Heavy is a design with twelve open decisions, the first eight each
+	// addressing a review note: the Team rail's line, the rows marked as
+	// carrying a review note by their badge (NotedRows) and by their name
+	// (NotedNames), the panel's title and the bar; the place of the item the
+	// bar opened (FirstPosition) and of the third, after Next twice
+	// (Position), what that one says of its step (About), the steps marked
+	// as being decided, whether the marked step is in the canvas's view,
+	// whether the keyboard stayed in the panel, and the steps marked once
+	// back on the list. ExpectedStep and
+	// ExpectedAbout are the third decision's step, key and summary;
+	// FirstStep is the first decision's.
+	Heavy struct {
+		Line              string   `json:"line"`
+		NotedRows         int      `json:"noted_rows"`
+		NotedNames        int      `json:"noted_names"`
+		Title             string   `json:"title"`
+		Status            string   `json:"status"`
+		FirstPosition     string   `json:"first_position"`
+		Position          string   `json:"position"`
+		About             string   `json:"about"`
+		Deciding          []string `json:"deciding"`
+		DecidingInView    bool     `json:"deciding_in_view"`
+		KeyboardInPanel   bool     `json:"keyboard_in_panel"`
+		DecidingAfterBack int      `json:"deciding_after_back"`
+		ExpectedStep      string   `json:"expected_step"`
+		ExpectedAbout     string   `json:"expected_about"`
+		FirstStep         string   `json:"first_step"`
+	} `json:"heavy"`
+	// ToggleRoom is, for each place checked (Where), how far the nearest
+	// control of the stage lies from the button on the rail's edge (Gap,
+	// nil without the button).
+	ToggleRoom []struct {
+		Where string   `json:"where"`
+		Gap   *float64 `json:"gap"`
+	} `json:"toggle_room"`
 	Canvas struct {
 		Covering       int      `json:"covering"`
 		Day2Offered    string   `json:"day2_offered"`
@@ -370,6 +415,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Zero(t, settled.Awaiting, "a settled review note waits for the user")
 	assert.Zero(t, settled.Dismissable, "a settled review note can be dismissed")
 	assert.Contains(t, settled.State, "Settled by the decision: ")
+	assert.Equal(t, "Notes that need nothing from you (2)", settled.OthersTitle)
 	// A note whose decision is not answered shows inside that decision: on a
 	// proposal, nowhere else; on an agreed change, which has no verdict, it
 	// is also listed for the record as waiting for the decision. It is
@@ -386,6 +432,10 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Zero(t, stage.Review.AwaitingProposal.Awaiting, "notes listed as waiting on a proposal")
 	assert.Contains(t, stage.Review.AwaitingAgreed.State, "Awaiting the decision: ")
 	assert.Equal(t, 1, stage.Review.AwaitingAgreed.Awaiting, "notes listed as waiting on an agreed change")
+	// Notes listed for the record need nothing from the user, but on an
+	// agreed change, where one still waits for its decision.
+	assert.Equal(t, "Notes that need nothing from you (1)", stage.Review.AwaitingProposal.OthersTitle)
+	assert.Equal(t, "Other review notes (2)", stage.Review.AwaitingAgreed.OthersTitle)
 	// A confirmation to stop one build is not one to stop another; a
 	// refused request keeps the draft; a drawer opened from the Team surface
 	// of a small window is shown.
@@ -402,6 +452,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	require.Positive(t, panel.ExpectedRows, "the fixture has no review note waiting for the user")
 	assert.Equal(t, panel.ExpectedRows, panel.NoteRows, "review notes listed as rows")
 	assert.Equal(t, panel.ExpectedOthers, panel.Others, "review notes listed for the record")
+	assert.Equal(t, fmt.Sprintf("Notes that need nothing from you (%d)", panel.ExpectedOthers), panel.OthersTitle)
 	assert.Zero(t, panel.Dismissable, "a dismissal offered in the list")
 	notes := "review notes"
 	verb := "need"
@@ -445,12 +496,51 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// on its step does, with the keyboard on it.
 	assert.Equal(t, "Review finished · nothing needs your decision · 2 notes", panel.ReadyLine)
 	assert.False(t, panel.ReadyLineLeads, "the review line leads somewhere with nothing to decide")
-	assert.Equal(t, "Review finished · 1 review note needs your decision →", panel.DecisionLine)
+	assert.Equal(t, "Review finished · 1 review note is on an open decision →", panel.DecisionLine)
 	assert.Equal(t, panel.ExpectedDecision, panel.LineOpens, "what the review line opens")
 	assert.True(t, panel.LineKeyboard, "the keyboard is not on the decision the review line opened")
 	assert.Equal(t, panel.ExpectedPinName, panel.PinName, "the decision's mark on its step")
 	assert.Equal(t, panel.ExpectedDecision, panel.PinOpens, "what the decision's mark opens")
 	assert.True(t, panel.PinKeyboard, "the keyboard is not on the decision its mark opened")
+	// One count of what awaits the user: with eight review notes no
+	// decision addresses beside a decided decision, the panel's title, the
+	// bar and the place of an open note all count eight, and the way back
+	// to the list names no count.
+	count := stage.Count
+	assert.Equal(t, 1, count.DecidedRows, "the fixture has no decided decision beside the notes")
+	assert.Equal(t, "8 review notes", count.Title, "the panel's count")
+	assert.Equal(t, "8 review notes to decide →", count.Status, "the bar's count")
+	assert.Equal(t, "1 of 8", count.Position, "the place of the first note")
+	assert.Equal(t, "← All", count.Back, "the way back to the list")
+	// Twelve open decisions, eight carrying a review note: the Team rail
+	// says the notes are on open decisions, as many as the rows marked as
+	// carrying one, and the title, the bar and the pager count twelve.
+	heavy := stage.Heavy
+	assert.Equal(t, 8, heavy.NotedRows, "rows marked as carrying a review note")
+	assert.Equal(t, heavy.NotedRows, heavy.NotedNames, "rows named as carrying a review note")
+	assert.Equal(t, fmt.Sprintf("Review finished · %d review notes are on open decisions →", heavy.NotedRows), heavy.Line,
+		"the Team rail's review line")
+	assert.Equal(t, "12 decisions", heavy.Title, "the panel's count")
+	assert.Equal(t, "12 decisions left →", heavy.Status, "the bar's count")
+	assert.Equal(t, "1 of 12", heavy.FirstPosition, "the place of the item the bar opened")
+	// After Next twice, the third decision's step, which lay past the
+	// canvas's right edge, is in view and the only step marked, while the
+	// keyboard stays in the panel; back on the list, no step is marked.
+	require.NotEqual(t, heavy.FirstStep, heavy.ExpectedStep, "the third decision is on the first one's step: nothing to bring into view")
+	assert.Equal(t, "3 of 12", heavy.Position, "the place of the third item")
+	assert.Contains(t, heavy.About, "“"+heavy.ExpectedAbout+"”", "the step the third decision names")
+	assert.Equal(t, []string{heavy.ExpectedStep}, heavy.Deciding, "steps marked as being decided")
+	assert.True(t, heavy.DecidingInView, "the step being decided is outside the canvas's view")
+	assert.True(t, heavy.KeyboardInPanel, "the keyboard left the panel")
+	assert.Zero(t, heavy.DecidingAfterBack, "a step stays marked once the panel shows its list")
+	// The button on the rail's edge keeps 8px or more from every control
+	// of the stage.
+	require.Len(t, stage.ToggleRoom, 10, "places the button on the rail's edge was checked")
+	for _, place := range stage.ToggleRoom {
+		if assert.NotNil(t, place.Gap, "no button on the rail's edge, or no control, at %s", place.Where) {
+			assert.GreaterOrEqual(t, *place.Gap, 8.0, "the button on the rail's edge crowds a control at %s", place.Where)
+		}
+	}
 	// A question about a step awaits nothing; a changed step holds agreeing
 	// behind a confirmation on every flow until the design shows it, and so
 	// does Adopt on a proposed revision.
@@ -546,12 +636,16 @@ type studioFramePending struct {
 }
 
 // studioFrameNoteState is what the "Needs your decision" panel shows of a
-// fixture's review notes: how many are rows that await the user, how many
+// fixture's review notes: the title of those listed for the record, how
+// many are rows that await the user, how many
 // it lists for the record and how many of those it says wait, how many
 // offer a dismissal, what it says of where the note finding_01 stands ("" when
 // not listed for the record), and whether the open decision shows what the
 // Skeptic found (InDecision, where checked).
 type studioFrameNoteState struct {
+	// OthersTitle is the title of the notes listed for the record, with
+	// their count.
+	OthersTitle string `json:"others_title"`
 	NoteRows    int    `json:"note_rows"`
 	Others      int    `json:"others"`
 	Awaiting    int    `json:"awaiting"`

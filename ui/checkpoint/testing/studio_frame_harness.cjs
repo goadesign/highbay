@@ -411,11 +411,13 @@ const KEYBOARD =
 // WALK starts "Step through" on the flow on screen, goes one moment
 // forward, and stops. It reports the steps marked as happening at the first
 // two moments, what the walk says at the first, how many moments it has,
-// whether the step happening is brought into view, whether, at the last
-// moment, Back, Next, Stop and the example's picker are still in view, the
-// view does not scroll sideways, and the step happening shows clear of the
-// controls, whether the first step does once the walk is back at its first
-// moment, and whether stopping clears the marks.
+// whether Back, the moment and its slider (where shown), Next and Stop sit
+// on one row in that order with the example's picker, when offered, on the
+// row above them, whether the step happening is brought into view, whether,
+// at the last moment, Back, Next, Stop and the example's picker are still in
+// view, the view does not scroll sideways, and the step happening shows
+// clear of the controls, whether the first step does once the walk is back
+// at its first moment, and whether stopping clears the marks.
 const WALK =
   "(" +
   function walk() {
@@ -466,6 +468,21 @@ const WALK =
         says: document.querySelector(".studio-walk-says").textContent,
         moments: Number(document.querySelector(".studio-walk-slider").max) + 1,
       };
+      // The walk's moves, in the order they read, and the example's picker:
+      // each drawn box, or null when not shown.
+      const drawnBox = (selector) => {
+        const element = document.querySelector(selector);
+        const box = element === null ? null : element.getBoundingClientRect();
+        return box === null || box.width === 0 ? null : box;
+      };
+      const moves = [".studio-walk-back", ".studio-walk-position", ".studio-walk-slider", ".studio-walk-next", ".studio-walk-stop"]
+        .map(drawnBox)
+        .filter((box) => box !== null);
+      facts.moves_on_one_row =
+        moves.length >= 4 &&
+        moves.every((box, index) => index === 0 || (box.left >= moves[index - 1].right - 0.5 && box.top < moves[0].bottom && box.bottom > moves[0].top));
+      const picker = drawnBox(".studio-walk-run");
+      facts.picker_above = picker === null ? null : picker.bottom <= Math.min(...moves.map((box) => box.top)) + 0.5;
       document.querySelector(".studio-walk-next").click();
       return settled()
         .then(settled)

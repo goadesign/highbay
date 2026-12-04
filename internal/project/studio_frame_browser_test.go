@@ -447,12 +447,18 @@ type (
 	// happening was brought into view, and whether stopping cleared the
 	// marks.
 	studioFrameWalk struct {
-		Offered         bool     `json:"offered"`
-		First           []string `json:"first"`
-		Second          []string `json:"second"`
-		Says            string   `json:"says"`
-		Moments         int      `json:"moments"`
-		HappeningInView bool     `json:"happening_in_view"`
+		Offered bool     `json:"offered"`
+		First   []string `json:"first"`
+		Second  []string `json:"second"`
+		Says    string   `json:"says"`
+		Moments int      `json:"moments"`
+		// MovesOnOneRow tells whether Back, the moment and its slider
+		// (where shown), Next and Stop sit on one row in that order, and
+		// PickerAbove whether the example's picker sits on the row above
+		// them (nil when the flow has one example and no picker).
+		MovesOnOneRow   bool  `json:"moves_on_one_row"`
+		PickerAbove     *bool `json:"picker_above"`
+		HappeningInView bool  `json:"happening_in_view"`
 		// ControlsInView tells whether Back, Next, Stop and the example's
 		// picker are in view at the last moment, NoSideways whether the
 		// view then does not scroll sideways, and LastClear whether the
@@ -610,6 +616,9 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	// noticesScrolled counts the cases on one surface at a time whose
 	// notices could be scrolled away, so that the check below is not empty.
 	noticesScrolled := 0
+	// pickersChecked counts the walks whose example's picker was checked, so
+	// that the check of where it sits is not empty.
+	pickersChecked := 0
 	for _, c := range facts.Cases {
 		t.Run(fmt.Sprintf("%s at %dx%d", c.Fixture, c.Width, c.Height), func(t *testing.T) {
 			expected, known := want[c.Fixture]
@@ -848,6 +857,13 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					// step shows what is sent in.
 					assert.NotEmpty(t, c.ExpectedWalk.Value, "the walk's first step shows nothing to check")
 					assert.Contains(t, c.Walk.Says, c.ExpectedWalk.Value, "what the first step shows")
+					// Back, the moment, Next and Stop share one row; the
+					// example's picker has the row above them.
+					assert.True(t, c.Walk.MovesOnOneRow, "Back, the moment, Next and Stop are not on one row in that order")
+					if c.Walk.PickerAbove != nil {
+						pickersChecked++
+						assert.True(t, *c.Walk.PickerAbove, "the example's picker is not on the row above the walk's moves")
+					}
 					assert.True(t, c.Walk.HappeningInView, "the step happening is out of view")
 					assert.True(t, c.Walk.ControlsInView, "Next and Back out of view at the walk's last moment")
 					assert.True(t, c.Walk.LastClear, "the step happening at the last moment is out of view or under the controls")
@@ -931,6 +947,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 	}
 
 	assert.Positive(t, noticesScrolled, "no case on one surface at a time had notices to scroll away")
+	assert.Positive(t, pickersChecked, "no walk offered an example's picker to check")
 
 	// The stage keeps what the user started in a view while they visit
 	// another, and passes the walk, the preview and the repository's

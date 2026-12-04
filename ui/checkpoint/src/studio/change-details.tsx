@@ -5,10 +5,24 @@
 // change is checked against. The user opens it from the change switcher of
 // the Studio bar; nothing of it is shown above the views.
 
-import React, { useId } from "react";
+import React, { useEffect, useId, useRef } from "react";
+import { changeShortTitle } from "../components/role-labels";
 import { ChangeList } from "./change-list";
-import { changeLines, comparedWithWords } from "./change-marks";
+import { changeCount, changeLines, comparedWithWords } from "./change-marks";
 import { type StudioSubject, cardRevision } from "./studio-model";
+import { plural } from "./words";
+
+// SwitcherWords is what the bar's change switcher says of the change on
+// screen: its short title (label); how many changes it makes to the design
+// when it is compared with a baseline and makes some (count, such as "7
+// changes"), shown after the title; its name for assistive technology
+// (name); and the text shown on hover (title), undefined with no change.
+export interface SwitcherWords {
+  readonly label: string;
+  readonly count: string | undefined;
+  readonly name: string;
+  readonly title: string | undefined;
+}
 
 // changeHeading names the change on screen for the user: "Your request" for
 // a first design, which has no earlier design to compare with, and "This
@@ -19,11 +33,41 @@ export function changeHeading(subject: StudioSubject): "Your request" | "This ch
   return subject.studio.compared_with === "none" ? "Your request" : "This change";
 }
 
+// switcherWords words the bar's change switcher for the subject on screen:
+// "Changes" with no change open; otherwise the change's short title, with
+// the count of what it changes after it, and, for its name and its hover
+// text, the whole summary followed by that count, such as "Changes. This
+// change: Filter error spans by release tag (7 changes to the design)".
+export function switcherWords(subject: StudioSubject): SwitcherWords {
+  const change = subject.change;
+  if (change === null) {
+    return { label: "Changes", count: undefined, name: "Changes", title: undefined };
+  }
+  const changed = changeCount(subject.studio);
+  const count = changed === 0 ? undefined : plural(changed, "change", "changes");
+  const whole = change.summary + (count === undefined ? "" : " (" + count + " to the design)");
+  return {
+    label: changeShortTitle(change.summary, change.change_id, 48),
+    count,
+    name: "Changes. " + changeHeading(subject) + ": " + whole,
+    title: whole,
+  };
+}
+
 // ChangeDetails renders what the Change Card says about the revision on
 // screen, or nothing when no change is open. The request in the user's words
-// is left out when it says no more than the summary above it.
-export function ChangeDetails({ subject }: { subject: StudioSubject }) {
+// is left out when it says no more than the summary above it. With
+// showChanges, the row of what the change changes is brought to the top of
+// what scrolls the details as they first show, as when the user asked to
+// see the changes.
+export function ChangeDetails({ subject, showChanges }: { subject: StudioSubject; showChanges: boolean }) {
   const headingId = useId();
+  const changesRow = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (showChanges) {
+      changesRow.current?.scrollIntoView({ block: "start" });
+    }
+  }, []);
   const card = cardRevision(subject);
   if (card === undefined) {
     return null;
@@ -51,7 +95,7 @@ export function ChangeDetails({ subject }: { subject: StudioSubject }) {
           )}
           {against !== undefined && (
             <>
-              <dt>What it changes</dt>
+              <dt ref={changesRow}>What it changes</dt>
               <dd>
                 <p className="studio-overview-note">Compared with {against}.</p>
                 {lines.length === 0 ? (

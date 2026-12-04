@@ -8,6 +8,7 @@
 package project
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -92,26 +93,37 @@ type studioFrameCard struct {
 	// line Flows says of a change that leaves the flows as they were, and
 	// the marks the diagram draws.
 	Day2 struct {
-		Switcher     studioFrameSwitcher `json:"switcher"`
-		Heading      string              `json:"heading"`
-		Summary      string              `json:"summary"`
-		ComparedWith string              `json:"compared_with"`
-		Lines        int                 `json:"lines"`
-		FlowMark     string              `json:"flow_mark"`
-		DocOptions   []string            `json:"doc_options"`
-		Untouched    bool                `json:"untouched"`
+		Switcher studioFrameSwitcher `json:"switcher"`
+		// SwitcherLabel is the change's short title on the switcher, and
+		// SwitcherCount the count of changes shown after it.
+		SwitcherLabel string   `json:"switcher_label"`
+		SwitcherCount string   `json:"switcher_count"`
+		Heading       string   `json:"heading"`
+		Summary       string   `json:"summary"`
+		ComparedWith  string   `json:"compared_with"`
+		Lines         int      `json:"lines"`
+		FlowMark      string   `json:"flow_mark"`
+		DocOptions    []string `json:"doc_options"`
+		Untouched     bool     `json:"untouched"`
 		// UntouchedText is the sentence of the line Flows says when the
 		// change leaves the flows, UntouchedButtons its buttons, and
 		// UntouchedLists the lists it holds. SeeOpensDetails is whether "See
-		// what it changes" opened the change's details in the Changes
+		// the <n> changes" opened the change's details in the Changes
 		// drawer, and SeeKeyboardBack whether Escape gave the keyboard back
-		// to it. DocOpen is the document the Design Doc opens on;
-		// IssueNotice is what a draft's design issue says above the views.
-		UntouchedText    string   `json:"untouched_text"`
-		UntouchedButtons []string `json:"untouched_buttons"`
-		UntouchedLists   int      `json:"untouched_lists"`
-		SeeOpensDetails  bool     `json:"see_opens_details"`
-		SeeKeyboardBack  bool     `json:"see_keyboard_back"`
+		// to it. With a request long enough to push it down,
+		// ChangesRowFromSwitcher and ChangesRowFromSee tell whether the
+		// details' row of what the change changes was in the window once
+		// the drawer opened from the switcher and from "See the <n>
+		// changes" (nil without the row). DocOpen is the document the
+		// Design Doc opens on; IssueNotice is what a draft's design issue
+		// says above the views.
+		UntouchedText          string   `json:"untouched_text"`
+		UntouchedButtons       []string `json:"untouched_buttons"`
+		UntouchedLists         int      `json:"untouched_lists"`
+		SeeOpensDetails        bool     `json:"see_opens_details"`
+		SeeKeyboardBack        bool     `json:"see_keyboard_back"`
+		ChangesRowFromSwitcher *bool    `json:"changes_row_from_switcher"`
+		ChangesRowFromSee      *bool    `json:"changes_row_from_see"`
 		// NothingNotes is what the details say of a compared change that
 		// changes nothing.
 		NothingNotes []string `json:"nothing_notes"`
@@ -236,6 +248,11 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	// base commit, and marks the flow and the diagram; a compared change
 	// that changes nothing says so.
 	assert.Equal(t, c.Day2.Expected.Switcher, c.Day2.Switcher.Label, "the change switcher's accessible name")
+	// The switcher shows how many changes the change makes after its
+	// title, which gives way first.
+	assert.Equal(t, fmt.Sprintf("· %d changes", c.Day2.Expected.Lines), c.Day2.SwitcherCount, "the count after the change's title")
+	assert.True(t, strings.HasPrefix(c.Day2.Expected.Summary, strings.TrimSuffix(c.Day2.SwitcherLabel, "…")),
+		"the change's title on the switcher: %q", c.Day2.SwitcherLabel)
 	assert.Equal(t, "This change", c.Day2.Heading, "the details' heading for a later change")
 	assert.Equal(t, c.Day2.Expected.Summary, c.Day2.Summary)
 	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
@@ -282,12 +299,21 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	// nothing and leads to the diagram and to the change's details, giving
 	// the keyboard back when those close.
 	assert.True(t, c.Day2.Untouched, "Flows does not say the change leaves the flows as they were")
-	assert.Equal(t, "This change does not alter the flows.", c.Day2.UntouchedText, "the line of a change that leaves the flows")
-	assert.Equal(t, []string{"Show what changed on the diagram", "See what it changes"}, c.Day2.UntouchedButtons,
+	assert.Equal(t, fmt.Sprintf("This change does not alter the flows. It makes %d changes to the design.", c.Day2.Expected.Lines),
+		c.Day2.UntouchedText, "the line of a change that leaves the flows")
+	assert.Equal(t, []string{fmt.Sprintf("See the %d changes", c.Day2.Expected.Lines), "Show them on the diagram"}, c.Day2.UntouchedButtons,
 		"what the line of a change that leaves the flows offers")
 	assert.Zero(t, c.Day2.UntouchedLists, "the line of a change that leaves the flows lists the changes")
-	assert.True(t, c.Day2.SeeOpensDetails, "See what it changes does not open the change's details")
-	assert.True(t, c.Day2.SeeKeyboardBack, "closing the change's details does not give the keyboard back to See what it changes")
+	assert.True(t, c.Day2.SeeOpensDetails, "See the changes does not open the change's details")
+	assert.True(t, c.Day2.SeeKeyboardBack, "closing the change's details does not give the keyboard back to See the changes")
+	// See the changes opens the drawer on the row of what the change
+	// changes, which a long request otherwise keeps below the window.
+	if assert.NotNil(t, c.Day2.ChangesRowFromSwitcher, "the details list no change") {
+		assert.False(t, *c.Day2.ChangesRowFromSwitcher, "the long request does not push what the change changes below the window")
+	}
+	if assert.NotNil(t, c.Day2.ChangesRowFromSee, "the details list no change") {
+		assert.True(t, *c.Day2.ChangesRowFromSee, "See the changes leaves what the change changes outside the window")
+	}
 	require.NotEmpty(t, c.Day2.Expected.DocOpen, "the day-2 fixture changes no document")
 	assert.Equal(t, c.Day2.Expected.DocOpen, c.Day2.DocOpen, "the document the Design Doc opens on")
 	assert.Equal(t, "1 issue the Architect must fix before you can agree", c.Day2.IssueNotice)

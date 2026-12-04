@@ -55,7 +55,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  flex: 0 4 clamp(19rem, 36vw, 37rem);
+  flex: 0 4 clamp(19rem, 42vw, 42rem);
   min-width: 0;
 }
 
@@ -110,6 +110,14 @@
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
+}
+
+/* How many changes a later change makes, after its title: muted, and
+   always whole, while the title gives way. */
+.studio-workstreams-count {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-weight: 500;
 }
 
 .studio-workstreams-chevron {
@@ -208,30 +216,33 @@
   color: var(--destructive);
 }
 
-/* What awaits the user's decision reads as a link to it. */
+/* What awaits the user's decision is the next thing to press: an amber
+   outline with a quiet fill, which fills softly under the pointer. */
 .studio-status-link {
   flex: 0 0 auto;
-  padding: 0.25rem 0.25rem;
-  border: 0;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--warning);
   border-radius: calc(var(--radius) - 2px);
-  background: none;
+  background: transparent;
   color: var(--warning);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.studio-status-link:hover,
-.studio-status-link:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.studio-status-link:hover {
+  background: var(--warning-soft);
 }
 
-/* While agreeing is not possible yet the button keeps its place as an
-   outline: the filled color is for what the user can press. */
+/* While agreeing is not possible yet the button keeps its place, with
+   neither border nor fill: a label that names what comes after, which says
+   why it waits when pointed at or focused. */
 .studio-primary[aria-disabled="true"] {
-  border: 1px dashed var(--control-border);
+  border-color: transparent;
   background: transparent;
   box-shadow: none;
   color: var(--muted-foreground);
@@ -650,6 +661,14 @@
 .studio-rail-toggle:hover {
   background: var(--muted);
   color: var(--foreground);
+}
+
+/* The button hangs 12px over the stage, beside the top row of the view
+   next to the rail. Wherever it is drawn, the rows that end a view's top
+   with controls (the flow's name and tools, the System view's bar, the
+   Design Doc's picker) keep 12px clear of it. */
+.studio:not([data-surfaces="single"]):not([data-rail="maximized"]) :is(.studio-flow-row, .studio-system-bar, .studio-doc-bar) {
+  padding-inline-end: 0.5rem;
 }
 
 /* ---------- Outlines ---------- */
@@ -1073,10 +1092,13 @@
   gap: 0.5rem;
 }
 
-/* The example's name may be long: its picker shrinks to the row, never
-   past the view's edge. */
+/* The example's picker has the row above the walk's moves to itself, so
+   that Back, the moment and its slider, Next and Stop stay together on the
+   row under it. The example's name may be long: its picker shrinks to the
+   row, never past the view's edge. */
 .studio-walk-run {
   display: flex;
+  flex: 1 1 100%;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
@@ -1149,6 +1171,22 @@
   border-left-style: solid;
   background: transparent;
   color: var(--muted-foreground);
+}
+
+/* The step the item open in the panel is about is ringed in the amber of
+   what awaits the user, while that item is open. The ring is the step's own
+   border and a shadow around it, so that the marks hanging on its edges lie
+   over it; where shadows are not drawn, an outline says the same. */
+.studio-step[data-deciding="true"] {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 2px var(--warning);
+}
+
+@media (forced-colors: active) {
+  .studio-step[data-deciding="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 /* ---------- Changing a step ---------- */
@@ -1539,6 +1577,16 @@
   text-overflow: ellipsis;
 }
 
+/* A decision that carries a review note says so after its question, in a
+   quiet outline that keeps its place while the question gives way. */
+.studio-queue-row > .studio-queue-row-note {
+  min-width: 0;
+  border-color: var(--border);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .studio-queue-row-chevron {
   flex: none;
   color: var(--muted-foreground);
@@ -1887,6 +1935,13 @@
 .studio-flow-canvas[data-drawn="true"] .studio-step-pending {
   position: absolute;
   box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* A mark's tint lets through what is behind it: on the edge of a card that
+   is the card's border, so the mark gets a surface of its own under it. */
+.studio-flow-canvas[data-drawn="true"] .studio-step-pin,
+.studio-flow-canvas[data-drawn="true"] .studio-step-note {
+  background: var(--card);
 }
 
 .studio-flow-canvas[data-drawn="true"] .studio-step-pin {
@@ -2927,6 +2982,12 @@ button.studio-doc-ref:focus-visible {
 
   .studio[data-surfaces="single"] .studio-bar .studio-workstreams {
     min-width: 100px;
+  }
+
+  /* On a phone the change's title keeps the room: how many changes it
+     makes is said in the drawer the title opens. */
+  .studio[data-surfaces="single"] .studio-workstreams-count {
+    display: none;
   }
 
   /* The status and the button are placed one by one. */
