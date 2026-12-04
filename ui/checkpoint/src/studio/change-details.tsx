@@ -8,7 +8,7 @@
 import React, { useEffect, useId, useRef } from "react";
 import { changeShortTitle } from "../components/role-labels";
 import { ChangeList } from "./change-list";
-import { changeCount, changeLines, comparedWithWords } from "./change-marks";
+import { changeCount, comparedWithWords } from "./change-marks";
 import { type StudioSubject, cardRevision } from "./studio-model";
 import { plural } from "./words";
 
@@ -58,8 +58,10 @@ export function switcherWords(subject: StudioSubject): SwitcherWords {
 // screen, or nothing when no change is open. The request in the user's words
 // is left out when it says no more than the summary above it. With
 // showChanges, the row of what the change changes is brought to the top of
-// what scrolls the details as they first show, as when the user asked to
-// see the changes.
+// what scrolls the details as they first show (below what stays over them,
+// such as the Changes drawer's head), as when the user asked to see the
+// changes. That row says how many changes it lists, as the bar's change
+// switcher does: "7 changes, compared with commit aaaaaaa.".
 export function ChangeDetails({ subject, showChanges }: { subject: StudioSubject; showChanges: boolean }) {
   const headingId = useId();
   const changesRow = useRef<HTMLElement>(null);
@@ -73,7 +75,7 @@ export function ChangeDetails({ subject, showChanges }: { subject: StudioSubject
     return null;
   }
   const against = comparedWithWords(subject.studio);
-  const lines = changeLines(subject.studio);
+  const changed = changeCount(subject.studio);
   const asked = card.prompt.trim() !== card.summary.trim();
   return (
     <section className="studio-change-details" aria-labelledby={headingId}>
@@ -96,12 +98,21 @@ export function ChangeDetails({ subject, showChanges }: { subject: StudioSubject
           {against !== undefined && (
             <>
               <dt ref={changesRow}>What it changes</dt>
+              {/* How many changes, as the bar's change switcher counts them,
+                  which a phone's bar has no room for. */}
               <dd>
-                <p className="studio-overview-note">Compared with {against}.</p>
-                {lines.length === 0 ? (
-                  <p className="studio-overview-note">Nothing in the system changes.</p>
+                {changed === 0 ? (
+                  <>
+                    <p className="studio-overview-note">Compared with {against}.</p>
+                    <p className="studio-overview-note">Nothing in the system changes.</p>
+                  </>
                 ) : (
-                  <ChangeList studio={subject.studio} className="studio-overview-changes" />
+                  <>
+                    <p className="studio-overview-note">
+                      {plural(changed, "change", "changes")}, compared with {against}.
+                    </p>
+                    <ChangeList studio={subject.studio} className="studio-overview-changes" />
+                  </>
                 )}
               </dd>
             </>

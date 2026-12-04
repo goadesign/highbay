@@ -40,9 +40,10 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //     element); and, with a service of the diagram reported changed too,
 //     how many marks the diagram draws; whether, with a request long enough
 //     to push it down, the details' row of what the change changes is in
-//     the window once the drawer is opened from the switcher and once from
-//     See the changes; and what the details say of a compared change that
-//     changes nothing;
+//     the window once the drawer is opened from the switcher; whether, at
+//     1280 and 375, with and without such a request, See the changes leaves
+//     that row below the drawer's head, where it can be read; and what the
+//     details say of a compared change that changes nothing;
 //   - marks: the same day-2 change with changes to its flow, a step and the
 //     Incident Intake service, some removed: the marks on the flow's title
 //     and steps, the line of what it removed from the flow, whether Flows
@@ -218,7 +219,7 @@ async function cardChecks(tab, page, fixtureText) {
   facts.day2.summary = await text(".studio-change-details .studio-details-summary");
   facts.day2.compared_with = await evaluate(
     tab,
-    "[...document.querySelectorAll('.studio-change-details .studio-overview-note')].map((note) => note.textContent).find((said) => said.startsWith('Compared with')) || ''"
+    "[...document.querySelectorAll('.studio-change-details .studio-overview-note')].map((note) => note.textContent).find((said) => /compared with/i.test(said)) || ''"
   );
   facts.day2.lines = await count(".studio-change-details .studio-overview-changes li");
   // Each line says what the item said before and says after the change,
@@ -337,10 +338,34 @@ async function cardChecks(tab, page, fixtureText) {
   await fresh(longRequest);
   await switcher();
   facts.day2.changes_row_from_switcher = await evaluate(tab, changesRow);
-  await fresh(longRequest);
-  await evaluate(tab, "(() => { const see = document.querySelector('.studio-flows-see-change'); if (see) { see.click(); } })()");
-  await settle();
-  facts.day2.changes_row_from_see = await evaluate(tab, changesRow);
+  // changesRowReadable reports whether the row "What it changes" can be
+  // read once See the changes opened the drawer: whether its top lies at or
+  // below the bottom of the drawer's head, which stays over what scrolls,
+  // and whether what the window draws at the middle of its words is that
+  // row and not the head; null without the row.
+  const changesRowReadable =
+    "(() => { const row = [...document.querySelectorAll('.studio-change-details dt')].find((term) => term.textContent === 'What it changes');" +
+    " const head = document.querySelector('.studio-workstreams-drawer .studio-drawer-head'); if (row === undefined || head === null) { return null; }" +
+    " const range = document.createRange(); range.selectNodeContents(row); const words = range.getBoundingClientRect();" +
+    " const hit = document.elementFromPoint(words.left + words.width / 2, words.top + words.height / 2);" +
+    " return { below_head: row.getBoundingClientRect().top >= head.getBoundingClientRect().bottom - 0.5, row_hit: hit !== null && row.contains(hit) }; })()";
+  facts.day2.changes_row_from_see = [];
+  for (const [width, height, phone] of [
+    [1280, 820, false],
+    [375, 812, true],
+  ]) {
+    await setViewport(tab, width, height, phone);
+    for (const [name, subject] of [
+      ["day-2", fixture("8_verified_day2_diff")],
+      ["day-2 with a long request", longRequest],
+    ]) {
+      await fresh(subject);
+      await evaluate(tab, "(() => { const see = document.querySelector('.studio-flows-see-change'); if (see) { see.click(); } })()");
+      await settle();
+      facts.day2.changes_row_from_see.push({ where: name + " at " + width, row: await evaluate(tab, changesRowReadable) });
+    }
+  }
+  await setViewport(tab, 1440, 900, false);
   await collect();
 
   // Compared, a change that changes nothing says so.

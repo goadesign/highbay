@@ -44,7 +44,7 @@ import { RemovedLine } from "./removed-line";
 import type { StudioPlace } from "./doc-refs";
 import type { StudioGesture } from "./gestures";
 import { type Queue, decisionItemId, needsYou, noteItemId } from "./needs-you-model";
-import { NeedsYou, useNeedsYou } from "./needs-you";
+import { type DecisionsRequest, NeedsYou, useNeedsYou } from "./needs-you";
 import { StepActions } from "./step-actions";
 import { type FlowWalk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
 import { noteTarget } from "./note-target";
@@ -121,10 +121,10 @@ export interface FlowsViewProps {
   // onShowChange opens the list of what the change on screen changes, from
   // the button the user pressed; the same line offers it.
   onShowChange?: (button: HTMLElement) => void;
-  // decisionsRequest counts the times the user asked, from outside the
-  // view, for what awaits their decision: each new count opens the first
-  // open item of the panel, with the keyboard on it.
-  decisionsRequest: number;
+  // decisionsRequest is the user's latest request, from outside the view,
+  // for what awaits their decision: each new nonce opens its target in the
+  // panel, or its first open item, with the keyboard there.
+  decisionsRequest: DecisionsRequest;
 }
 
 // AskedStep is a change the user asked for on a step: the flow it is in,
@@ -185,16 +185,16 @@ export function FlowsView({
   const flow = studio.flows.find((item) => item.key === flowKey) ?? studio.flows[0];
   const queue = useMemo(() => needsYou(studio), [studio]);
   const panel = useNeedsYou(queue, flow?.key, onChooseFlow);
-  // Each new count asked from outside the view opens what awaits the user;
-  // the view starts from no count asked, so that a count asked before it
-  // was first shown opens it too.
+  // Each new request from outside the view opens what it asks for; the view
+  // starts from no request, so that one made before it was first shown
+  // opens it too.
   const handled = useRef(0);
   useEffect(() => {
-    if (decisionsRequest !== handled.current) {
-      handled.current = decisionsRequest;
-      panel.reveal();
+    if (decisionsRequest.nonce !== handled.current) {
+      handled.current = decisionsRequest.nonce;
+      panel.reveal(decisionsRequest.target);
     }
-  }, [decisionsRequest]);
+  }, [decisionsRequest.nonce]);
   // shown is the step a decision asked to show: its flow comes on screen,
   // then the step is brought into the middle of the canvas, once; the flow
   // shown later again is not.

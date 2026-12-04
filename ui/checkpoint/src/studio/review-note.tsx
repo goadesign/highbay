@@ -3,7 +3,9 @@
 // found and why it matters, what it is about, and the two ways to settle it.
 // The user dismisses it with a reason, which the page records
 // (dismiss_skeptic_finding), or hands it to the Architect, who settles it
-// with a decision of the design.
+// with a decision of the design. The open decision that addresses a note
+// offers the same dismissal (ReviewNoteDismissal) under what the Skeptic
+// found.
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { SkepticFindingItem, StudioDecisionItem, StudioSnapshotResult } from "../types";

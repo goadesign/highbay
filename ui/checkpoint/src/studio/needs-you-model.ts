@@ -1,13 +1,17 @@
 // needs-you-model.ts decides what the "Needs your decision" panel under the
 // flow lists, from the Studio snapshot: the decisions of the design, flow by
 // flow, the review notes that await the user's decision by themselves, and
-// every other review note with where it stands; and where an item opened in
-// it stands among the items that await the user. It also words, for the
-// Team rail, where the Skeptic's review stands. Nothing here draws.
+// every other review note with where it stands; where an item opened in it
+// stands among the items that await the user; and what it shows once the
+// page took an answer or a dismissal. It also words, for the Team rail,
+// where the Skeptic's review stands and what of the panel that line opens.
+// Nothing here draws.
 //
 // A review note that an open decision addresses is part of that decision:
-// the decision shows what the Skeptic found, and answering it settles the
-// note. The panel lists it nowhere else.
+// the decision shows what the Skeptic found and where the note stands, and
+// answering it settles the note; on a proposal, while the note blocks
+// agreement, the decision also offers to dismiss it. The panel lists it
+// nowhere else.
 
 import type { SkepticFindingItem, StudioDecisionItem, StudioFlowItem, StudioSnapshotResult } from "../types";
 import { addresses, decisionSettled } from "./decisions";
@@ -79,6 +83,31 @@ export interface Queue {
   readonly open: number;
 }
 
+// Selection is what the panel shows: whether it is expanded, and the ID of
+// the item the user opened in its detail view, undefined once they went
+// back to its list. The item may have left the list since, as a review note
+// does once the reply that dismissed it shows.
+export interface Selection {
+  readonly expanded: boolean;
+  readonly id: string | undefined;
+}
+
+// AfterReply is what the panel shows once the page took an answer or a
+// dismissal: the next open item ("item"), its list ("list"), or what it
+// shows already ("stay"), when the user moved elsewhere meanwhile.
+export type AfterReply =
+  | { readonly kind: "item"; readonly item: QueueItem }
+  | { readonly kind: "list" }
+  | { readonly kind: "stay" };
+
+// ReviewTarget is what the Team rail's review line opens in the panel: the
+// item of a review note, or of a decision, by its ID in the panel (id); or
+// the review notes the panel lists for the record ("others").
+export type ReviewTarget =
+  | { readonly kind: "note"; readonly id: string }
+  | { readonly kind: "decision"; readonly id: string }
+  | { readonly kind: "others" };
+
 // Pager is where the item the panel shows stands, and what its Previous and
 // Next buttons show. An open item has its place among the open items only,
 // counted as the bar counts them (at, from 1, of of), and Previous and Next
@@ -92,11 +121,11 @@ export interface Pager {
 }
 
 // ReviewLine is what the Team rail says about the Skeptic's review: its
-// words, and whether it leads to the review notes that await the user's
-// decision (leads), which the rail then offers as a button.
+// words, and what of the panel they name (target), which the rail then
+// offers as a button that opens it; undefined when the words lead nowhere.
 export interface ReviewLine {
   readonly words: string;
-  readonly leads: boolean;
+  readonly target: ReviewTarget | undefined;
 }
 
 // needsYou returns what the panel lists for the snapshot.
@@ -177,6 +206,20 @@ export function nextOpen(queue: Queue, id: string): QueueItem | undefined {
   return [...items.slice(at + 1), ...items.slice(0, Math.max(at, 0))].find((item) => item.open && item.id !== id);
 }
 
+// afterReply decides what the panel shows once the page took an answer or a
+// dismissal given on the item with id (askedOn), from what the panel shows
+// now: while it is still expanded on that item (which the reply may have
+// taken off the list), the next open item, or the list when none is left;
+// otherwise the user moved to something else while the reply was pending,
+// and the panel stays where they are.
+export function afterReply(askedOn: string, now: Selection, queue: Queue): AfterReply {
+  if (!now.expanded || now.id !== askedOn) {
+    return { kind: "stay" };
+  }
+  const next = nextOpen(queue, askedOn);
+  return next === undefined ? { kind: "list" } : { kind: "item", item: next };
+}
+
 // decisionItemId names a decision's item: by its flow and its key, since
 // the panel shows each flow's decisions as that flow declares them.
 export function decisionItemId(decision: StudioDecisionItem): string {
@@ -207,70 +250,122 @@ export function noteAwaits(studio: StudioSnapshotResult, finding: SkepticFinding
   );
 }
 
-// noteState says in words where a review note stands: dismissed and why,
-// only noted by the Skeptic, settled by or awaiting the decision that
-// addresses it, awaiting the user's decision, or not needed for agreement;
-// and whether the design changed since the review.
+// noteState says in words where a review note listed for the record
+// stands: dismissed and why, only noted by the Skeptic, waiting for the next
+// proposed revision (on an agreed change, the only place such a note awaits
+// the user), settled by or awaiting the decision that addresses it, or not
+// needed for agreement; and whether the design changed since the review.
 export function noteState(studio: StudioSnapshotResult, finding: SkepticFindingItem): string {
   const linked = studio.decisions.find((decision) => addresses(decision, finding));
-  const where =
-    finding.dismissed_reason !== undefined
-      ? "Dismissed: " + finding.dismissed_reason
-      : finding.status === "model_reviewed"
-        ? "Noted by the Skeptic"
+  return stateWords(
+    finding,
+    finding.status === "model_reviewed"
+      ? "Noted by the Skeptic"
+      : noteAwaits(studio, finding)
+        ? "Waits for the next proposed revision"
         : linked !== undefined
           ? (decisionSettled(studio, linked.key) ? "Settled by the decision: " : "Awaiting the decision: ") + linked.prompt
-          : noteAwaits(studio, finding)
-            ? "Needs your decision"
-            : "Not needed for agreement";
-  return where + (finding.stale_target ? " · the design changed since the review" : "");
+          : "Not needed for agreement"
+  );
+}
+
+// linkedNoteState says in words where a review note stands under what the
+// Skeptic found, inside the open decision that addresses it: dismissed and
+// why, and whether the design changed since the review, as noteState says
+// them, such as "Dismissed: The deploy controller has its own gate · the
+// design changed since the review". The decision around it says the rest.
+// A note that stands as the Skeptic wrote it, as one that still blocks
+// agreement does, has no words: "".
+export function linkedNoteState(finding: SkepticFindingItem): string {
+  return stateWords(finding, "");
+}
+
+// linkedNoteDismissable reports whether the open decision that addresses a
+// review note offers to dismiss it, as the server lets the user do: on a
+// proposal, while the server counts the note among what keeps it from being
+// agreed to. An agreed change, a dismissed note, or one whose target changed
+// since the review offers nothing.
+export function linkedNoteDismissable(studio: StudioSnapshotResult, finding: SkepticFindingItem): boolean {
+  return studio.subject_kind === "proposal" && reviewNoteBlocks(studio, finding.id);
 }
 
 // reviewLine words where the Skeptic's review of the revision on screen
-// stands. A finished review leads to the review notes that await the user's
-// decision: first those that await it by themselves, which the panel lists
-// as rows and the bar counts (unsettledReviewNotes on a proposal), else
-// those that wait inside the open decision that addresses each. A finished
-// review with nothing left for the user has a line on a proposal only: on
-// an agreed change, being built or merged, it no longer matters, and there
-// is no line (undefined).
+// stands, and names what its words lead to in the panel. A finished review
+// leads to the review notes that await the user's decision: first those
+// that await it by themselves, which the panel lists as rows and the bar
+// counts, opening the first; else those that wait inside the open decision
+// that addresses each, opening the first such decision; else, on an agreed
+// change, those that landed after agreement and wait for the next proposed
+// revision, opening the notes listed for the record. A finished review with
+// nothing left for the user has a line on a proposal only: on an agreed
+// change, being built or merged, it no longer matters, and there is no line
+// (undefined).
 export function reviewLine(studio: StudioSnapshotResult): ReviewLine | undefined {
   switch (studio.skeptic_status) {
     case "pending":
     case "running":
-      return { words: "Review in progress", leads: false };
+      return { words: "Review in progress", target: undefined };
     case "reviewed":
-    case "same_model_family": {
-      const awaiting = studio.skeptic_findings.filter((finding) => noteAwaits(studio, finding));
-      const open = openDecisions(studio);
-      const inside = awaiting.filter((finding) => open.some((decision) => addresses(decision, finding))).length;
-      const alone = awaiting.length - inside;
-      if (alone > 0) {
-        return {
-          words: "Review finished · " + plural(alone, "review note needs", "review notes need") + " your decision",
-          leads: true,
-        };
-      }
-      if (inside > 0) {
-        return {
-          words: "Review finished · " + plural(inside, "review note is on an open decision", "review notes are on open decisions"),
-          leads: true,
-        };
-      }
-      if (studio.subject_kind !== "proposal") {
-        return undefined;
-      }
-      const found = studio.skeptic_findings.length;
-      return {
-        words: "Review finished · nothing needs your decision" + (found === 0 ? "" : " · " + plural(found, "note", "notes")),
-        leads: false,
-      };
-    }
+    case "same_model_family":
+      return finishedLine(studio);
     case "waived_while_running":
-      return { words: "Review skipped: you agreed without it", leads: false };
+      return { words: "Review skipped: you agreed without it", target: undefined };
     case "did_not_run":
-      return { words: "No review ran for this revision", leads: false };
+      return { words: "No review ran for this revision", target: undefined };
   }
+}
+
+// finishedLine words a finished review for reviewLine, from what the panel
+// lists, so that its count and what it opens are the panel's own.
+function finishedLine(studio: StudioSnapshotResult): ReviewLine | undefined {
+  const queue = needsYou(studio);
+  const alone = queue.notes[0];
+  if (alone !== undefined) {
+    return {
+      words: "Review finished · " + plural(queue.notes.length, "review note needs", "review notes need") + " your decision",
+      target: { kind: "note", id: alone.id },
+    };
+  }
+  const blocking = studio.skeptic_findings.filter((finding) => reviewNoteBlocks(studio, finding.id));
+  const carrying = queueItems(queue).filter(
+    (item): item is DecisionItem =>
+      item.kind === "decision" && item.open && blocking.some((finding) => addresses(item.decision, finding))
+  );
+  if (carrying.length > 0) {
+    const inside = blocking.filter((finding) => carrying.some((item) => addresses(item.decision, finding))).length;
+    return {
+      words: "Review finished · " + plural(inside, "review note is on an open decision", "review notes are on open decisions"),
+      target: { kind: "decision", id: carrying[0].id },
+    };
+  }
+  const waiting = queue.others.filter((other) => other.awaiting).length;
+  if (waiting > 0) {
+    return {
+      words: "Review finished · " + plural(waiting, "review note waits", "review notes wait") + " for the next proposed revision",
+      target: { kind: "others" },
+    };
+  }
+  if (studio.subject_kind !== "proposal") {
+    return undefined;
+  }
+  const found = studio.skeptic_findings.length;
+  return {
+    words: "Review finished · nothing needs your decision" + (found === 0 ? "" : " · " + plural(found, "note", "notes")),
+    target: undefined,
+  };
+}
+
+// stateWords words where a review note stands, from where it stands while
+// nobody dismissed it (standing, "" where the place that shows the note
+// says it): dismissed and why in its place, then whether the design changed
+// since the review.
+function stateWords(finding: SkepticFindingItem, standing: string): string {
+  return [
+    finding.dismissed_reason !== undefined ? "Dismissed: " + finding.dismissed_reason : standing,
+    finding.stale_target ? "the design changed since the review" : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
 }
 
 // flowStep names the step of flow that key names, or undefined when there

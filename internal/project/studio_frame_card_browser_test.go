@@ -111,19 +111,30 @@ type studioFrameCard struct {
 		// the <n> changes" opened the change's details in the Changes
 		// drawer, and SeeKeyboardBack whether Escape gave the keyboard back
 		// to it. With a request long enough to push it down,
-		// ChangesRowFromSwitcher and ChangesRowFromSee tell whether the
-		// details' row of what the change changes was in the window once
-		// the drawer opened from the switcher and from "See the <n>
-		// changes" (nil without the row). DocOpen is the document the
-		// Design Doc opens on; IssueNotice is what a draft's design issue
-		// says above the views.
+		// ChangesRowFromSwitcher tells whether the details' row of what the
+		// change changes was in the window once the drawer opened from the
+		// switcher (nil without the row). ChangesRowFromSee is, for each
+		// place checked, that row once "See the <n> changes" opened the
+		// drawer. DocOpen is the document the Design Doc opens on;
+		// IssueNotice is what a draft's design issue says above the views.
 		UntouchedText          string   `json:"untouched_text"`
 		UntouchedButtons       []string `json:"untouched_buttons"`
 		UntouchedLists         int      `json:"untouched_lists"`
 		SeeOpensDetails        bool     `json:"see_opens_details"`
 		SeeKeyboardBack        bool     `json:"see_keyboard_back"`
 		ChangesRowFromSwitcher *bool    `json:"changes_row_from_switcher"`
-		ChangesRowFromSee      *bool    `json:"changes_row_from_see"`
+		ChangesRowFromSee      []struct {
+			// Where names the fixture and the window's width.
+			Where string `json:"where"`
+			// Row tells whether the row's top lay at or below the bottom of
+			// the drawer's head (BelowHead), and whether the window drew the
+			// row, not the head, at the middle of its words (RowHit); nil
+			// without the row.
+			Row *struct {
+				BelowHead bool `json:"below_head"`
+				RowHit    bool `json:"row_hit"`
+			} `json:"row"`
+		} `json:"changes_row_from_see"`
 		// NothingNotes is what the details say of a compared change that
 		// changes nothing.
 		NothingNotes []string `json:"nothing_notes"`
@@ -255,7 +266,8 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 		"the change's title on the switcher: %q", c.Day2.SwitcherLabel)
 	assert.Equal(t, "This change", c.Day2.Heading, "the details' heading for a later change")
 	assert.Equal(t, c.Day2.Expected.Summary, c.Day2.Summary)
-	assert.Equal(t, "Compared with commit "+c.Day2.Expected.Base+".", c.Day2.ComparedWith)
+	assert.Equal(t, fmt.Sprintf("%d changes, compared with commit %s.", c.Day2.Expected.Lines, c.Day2.Expected.Base), c.Day2.ComparedWith,
+		"the details' count of what the change changes, and against what")
 	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.Lines, "changes listed")
 	require.Len(t, c.Day2.Details, len(c.Day2.Expected.Details), "the lines the details list")
 	shownBoth, shownMethod := false, false
@@ -307,12 +319,18 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.True(t, c.Day2.SeeOpensDetails, "See the changes does not open the change's details")
 	assert.True(t, c.Day2.SeeKeyboardBack, "closing the change's details does not give the keyboard back to See the changes")
 	// See the changes opens the drawer on the row of what the change
-	// changes, which a long request otherwise keeps below the window.
+	// changes, which a long request otherwise keeps below the window, just
+	// below the drawer's head, where it can be read, on a desktop and on a
+	// phone, where the head is taller.
 	if assert.NotNil(t, c.Day2.ChangesRowFromSwitcher, "the details list no change") {
 		assert.False(t, *c.Day2.ChangesRowFromSwitcher, "the long request does not push what the change changes below the window")
 	}
-	if assert.NotNil(t, c.Day2.ChangesRowFromSee, "the details list no change") {
-		assert.True(t, *c.Day2.ChangesRowFromSee, "See the changes leaves what the change changes outside the window")
+	require.Len(t, c.Day2.ChangesRowFromSee, 4, "places See the changes was checked")
+	for _, see := range c.Day2.ChangesRowFromSee {
+		if assert.NotNil(t, see.Row, "the details list no change, %s", see.Where) {
+			assert.True(t, see.Row.BelowHead, "See the changes leaves what the change changes under the drawer's head, %s", see.Where)
+			assert.True(t, see.Row.RowHit, "the drawer's head covers what the change changes, %s", see.Where)
+		}
 	}
 	require.NotEmpty(t, c.Day2.Expected.DocOpen, "the day-2 fixture changes no document")
 	assert.Equal(t, c.Day2.Expected.DocOpen, c.Day2.DocOpen, "the document the Design Doc opens on")

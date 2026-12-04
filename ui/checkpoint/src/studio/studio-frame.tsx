@@ -57,6 +57,8 @@ import { EvidenceSheet } from "./evidence-sheet";
 import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
 import { type AskedStep, type AskedSteps, pendingSteps } from "./flows-view";
+import type { DecisionsRequest } from "./needs-you";
+import type { ReviewTarget } from "./needs-you-model";
 import { type Preview, ViewPane, shownPreview } from "./view-pane";
 import { PendingConfirm } from "./pending-confirm";
 import { Welcome } from "./welcome";
@@ -247,9 +249,21 @@ export function StudioFrame({
   if (places.subjectId !== subjectId) {
     setPlaces(freshPlaces(subjectId));
   }
-  const place = useCallback((change: Partial<Omit<ViewPlaces, "subjectId">>) => {
-    setPlaces((current) => ({ ...current, ...change }));
-  }, []);
+  // movePlaces changes where the views stand, for the subject the frame was
+  // drawn for: every place a view asks for goes through it, so that a view
+  // asking once another subject is on screen, as when a reply to a request
+  // made on the earlier subject lands, changes nothing. The subject is
+  // compared as the change is applied, against the places it would change.
+  const movePlaces = useCallback(
+    (change: (current: ViewPlaces) => ViewPlaces) => {
+      setPlaces((current) => (current.subjectId === subjectId ? change(current) : current));
+    },
+    [subjectId]
+  );
+  const place = useCallback(
+    (change: Partial<Omit<ViewPlaces, "subjectId">>) => movePlaces((current) => ({ ...current, ...change })),
+    [movePlaces]
+  );
   const [split, setSplit] = useState(false);
   // opened is the drawer open over the stage, if one is, with the subject it
   // opened on, the button that opened it, which gets the keyboard back when
@@ -330,13 +344,16 @@ export function StudioFrame({
   if (asked.subjectKey !== askedOn) {
     setAsked({ subjectKey: askedOn, steps: new Map() });
   }
-  // decisionsAsked counts, for the subject on screen, the times the user
-  // asked from the bar or the Team rail for what awaits their decision; the
-  // Flows view opens the first open item at each new count. Another subject
-  // starts from none.
-  const [decisionsAsked, setDecisionsAsked] = useState({ subjectKey: askedOn, count: 0 });
+  // decisionsAsked is, for the subject on screen, the user's latest request
+  // from the bar or the Team rail for what awaits their decision; the Flows
+  // view opens what it names at each new nonce. Another subject starts from
+  // none.
+  const [decisionsAsked, setDecisionsAsked] = useState<{
+    readonly subjectKey: string;
+    readonly request: DecisionsRequest;
+  }>({ subjectKey: askedOn, request: NO_REQUEST });
   if (decisionsAsked.subjectKey !== askedOn) {
-    setDecisionsAsked({ subjectKey: askedOn, count: 0 });
+    setDecisionsAsked({ subjectKey: askedOn, request: NO_REQUEST });
   }
   const recordAsked = useCallback(
     (key: string, entry: AskedStep | null) => {
@@ -533,13 +550,14 @@ export function StudioFrame({
   };
 
   // showDecisions shows the Flows view alone and asks it for what awaits
-  // the user's decision: it opens the first open item of its "Needs your
-  // decision" panel, in that item's flow, with the keyboard on it.
-  const showDecisions = useCallback(() => {
+  // the user's decision: target in its "Needs your decision" panel (an item,
+  // in its flow, or the review notes listed for the record), or, without
+  // one, the first open item, with the keyboard there.
+  const showDecisions = useCallback((target: ReviewTarget | undefined) => {
     setView("flows");
     setSplit(false);
     setSurface("design");
-    setDecisionsAsked((was) => ({ subjectKey: was.subjectKey, count: was.count + 1 }));
+    setDecisionsAsked((was) => ({ subjectKey: was.subjectKey, request: { nonce: was.request.nonce + 1, target } }));
   }, []);
 
   // go shows a place one view asks for in another: a flow, an element of
@@ -552,7 +570,7 @@ export function StudioFrame({
           place({ flowKey: to.flowKey });
           break;
         case "system":
-          setPlaces((current) => ({ ...current, selectedKey: to.selectedKey, jumps: current.jumps + 1 }));
+          movePlaces((current) => ({ ...current, selectedKey: to.selectedKey, jumps: current.jumps + 1 }));
           break;
         case "doc":
           place({ docPath: to.path });
@@ -562,7 +580,7 @@ export function StudioFrame({
       setView(to.view);
       setSurface("design");
     },
-    [place]
+    [place, movePlaces]
   );
 
   // previewOption shows or clears the preview of an option. A held preview
@@ -570,7 +588,7 @@ export function StudioFrame({
   // the diagram.
   const previewOption = useCallback(
     (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => {
-      setPlaces((current) => {
+      movePlaces((current) => {
         const next =
           hold && option !== null
             ? { decisionKey: decision.key, optionLabel: option.label, deltas: JSON.stringify(option.deltas), held: true }
@@ -586,15 +604,16 @@ export function StudioFrame({
         setSurface("design");
       }
     },
-    []
+    [movePlaces]
   );
   // releasePreview drops the preview of a decision whose answer is no longer
   // being given: settled, being sent, or gone.
-  const releasePreview = useCallback((decision: StudioDecisionItem) => {
-    setPlaces((current) =>
-      current.preview?.decisionKey === decision.key ? { ...current, preview: null } : current
-    );
-  }, []);
+  const releasePreview = useCallback(
+    (decision: StudioDecisionItem) => {
+      movePlaces((current) => (current.preview?.decisionKey === decision.key ? { ...current, preview: null } : current));
+    },
+    [movePlaces]
+  );
   const stopPreview = useCallback(() => place({ preview: null }), [place]);
   // The preview shown is the one kept only while its option is still offered
   // with the same changes.
@@ -674,7 +693,7 @@ export function StudioFrame({
           </div>
         )}
         <div className="studio-bar-end">
-          <StatusText id={statusId} current={shownStatus} onShowDecisions={showDecisions} />
+          <StatusText id={statusId} current={shownStatus} onShowDecisions={() => showDecisions(undefined)} />
           <PrimaryButton
             action={action}
             current={current}
@@ -814,7 +833,7 @@ export function StudioFrame({
                   onDismissFinding={onDismissFinding}
                   onAskArchitect={askAboutChange}
                   onShowChange={(button) => openDrawer("workstreams", button, "changes")}
-                  decisionsRequest={decisionsAsked.subjectKey === askedOn ? decisionsAsked.count : 0}
+                  decisionsRequest={decisionsAsked.subjectKey === askedOn ? decisionsAsked.request : NO_REQUEST}
                   asked={asked.subjectKey === askedOn ? asked.steps : NO_STEPS}
                   onAsked={recordAsked}
                   onSaveLayout={onSaveLayout}
@@ -856,7 +875,7 @@ export function StudioFrame({
                 terminalsOnly={single && surface === "terminals"}
                 onOpenTerminal={onOpenTerminal}
                 terminalOpen={terminalOpen}
-                onShowDecisions={showDecisions}
+                onShowReview={showDecisions}
               />
             </>
           ) : (
@@ -895,6 +914,10 @@ export function StudioFrame({
 
 // NO_STEPS holds no asked change, for a subject whose own are not known yet.
 const NO_STEPS: AskedSteps = new Map();
+
+// NO_REQUEST is no request for what awaits the user's decision, as a
+// subject starts.
+const NO_REQUEST: DecisionsRequest = { nonce: 0 };
 
 // landsOrAgrees reports whether a bar action agrees to the design or lands
 // its build: the actions that go ahead without a change still asked for.

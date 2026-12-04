@@ -8,7 +8,7 @@ import React from "react";
 import type { TeamRoleState } from "../types";
 import { ROLE_TITLES, describeRoleChip } from "../components/role-labels";
 import { Button } from "../components/shadcn";
-import { reviewLine } from "./needs-you-model";
+import { type ReviewTarget, reviewLine } from "./needs-you-model";
 import type { StudioSubject } from "./studio-model";
 
 // TeamPanel lists the agents of the team with what each is doing, and under
@@ -17,20 +17,21 @@ import type { StudioSubject } from "./studio-model";
 // have a terminal. onOpenTerminal opens an agent's terminal from the button
 // that asked, or closes it when it is the one open; without it the rows
 // offer none. terminalOpen names the role whose terminal is open, if any.
-// onShowDecisions shows the review notes that await the user's decision;
-// without it the review line says how many and leads nowhere.
+// onShowReview opens, in the panel of what awaits the user's decision, what
+// the review line names (see reviewLine); without it the line says how many
+// and leads nowhere.
 export function TeamPanel({
   subject,
   terminalsOnly,
   onOpenTerminal,
   terminalOpen,
-  onShowDecisions,
+  onShowReview,
 }: {
   subject: StudioSubject;
   terminalsOnly: boolean;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
   terminalOpen?: string;
-  onShowDecisions?: () => void;
+  onShowReview?: (target: ReviewTarget) => void;
 }) {
   const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
   return (
@@ -47,24 +48,31 @@ export function TeamPanel({
           ))}
         </ul>
       )}
-      {!terminalsOnly && subject.change !== null && <ReviewLine subject={subject} onShowDecisions={onShowDecisions} />}
+      {!terminalsOnly && subject.change !== null && <ReviewLine subject={subject} onShowReview={onShowReview} />}
     </div>
   );
 }
 
 // ReviewLine says in one line where the Skeptic's review of the revision on
 // screen stands, or nothing once that no longer matters. Once the review
-// finished with review notes that await the user's decision, the line is a
-// button that shows the first item that awaits it.
-function ReviewLine({ subject, onShowDecisions }: { subject: StudioSubject; onShowDecisions?: () => void }) {
+// finished with review notes that await the user, the line is a button that
+// opens what its words name.
+function ReviewLine({
+  subject,
+  onShowReview,
+}: {
+  subject: StudioSubject;
+  onShowReview?: (target: ReviewTarget) => void;
+}) {
   const line = reviewLine(subject.studio);
   if (line === undefined) {
     return null;
   }
+  const target = line.target;
   return (
     <p className="studio-review-line" data-review={subject.studio.skeptic_status}>
-      {line.leads && onShowDecisions !== undefined ? (
-        <button type="button" className="studio-review-link" onClick={onShowDecisions}>
+      {target !== undefined && onShowReview !== undefined ? (
+        <button type="button" className="studio-review-link" onClick={() => onShowReview(target)}>
           {line.words} <span aria-hidden="true">→</span>
         </button>
       ) : (

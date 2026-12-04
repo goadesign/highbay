@@ -7,7 +7,7 @@
 // under way after saying what stopping does. The drawer hands each request
 // to the page; it changes nothing itself.
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ChangeList } from "../types";
 import { Button } from "../components/shadcn";
 import { ChangeDetails } from "./change-details";
@@ -55,6 +55,26 @@ export function Workstreams({
 }: WorkstreamsProps) {
   const titleId = useId();
   const drawer = useRef<HTMLElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  // The head (the title and Close) stays at the top of the drawer while
+  // the rest scrolls under it: whatever the drawer brings into view, such
+  // as the row of what the change changes or a control the keyboard moves
+  // to, stops below the head, at the height it has, which grows when it
+  // wraps on a narrow screen.
+  useLayoutEffect(() => {
+    const scroller = drawer.current;
+    const stays = head.current;
+    if (scroller === null || stays === null) {
+      return;
+    }
+    const fit = () => {
+      scroller.style.scrollPaddingTop = stays.offsetHeight + "px";
+    };
+    fit();
+    const resized = new ResizeObserver(fit);
+    resized.observe(stays);
+    return () => resized.disconnect();
+  }, []);
   const changes = subject.workspace?.changes ?? null;
   const currentChangeId = subject.change?.change_id ?? null;
   // sending names the request under way; failure is why the last one failed.
@@ -115,7 +135,7 @@ export function Workstreams({
         }
       }}
     >
-      <div className="studio-drawer-head">
+      <div ref={head} className="studio-drawer-head">
         <h2 id={titleId} className="studio-drawer-title">
           Changes
         </h2>

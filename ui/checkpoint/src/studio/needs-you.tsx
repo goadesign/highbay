@@ -11,25 +11,48 @@
 // controls open items in it. An item once opened stays on the page, hidden
 // while another is shown, so that an answer being written survives a visit
 // to another item, as it does a visit to another view.
+//
+// An answer or a dismissal moves the panel on only once the page took it,
+// and only while the panel still shows the item it was given on: a reply
+// that lands after the user moved elsewhere, or after the panel left the
+// page with its subject, changes nothing.
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SkepticFindingItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { DecisionPanel } from "./decision-panel";
 import { addresses, answerState, decisionSettled } from "./decisions";
-import { type DecisionItem, type Queue, type QueueItem, firstOpen, nextOpen, pager, queueItems } from "./needs-you-model";
+import {
+  type DecisionItem,
+  type Queue,
+  type QueueItem,
+  type ReviewTarget,
+  afterReply,
+  firstOpen,
+  pager,
+  queueItems,
+} from "./needs-you-model";
 import { ReviewNoteLine } from "./review-note";
 import { stepName } from "./steps";
 import { plural } from "./words";
 
+// DecisionsRequest is a request, from outside the Flows view, for what
+// awaits the user's decision: each new nonce opens target in the panel
+// (see NeedsYouControl.reveal), or the first open item without one.
+export interface DecisionsRequest {
+  readonly nonce: number;
+  readonly target?: ReviewTarget;
+}
+
 // Focus says where the keyboard goes once the panel shows what was asked:
 // the item shown ("detail"), the row of an item back in the list ("row"),
-// the panel's toggle ("toggle"), or nowhere new ("stay"), as after Previous
-// and Next, which keep it. n tells one move from the next, and reveal
-// whether the panel is first brought into view, as when the item was opened
-// from outside it.
+// the panel's toggle ("toggle"), the title of the review notes listed for
+// the record, opened with its first note that awaits the user in view
+// ("others"), or nowhere new ("stay"), as after Previous and Next, which
+// keep it. n tells one move from the next, and reveal whether the panel is
+// first brought into view, as when the item was opened from outside it.
 interface Focus {
-  readonly to: "detail" | "row" | "toggle" | "stay";
+  readonly to: "detail" | "row" | "toggle" | "others" | "stay";
   readonly id?: string;
   readonly n: number;
   readonly reveal: boolean;
@@ -57,12 +80,17 @@ export interface NeedsYouControl {
   // back shows the list again, with the keyboard on the row of the item
   // that was shown.
   back(): void;
-  // moveOn shows, once the item with id is answered or dismissed, the next
-  // open item, or the list when none is left.
+  // moveOn shows, once the page took the answer or the dismissal given on
+  // the item with id, the next open item, or the list when none is left;
+  // see afterReply. It does nothing once the user moved elsewhere, or once
+  // the panel left the page.
   moveOn(id: string): void;
-  // reveal opens the first open item from outside the panel, or opens the
-  // panel on its list when nothing is open.
-  reveal(): void;
+  // reveal opens, from outside the panel, what target names: an item, or
+  // the review notes listed for the record, opened on the first that awaits
+  // the user. Without a target, or with an item the panel no longer has, it
+  // opens the first open item, or the panel on its list when nothing is
+  // open.
+  reveal(target?: ReviewTarget): void;
 }
 
 // useNeedsYou holds the panel's state for the Flows view of one subject.
@@ -76,15 +104,30 @@ export function useNeedsYou(
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<Focus | undefined>(undefined);
-  // latest is what the panel shows now, for what an answer or a dismissal
-  // decides once the page took it, after renders the request did not see.
-  const latest = useRef({ queue, shownFlowKey });
-  useLayoutEffect(() => {
-    latest.current = { queue, shownFlowKey };
-  });
   const items = queueItems(queue);
   // An item the design no longer has is not shown: the panel shows its list.
   const selected = items.find((item) => item.id === selectedId);
+  const expanded = toggled ?? queue.open > 0;
+  // latest is what the panel shows now, for what an answer or a dismissal
+  // decides once the page took it, after renders the request did not see.
+  // Its selection is the item the user opened, even when the reply took it
+  // off the list (a dismissed note leaves it as the page shows the reply):
+  // the user is still where they gave it.
+  const latest = useRef({ queue, shownFlowKey, shown: { expanded, id: selectedId } });
+  useLayoutEffect(() => {
+    latest.current = { queue, shownFlowKey, shown: { expanded, id: selectedId } };
+  });
+  // alive is false once the panel left the page. The Flows view is drawn
+  // afresh for each subject, so a panel whose subject is no longer on
+  // screen has left it: a reply that lands then shows nothing and asks for
+  // no flow.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const moved = (to: Omit<Focus, "n">) => setFocus((was) => ({ ...to, n: (was?.n ?? 0) + 1 }));
 
   // show opens an item, showing the flow of a decision, or of the step a
@@ -102,11 +145,11 @@ export function useNeedsYou(
   const find = (id: string) => queueItems(latest.current.queue).find((item) => item.id === id);
   return {
     queue,
-    expanded: toggled ?? queue.open > 0,
+    expanded,
     selected,
     visited,
     focus,
-    toggle: () => setToggled(!(toggled ?? queue.open > 0)),
+    toggle: () => setToggled(!expanded),
     open: (id, from) => {
       const item = find(id);
       if (item !== undefined) {
@@ -118,16 +161,30 @@ export function useNeedsYou(
       moved({ to: "row", id: selectedId, reveal: false });
     },
     moveOn: (id) => {
-      const next = nextOpen(latest.current.queue, id);
-      if (next !== undefined) {
-        show(next, "detail", false);
-      } else {
-        setSelectedId(undefined);
-        moved({ to: "row", id, reveal: false });
+      if (!alive.current) {
+        return;
+      }
+      const after = afterReply(id, latest.current.shown, latest.current.queue);
+      switch (after.kind) {
+        case "item":
+          show(after.item, "detail", false);
+          break;
+        case "list":
+          setSelectedId(undefined);
+          moved({ to: "row", id, reveal: false });
+          break;
+        case "stay":
+          break;
       }
     },
-    reveal: () => {
-      const item = firstOpen(latest.current.queue);
+    reveal: (target) => {
+      if (target?.kind === "others") {
+        setToggled(true);
+        setSelectedId(undefined);
+        moved({ to: "others", reveal: true });
+        return;
+      }
+      const item = (target === undefined ? undefined : find(target.id)) ?? firstOpen(latest.current.queue);
       if (item !== undefined) {
         show(item, "detail", true);
       } else {
@@ -176,10 +233,13 @@ export function NeedsYou({
   const body = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const others = useRef<HTMLDetailsElement>(null);
   // Each move puts the keyboard where it was asked, an item from its top.
   // In the docked layout the panel scrolls its own items, and is in view; in
   // the inline layout the stage scrolls, and the panel is brought in from
   // its title, so that a question taller than the window shows its start.
+  // The review notes listed for the record open with the first that awaits
+  // the user in view, and the keyboard on their title.
   useEffect(() => {
     if (focus === undefined) {
       return;
@@ -192,6 +252,12 @@ export function NeedsYou({
       section.current?.scrollIntoView({ block: scrolls ? "nearest" : "start" });
     }
     if (focus.to === "stay") {
+      return;
+    }
+    if (focus.to === "others" && others.current !== null) {
+      others.current.open = true;
+      others.current.querySelector('[data-awaiting="true"]')?.closest("li")?.scrollIntoView({ block: "nearest" });
+      others.current.querySelector("summary")?.focus({ preventScroll: true });
       return;
     }
     const target =
@@ -340,7 +406,7 @@ export function NeedsYou({
             </div>
           )}
           {queue.others.length > 0 && (
-            <details className="studio-queue-others">
+            <details ref={others} className="studio-queue-others">
               <summary>
                 {othersTitle} ({queue.others.length})
               </summary>
@@ -378,6 +444,7 @@ export function NeedsYou({
                     onAnswered={() => control.moveOn(item.id)}
                     onPreview={onPreviewOption}
                     onRelease={onReleasePreview}
+                    onDismissFinding={onDismissFinding}
                     step={decisionStep(item, onShowStep)}
                   />
                 ) : (

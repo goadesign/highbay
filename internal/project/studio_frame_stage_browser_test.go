@@ -29,7 +29,8 @@ import (
 // the Changes drawer listed and handed to the page; what the Try Live
 // drawer, the "Needs your decision" panel under the flow (Panel), the
 // Proposed Revision banner and the Verification Evidence sheet showed and
-// handed; how the fixes of the 2C-3 review behave (Review); and what failed
+// handed; what the panel does when the reply to an answer lands late
+// (Reply); how the fixes of the 2C-3 review behave (Review); and what failed
 // on the page.
 type studioFrameStage struct {
 	Review struct {
@@ -165,6 +166,10 @@ type studioFrameStage struct {
 		AfterDismiss         string   `json:"after_dismiss"`
 		ExpectedAfterDismiss string   `json:"expected_after_dismiss"`
 		AfterDismissKeyboard bool     `json:"after_dismiss_keyboard"`
+		// AfterShownDismiss is the item the panel showed when the page showed
+		// the snapshot without the dismissed note before the reply landed,
+		// as the views page does.
+		AfterShownDismiss string `json:"after_shown_dismiss"`
 		// Asked is what pressing Ask the Architect on the note handed the
 		// page, AskedLabel what the button then said, AskedKeyboard whether
 		// the keyboard stayed on it, ExpectedAskedNote the title of that
@@ -192,7 +197,62 @@ type studioFrameStage struct {
 		ExpectedPinName  string `json:"expected_pin_name"`
 		PinOpens         string `json:"pin_opens"`
 		PinKeyboard      bool   `json:"pin_keyboard"`
+		// LinkedHanded is what dismissing, from the open decision that
+		// addresses it, a review note that blocks the proposal handed the
+		// page, LinkedAfterDismiss the item the panel showed then, and
+		// LinkedKeyboard whether the keyboard was then on that decision.
+		// LinkedDismissedDetail is what that decision says once the note was
+		// dismissed, and LinkedDismissedOffers how many dismissals it then
+		// offers.
+		LinkedHanded          []string `json:"linked_handed"`
+		ExpectedLinkedHanded  []string `json:"expected_linked_handed"`
+		LinkedAfterDismiss    string   `json:"linked_after_dismiss"`
+		LinkedKeyboard        bool     `json:"linked_keyboard"`
+		LinkedDismissedDetail string   `json:"linked_dismissed_detail"`
+		LinkedDismissedOffers int      `json:"linked_dismissed_offers"`
+		// MixedLine is the review line beside a decision that carries a note
+		// and a note no decision addresses, MixedOpens the item pressing it
+		// opened, and MixedNoteShown whether that item is the note's.
+		MixedLine      string `json:"mixed_line"`
+		MixedOpens     string `json:"mixed_opens"`
+		MixedNoteShown bool   `json:"mixed_note_shown"`
+		// AgreedLine is the review line on an agreed change with a note that
+		// landed after agreement, and AgreedOpened what pressing it left:
+		// the notes listed for the record open, that note inside the panel's
+		// visible box, the keyboard on their title, and what the note says
+		// of where it stands.
+		AgreedLine   string `json:"agreed_line"`
+		AgreedOpened struct {
+			Open     bool   `json:"open"`
+			InView   bool   `json:"in_view"`
+			Keyboard bool   `json:"keyboard"`
+			State    string `json:"state"`
+		} `json:"agreed_opened"`
 	} `json:"panel"`
+	// Reply is what the panel does when the reply to an answer lands late:
+	// in the heavy case, with the user moved to the third decision and
+	// writing there (MovedShown, MovedWords, MovedKeyboard, and the flow
+	// picked before and after), and with the user still on the first
+	// (StayedShown); ExpectedMoved and ExpectedNext are the third and the
+	// second decisions. With two flows, once another change with the same
+	// flows is on screen (OtherSubject): the flow it shows (OtherFlow,
+	// ExpectedFlow its first), what its panel shows (OtherView) and the item
+	// it shows ("" for none).
+	Reply struct {
+		FlowBefore    string `json:"flow_before"`
+		FlowAfter     string `json:"flow_after"`
+		MovedShown    string `json:"moved_shown"`
+		MovedWords    string `json:"moved_words"`
+		MovedKeyboard bool   `json:"moved_keyboard"`
+		StayedShown   string `json:"stayed_shown"`
+		ExpectedMoved string `json:"expected_moved"`
+		ExpectedNext  string `json:"expected_next"`
+		OtherSubject  string `json:"other_subject"`
+		OtherFlow     string `json:"other_flow"`
+		ExpectedFlow  string `json:"expected_flow"`
+		OtherView     string `json:"other_view"`
+		OtherShown    string `json:"other_shown"`
+	} `json:"reply"`
 	// Pending reports what the Studio showed after changes asked on steps:
 	// after a question (AfterQuestion), after a reworded step and pressing
 	// the bar's button on another flow (OtherFlow), back on the step's flow
@@ -418,19 +478,20 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, "Notes that need nothing from you (2)", settled.OthersTitle)
 	// A note whose decision is not answered shows inside that decision: on a
 	// proposal, nowhere else; on an agreed change, which has no verdict, it
-	// is also listed for the record as waiting for the decision. It is
-	// dismissed on neither: answering the decision settles it.
+	// is also listed for the record as waiting for the next proposed
+	// revision. The list offers to dismiss it on neither (the decision does
+	// on a proposal; see LinkedHanded below).
 	for name, note := range map[string]studioFrameNoteState{
 		"on a proposal":       stage.Review.AwaitingProposal,
 		"on an agreed change": stage.Review.AwaitingAgreed,
 	} {
 		assert.True(t, note.InDecision, "the note does not show inside its decision %s", name)
 		assert.Zero(t, note.NoteRows, "the note is a row of its own %s", name)
-		assert.Zero(t, note.Dismissable, "the note can be dismissed %s", name)
+		assert.Zero(t, note.Dismissable, "the list offers to dismiss the note %s", name)
 	}
 	assert.Empty(t, stage.Review.AwaitingProposal.State, "the note is listed for the record beside its open decision")
 	assert.Zero(t, stage.Review.AwaitingProposal.Awaiting, "notes listed as waiting on a proposal")
-	assert.Contains(t, stage.Review.AwaitingAgreed.State, "Awaiting the decision: ")
+	assert.Equal(t, "Waits for the next proposed revision", stage.Review.AwaitingAgreed.State)
 	assert.Equal(t, 1, stage.Review.AwaitingAgreed.Awaiting, "notes listed as waiting on an agreed change")
 	// Notes listed for the record need nothing from the user, but on an
 	// agreed change, where one still waits for its decision.
@@ -484,6 +545,8 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, panel.ExpectedHanded, panel.Handed, "dismissals handed to the page")
 	assert.Equal(t, panel.ExpectedAfterDismiss, panel.AfterDismiss, "what the panel shows once the note is dismissed")
 	assert.True(t, panel.AfterDismissKeyboard, "the keyboard is not on the next note once one is dismissed")
+	assert.Equal(t, panel.ExpectedAfterDismiss, panel.AfterShownDismiss,
+		"what the panel shows once a dismissal's reply lands after the snapshot without the note")
 	if assert.Len(t, panel.Asked, 1, "requests handed to the Architect from a review note") {
 		assert.Contains(t, panel.Asked[0], panel.ExpectedAskedNote, "the request names the note")
 		assert.Contains(t, panel.Asked[0], `"change_id":"`, "the request names the change")
@@ -502,6 +565,27 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, panel.ExpectedPinName, panel.PinName, "the decision's mark on its step")
 	assert.Equal(t, panel.ExpectedDecision, panel.PinOpens, "what the decision's mark opens")
 	assert.True(t, panel.PinKeyboard, "the keyboard is not on the decision its mark opened")
+	// The decision that addresses a note blocking the proposal dismisses it
+	// and stays on screen; once dismissed, the note says so there, and the
+	// decision offers no dismissal.
+	assert.Equal(t, panel.ExpectedLinkedHanded, panel.LinkedHanded, "dismissals handed from the decision")
+	assert.Equal(t, panel.ExpectedDecision, panel.LinkedAfterDismiss, "what the panel shows once the decision's note is dismissed")
+	assert.True(t, panel.LinkedKeyboard, "the keyboard left the decision once its note was dismissed")
+	assert.Contains(t, panel.LinkedDismissedDetail, "Dismissed: Already handled by the responder procedure.",
+		"a dismissed note in its decision")
+	assert.Zero(t, panel.LinkedDismissedOffers, "the decision offers to dismiss a dismissed note")
+	// The review line opens what it names: the note no decision addresses,
+	// not the decision beside it; on an agreed change, the notes listed for
+	// the record, with the one that waits in view and the keyboard on their
+	// title.
+	assert.Equal(t, "Review finished · 1 review note needs your decision →", panel.MixedLine)
+	assert.Equal(t, "note:finding_02", panel.MixedOpens, "what the review line opens beside a decision with a note")
+	assert.True(t, panel.MixedNoteShown, "the note the review line names is not shown")
+	assert.Equal(t, "Review finished · 1 review note waits for the next proposed revision →", panel.AgreedLine)
+	assert.True(t, panel.AgreedOpened.Open, "the notes listed for the record stay closed")
+	assert.True(t, panel.AgreedOpened.InView, "the note that waits is outside the panel's view")
+	assert.True(t, panel.AgreedOpened.Keyboard, "the keyboard is not on the title of the notes listed for the record")
+	assert.Equal(t, "Waits for the next proposed revision", panel.AgreedOpened.State, "what the note that waits says")
 	// One count of what awaits the user: with eight review notes no
 	// decision addresses beside a decided decision, the panel's title, the
 	// bar and the place of an open note all count eight, and the way back
@@ -533,6 +617,20 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.True(t, heavy.DecidingInView, "the step being decided is outside the canvas's view")
 	assert.True(t, heavy.KeyboardInPanel, "the keyboard left the panel")
 	assert.Zero(t, heavy.DecidingAfterBack, "a step stays marked once the panel shows its list")
+	// A reply that lands after the user moved on changes nothing they are
+	// doing; one that lands while they are still on the item moves on; one
+	// for a change no longer on screen changes nothing on the one that is.
+	reply := stage.Reply
+	assert.Equal(t, reply.ExpectedMoved, reply.MovedShown, "the item shown once a late reply landed")
+	assert.Equal(t, "Ask the household before the garage opens", reply.MovedWords, "the words written as a late reply landed")
+	assert.True(t, reply.MovedKeyboard, "a late reply moved the keyboard")
+	assert.NotEmpty(t, reply.FlowBefore, "no flow picker in the heavy case")
+	assert.Equal(t, reply.FlowBefore, reply.FlowAfter, "a late reply changed the flow")
+	assert.Equal(t, reply.ExpectedNext, reply.StayedShown, "the item shown once the reply landed with the user still on the answered one")
+	assert.Equal(t, "chg-other", reply.OtherSubject, "the other change is not on screen")
+	assert.Equal(t, reply.ExpectedFlow, reply.OtherFlow, "the flow another change shows once the reply landed")
+	assert.Equal(t, "list", reply.OtherView, "what another change's panel shows once the reply landed")
+	assert.Empty(t, reply.OtherShown, "the item another change's panel shows once the reply landed")
 	// The button on the rail's edge keeps 8px or more from every control
 	// of the stage.
 	require.Len(t, stage.ToggleRoom, 10, "places the button on the rail's edge was checked")

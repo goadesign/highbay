@@ -9,6 +9,7 @@ import type { StudioPlace } from "./doc-refs";
 import { DesignDocView } from "./design-doc-view";
 import { type AskedStep, type AskedSteps, FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
+import type { DecisionsRequest } from "./needs-you";
 import type { FlowWalk } from "./step-through";
 import { type StudioView, VIEW_TITLES } from "./studio-bar";
 import type { StudioSubject } from "./studio-model";
@@ -88,9 +89,9 @@ export function ViewPane({
   // onShowChange opens what the change on screen changes, from the button
   // the user pressed.
   onShowChange?: (button: HTMLElement) => void;
-  // decisionsRequest counts the times the user asked for what awaits their
+  // decisionsRequest is the user's latest request for what awaits their
   // decision; see FlowsViewProps.
-  decisionsRequest: number;
+  decisionsRequest: DecisionsRequest;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;

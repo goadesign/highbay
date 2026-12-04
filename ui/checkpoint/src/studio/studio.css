@@ -906,12 +906,34 @@
 .studio-decision-answer,
 .studio-decision-detail,
 .studio-decision-view,
+.studio-decision-note-state,
+.studio-decision-note-dismiss,
 .studio-decision-step,
 .studio-decision-status,
 .studio-decision-form {
   flex-basis: 100%;
   margin: 0;
   font-weight: 400;
+}
+
+/* Where the review note a decision addresses stands, under what the
+   Skeptic found: said as the notes listed for the record say it, and so
+   started with a capital here, where it begins its own line. */
+.studio-decision-note-state {
+  font-style: italic;
+}
+
+.studio-decision-note-state::first-letter {
+  text-transform: uppercase;
+}
+
+/* The way to dismiss that note sits under it, its reason taking the
+   width. */
+.studio-decision-note-dismiss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .studio-decision-answer,

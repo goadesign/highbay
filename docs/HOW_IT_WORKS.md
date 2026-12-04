@@ -163,9 +163,11 @@ until a verification checks it. With a change open, its parts are:
   **The Architect's note**, **Keeps working** and the examples the change is
   **Checked against**. When the change is compared with an earlier design
   (the commit it started from, or the revision agreed before a proposed
-  one), **What it changes** lists each change, removed items included, with
-  what it said **Before** and says **After** the change, the words that
-  differ marked (for a document, the lines it takes out and puts in).
+  one), **What it changes** says how many, for example **7 changes,
+  compared with commit aaaaaaa.**, and lists each change, removed items
+  included, with what it said **Before** and says **After** the change, the
+  words that differ marked (for a document, the lines it takes out and puts
+  in).
 - **The stage** under the bar. The views mark the changes of the details
   **Added** or **Changed**: a flow's title, its steps and its Decisions,
   the diagram's elements and relationships, each
@@ -195,11 +197,15 @@ until a verification checks it. With a change open, its parts are:
   Builder shows the service it builds, for example **Builder (intake)**. The
   line at the bottom says where the Skeptic's review stands, for example
   **Review in progress**; **Review finished · 2 review notes need your
-  decision →** for notes no Decision addresses, or **Review finished · 2
-  review notes are on open decisions →** when each waits inside the Decision
-  that addresses it, either of which opens the first item that awaits you on
-  **Flows**; or **Review finished · nothing needs your decision**. On an
-  agreed change, once the review leaves nothing for you, the line goes away.
+  decision →** for notes no Decision addresses, which opens the first of
+  them on **Flows**; **Review finished · 2 review notes are on open
+  decisions →** when each waits inside the Decision that addresses it,
+  which opens the first such Decision; **Review finished · 1 review note
+  waits for the next proposed revision →** on an agreed change, for a note
+  that landed after you agreed, which opens the panel's other review notes
+  with that note in view; or **Review finished · nothing needs your
+  decision**. On an agreed change, once the review leaves nothing for you,
+  the line goes away.
 - **The terminal drawer** under the stage, which shows the terminal of the
   agent you chose.
 
@@ -302,7 +308,12 @@ you**, where a note the Skeptic only records says **Noted by the
 Skeptic**. When the Architect revises the change, notes carry
 over to the new revision, and a note whose target changed says
 **the design changed since the review**; when nothing else settles it, it
-reads **Not needed for agreement**.
+reads **Not needed for agreement**. On an agreed change, a note that
+landed after you agreed and that nothing settled is listed under **Other
+review notes** as **Waits for the next proposed revision**. Inside the
+Decision that addresses it, a note that was dismissed, or whose target
+changed, says so under the Skeptic's words, for example **Dismissed:
+Already handled by the responder procedure.**
 
 Once the Skeptic finishes, any undecided review note without a linked
 Decision goes to the Architect. The Architect can add a Decision to the
@@ -316,8 +327,10 @@ flow, and as a mark on the step it is about, **Decision needed** until it is
 settled and **Decided** after. The row or the mark opens it in the panel,
 with its place among the items that await you, for example **2 of 8**,
 **Previous** and **Next** through those items, and **← All** back to the
-list; once you answer it, the panel moves on to the next item that awaits
-you. While it is open, Flows shows the step it is about, ringed in amber and
+list; once the server takes your answer, the panel moves on to the next
+item that awaits you, unless you moved to another item or closed the panel
+while the answer was being sent, in which case it stays where you are.
+While it is open, Flows shows the step it is about, ringed in amber and
 brought into view. It names the
 step it is about, for example "About the step “Deploy controller rolls back
 suspect canary after responder confirmation”.", with **Show the step**,
@@ -367,6 +380,12 @@ with the note. When the note does apply, press **Ask the Architect** on the
 note instead: the Studio sends the note to the Architect,
 which settles it with a Decision for you to answer, and the button then
 reads **Sent to the Architect**.
+
+A note that an open Decision addresses is dismissed the same way from that
+Decision, while it still blocks agreement on a proposal: **Dismiss with
+reason** sits under the Skeptic's words. The Decision stays open on screen,
+since it still needs an answer, and then shows **Dismissed:** with your
+reason where the button was.
 
 ### A short example
 
