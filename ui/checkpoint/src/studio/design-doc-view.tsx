@@ -8,7 +8,7 @@
 
 import React, { useId, useMemo } from "react";
 import type { StudioDesignDocRefItem, StudioSnapshotResult } from "../types";
-import { Badge } from "../components/shadcn";
+import { Badge, Select } from "../components/shadcn";
 import { renderMessageMarkdown } from "../components/conversation";
 import { MARK_TONES, MARK_WORDS, markOf, removedItems } from "./change-marks";
 import { RemovedLine } from "./removed-line";
@@ -72,9 +72,9 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
     <div className="studio-doc-view">
       <div className="studio-doc-bar">
         <label htmlFor={pickerId}>Document</label>
-        <select
+        <Select
           id={pickerId}
-          className="highbay-input studio-doc-picker"
+          className="studio-doc-picker"
           value={open}
           onChange={(event) => onChoosePath(event.target.value)}
         >
@@ -94,7 +94,7 @@ export function DesignDocView({ studio, path, onChoosePath, onGo }: DesignDocVie
               </optgroup>
             );
           })}
-        </select>
+        </Select>
         {/* A source file is listed by its path already. */}
         {markdown !== undefined && <code className="studio-doc-path">{open}</code>}
         {openMark !== undefined && (

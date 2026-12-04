@@ -12,7 +12,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
-import { Button } from "../components/shadcn";
+import { Button, Select } from "../components/shadcn";
 import { type Badge, ModelViewer, type ModelViewerHandle, type ViewLayout } from "../vendor/model-viewer/model-viewer.js";
 import { diagramMarks, removedFromSystem } from "./change-marks";
 import { RemovedLine } from "./removed-line";
@@ -238,13 +238,13 @@ export function SystemView({
           {views.length > 1 ? (
             <label className="studio-system-picker">
               View
-              <select className="highbay-input" value={viewKey} onChange={(event) => setChosen(event.target.value)}>
+              <Select value={viewKey} onChange={(event) => setChosen(event.target.value)}>
                 {views.map((view) => (
                   <option key={view.key} value={view.key}>
                     {view.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : (
             <span className="studio-system-picker">{views[0].title}</span>

@@ -15,7 +15,17 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
 const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
-const { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks } = require("./studio_view_checks.cjs");
+const {
+  FIRST_OPEN_DECISION,
+  openInPanel,
+  expectedSystem,
+  systemView,
+  expectedDoc,
+  designDoc,
+  expectedPreview,
+  previewOption,
+  stageChecks,
+} = require("./studio_view_checks.cjs");
 const { buildChecks } = require("./studio_build_checks.cjs");
 const { cardChecks } = require("./studio_card_checks.cjs");
 const { startChecks } = require("./studio_start_checks.cjs");
@@ -128,14 +138,48 @@ const DRAWN =
           return cues !== null && cues.scrollHeight > cues.clientHeight + 1;
         })
         .map((step) => step.dataset.stepKey),
-      // Whether the change's line scrolls away with the view: it is inside
-      // what the user scrolls the view with, and out of sight once that is
-      // scrolled to its end. False when the view runs past the window with
-      // nothing the user can scroll; null when the view fits.
-      overview_scrolls: (() => {
+      // Where the Flows view puts the flow and what awaits the user: its
+      // layout ("docked" or "inline"), how far below the top of the stage
+      // and of the Flows pane the canvas starts, whether the title of the
+      // "Needs your decision" panel shows inside the window (null without
+      // the panel), and whether the line that leads to it does (null when
+      // it is not drawn).
+      flows_layout: (document.querySelector(".studio-flows") || { dataset: {} }).dataset.layout || "",
+      canvas_below_stage: (() => {
+        const canvas = document.querySelector('.studio-flow-canvas[data-drawn="true"]');
+        const stage = document.querySelector(".studio-stage");
+        return canvas === null || stage === null ? null : canvas.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+      })(),
+      canvas_below_pane: (() => {
+        const canvas = document.querySelector('.studio-flow-canvas[data-drawn="true"]');
+        const pane = document.querySelector('.studio-pane[data-view="flows"]');
+        return canvas === null || pane === null ? null : canvas.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      })(),
+      panel_head_in_window: (() => {
+        const head = document.querySelector(".studio-needs-you-head");
+        if (head === null) {
+          return null;
+        }
+        const box = head.getBoundingClientRect();
+        return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+      })(),
+      jump_in_window: (() => {
+        const jump = document.querySelector(".studio-queue-jump");
+        if (jump === null || jump.getClientRects().length === 0) {
+          return null;
+        }
+        const box = jump.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      })(),
+      // Whether the notices above the view scroll away with it: they are
+      // inside what the user scrolls the view with, and out of sight once
+      // that is scrolled to its end. False when the view runs past the
+      // window with nothing the user can scroll; null when the view fits or
+      // nothing is noticed above it.
+      notices_scroll: (() => {
         const pane = document.querySelector(".studio-pane:not([hidden])");
-        const overview = document.querySelector(".studio-change-overview");
-        if (pane === null || overview === null) {
+        const notices = document.querySelector(".studio-notices");
+        if (pane === null || notices === null) {
           return null;
         }
         const scrolls = (element) =>
@@ -149,7 +193,7 @@ const DRAWN =
         }
         const was = scroller.scrollTop;
         scroller.scrollTop = scroller.scrollHeight;
-        const away = scroller.contains(overview) && overview.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 1;
+        const away = scroller.contains(notices) && notices.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 1;
         scroller.scrollTop = was;
         return away;
       })(),
@@ -197,10 +241,15 @@ const MARKS =
 // where the keyboard ends up: on a pane (which scrolls, so it must take
 // focus), on a following step after the right arrow, on the same control
 // after an arrow pressed on a control inside a step, clear of the names at
-// the left of the canvas when it moves to a step that lay under them, on the next
-// tab after the right arrow, on the open item after pressing the count of
-// decisions left, and on the Team pill after the collapsed rail was
-// reopened from its strip.
+// the left of the canvas when it moves to a step that lay under them, on the
+// next tab after the right arrow, and in the "Needs your decision" panel,
+// on the open item it shows, after pressing the count of decisions left.
+// Where the rail can be collapsed, it then presses the
+// button on the rail's edge: whether that button shows whole, hanging over
+// the rail's edge with nothing over it and over nothing of the rail, open
+// and collapsed; whether pressing it collapses the rail, and again opens
+// it, keeping the keyboard each time; and whether the keyboard is on it
+// after the collapsed rail was reopened from its strip.
 const KEYBOARD =
   "(" +
   function keyboard() {
@@ -262,20 +311,23 @@ const KEYBOARD =
         return settled()
           .then(settled)
           .then(() => {
-            // The item is on screen: its top shows inside the pane that
-            // scrolls it, and so does its bottom when it fits the pane. A
-            // scroll offset is a whole pixel, so an item aligned to a pane
-            // that starts at a fractional offset (below a line of text
-            // above the views) may sit up to one pixel off.
+            // The keyboard is in the panel, on the item it shows, which is
+            // open and on screen: its top shows inside what scrolls it, and
+            // so does its bottom when it fits. A scroll offset is a whole
+            // pixel, so an item aligned to a box that starts at a
+            // fractional offset may sit up to one pixel off.
             const active = document.activeElement;
-            const open = active !== null && active.matches('.studio-decision[data-open="true"]');
-            const box = active.getBoundingClientRect();
-            // What scrolls the item is the pane, or the stage when it
-            // scrolls as one: the item shows inside every box around it
+            const item = document.querySelector(
+              '.studio-queue-item:not([hidden]) .studio-decision[data-open="true"], .studio-queue-item:not([hidden]) [data-review-note]'
+            );
+            const open = active !== null && active.closest(".studio-queue-detail") !== null && item !== null && active.contains(item);
+            const box = (item || active).getBoundingClientRect();
+            // What scrolls the item is the panel, the pane, or the stage when
+            // it scrolls as one: the item shows inside every box around it
             // that scrolls, and inside the window.
             let shown = 0;
             let end = window.innerHeight;
-            for (let around = active.parentElement; around !== null; around = around.parentElement) {
+            for (let around = (item || active).parentElement; around !== null; around = around.parentElement) {
               const style = getComputedStyle(around);
               if (style.overflowY !== "visible") {
                 const bounds = around.getBoundingClientRect();
@@ -289,12 +341,58 @@ const KEYBOARD =
           });
       })
       .then(() => {
-        const pill = document.querySelector(".studio-team-pill");
-        if (!pill) {
+        const toggle = document.querySelector(".studio-rail-toggle");
+        if (!toggle) {
           return facts;
         }
-        pill.click();
+        const studio = document.querySelector(".studio");
+        // whole reports whether the button shows whole inside the window,
+        // across the line between the stage and the rail, and is what the
+        // browser finds at each edge of its box (nothing covers or cuts
+        // it), without lying over the rail's title or its agents' initials.
+        const whole = () => {
+          const box = toggle.getBoundingClientRect();
+          const rail = document.querySelector(".studio-rail").getBoundingClientRect();
+          const inside =
+            box.width > 0 && box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight;
+          const hangs = box.left < rail.left && box.right > rail.left;
+          const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+          const found = [
+            [box.left + 2, middle.y],
+            [box.right - 2, middle.y],
+            [middle.x, box.top + 2],
+            [middle.x, box.bottom - 2],
+          ].every(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return hit !== null && toggle.contains(hit);
+          });
+          const clear = [...document.querySelectorAll(".studio-team-title, .studio-role-initial")].every((element) => {
+            const other = element.getBoundingClientRect();
+            return other.right <= box.left || other.left >= box.right || other.bottom <= box.top || other.top >= box.bottom;
+          });
+          return inside && hangs && found && clear;
+        };
+        const wholeOpen = whole();
+        toggle.focus();
+        toggle.click();
         return settled()
+          .then(() => {
+            facts.rail_toggle_closes =
+              studio.dataset.rail === "collapsed" &&
+              document.activeElement === toggle &&
+              toggle.getAttribute("aria-expanded") === "false";
+            facts.rail_toggle_whole = wholeOpen && whole();
+            toggle.click();
+            return settled();
+          })
+          .then(() => {
+            facts.rail_toggle_opens =
+              studio.dataset.rail === "open" &&
+              document.activeElement === toggle &&
+              toggle.getAttribute("aria-expanded") === "true";
+            toggle.click();
+            return settled();
+          })
           .then(() => {
             const strip = document.querySelector(".studio-team-strip");
             strip.focus();
@@ -303,8 +401,7 @@ const KEYBOARD =
           })
           .then(() => {
             facts.rail_reopen_keeps_focus =
-              document.querySelector(".studio").dataset.rail === "open" &&
-              document.activeElement === document.querySelector(".studio-team-pill");
+              studio.dataset.rail === "open" && document.activeElement === document.querySelector(".studio-rail-toggle");
             return facts;
           });
       });
@@ -314,11 +411,13 @@ const KEYBOARD =
 // WALK starts "Step through" on the flow on screen, goes one moment
 // forward, and stops. It reports the steps marked as happening at the first
 // two moments, what the walk says at the first, how many moments it has,
-// whether the step happening is brought into view, whether, at the last
-// moment, Back, Next, Stop and the example's picker are still in view, the
-// view does not scroll sideways, and the step happening shows clear of the
-// controls, whether the first step does once the walk is back at its first
-// moment, and whether stopping clears the marks.
+// whether Back, the moment and its slider (where shown), Next and Stop sit
+// on one row in that order with the example's picker, when offered, on the
+// row above them, whether the step happening is brought into view, whether,
+// at the last moment, Back, Next, Stop and the example's picker are still in
+// view, the view does not scroll sideways, and the step happening shows
+// clear of the controls, whether the first step does once the walk is back
+// at its first moment, and whether stopping clears the marks.
 const WALK =
   "(" +
   function walk() {
@@ -369,6 +468,21 @@ const WALK =
         says: document.querySelector(".studio-walk-says").textContent,
         moments: Number(document.querySelector(".studio-walk-slider").max) + 1,
       };
+      // The walk's moves, in the order they read, and the example's picker:
+      // each drawn box, or null when not shown.
+      const drawnBox = (selector) => {
+        const element = document.querySelector(selector);
+        const box = element === null ? null : element.getBoundingClientRect();
+        return box === null || box.width === 0 ? null : box;
+      };
+      const moves = [".studio-walk-back", ".studio-walk-position", ".studio-walk-slider", ".studio-walk-next", ".studio-walk-stop"]
+        .map(drawnBox)
+        .filter((box) => box !== null);
+      facts.moves_on_one_row =
+        moves.length >= 4 &&
+        moves.every((box, index) => index === 0 || (box.left >= moves[index - 1].right - 0.5 && box.top < moves[0].bottom && box.bottom > moves[0].top));
+      const picker = drawnBox(".studio-walk-run");
+      facts.picker_above = picker === null ? null : picker.bottom <= Math.min(...moves.map((box) => box.top)) + 0.5;
       document.querySelector(".studio-walk-next").click();
       return settled()
         .then(settled)
@@ -432,17 +546,19 @@ const WALK =
   }.toString() +
   ")()";
 
-// ANSWER answers the first decision that awaits the user: it chooses the
-// first option and presses Answer, while the page keeps the answer without
-// replying; the page then refuses the answer, the user presses Answer again,
-// and the page takes it. It reports whether the button waited for a choice,
-// what the page was handed, what the decision says while the answer is
-// sent, what it says and keeps once refused, and how it stands once taken.
+// ANSWER answers the decision the "Needs your decision" panel shows, opened
+// from its first open row: it chooses the first option and presses Answer,
+// while the page keeps the answer without replying; the page then refuses
+// the answer, the user presses Answer again, and the page takes it. It
+// reports whether the button waited for a choice, what the page was handed,
+// what the decision says while the answer is sent, what it says and keeps
+// once refused, how it stands once taken, and what the panel then shows
+// (the next open item, or "" for its list) with the keyboard where.
 const ANSWER =
   "(" +
   function answer() {
     const settled = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const panel = document.querySelector('.studio-decision[data-decision-key][data-open="true"]');
+    const panel = document.querySelector('.studio-queue-item:not([hidden]) .studio-decision[data-decision-key][data-open="true"]');
     if (!panel) {
       return { offered: false };
     }
@@ -483,6 +599,10 @@ const ANSWER =
         facts.answers_handed = proto.actions.filter((action) => action.startsWith("answer:")).length;
         facts.still_sending = panel.querySelector(".studio-decision-sending") !== null;
         facts.refusal_cleared = panel.querySelector(".studio-decision-failure") === null;
+        const shown = document.querySelector('.studio-needs-you[data-view="detail"] .studio-queue-item:not([hidden])');
+        facts.after_answer = shown === null ? "" : shown.dataset.item;
+        const active = document.activeElement;
+        facts.keyboard_after_answer = active === null ? "" : active.dataset.item || active.className;
         return facts;
       });
   }.toString() +
@@ -607,17 +727,20 @@ function expectedGesture(studio) {
 
 // expectedAnswer returns, from a fixture, what answering the first open
 // decision of its first flow with its first option hands to the page, or ""
-// when no decision awaits the user.
+// when no decision awaits the user; and the row of that decision in the
+// panel under the flow (item).
 function expectedAnswer(studio) {
   const flow = studio.flows[0];
   if (!flow) {
-    return "";
+    return { action: "", item: "" };
   }
   const confirmed = new Set(
     studio.decision_answers.filter((answer) => answer.status === "confirmed").map((answer) => answer.decision_key)
   );
   const open = flow.decisions.find((decision) => !confirmed.has(decision.key));
-  return open ? "answer:" + open.key + ":" + open.options[0].label : "";
+  return open
+    ? { action: "answer:" + open.key + ":" + open.options[0].label, item: "decision:" + flow.key + "/" + open.key }
+    : { action: "", item: "" };
 }
 
 // expectedWalk returns, from a fixture, what the walk "Step through" starts
@@ -714,7 +837,7 @@ const SPLIT =
       if (after.rail !== "collapsed") {
         return after;
       }
-      document.querySelector(".studio-team-pill").click();
+      document.querySelector(".studio-rail-toggle").click();
       return steady().then((reopened) => ({ ...after, with_rail_reopened: reopened }));
     });
   }.toString() +
@@ -805,7 +928,8 @@ async function changes(tab, page, fixtureText) {
   await fresh(open);
   const shown =
     "(() => { const title = document.querySelector('.studio-flow-title'); const active = document.activeElement;" +
-    " return { flow: title ? title.textContent : '', on_open_decision: active !== null && active.matches('.studio-decision[data-decision-key][data-open=\"true\"]') }; })()";
+    " const item = document.querySelector('.studio-queue-item:not([hidden]) .studio-decision[data-decision-key][data-open=\"true\"]');" +
+    " return { flow: title ? title.textContent : '', on_open_decision: active !== null && item !== null && active.closest('.studio-queue-detail') !== null && active.contains(item) }; })()";
   facts.flow_before_decisions = (await evaluate(tab, shown)).flow;
   await click(".studio-status-link");
   await settle();
@@ -822,25 +946,29 @@ async function changes(tab, page, fixtureText) {
     ];
     return { subject, answer: decision.options[1].label };
   };
-  // decision reads the first decision on screen: the answer it says the
-  // server holds, the option its form has chosen, whether it offers its
-  // form and whether Answer can be pressed as it stands, what it says, how
-  // it shows the answer of a settled decision, whether it counts as open,
-  // and whether the bar still counts decisions left.
+  // decision reads the first decision of the panel under the flow, opened
+  // from its row: the answer it says the server holds, the option its form
+  // has chosen, whether it offers its form and whether Answer can be pressed
+  // as it stands, what it says, how it shows the answer of a settled
+  // decision, whether it counts as open, and whether the bar still counts
+  // decisions left.
   const decision =
-    "(() => { const panel = document.querySelector('.studio-decision[data-decision-key]'); const text = (selector) => {" +
+    "(() => { const panel = document.querySelector('.studio-queue-item:not([hidden]) .studio-decision[data-decision-key]'); const text = (selector) => {" +
     " const found = panel.querySelector(selector); return found ? found.textContent : ''; };" +
     " const checked = panel.querySelector('input[type=\"radio\"]:checked'); const button = panel.querySelector('.studio-decision-answer-button');" +
     " return { held: text('.studio-decision-held'), checked: checked ? checked.value : ''," +
     " form: panel.querySelector('.studio-decision-form') !== null, can_answer: button !== null && !button.disabled," +
     " says: panel.textContent, settled_answer: text('.studio-decision-answer span'), open: panel.dataset.open === 'true'," +
     " decisions_left: document.querySelector('.studio-status-link') !== null }; })()";
+  const firstDecision = '.studio-queue-row[data-item^="decision:"]';
   const draft = answered("draft", {});
   await fresh(draft.subject);
+  await openInPanel(tab, firstDecision);
   facts.draft_answer = { expected: draft.answer, ...(await evaluate(tab, decision)) };
   // An edit to the design replaced the answer.
   const edited = answered("superseded", { superseded_by: "intervening_edit" });
   await fresh(edited.subject);
+  await openInPanel(tab, firstDecision);
   facts.answer_replaced_by_edit = { expected: edited.answer, ...(await evaluate(tab, decision)) };
   // A later decision, confirmed, replaced the answer.
   const later = answered("superseded", { superseded_by: "rollback_window" });
@@ -857,6 +985,7 @@ async function changes(tab, page, fixtureText) {
   // decision, and so is the review note it addressed.
   later.subject.studio.agreement = { state: "ready", blockers: [] };
   await fresh(later.subject);
+  await openInPanel(tab, firstDecision);
   facts.answer_replaced_by_decision = { expected: later.answer, ...(await evaluate(tab, decision)) };
   await collect();
   return facts;
@@ -967,7 +1096,9 @@ async function main() {
         // Each check starts from the frame as first drawn.
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        observed.expected_answer = expectedAnswer(JSON.parse(text).studio);
+        observed.expected_answer = expectedAnswer(JSON.parse(text).studio).action;
+        observed.expected_answer_item = expectedAnswer(JSON.parse(text).studio).item;
+        await openInPanel(tab, FIRST_OPEN_DECISION);
         observed.answer = await evaluate(tab, ANSWER);
         await navigate(tab, page);
         await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");

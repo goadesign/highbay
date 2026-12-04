@@ -1,32 +1,37 @@
 // studio-team.tsx renders the Team rail of the Studio: each agent of the
 // team with what it is doing and, when it has one, a way to its terminal,
-// and the Checks drawer under them; and, when the rail is collapsed, the
-// strip of one dot per agent that reopens it.
+// and under them one line that says where the Skeptic's review of the
+// change stands; and, when the rail is collapsed, the strip of one dot per
+// agent that reopens it.
 
 import React from "react";
-import type { SkepticFindingItem, TeamRoleState } from "../types";
+import type { TeamRoleState } from "../types";
 import { ROLE_TITLES, describeRoleChip } from "../components/role-labels";
 import { Button } from "../components/shadcn";
-import { ChecksDrawer } from "./checks-drawer";
+import { type ReviewTarget, reviewLine } from "./needs-you-model";
 import type { StudioSubject } from "./studio-model";
 
 // TeamPanel lists the agents of the team with what each is doing, and under
-// them the Checks drawer. With terminalsOnly it lists only the agents that
+// them, when a change is on screen and while it can matter, where the
+// Skeptic's review stands. With terminalsOnly it lists only the agents that
 // have a terminal. onOpenTerminal opens an agent's terminal from the button
 // that asked, or closes it when it is the one open; without it the rows
 // offer none. terminalOpen names the role whose terminal is open, if any.
+// onShowReview opens, in the panel of what awaits the user's decision, what
+// the review line names (see reviewLine); without it the line says how many
+// and leads nowhere.
 export function TeamPanel({
   subject,
   terminalsOnly,
-  onDismissFinding,
   onOpenTerminal,
   terminalOpen,
+  onShowReview,
 }: {
   subject: StudioSubject;
   terminalsOnly: boolean;
-  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   onOpenTerminal?: (role: TeamRoleState, invoker: HTMLElement) => void;
   terminalOpen?: string;
+  onShowReview?: (target: ReviewTarget) => void;
 }) {
   const roles = subject.team.roles.filter((role) => !terminalsOnly || role.has_terminal);
   return (
@@ -43,16 +48,37 @@ export function TeamPanel({
           ))}
         </ul>
       )}
-      {!terminalsOnly && (
-        // Keyed by the change and its revision on screen, so that what was
-        // being written about one's review notes is not shown on another's.
-        <ChecksDrawer
-          key={(subject.change?.change_id ?? "repository_head") + "@" + (subject.studio.request_revision ?? "")}
-          subject={subject}
-          onDismissFinding={onDismissFinding}
-        />
-      )}
+      {!terminalsOnly && subject.change !== null && <ReviewLine subject={subject} onShowReview={onShowReview} />}
     </div>
+  );
+}
+
+// ReviewLine says in one line where the Skeptic's review of the revision on
+// screen stands, or nothing once that no longer matters. Once the review
+// finished with review notes that await the user, the line is a button that
+// opens what its words name.
+function ReviewLine({
+  subject,
+  onShowReview,
+}: {
+  subject: StudioSubject;
+  onShowReview?: (target: ReviewTarget) => void;
+}) {
+  const line = reviewLine(subject.studio);
+  if (line === undefined) {
+    return null;
+  }
+  const target = line.target;
+  return (
+    <p className="studio-review-line" data-review={subject.studio.skeptic_status}>
+      {target !== undefined && onShowReview !== undefined ? (
+        <button type="button" className="studio-review-link" onClick={() => onShowReview(target)}>
+          {line.words} <span aria-hidden="true">→</span>
+        </button>
+      ) : (
+        line.words
+      )}
+    </p>
   );
 }
 

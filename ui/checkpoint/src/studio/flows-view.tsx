@@ -10,8 +10,15 @@
 // way a screen reader and the keyboard meet the same list, in the order the
 // steps were declared.
 //
-// What awaits the user comes first, above the steps: the decisions of the
-// flow, and the review notes that need a decision and point to none.
+// The view has three parts. Its head names the flow (with the picker of the
+// design's flows), offers "Step through" and the canvas's controls, and holds
+// what the user does on the flow: the walk under way, the change asked on a
+// step. Under it the flow itself. Under that, the "Needs your decision"
+// panel lists the decisions and review notes that await the user; marks on
+// the steps open the matching item in it. Where the canvas is drawn on a
+// screen that shows the stage beside the rail (the docked layout), the head
+// and the panel stay where they are and the canvas scrolls between them;
+// otherwise the three parts follow each other as the stage scrolls.
 //
 // "Step through" walks the flow with one of its examples: at each moment it
 // marks the steps that happened, the ones happening and the ones to come,
@@ -21,7 +28,7 @@
 // Architect; the step is marked as awaiting the Architect until the design
 // of its flow changes.
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
   SkepticFindingItem,
   StudioDecisionItem,
@@ -30,22 +37,21 @@ import type {
   StudioFlowStepItem,
   StudioSnapshotResult,
 } from "../types";
-import { Badge, Button } from "../components/shadcn";
+import { Badge, Button, Select } from "../components/shadcn";
 import { CARD_WIDTH, type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
-import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
+import { MARK_TONES, MARK_WORDS, changeCount, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
 import { RemovedLine } from "./removed-line";
-import { ChangeList } from "./change-list";
 import type { StudioPlace } from "./doc-refs";
-import { ReviewNoteDismissal } from "./checks-drawer";
-import { DecisionPanel } from "./decision-panel";
-import { answerState } from "./decisions";
 import type { StudioGesture } from "./gestures";
+import { type Queue, decisionItemId, needsYou, noteItemId } from "./needs-you-model";
+import { type DecisionsRequest, NeedsYou, useNeedsYou } from "./needs-you";
 import { StepActions } from "./step-actions";
-import { type FlowWalk, type TraceRun, type Walk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
+import { type FlowWalk, type WalkPlace, cuesAt, stepMoments, traceRuns, walkAt } from "./step-through";
 import { noteTarget } from "./note-target";
 import { stepCues, stepName } from "./steps";
-import { openDecisions, unsettledReviewNotes } from "./studio-model";
 import { useElementWidth } from "./use-element-width";
+import { StepThrough } from "./walk-controls";
+import { plural } from "./words";
 import type { Badge as Mark } from "../vendor/model-viewer/model-viewer.js";
 
 // CANVAS_FROM is the width from which the steps are drawn as a canvas. Under
@@ -92,9 +98,11 @@ export interface FlowsViewProps {
   // was not sent and why, and the step no longer awaits the Architect.
   // Without onGesture the steps do not offer to change them.
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
-  // onDismissFinding receives a review note shown above the flows and the
-  // user's reason to dismiss it; see ChecksDrawerProps.onDismissFinding.
-  // Without it the notes do not offer to be dismissed.
+  // onDismissFinding receives a review note the user dismisses from the
+  // "Needs your decision" panel, and the user's reason. It may return a
+  // promise: the note says it is being dismissed until it settles, and says
+  // the reason when it is rejected. Without it the notes do not offer to be
+  // dismissed.
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   // asked holds the steps the user asked the Architect to change, and
   // onAsked records one (entry) or forgets it (null, when the page could
@@ -103,13 +111,24 @@ export interface FlowsViewProps {
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
   // onAskArchitect hands the Architect words about the change on screen; a
-  // review note above the flows uses it to ask for the decision that
-  // settles it. It is undefined when no change is on screen.
+  // review note uses it to ask for the decision that settles it. It is
+  // undefined when no change is on screen.
   onAskArchitect?: (text: string) => Promise<void> | void;
-  // onGo shows a place in another view; the notice of a change that leaves
+  // onGo shows a place in another view; the line of a change that leaves
   // the flows as they were uses it to show what the change changes on the
-  // diagram. Without it the notice offers nothing to press.
+  // diagram. Without it the line offers nothing to press there.
   onGo?: (place: StudioPlace) => void;
+  // onShowChange opens the list of what the change on screen changes, from
+  // the button the user pressed; the same line offers it.
+  onShowChange?: (button: HTMLElement) => void;
+  // decisionsRequest is the user's latest request, from outside the view,
+  // for what awaits their decision: each new nonce opens its target in the
+  // panel, or its first open item, with the keyboard there.
+  decisionsRequest: DecisionsRequest;
+  // onScreen is whether the user sees the view: its pane is shown, and on a
+  // screen that shows one surface at a time, the Design surface is. A reply
+  // that lands while it is not moves nothing in its panel.
+  onScreen: boolean;
 }
 
 // AskedStep is a change the user asked for on a step: the flow it is in,
@@ -144,8 +163,8 @@ export function pendingSteps(studio: StudioSnapshotResult, asked: AskedSteps): s
     .map((entry) => entry.name);
 }
 
-// FlowsView shows one flow of the design, chosen among its flows, under what
-// awaits the user.
+// FlowsView shows one flow of the design, chosen among its flows, over the
+// panel of what awaits the user.
 export function FlowsView({
   studio,
   flowKey,
@@ -162,95 +181,172 @@ export function FlowsView({
   onAsked,
   onGo,
   onAskArchitect,
+  onShowChange,
+  decisionsRequest,
+  onScreen,
 }: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
-  const notes = unsettledReviewNotes(studio);
   const flow = studio.flows.find((item) => item.key === flowKey) ?? studio.flows[0];
-  if (flow === undefined && notes.length === 0) {
-    return (
-      <p className="studio-empty">
-        No flow yet. The first flow appears here once the Architect describes what the system does.
-      </p>
-    );
-  }
+  const queue = useMemo(() => needsYou(studio), [studio]);
+  const panel = useNeedsYou(queue, flow?.key, onScreen, onChooseFlow);
+  // Each new request from outside the view opens what it asks for; the view
+  // starts from no request, so that one made before it was first shown
+  // opens it too.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (decisionsRequest.nonce !== handled.current) {
+      handled.current = decisionsRequest.nonce;
+      panel.reveal(decisionsRequest.target);
+    }
+  }, [decisionsRequest.nonce]);
+  // shown is the step a decision asked to show: its flow comes on screen,
+  // then the step is brought into the middle of the canvas, once; the flow
+  // shown later again is not.
+  const [shown, setShown] = useState<{ readonly flowKey: string; readonly stepKey: string; readonly n: number }>();
+  const showStep = (key: string, stepKey: string) => {
+    if (key !== flow?.key) {
+      onChooseFlow(key);
+    }
+    setShown((was) => ({ flowKey: key, stepKey, n: (was?.n ?? 0) + 1 }));
+  };
+  // The picker sits in the flow's head, which is drawn afresh for each flow:
+  // picking a flow gives the keyboard back to the picker of the flow picked.
+  const picking = useRef(false);
   const untouched = flowsUntouched(studio);
   const changedElement = useMemo(() => (untouched ? firstDiagramChange(studio) : undefined), [untouched, studio]);
+  const changed = changeCount(studio);
+  // The step the item open in the panel is about, while the panel shows it:
+  // the flow shows it in view and marked.
+  const deciding = panel.expanded ? panel.selected?.step : undefined;
+  const needs = (
+    <NeedsYou
+      control={panel}
+      studio={studio}
+      shownFlowKey={flow?.key}
+      onChooseFlow={onChooseFlow}
+      onAnswerDecision={onAnswerDecision}
+      onPreviewOption={onPreviewOption}
+      onReleasePreview={onReleasePreview}
+      onDismissFinding={onDismissFinding}
+      onAskArchitect={onAskArchitect}
+      onShowStep={showStep}
+    />
+  );
+  if (flow === undefined) {
+    return (
+      <div className="studio-flows" data-layout="inline" ref={viewRef}>
+        <p className="studio-empty">
+          No flow yet. The first flow appears here once the Architect describes what the system does.
+        </p>
+        {needs}
+      </div>
+    );
+  }
+  const drawn = width >= CANVAS_FROM;
+  // The steps of the flow on screen that review notes awaiting the user are
+  // about, each with the first such note.
+  const noted = new Map<string, SkepticFindingItem>();
+  for (const item of queue.notes) {
+    const step = noteTarget(studio, item.note.target_key)?.step;
+    if (step !== undefined && step.flowKey === flow.key && !noted.has(step.key)) {
+      noted.set(step.key, item.note);
+    }
+  }
   return (
-    <div className="studio-flows" ref={viewRef}>
-      {untouched && (
-        <div className="studio-flows-untouched" role="note">
-          <p>
-            This change leaves the steps of the flows as they were. What it changes
-            {changedElement !== undefined && ", also marked on the diagram"}:{" "}
-            {changedElement !== undefined && onGo !== undefined && (
-              <Button className="studio-flows-show-change" onClick={() => onGo({ view: "system", selectedKey: changedElement })}>
-                Show what changed on the diagram
-              </Button>
+    <div className="studio-flows" data-layout={drawn ? "docked" : "inline"} ref={viewRef}>
+      <Flow
+        key={flow.key}
+        flow={flow}
+        studio={studio}
+        drawn={drawn}
+        place={walk?.flowKey === flow.key ? walk.place : null}
+        onPlace={(place) => onWalk(place === null ? null : { flowKey: flow.key, place })}
+        marks={marks}
+        onGesture={onGesture}
+        asked={asked}
+        onAsked={onAsked}
+        queue={queue}
+        noted={noted}
+        onOpenItem={(id) => panel.open(id, "outside")}
+        shown={shown?.flowKey === flow.key ? shown : undefined}
+        onShown={() => setShown(undefined)}
+        deciding={
+          deciding?.flowKey === flow.key ? { stepKey: deciding.stepKey, n: panel.focus?.n ?? 0 } : undefined
+        }
+        picker={
+          studio.flows.length > 1 ? (
+            <label className="studio-flow-picker">
+              <span className="highbay-visually-hidden">Flow</span>
+              <Select
+                ref={(element) => {
+                  if (element !== null && picking.current) {
+                    picking.current = false;
+                    element.focus();
+                  }
+                }}
+                value={flow.key}
+                onChange={(event) => {
+                  picking.current = true;
+                  onChooseFlow(event.target.value);
+                }}
+              >
+                {studio.flows.map((item) => {
+                  const group = queue.groups.find((each) => each.flow.key === item.key);
+                  const open = group?.items.filter((each) => each.open).length ?? 0;
+                  return (
+                    <option key={item.key} value={item.key}>
+                      {item.title + (open > 0 ? " (" + open + " to decide)" : "")}
+                    </option>
+                  );
+                })}
+              </Select>
+            </label>
+          ) : undefined
+        }
+        lines={
+          <>
+            {/* Where the stage scrolls as one, the panel is under the flow:
+                one line leads to its first open item. The bar says how
+                many there are. */}
+            {queue.open > 0 && (
+              <button type="button" className="studio-queue-jump" onClick={() => panel.reveal()}>
+                {queue.open > queue.notes.length ? "Answer the next decision" : "Decide the next review note"}{" "}
+                <span aria-hidden="true">↓</span>
+              </button>
             )}
-          </p>
-          <ChangeList studio={studio} className="studio-flows-changes" />
-        </div>
-      )}
-      <RemovedLine items={removedItems(studio, ["flow", "area"])} />
-      {notes.length > 0 && (
-        <section className="studio-review-notes" aria-label="Review notes that need your decision">
-          {notes.map((note) => (
-            <ReviewNoteLine
-              key={note.id}
-              note={note}
-              about={noteTarget(studio, note.target_key)?.words}
-              answered={answeredOn(studio, note.target_key)}
-              revision={studio.request_revision}
-              onDismiss={onDismissFinding}
-              onAsk={onAskArchitect}
-            />
-          ))}
-        </section>
-      )}
-      {studio.flows.length > 1 && (
-        <label className="studio-flow-picker">
-          Flow
-          <select className="highbay-input" value={flow?.key} onChange={(event) => onChooseFlow(event.target.value)}>
-            {studio.flows.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {flow !== undefined && (
-        <Flow
-          key={flow.key}
-          flow={flow}
-          studio={studio}
-          drawn={width >= CANVAS_FROM}
-          place={walk?.flowKey === flow.key ? walk.place : null}
-          onPlace={(place) => onWalk(place === null ? null : { flowKey: flow.key, place })}
-          marks={marks}
-          onAnswerDecision={onAnswerDecision}
-          onPreviewOption={onPreviewOption}
-          onReleasePreview={onReleasePreview}
-          onGesture={onGesture}
-          asked={asked}
-          onAsked={onAsked}
-          noted={
-            new Set(
-              notes.flatMap((note) => {
-                const step = noteTarget(studio, note.target_key)?.step;
-                return step !== undefined && step.flowKey === flow.key ? [step.key] : [];
-              })
-            )
-          }
-        />
-      )}
+            {/* A change that leaves the flows as they were says how much it
+                changes elsewhere, and leads to the list and to the diagram. */}
+            {untouched && (
+              <p className="studio-flows-untouched" role="note">
+                {"This change does not alter the flows. It makes " + plural(changed, "change", "changes") + " to the design."}
+                {onShowChange !== undefined && (
+                  <Button className="studio-flows-see-change" onClick={(event) => onShowChange(event.currentTarget)}>
+                    {changed === 1 ? "See the change" : "See the " + changed + " changes"}
+                  </Button>
+                )}
+                {changedElement !== undefined && onGo !== undefined && (
+                  <Button
+                    className="studio-flows-show-change"
+                    onClick={() => onGo({ view: "system", selectedKey: changedElement })}
+                  >
+                    {changed === 1 ? "Show it on the diagram" : "Show them on the diagram"}
+                  </Button>
+                )}
+              </p>
+            )}
+            <RemovedLine items={removedItems(studio, ["flow", "area"])} />
+          </>
+        }
+      />
+      {needs}
     </div>
   );
 }
 
-// Flow renders one flow: its title, its decisions, then its steps, drawn as
-// a canvas when drawn is true and as a plain list otherwise. It stays on
+// Flow renders one flow: its head (title, Step through, the canvas's
+// controls, what the user does on the flow), then its steps, drawn as a
+// canvas when drawn is true and as a plain list otherwise. It stays on
 // screen while the design changes under it, so everything it remembers or
 // is given (the step the keyboard is on, the walk under way, the step being
 // changed) is checked against the flow as it now is.
@@ -261,13 +357,17 @@ function Flow({
   place,
   onPlace,
   marks,
-  onAnswerDecision,
-  onPreviewOption,
-  onReleasePreview,
   onGesture,
   asked,
   onAsked,
+  queue,
   noted,
+  onOpenItem,
+  shown,
+  onShown,
+  deciding,
+  picker,
+  lines,
 }: {
   flow: StudioFlowItem;
   studio: StudioSnapshotResult;
@@ -275,15 +375,27 @@ function Flow({
   place: WalkPlace | null;
   onPlace: (place: WalkPlace | null) => void;
   marks: ReadonlyMap<string, Mark>;
-  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
-  onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
-  onReleasePreview?: (decision: StudioDecisionItem) => void;
   onGesture?: (gesture: StudioGesture) => Promise<void> | void;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
-  // noted holds the keys of the steps of the flow the review notes above
-  // the flows are about; each carries a Review note mark.
-  noted: ReadonlySet<string>;
+  // queue says which decisions are open; noted holds, by step, the first
+  // review note awaiting the user that is about it. A step's mark of either
+  // opens it in the panel with onOpenItem.
+  queue: Queue;
+  noted: ReadonlyMap<string, SkepticFindingItem>;
+  onOpenItem: (id: string) => void;
+  // shown is the step to bring into view with the keyboard on it, each time
+  // its count n changes; onShown says it was.
+  shown: { readonly stepKey: string; readonly n: number } | undefined;
+  onShown: () => void;
+  // deciding is the step the item open in the panel is about, marked while
+  // the item is open; each time its count n changes, as each item opens,
+  // the canvas brings it into view, leaving the keyboard where it is.
+  deciding: { readonly stepKey: string; readonly n: number } | undefined;
+  // picker picks among the flows of the design, when it has more than one;
+  // lines are what the head says of the view after the flow's description.
+  picker: React.ReactNode | undefined;
+  lines: React.ReactNode;
 }) {
   // focused is the step the keyboard was last on. The Tab key enters the
   // list on it, or on the first step when it is gone or there was none.
@@ -308,9 +420,10 @@ function Flow({
   const happening = walk === undefined ? undefined : cuesAt(walk.run, walk.position)[0]?.step_key;
   const walkId = walk?.run.id;
   const walkPosition = walk?.position;
-  // The controls of the walk stay at the top of the view while the steps
-  // scroll under them (all of them above the canvas, their row of Back and
-  // Next above a list): the step brought into view stops below them.
+  // Where the stage scrolls as one, the controls of the walk stay at its top
+  // while the steps scroll under them (all of them above the canvas, their
+  // row of Back and Next above a list): the step brought into view stops
+  // below them. In the docked layout they stay above the canvas.
   const controls = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const step = happening === undefined ? undefined : items.current.get(happening);
@@ -318,10 +431,30 @@ function Flow({
       const pinned = step.closest('.studio-flow-canvas[data-drawn="true"]')
         ? controls.current
         : controls.current?.querySelector<HTMLElement>(".studio-walk-controls");
-      step.style.scrollMarginTop = (pinned?.offsetHeight ?? 0) + "px";
+      const over = pinned !== null && pinned !== undefined && getComputedStyle(pinned).position === "sticky";
+      step.style.scrollMarginTop = (over ? pinned.offsetHeight : 0) + "px";
       step.scrollIntoView({ block: "nearest", inline: "center" });
     }
   }, [happening, walkId, walkPosition]);
+  // A decision asks to show its step: the view scrolls it into the middle of
+  // the canvas and the keyboard moves to it.
+  useEffect(() => {
+    if (shown === undefined) {
+      return;
+    }
+    const step = items.current.get(shown.stepKey);
+    step?.scrollIntoView({ block: "center", inline: "center" });
+    step?.focus({ preventScroll: true });
+    onShown();
+  }, [shown?.n]);
+  // An item opened in the panel brings its step into view on the canvas,
+  // leaving the keyboard in the panel. A list has no canvas: it scrolls
+  // with the stage, and the panel under it keeps the user's place.
+  useEffect(() => {
+    if (deciding !== undefined && drawn) {
+      items.current.get(deciding.stepKey)?.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  }, [deciding?.stepKey, deciding?.n, drawn]);
   const layout = useMemo(
     () =>
       layoutFlow(
@@ -332,8 +465,9 @@ function Flow({
     [flow.steps, studio.areas, studio.service_contracts]
   );
   const cards = useMemo(() => new Map(layout.cards.map((card) => [card.key, card])), [layout]);
-  // whole shows the flow whole: the canvas is zoomed out to the width of its
-  // pane (never in), so that every step shows at once; zoom is that factor.
+  // whole shows the flow whole: the canvas is zoomed out to its pane (never
+  // in), so that every step shows at once; zoom is that factor. A pane of a
+  // fixed height, as in the docked layout, fits the canvas's height too.
   const [whole, setWhole] = useState(false);
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
@@ -342,12 +476,12 @@ function Flow({
       setZoom(1);
       return;
     }
-    const fit = () => setZoom(Math.min(1, pane.clientWidth / layout.width));
+    const fit = () => setZoom(Math.min(1, pane.clientWidth / layout.width, pane.clientHeight / layout.height));
     fit();
     const resized = new ResizeObserver(fit);
     resized.observe(pane);
     return () => resized.disconnect();
-  }, [drawn, whole, layout.width]);
+  }, [drawn, whole, layout.width, layout.height]);
   // The canvas is often wider than its pane, which hides steps on either
   // side; a scrollbar at the bottom of a tall canvas is out of sight. The
   // edges offer to bring the hidden steps into view: wide says whether the
@@ -391,7 +525,9 @@ function Flow({
     });
   };
   const areaTitles = new Map(studio.areas.map((area) => [area.key, area.title]));
-  const open = new Set(openDecisions(studio).map((decision) => decision.key));
+  const open = new Set(
+    queue.groups.flatMap((group) => group.items.filter((item) => item.open).map((item) => item.decision.key))
+  );
   const pins = new Map<string, StudioDecisionItem[]>();
   for (const decision of flow.decisions) {
     if (decision.step_key !== undefined) {
@@ -458,122 +594,105 @@ function Flow({
     }
   };
 
-  // decisionStep names the step a decision is about, when the flow draws it,
-  // and shows it: the view scrolls the step into its middle, across the
-  // canvas too, and the keyboard moves to it.
-  const decisionStep = (decision: StudioDecisionItem) => {
-    const step = decision.step_key === undefined ? undefined : flow.steps.find((item) => item.key === decision.step_key);
-    if (step === undefined) {
-      return undefined;
-    }
-    return {
-      name: stepName(step),
-      onShow: () => {
-        const item = items.current.get(step.key);
-        item?.scrollIntoView({ block: "center", inline: "center" });
-        item?.focus({ preventScroll: true });
-      },
-    };
-  };
-
   return (
     <section className="studio-flow" aria-labelledby={"studio-flow-" + flow.key}>
-      <h3 id={"studio-flow-" + flow.key} className="studio-flow-title">
-        {flow.title}
-        {!flow.complete && <Badge variant="outline">Incomplete</Badge>}
-        {flowMark !== undefined && (
-          <Badge variant={MARK_TONES[flowMark]} data-mark="change" title="What this change does to the flow.">
-            {MARK_WORDS[flowMark]}
-          </Badge>
-        )}
-      </h3>
-      {flow.description !== undefined && <p className="studio-flow-description">{flow.description}</p>}
-      <RemovedLine items={removedItems(studio, ["step", "branch", "decision", "example"], flow.key)} />
-      {flow.decisions.length > 0 && (
-        <div className="studio-flow-decisions">
-          {flow.decisions.map((decision) => (
-            <DecisionPanel
-              key={decision.key}
-              decision={decision}
-              studio={studio}
-              onAnswer={onAnswerDecision}
-              onPreview={onPreviewOption}
-              onRelease={onReleasePreview}
-              step={decisionStep(decision)}
-            />
-          ))}
-        </div>
-      )}
-      {/* Step through, and the controls that bring the canvas's hidden
-          steps into view, or show the flow whole: they stay while the
-          canvas is wider than its pane or shown whole, so the keyboard
-          keeps its place when one side has nothing left to show. They sit
-          beside the canvas, never on its cards. */}
-      <div className="studio-flow-controls" ref={controls} data-walking={walk !== undefined} data-drawn={drawn}>
-        <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
-        {drawn && (hidden.wide || whole) && (
-          <div className="studio-flow-pager">
-            {!whole && (
-              <>
-                <button
-                  type="button"
-                  className="studio-flow-more"
-                  data-side="earlier"
-                  aria-disabled={!hidden.earlier}
-                  onClick={() => hidden.earlier && reveal(-1)}
-                >
-                  ← Earlier steps
-                </button>
-                <button
-                  type="button"
-                  className="studio-flow-more"
-                  data-side="later"
-                  aria-disabled={!hidden.later}
-                  onClick={() => hidden.later && reveal(1)}
-                >
-                  Later steps →
-                </button>
-              </>
+      <div className="studio-flow-head">
+        {/* The flow's name, with the picker when the design has more than
+            one flow (the title, which names the section, is then read and
+            not shown); then Step through and the canvas's controls. */}
+        <div className="studio-flow-row">
+          {picker}
+          <h3 id={"studio-flow-" + flow.key} className="studio-flow-title">
+            <span className={picker === undefined ? undefined : "highbay-visually-hidden"}>{flow.title}</span>
+            {!flow.complete && <Badge variant="outline">Incomplete</Badge>}
+            {flowMark !== undefined && (
+              <Badge variant={MARK_TONES[flowMark]} data-mark="change" title="What this change does to the flow.">
+                {MARK_WORDS[flowMark]}
+              </Badge>
             )}
-            <button
-              type="button"
-              className="studio-flow-more studio-flow-whole"
-              onClick={() => {
-                if (!whole) {
-                  scroller.current?.scrollTo({ left: 0 });
-                }
-                setWhole(!whole);
-              }}
-            >
-              {whole ? "Actual size" : "Whole flow"}
-            </button>
+          </h3>
+          <div className="studio-flow-tools">
+            {walk === undefined && <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />}
+            {/* The controls that bring the canvas's hidden steps into view,
+                or show the flow whole, stay while the canvas is wider than
+                its pane or shown whole, so the keyboard keeps its place when
+                one side has nothing left to show. */}
+            {drawn && (hidden.wide || whole) && (
+              <div className="studio-flow-pager">
+                {!whole && (
+                  <>
+                    <button
+                      type="button"
+                      className="studio-flow-more"
+                      data-side="earlier"
+                      aria-disabled={!hidden.earlier}
+                      onClick={() => hidden.earlier && reveal(-1)}
+                    >
+                      ← Earlier steps
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-flow-more"
+                      data-side="later"
+                      aria-disabled={!hidden.later}
+                      onClick={() => hidden.later && reveal(1)}
+                    >
+                      Later steps →
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="studio-flow-more studio-flow-whole"
+                  onClick={() => {
+                    if (!whole) {
+                      scroller.current?.scrollTo({ left: 0, top: 0 });
+                    }
+                    setWhole(!whole);
+                  }}
+                >
+                  {whole ? "Actual size" : "Whole flow"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+        {flow.description !== undefined && (
+          <p className="studio-flow-description" title={flow.description}>
+            {flow.description}
+          </p>
+        )}
+        {lines}
+        <RemovedLine items={removedItems(studio, ["step", "branch", "decision", "example"], flow.key)} />
+        {refused !== undefined && (
+          <p className="studio-flow-refused" role="alert">
+            The change to <q>{refused.step}</q> was not sent: {refused.why}
+          </p>
+        )}
+        {walk !== undefined && (
+          <div className="studio-flow-controls" ref={controls} data-walking="true" data-drawn={drawn}>
+            <StepThrough flow={flow} runs={runs} walk={walk} onChange={onPlace} />
           </div>
         )}
+        {flow.steps
+          .filter((step) => step.key === changing)
+          .map((step) => (
+            <StepActions
+              key={step.key}
+              studio={studio}
+              flow={flow}
+              step={step}
+              onSend={onGesture === undefined ? undefined : (gesture) => void send(step, gesture)}
+              onClose={() => {
+                setChanging(undefined);
+                items.current.get(step.key)?.focus();
+              }}
+            />
+          ))}
       </div>
-      {refused !== undefined && (
-        <p className="studio-flow-refused" role="alert">
-          The change to <q>{refused.step}</q> was not sent: {refused.why}
-        </p>
-      )}
-      {flow.steps
-        .filter((step) => step.key === changing)
-        .map((step) => (
-          <StepActions
-            key={step.key}
-            studio={studio}
-            flow={flow}
-            step={step}
-            onSend={onGesture === undefined ? undefined : (gesture) => void send(step, gesture)}
-            onClose={() => {
-              setChanging(undefined);
-              items.current.get(step.key)?.focus();
-            }}
-          />
-        ))}
-      {/* The canvas scrolls sideways on its own, so that the title, the
-          decisions and the walk's controls stay where they are. The strip
-          of names at its left edge is kept out of where a step is brought
-          into view. */}
+      {/* The canvas scrolls on its own, so that the head and the panel stay
+          where they are. The strip of names at its left edge is kept out of
+          where a step is brought into view. */}
       <div className="studio-flow-frame" data-later={hidden.later}>
         <div className="studio-flow-scroll" ref={scroller} style={drawn ? { scrollPaddingLeft: GUTTER } : undefined}>
           <div
@@ -586,9 +705,10 @@ function Flow({
               {flow.steps.map((step, index) => {
                 const cues = stepCues(step).join(" · ");
                 const decisions = pins.get(step.key) ?? [];
-                const awaiting = decisions.filter((decision) => open.has(decision.key)).length;
+                const awaiting = decisions.filter((decision) => open.has(decision.key));
                 const pending = asked.get(flow.key + "/" + step.key)?.version === version;
                 const stepMark = markOf(studio, "step", step.key, flow.key);
+                const note = noted.get(step.key);
                 return (
                   <li
                     key={step.key}
@@ -603,6 +723,7 @@ function Flow({
                     data-kind={step.kind}
                     data-step-key={step.key}
                     data-walk={moments === undefined ? undefined : moments.get(step.key) ?? "outside"}
+                    data-deciding={deciding?.stepKey === step.key ? "true" : undefined}
                     aria-current={moments?.get(step.key) === "now" ? "step" : undefined}
                     style={drawn ? cardStyle(cards.get(step.key)) : undefined}
                     tabIndex={step.key === current ? 0 : -1}
@@ -655,17 +776,22 @@ function Flow({
                       decisions.length > 0 ||
                       pending ||
                       stepMark !== undefined ||
-                      noted.has(step.key)) && (
+                      note !== undefined) && (
                       <div className="studio-step-marks">
-                        {noted.has(step.key) && (
-                          <Badge
+                        {/* On the canvas the marks of what awaits the user hang
+                            on the edges of the card; each opens its item in the
+                            panel under the flow. */}
+                        {note !== undefined && (
+                          <button
+                            type="button"
                             className="studio-step-note"
-                            variant="warning"
                             data-mark="review-note"
-                            title="A review note above the flows is about this step."
+                            aria-label={"Review note: " + note.title}
+                            title={"Review note: " + note.title}
+                            onClick={() => onOpenItem(noteItemId(note))}
                           >
-                            Review note
-                          </Badge>
+                            <Badge variant="warning">Review note</Badge>
+                          </button>
                         )}
                         {stepMark !== undefined && (
                           <Badge variant={MARK_TONES[stepMark]} data-mark="change" title="What this change does to the step.">
@@ -682,12 +808,23 @@ function Flow({
                             Outcome
                           </Badge>
                         )}
-                        {/* On the canvas these two, like the review note's mark, hang on
-                            the edges of the card. */}
                         {decisions.length > 0 && (
-                          <Badge className="studio-step-pin" variant={awaiting > 0 ? "warning" : "success"} data-mark="decision">
-                            {awaiting === 0 ? "Decided" : awaiting === 1 ? "Decision needed" : awaiting + " decisions needed"}
-                          </Badge>
+                          <button
+                            type="button"
+                            className="studio-step-pin"
+                            data-mark="decision"
+                            aria-label={pinName(decisions, awaiting)}
+                            title={pinName(decisions, awaiting)}
+                            onClick={() => onOpenItem(decisionItemId(awaiting[0] ?? decisions[0]))}
+                          >
+                            <Badge variant={awaiting.length > 0 ? "warning" : "success"}>
+                              {awaiting.length === 0
+                                ? "Decided"
+                                : awaiting.length === 1
+                                  ? "Decision needed"
+                                  : awaiting.length + " decisions needed"}
+                            </Badge>
+                          </button>
                         )}
                         {pending && (
                           <Badge className="studio-step-pending" variant="outline" data-mark="pending">
@@ -708,110 +845,13 @@ function Flow({
   );
 }
 
-// StepThrough offers to walk the flow with one of its examples and, once
-// started, the controls of the walk: which example, one moment back or
-// forward, any moment by the slider, and stop. Under them it says what each
-// step happening does through the contracts and what it sees or produces,
-// and says it again to a screen reader at each moment.
-function StepThrough({
-  flow,
-  runs,
-  walk,
-  onChange,
-}: {
-  flow: StudioFlowItem;
-  runs: readonly TraceRun[];
-  walk: Walk | undefined;
-  onChange: (place: WalkPlace | null) => void;
-}) {
-  const sliderId = useId();
-  if (runs.length === 0) {
-    return <p className="studio-walk-none">This flow has no example to step through yet.</p>;
+// pinName names a step's mark of its decisions for assistive technology:
+// what awaits the user and the question it opens on.
+function pinName(decisions: readonly StudioDecisionItem[], awaiting: readonly StudioDecisionItem[]): string {
+  if (awaiting.length === 0) {
+    return "Decided: " + decisions[0].prompt;
   }
-  if (walk === undefined) {
-    return (
-      <div className="studio-walk">
-        <Button className="studio-walk-start" onClick={() => onChange({ run: runs[0].id, position: 0 })}>
-          <span aria-hidden="true">▶</span> Step through
-        </Button>
-      </div>
-    );
-  }
-  const { run, position } = walk;
-  const last = run.ticks.length - 1;
-  const names = new Map(flow.steps.map((step) => [step.key, stepName(step)]));
-  return (
-    <div className="studio-walk" role="group" aria-label="Step through">
-      <div className="studio-walk-controls">
-        {runs.length > 1 && (
-          <label className="studio-walk-run">
-            Example
-            <select
-              className="highbay-input"
-              value={runs.indexOf(run)}
-              onChange={(event) => onChange({ run: runs[Number(event.target.value)].id, position: 0 })}
-            >
-              {runs.map((item, index) => (
-                <option key={item.id} value={index}>
-                  {runTitle(flow, item)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <Button
-          className="studio-walk-back"
-          disabled={position <= 0}
-          onClick={() => onChange({ run: run.id, position: position - 1 })}
-        >
-          Back
-        </Button>
-        <label className="studio-walk-position" htmlFor={sliderId}>
-          Moment {position + 1} of {run.ticks.length}
-        </label>
-        <input
-          id={sliderId}
-          className="studio-walk-slider"
-          type="range"
-          min={0}
-          max={last}
-          step={1}
-          value={position}
-          aria-valuetext={"Moment " + (position + 1) + " of " + run.ticks.length}
-          onChange={(event) => onChange({ run: run.id, position: Number(event.target.value) })}
-        />
-        <Button
-          className="studio-walk-next"
-          disabled={position >= last}
-          onClick={() => onChange({ run: run.id, position: position + 1 })}
-        >
-          Next
-        </Button>
-        <Button className="studio-walk-stop" variant="ghost" onClick={() => onChange(null)}>
-          Stop
-        </Button>
-      </div>
-      {runs.length === 1 && <p className="studio-walk-example">{runTitle(flow, run)}</p>}
-      <ul className="studio-walk-says" aria-live="polite">
-        {cuesAt(run, position).map((cue) => (
-          <li key={cue.step_key}>
-            <strong>{names.get(cue.step_key) ?? cue.step_key}</strong>
-            {cue.contract_ref !== undefined && cue.contract_ref !== "" && (
-              <code className="studio-walk-contract">{cue.contract_ref}</code>
-            )}
-            {cue.unbound && <span className="studio-walk-unbound">Not connected to a service yet</span>}
-            {cue.value_summary !== undefined && <span className="studio-walk-value">{cue.value_summary}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// runTitle names a walk by its example, and by its branch when it takes one.
-function runTitle(flow: StudioFlowItem, run: TraceRun): string {
-  const example = flow.examples.find((item) => item.key === run.exampleKey)?.title ?? run.exampleKey ?? "Without an example";
-  return run.branchLabel === undefined ? example : example + " — branch " + run.branchLabel;
+  return (awaiting.length === 1 ? "Decision needed" : awaiting.length + " decisions needed") + ": " + awaiting[0].prompt;
 }
 
 // cardStyle places a step at its box on the canvas.
@@ -914,112 +954,5 @@ function BandMark({ mark }: { mark: Mark | undefined }) {
     <Badge className="studio-band-mark" variant={CHIP_VARIANTS[mark.tone]} title={mark.detail}>
       {mark.label}
     </Badge>
-  );
-}
-
-// ReviewNoteLine shows one review note that awaits the user's decision: what
-// the reviewer found and why it matters, and the two ways to settle it:
-// dismiss it here with a reason, or have the Architect answer it with a
-// decision of the design.
-// answeredOn returns the answered Decision on what a review note is about:
-// the Decision its target key names, or one on the step it names in that
-// step's flow, whose own answer the server holds as confirmed. That answer
-// may already settle the note.
-function answeredOn(studio: StudioSnapshotResult, key: string): { prompt: string; answer: string } | undefined {
-  const target = noteTarget(studio, key);
-  const on = (decision: StudioDecisionItem) =>
-    (target?.decision !== undefined && decision.key === target.decision.key && decision.flow_key === target.decision.flowKey) ||
-    (target?.step !== undefined && decision.step_key === target.step.key && decision.flow_key === target.step.flowKey);
-  for (const decision of studio.decisions.filter(on)) {
-    const state = answerState(studio, decision.key);
-    if (state?.status === "confirmed") {
-      return { prompt: decision.prompt, answer: state.answer };
-    }
-  }
-  return undefined;
-}
-
-function ReviewNoteLine({
-  note,
-  about,
-  answered,
-  onDismiss,
-  revision,
-  onAsk,
-}: {
-  note: SkepticFindingItem;
-  // about names what the note is about, when the design on screen has it.
-  about: string | undefined;
-  // answered is the answered Decision on what the note is about, if any.
-  answered: { prompt: string; answer: string } | undefined;
-  // revision is the revision on screen; the note was asked about on it.
-  revision: string | undefined;
-  onDismiss?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
-  // onAsk hands the Architect words about the change on screen; without it
-  // the note does not offer to ask.
-  onAsk?: (text: string) => Promise<void> | void;
-}) {
-  // asked is where handing the note to the Architect stands, on the
-  // revision it was handed on: a new revision with the note still open
-  // offers to ask again.
-  const [handed, setAsked] = useState<
-    (({ state: "sending" | "sent" } | { state: "failed"; why: string }) & { revision: string | undefined }) | undefined
-  >(undefined);
-  const asked = handed?.revision === revision ? handed : undefined;
-  const ask = () => {
-    if (onAsk === undefined || asked?.state === "sending" || asked?.state === "sent") {
-      return;
-    }
-    setAsked({ state: "sending", revision });
-    void (async () => {
-      try {
-        await onAsk("Please settle this review note with a decision of the design: " + note.title + ". " + note.skeptic_view);
-        setAsked({ state: "sent", revision });
-      } catch (problem) {
-        setAsked({ state: "failed", why: problem instanceof Error ? problem.message : String(problem), revision });
-      }
-    })();
-  };
-  return (
-    <div className="studio-decision" data-review-note={note.id} data-open="true">
-      <Badge variant="warning">Review note to settle</Badge>
-      <span className="studio-decision-prompt">{note.title}</span>
-      {about !== undefined && <span className="studio-decision-detail studio-review-note-about">About {about}.</span>}
-      <span className="studio-decision-detail">{note.skeptic_view}</span>
-      {answered === undefined ? (
-        <span className="studio-decision-detail studio-review-note-settle">
-          Dismiss it if it does not apply, or ask the Architect to settle it with a decision of the design.
-        </span>
-      ) : (
-        <span className="studio-decision-detail studio-review-note-settle">
-          You answered the Decision “{answered.prompt}” on it: {answered.answer}. If that answer settles the note,
-          dismiss it with that reason; otherwise ask the Architect to settle it with a decision of the design.
-        </span>
-      )}
-      <span className="studio-change-actions">
-        <ReviewNoteDismissal
-          finding={note}
-          onDismiss={onDismiss}
-          suggested={answered === undefined ? undefined : "Settled by the answer to “" + answered.prompt + "”: " + answered.answer}
-        />
-        {onAsk !== undefined && (
-          <Button
-            className="studio-review-note-ask"
-            aria-disabled={asked?.state === "sending" || asked?.state === "sent"}
-            onClick={ask}
-          >
-            {asked?.state === "sent" ? "Sent to the Architect" : "Ask the Architect"}
-          </Button>
-        )}
-      </span>
-      <span className="highbay-visually-hidden" role="status">
-        {asked?.state === "sent" ? "Sent to the Architect." : ""}
-      </span>
-      {asked?.state === "failed" && (
-        <span className="studio-change-error" role="alert">
-          That did not go through: {asked.why}
-        </span>
-      )}
-    </div>
   );
 }

@@ -1,17 +1,36 @@
 // These tests check what the Studio offers to move work forward once the
 // design is in view: what gets an agreed change's build going and what
-// stops a build under way, what keeps a change from being agreed, how far
-// the first draft is before any change exists, the open build that waits to
-// be merged, the verification runs of a change and what the Architect is
-// told of a failed one, and the questions asked on the system's diagram.
+// stops a build under way, what keeps a change from being agreed, what the
+// panel under the flow lists of what awaits the user and what the Team rail
+// says of the Skeptic's review, how far the first draft is before any change
+// exists, the open build that waits to be merged, the verification runs of a
+// change and what the Architect is told of a failed one, and the questions
+// asked on the system's diagram.
 // They run the TypeScript modules of src/studio as the page bundles them.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STUDIO_FIXTURES, fixture, load } from "./testing/studio_modules.mjs";
+import { STUDIO_FIXTURES, fixture, load, render, textOf } from "./testing/studio_modules.mjs";
 
 const model = load("src/studio/studio-model.ts");
 const changesModel = load("src/studio/changes-model.ts");
 const evidence = load("src/studio/evidence-model.ts");
+const needs = load("src/studio/needs-you-model.ts");
+
+// twoFlows returns the open-decisions fixture with a second flow that holds
+// a decision of its own, open as the first one is, and the server's verdict
+// on both.
+function twoFlows() {
+  const subject = fixture("4_open_decisions_skeptic");
+  const second = structuredClone(subject.studio.flows[0]);
+  second.key = "second_flow";
+  second.title = "Second flow";
+  second.decisions = [{ ...structuredClone(second.decisions[0]), key: "second_gate", flow_key: "second_flow", prompt: "Who pages the lead?" }];
+  delete second.decisions[0].addresses_finding_id;
+  subject.studio.flows.push(second);
+  subject.studio.decisions.push(structuredClone(second.decisions[0]));
+  subject.studio.agreement.blockers.push({ kind: "decision", target_key: "second_gate", message: "Answer second_gate" });
+  return subject;
+}
 
 test("an agreed change that nothing builds says what gets its build going", () => {
   // waiting is fixture 7 before its build started: the change is agreed, and
@@ -129,6 +148,527 @@ test("the card's questions of the earlier format keep the change from being agre
   // The design in the repository has no card.
   const head = fixture("1_empty_welcome");
   assert.equal(model.cardRevision(head), undefined);
+});
+
+test("questions of the earlier card format are said above the design, where they are handed to the Architect", () => {
+  const questions = [
+    { id: "q1", question: "Page the on-call lead?", options: ["Yes", "No"] },
+    { id: "q2", question: "Keep approvals for ten minutes?", options: ["Yes", "No"] },
+  ];
+  // notices draws what the stage says above the views of a subject, with or
+  // without a way to reach the Architect.
+  const notices = (subject, onAskArchitect) =>
+    render("src/studio/stage-notices.tsx", "StageNotices", {
+      subject,
+      current: model.status(subject),
+      revision: {},
+      build: { onAskArchitect },
+    });
+  const listed = (html) => [...html.matchAll(/<li>(.*?)<\/li>/g)].map((item) => textOf(item[1]));
+  // A card with nothing in the way has nothing to say above the design.
+  const ready = fixture("6_ready_to_agree");
+  assert.equal(notices(ready, () => {}), "");
+  // With questions and nothing else to say, the notice still shows: they
+  // alone keep the change from being agreed.
+  const asked = fixture("6_ready_to_agree");
+  asked.change.ambiguities = questions;
+  const html = notices(asked, () => {});
+  assert.match(html, /class="shadcn-alert shadcn-alert-warning studio-notice studio-questions-notice"/);
+  assert.match(textOf(html), /^2 questions to turn into decisions\. You answer decisions here; the Architect turns these questions into decisions\./);
+  assert.match(html, /<button[^>]* class="[^"]*studio-questions-ask"[^>]*>Ask the Architect to turn them into decisions<\/button>/);
+  assert.deepEqual(listed(html), ["Page the on-call lead?", "Keep approvals for ten minutes?"]);
+  // One question is "it"; without a way to the Architect, nothing is offered.
+  asked.change.ambiguities = questions.slice(0, 1);
+  assert.match(notices(asked, () => {}), />Ask the Architect to turn it into decisions</);
+  assert.doesNotMatch(notices(asked, undefined), /studio-questions-ask/);
+  assert.match(notices(asked, undefined), /studio-questions-notice/);
+  // An agreed card keeps its questions for the record: none is said.
+  const agreed = fixture("7_building_slices");
+  agreed.change.ambiguities = questions;
+  assert.doesNotMatch(notices(agreed, () => {}), /studio-questions-notice/);
+
+  // The bar's waiting button says where to ask.
+  const reason = (count) =>
+    /title="([^"]*)"/.exec(
+      render("src/studio/studio-bar.tsx", "PrimaryButton", {
+        action: { kind: "agree_and_build", enabled: false },
+        current: { kind: "card_questions", count },
+        describedBy: "status",
+        busy: false,
+        quiet: false,
+        onPress: () => {},
+      })
+    )[1];
+  assert.equal(
+    reason(2),
+    "The change still has 2 questions to turn into decisions. Ask the Architect, from the notice above the design or in" +
+      " the conversation, to turn them into decisions you can answer here."
+  );
+  assert.equal(
+    reason(1),
+    "The change still has 1 question to turn into decisions. Ask the Architect, from the notice above the design or in" +
+      " the conversation, to turn it into decisions you can answer here."
+  );
+});
+
+test("a change's details call a first design the user's request and a later one this change, and count its changes", () => {
+  const details = (subject) => render("src/studio/change-details.tsx", "ChangeDetails", { subject });
+  const heading = (html) => textOf(/<h3[^>]*>(.*?)<\/h3>/.exec(html)[1]);
+  const summary = (html) => textOf(/<p class="studio-details-summary">(.*?)<\/p>/.exec(html)[1]);
+  // A first design has nothing before it to compare with.
+  const first = fixture("6_ready_to_agree");
+  assert.equal(first.studio.compared_with, "none");
+  assert.equal(heading(details(first)), "Your request");
+  assert.equal(summary(details(first)), first.change.summary);
+  assert.doesNotMatch(details(first), /What it changes/);
+  // A later change is compared with the commit it started from, or with the
+  // revision agreed before it.
+  const later = fixture("8_verified_day2_diff");
+  assert.equal(later.studio.compared_with, "base_commit");
+  assert.equal(heading(details(later)), "This change");
+  // The row of what it changes says how many, as the bar's change switcher
+  // counts them, and against what; with nothing changed, it says so.
+  const counted = (subject) => [...details(subject).matchAll(/<p class="studio-overview-note">(.*?)<\/p>/g)].map((note) => textOf(note[1]));
+  const commit = later.studio.base_commit.slice(0, 7);
+  assert.deepEqual(counted(later), ["7 changes, compared with commit " + commit + "."]);
+  const one = fixture("8_verified_day2_diff");
+  one.studio.changes = one.studio.changes.filter((item) => item.kind === "relationship");
+  assert.deepEqual(counted(one), ["1 change, compared with commit " + commit + "."]);
+  const nothing = fixture("8_verified_day2_diff");
+  nothing.studio.changes = [];
+  assert.deepEqual(counted(nothing), ["Compared with commit " + commit + ".", "Nothing in the system changes."]);
+  later.studio.compared_with = "confirmed_revision";
+  assert.equal(heading(details(later)), "This change");
+  assert.deepEqual(counted(later), ["7 changes, compared with the revision agreed before it."]);
+  // The request in the user's words is left out when it says no more than
+  // the summary.
+  assert.match(details(first), /<dt>What you asked for<\/dt>/);
+  const same = fixture("6_ready_to_agree");
+  same.change.prompt = "  " + same.change.summary + "\n";
+  assert.doesNotMatch(details(same), /What you asked for/);
+  // The design in the repository has no change to detail.
+  assert.equal(details(fixture("1_empty_welcome")), "");
+});
+
+test("a later change says how many changes it makes, in the bar and on Flows when it leaves the flows alone", () => {
+  const marks = load("src/studio/change-marks.ts");
+  const details = load("src/studio/change-details.tsx");
+  // A first design is compared with nothing: the switcher counts nothing.
+  const first = fixture("6_ready_to_agree");
+  assert.equal(marks.changeCount(first.studio), 0);
+  assert.deepEqual(details.switcherWords(first), {
+    label: "Correlate alert webhooks with parallel…",
+    count: undefined,
+    name: "Changes. Your request: " + first.change.summary,
+    title: first.change.summary,
+  });
+  // A later change is counted as its details list it: a service and the
+  // container it runs, changed alike, once.
+  const later = fixture("8_verified_day2_diff");
+  assert.equal(later.studio.changes.length, 9);
+  assert.equal(marks.changeCount(later.studio), 7);
+  assert.equal(marks.changeCount(later.studio), marks.changeLines(later.studio).length);
+  assert.deepEqual(details.switcherWords(later), {
+    label: "Filter bounded error spans by suspect release…",
+    count: "7 changes",
+    name: "Changes. This change: " + later.change.summary + " (7 changes to the design)",
+    title: later.change.summary + " (7 changes to the design)",
+  });
+  // The design in the repository has no change to name.
+  assert.deepEqual(details.switcherWords(fixture("1_empty_welcome")), {
+    label: "Changes",
+    count: undefined,
+    name: "Changes",
+    title: undefined,
+  });
+
+  // Flows, on a change that leaves the flows alone, says how many changes
+  // it makes and leads to them, and to the diagram.
+  const flows = (subject) =>
+    render("src/studio/flows-view.tsx", "FlowsView", {
+      studio: subject.studio,
+      flowKey: undefined,
+      onChooseFlow: () => {},
+      walk: null,
+      onWalk: () => {},
+      marks: new Map(),
+      asked: new Map(),
+      onAsked: () => {},
+      decisionsRequest: { nonce: 0 },
+      onScreen: true,
+      onGo: () => {},
+      onShowChange: () => {},
+    });
+  const said = (subject) => {
+    const line = /<p class="studio-flows-untouched" role="note">(.*?)<\/p>/.exec(flows(subject));
+    return line === null ? undefined : [textOf(line[1].replace(/<button.*$/, "")), [...line[1].matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((button) => textOf(button[1]))];
+  };
+  assert.deepEqual(said(later), [
+    "This change does not alter the flows. It makes 7 changes to the design.",
+    ["See the 7 changes", "Show them on the diagram"],
+  ]);
+  // One change, which the diagram draws.
+  const one = fixture("8_verified_day2_diff");
+  one.studio.changes = one.studio.changes.filter((item) => item.kind === "relationship");
+  assert.equal(marks.changeCount(one.studio), 1);
+  assert.deepEqual(details.switcherWords(one).count, "1 change");
+  assert.deepEqual(said(one), [
+    "This change does not alter the flows. It makes 1 change to the design.",
+    ["See the change", "Show it on the diagram"],
+  ]);
+  // A first design has no such line.
+  assert.equal(said(first), undefined);
+
+  // Where the stage scrolls as one, the line that leads to the panel names
+  // the next thing to do, without the count the bar shows.
+  const jump = (subject) => textOf(/<button type="button" class="studio-queue-jump">(.*?)<\/button>/.exec(flows(subject))?.[1] ?? "");
+  assert.equal(jump(fixture("4_open_decisions_skeptic")), "Answer the next decision ↓");
+  const notes = fixture("4_open_decisions_skeptic");
+  notes.studio.agreement.blockers = notes.studio.agreement.blockers.filter((blocker) => blocker.kind !== "decision");
+  assert.equal(model.decisionsLeft(notes.studio), 1);
+  assert.equal(jump(notes), "Decide the next review note ↓");
+  assert.equal(jump(fixture("6_ready_to_agree")), "");
+});
+
+test("the panel under the flow lists every decision by flow and every review note once, and counts what the bar counts", () => {
+  // Whatever the fixture, the open items are what the bar counts.
+  for (const [name, subject] of Object.entries(STUDIO_FIXTURES)) {
+    assert.equal(needs.needsYou(subject.studio).open, model.decisionsLeft(subject.studio), name);
+  }
+
+  // Fixture 4: one open decision, which addresses the review note that
+  // blocks agreement. The note shows inside the decision and nowhere else;
+  // the note the Skeptic only recorded is listed for the record.
+  const open = fixture("4_open_decisions_skeptic");
+  const queue = needs.needsYou(open.studio);
+  assert.deepEqual(
+    queue.groups.map((group) => [group.flow.key, group.items.map((item) => [item.id, item.open])]),
+    [["auto_triage_and_rollback", [["decision:auto_triage_and_rollback/rollback_gate", true]]]]
+  );
+  assert.deepEqual(queue.notes, []);
+  assert.deepEqual(
+    queue.others.map((other) => [other.note.id, other.state]),
+    [["finding_02", "Noted by the Skeptic"]]
+  );
+  assert.equal(queue.open, 1);
+
+  // Decisions follow the design's order, flow by flow, and the review notes
+  // that await the user by themselves come after them, in the server's
+  // order. The bar leads to the first open decision of the first flow; once
+  // it is answered, the panel moves on to the next open item, from the start
+  // again once past the end.
+  const both = twoFlows();
+  const alone = both.studio.skeptic_findings.find((finding) => finding.id === "finding_02");
+  alone.status = "needs_decision";
+  both.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
+  const listed = needs.needsYou(both.studio);
+  const ids = needs.queueItems(listed).map((item) => item.id);
+  assert.deepEqual(ids, [
+    "decision:auto_triage_and_rollback/rollback_gate",
+    "decision:second_flow/second_gate",
+    "note:finding_02",
+  ]);
+  assert.equal(listed.open, 3);
+  assert.equal(listed.open, model.decisionsLeft(both.studio));
+  assert.equal(needs.firstOpen(listed).id, ids[0]);
+  assert.equal(needs.nextOpen(listed, ids[0]).id, ids[1]);
+  assert.equal(needs.nextOpen(listed, ids[2]).id, ids[0], "from the start again");
+  // With no decision open, a note the server still counts awaits the user
+  // by itself, and the bar leads to the first review note.
+  both.studio.agreement.blockers = both.studio.agreement.blockers.filter((blocker) => blocker.kind !== "decision");
+  const notesOnly = needs.needsYou(both.studio);
+  assert.deepEqual(notesOnly.notes.map((item) => item.id), ["note:finding_01", "note:finding_02"]);
+  // A note whose target is a step names that step, in its flow.
+  assert.deepEqual(notesOnly.notes[0].step, { flowKey: "auto_triage_and_rollback", stepKey: "execute_rollback" });
+  assert.equal(needs.firstOpen(notesOnly).id, "note:finding_01");
+  assert.equal(notesOnly.open, model.decisionsLeft(both.studio));
+  // With nothing else open, answering the last item leads back to the list.
+  both.studio.agreement.blockers = both.studio.agreement.blockers.filter((blocker) => blocker.target_key !== "finding_02");
+  assert.equal(needs.nextOpen(needs.needsYou(both.studio), "note:finding_01"), undefined);
+});
+
+test("a review note the panel lists for the record says where it stands", () => {
+  const states = (subject) =>
+    Object.fromEntries(needs.needsYou(subject.studio).others.map((other) => [other.note.id, other.state]));
+  // Ready: the decision that addressed the note is answered.
+  const ready = fixture("6_ready_to_agree");
+  const prompt = ready.studio.decisions[0].prompt;
+  assert.equal(states(ready).finding_01, "Settled by the decision: " + prompt);
+  // An agreed change keeps the notes of the revision agreed to, each saved
+  // as it stood: settled by its decision, noted by the Skeptic, or dismissed
+  // with its reason.
+  const agreed = fixture("7_building_slices");
+  assert.deepEqual(states(agreed), { finding_01: "Settled by the decision: " + prompt, finding_02: "Noted by the Skeptic" });
+  agreed.studio.skeptic_findings[0].dismissed_reason = "The deploy controller has its own gate";
+  assert.equal(states(agreed).finding_01, "Dismissed: The deploy controller has its own gate");
+  // On a proposal, a note whose decision is not settled and not open (the
+  // Architect is updating the design for its answer) waits for it.
+  const updating = fixture("6_ready_to_agree");
+  updating.studio.decision_answers[0].status = "pending_architect";
+  assert.equal(states(updating).finding_01, "Awaiting the decision: " + prompt);
+  // No decision addresses it: on a proposal whose verdict does not count it,
+  // it is not needed for agreement; dismissed, it says why; a note whose
+  // target changed since the review says so.
+  const unlinked = (subject) => {
+    for (const decision of subject.studio.decisions) {
+      delete decision.addresses_finding_id;
+    }
+    for (const flow of subject.studio.flows) {
+      for (const decision of flow.decisions) {
+        delete decision.addresses_finding_id;
+      }
+    }
+    delete subject.studio.skeptic_findings[0].addressed_by_decision_key;
+    return subject;
+  };
+  const proposal = unlinked(fixture("6_ready_to_agree"));
+  assert.equal(states(proposal).finding_01, "Not needed for agreement");
+  proposal.studio.skeptic_findings[0].stale_target = true;
+  assert.equal(states(proposal).finding_01, "Not needed for agreement · the design changed since the review");
+  proposal.studio.skeptic_findings[0].dismissed_reason = "The deploy controller has its own gate";
+  assert.equal(states(proposal).finding_01, "Dismissed: The deploy controller has its own gate · the design changed since the review");
+});
+
+test("the Team rail says where the Skeptic's review stands and opens what its words name", () => {
+  const line = (subject, status) => {
+    subject.studio.skeptic_status = status;
+    return needs.reviewLine(subject.studio);
+  };
+  for (const status of ["pending", "running"]) {
+    assert.deepEqual(line(fixture("2_first_frame_story"), status), { words: "Review in progress", target: undefined }, status);
+  }
+  // Finished, with a note that blocks agreement only through the open
+  // decision that addresses it: the line says the note is on that decision,
+  // which the panel lists, and opens it.
+  for (const status of ["reviewed", "same_model_family"]) {
+    assert.deepEqual(
+      line(fixture("4_open_decisions_skeptic"), status),
+      {
+        words: "Review finished · 1 review note is on an open decision",
+        target: { kind: "decision", id: "decision:auto_triage_and_rollback/rollback_gate" },
+      },
+      status
+    );
+  }
+  // Two notes, each on the open decision of its flow: the first of them.
+  const inside = twoFlows();
+  const onSecond = inside.studio.skeptic_findings.find((finding) => finding.id === "finding_02");
+  onSecond.status = "needs_decision";
+  onSecond.addressed_by_decision_key = "second_gate";
+  inside.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
+  assert.deepEqual(line(inside, "reviewed"), {
+    words: "Review finished · 2 review notes are on open decisions",
+    target: { kind: "decision", id: "decision:auto_triage_and_rollback/rollback_gate" },
+  });
+  // The decision that carries the note, not the first open one.
+  const later = twoFlows();
+  for (const decision of [...later.studio.decisions, ...later.studio.flows.flatMap((flow) => flow.decisions)]) {
+    decision.addresses_finding_id = decision.key === "second_gate" ? "finding_01" : undefined;
+  }
+  later.studio.skeptic_findings[0].addressed_by_decision_key = "second_gate";
+  assert.deepEqual(line(later, "reviewed"), {
+    words: "Review finished · 1 review note is on an open decision",
+    target: { kind: "decision", id: "decision:second_flow/second_gate" },
+  });
+  // A note no open decision addresses is a row of its own, which the bar
+  // counts: the line counts those first, as many as the panel lists, and
+  // opens the first, also beside a decision that carries a note.
+  const alone = twoFlows();
+  alone.studio.skeptic_findings.find((finding) => finding.id === "finding_02").status = "needs_decision";
+  alone.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
+  assert.equal(model.unsettledReviewNotes(alone.studio).length, 1);
+  assert.deepEqual(line(alone, "reviewed"), {
+    words: "Review finished · 1 review note needs your decision",
+    target: { kind: "note", id: "note:finding_02" },
+  });
+  alone.studio.agreement.blockers = alone.studio.agreement.blockers.filter((blocker) => blocker.kind !== "decision");
+  assert.equal(model.unsettledReviewNotes(alone.studio).length, 2);
+  assert.deepEqual(line(alone, "reviewed"), {
+    words: "Review finished · 2 review notes need your decision",
+    target: { kind: "note", id: "note:finding_01" },
+  });
+  // Finished with nothing left on a proposal: the notes are counted, and
+  // lead nowhere.
+  assert.deepEqual(line(fixture("6_ready_to_agree"), "reviewed"), {
+    words: "Review finished · nothing needs your decision · 2 notes",
+    target: undefined,
+  });
+  const none = fixture("6_ready_to_agree");
+  none.studio.skeptic_findings = [];
+  assert.equal(line(none, "reviewed").words, "Review finished · nothing needs your decision");
+  // On an agreed change, being built or merged, a finished review has no
+  // line: agreeing needed every note that blocked it settled, and the notes
+  // of a review that ends after agreement come with the next proposed
+  // revision.
+  assert.equal(line(fixture("7_building_slices"), "reviewed"), undefined);
+  assert.equal(line(fixture("8_verified_day2_diff"), "same_model_family"), undefined);
+  assert.deepEqual(line(fixture("7_building_slices"), "waived_while_running"), {
+    words: "Review skipped: you agreed without it",
+    target: undefined,
+  });
+  assert.deepEqual(line(fixture("8_verified_day2_diff"), "did_not_run"), {
+    words: "No review ran for this revision",
+    target: undefined,
+  });
+
+  // The rail draws the line under the team, as a button only when it leads,
+  // and only for a change, while it matters.
+  const panel = (subject, onShowReview) =>
+    render("src/studio/studio-team.tsx", "TeamPanel", { subject, terminalsOnly: false, onShowReview });
+  const leading = panel(fixture("4_open_decisions_skeptic"), () => {});
+  assert.match(leading, /<p class="studio-review-line" data-review="reviewed"><button type="button" class="studio-review-link">/);
+  assert.match(textOf(leading), /Review finished · 1 review note is on an open decision →$/);
+  assert.doesNotMatch(panel(fixture("6_ready_to_agree"), () => {}), /studio-review-link/);
+  assert.doesNotMatch(panel(fixture("1_empty_welcome"), () => {}), /studio-review-line/);
+  assert.doesNotMatch(panel(fixture("8_verified_day2_diff"), () => {}), /studio-review-line/);
+  assert.doesNotMatch(leading, /Checks/);
+});
+
+test("the panel's Previous and Next step through the open items, counted as the bar counts them", () => {
+  // Two flows with an open decision each, a review note no decision
+  // addresses, and a decision of the first flow already decided.
+  const subject = twoFlows();
+  const alone = subject.studio.skeptic_findings.find((finding) => finding.id === "finding_02");
+  alone.status = "needs_decision";
+  subject.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
+  const decided = {
+    ...structuredClone(subject.studio.flows[0].decisions[0]),
+    key: "rollback_window",
+    prompt: "How old may a canary be to roll back by itself?",
+  };
+  delete decided.addresses_finding_id;
+  subject.studio.flows[0].decisions.push(decided);
+  subject.studio.decisions.push(structuredClone(decided));
+  subject.studio.decision_answers.push({
+    decision_key: "rollback_window",
+    answer: decided.options[0].label,
+    seen_revision: "2".repeat(64),
+    status: "confirmed",
+  });
+  const queue = needs.needsYou(subject.studio);
+  const items = Object.fromEntries(needs.queueItems(queue).map((item) => [item.id, item]));
+  const shown = (id) => {
+    const paged = needs.pager(queue, items[id]);
+    return [paged.place === undefined ? "" : paged.place.at + " of " + paged.place.of, paged.previous?.id, paged.next?.id];
+  };
+  const first = "decision:auto_triage_and_rollback/rollback_gate";
+  const window = "decision:auto_triage_and_rollback/rollback_window";
+  const second = "decision:second_flow/second_gate";
+  const note = "note:finding_02";
+  assert.deepEqual(Object.keys(items), [first, window, second, note]);
+  assert.equal(model.decisionsLeft(subject.studio), 3);
+  // An open item stands among the open items only, as many as the bar
+  // counts, and steps past the decided one; at either end there is nothing.
+  assert.deepEqual(shown(first), ["1 of 3", undefined, second]);
+  assert.deepEqual(shown(second), ["2 of 3", first, note]);
+  assert.deepEqual(shown(note), ["3 of 3", second, undefined]);
+  // The decided decision has no place, and steps through every item.
+  assert.deepEqual(shown(window), ["", first, second]);
+  // Each item names the step it is about, which the canvas shows while it
+  // is open: a decision's own step; none for a note about a service.
+  assert.deepEqual(items[first].step, { flowKey: "auto_triage_and_rollback", stepKey: "execute_rollback" });
+  assert.equal(alone.target_key, "intake");
+  assert.equal(items[note].step, undefined);
+});
+
+test("a decision shows where the review note it addresses stands, and offers to dismiss it while it blocks a proposal", () => {
+  const note = (subject) => subject.studio.skeptic_findings.find((finding) => finding.id === "finding_01");
+  // Fixture 4: on a proposal, the server counts the note the open decision
+  // addresses among what keeps the change from being agreed to.
+  const blocking = fixture("4_open_decisions_skeptic");
+  assert.equal(needs.linkedNoteDismissable(blocking.studio, note(blocking)), true);
+  // An agreed change takes no dismissal.
+  const agreed = fixture("4_open_decisions_skeptic");
+  agreed.studio.subject_kind = "confirmed";
+  delete agreed.studio.agreement;
+  assert.equal(needs.linkedNoteDismissable(agreed.studio, note(agreed)), false);
+  // A note the server no longer counts, dismissed or with its target changed
+  // since the review, takes none either.
+  const counted = (subject) => {
+    subject.studio.agreement.blockers = subject.studio.agreement.blockers.filter((blocker) => blocker.kind !== "review_note");
+    return subject;
+  };
+  const dismissed = counted(fixture("4_open_decisions_skeptic"));
+  note(dismissed).dismissed_reason = "Already handled by the responder procedure.";
+  assert.equal(needs.linkedNoteDismissable(dismissed.studio, note(dismissed)), false);
+  const stale = counted(fixture("4_open_decisions_skeptic"));
+  note(stale).stale_target = true;
+  assert.equal(needs.linkedNoteDismissable(stale.studio, note(stale)), false);
+
+  // Where the note stands, in the words the notes listed for the record use:
+  // dismissed with its reason, changed since the review, both, or nothing
+  // while it stands as the Skeptic wrote it.
+  assert.equal(needs.linkedNoteState(note(dismissed)), "Dismissed: Already handled by the responder procedure.");
+  assert.equal(needs.linkedNoteState(note(stale)), "the design changed since the review");
+  note(stale).dismissed_reason = "Already handled by the responder procedure.";
+  assert.equal(
+    needs.linkedNoteState(note(stale)),
+    "Dismissed: Already handled by the responder procedure. · the design changed since the review"
+  );
+  assert.equal(needs.linkedNoteState(note(blocking)), "");
+
+  // The decision draws them under what the Skeptic found: the dismissal
+  // while the note blocks, given a way to dismiss; the words once it is
+  // dismissed.
+  const decision = (subject, onDismissFinding) =>
+    render("src/studio/decision-panel.tsx", "DecisionPanel", {
+      decision: subject.studio.flows[0].decisions[0],
+      studio: subject.studio,
+      onAnswer: () => {},
+      onDismissFinding,
+    });
+  const offered = decision(blocking, () => {});
+  assert.match(offered, /<strong>Skeptic:<\/strong>[^<]*<\/p><div class="studio-decision-note-dismiss"><button[^>]*class="[^"]*studio-note-dismiss"[^>]*>Dismiss with reason<\/button>/);
+  assert.doesNotMatch(offered, /studio-decision-note-state/);
+  assert.doesNotMatch(decision(blocking, undefined), /studio-note-dismiss/);
+  assert.doesNotMatch(decision(agreed, () => {}), /studio-note-dismiss/);
+  const said = decision(dismissed, () => {});
+  assert.match(said, /<p class="studio-decision-note-state">Dismissed: Already handled by the responder procedure\.<\/p>/);
+  assert.doesNotMatch(said, /studio-note-dismiss/);
+});
+
+test("an answer or a dismissal moves the panel on only while the user is still where they gave it", () => {
+  // Two flows with an open decision each, and a review note no decision
+  // addresses.
+  const subject = twoFlows();
+  subject.studio.skeptic_findings.find((finding) => finding.id === "finding_02").status = "needs_decision";
+  subject.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
+  const queue = needs.needsYou(subject.studio);
+  const flow = "auto_triage_and_rollback";
+  const first = "decision:" + flow + "/rollback_gate";
+  const second = "decision:second_flow/second_gate";
+  const note = "note:finding_02";
+  // still is where the user stands when nothing they did since says
+  // otherwise: the panel expanded on the item, the Flows view on screen
+  // with the flow of the answer, the keyboard in the panel or on nothing.
+  const still = (id) => ({ expanded: true, id, onScreen: true, flowKey: flow, keyboardElsewhere: false });
+  const after = (id, change = {}, onQueue = queue) => {
+    const decided = needs.afterReply({ id, flowKey: flow }, { ...still(id), ...change }, onQueue);
+    return decided.kind === "item" ? decided.item.id : decided.kind;
+  };
+  // Still where the answer was given: the next open item.
+  assert.equal(after(first), second);
+  assert.equal(after(note), first, "from the start again");
+  // Any one thing the user did since changes nothing on screen: moved to
+  // another item or back to the list, or closed the panel; showed another
+  // view, or on a phone another surface; chose another flow; or put the
+  // keyboard on something outside the panel.
+  for (const [what, change] of [
+    ["another item", { id: note }],
+    ["the list", { id: undefined }],
+    ["the panel closed", { expanded: false }],
+    ["the view off screen", { onScreen: false }],
+    ["another flow", { flowKey: "second_flow" }],
+    ["the keyboard elsewhere", { keyboardElsewhere: true }],
+  ]) {
+    assert.equal(after(first, change), "stay", what);
+  }
+  // A note the reply took off the list, the user still on it: the first
+  // open item.
+  subject.studio.agreement.blockers = subject.studio.agreement.blockers.filter((blocker) => blocker.target_key !== "finding_02");
+  assert.equal(after(note, {}, needs.needsYou(subject.studio)), first);
+  // Nothing else open: the list.
+  assert.equal(after(first, {}, needs.needsYou(fixture("4_open_decisions_skeptic").studio)), "list");
 });
 
 test("before the first change, the welcome says how far the setup and the draft are", () => {

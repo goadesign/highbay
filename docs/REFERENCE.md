@@ -1266,7 +1266,7 @@ sends `analysis`:
 | Field | Content |
 | --- | --- |
 | `summary` | What changes for the user in one or two short sentences, up to 280 characters. |
-| `ambiguities` | Card-level questions, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` (at most 600 characters) and an optional `draft_option` (the exact string in `options` that the evaluated draft already implements). For a system design, the Architect defines [Decisions](#studio-decisions) at the flow or step each choice affects and sends `[]`. While a card question remains, the Studio does not let the user agree: the status line says `N questions to turn into Decisions`, the change overview lists them under `N Questions to turn into Decisions` with **Ask the Architect to turn them into Decisions**, which sends the Architect the questions about the change ([`send_team_message`](#send_team_message)), and the primary button's reason reads `The change still has N questions to turn into Decisions. Ask the Architect, from the overview below or in the conversation, to turn them into Decisions you can answer here.` |
+| `ambiguities` | Card-level questions, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` (at most 600 characters) and an optional `draft_option` (the exact string in `options` that the evaluated draft already implements). For a system design, the Architect defines [Decisions](#studio-decisions) at the flow or step each choice affects and sends `[]`. While a card question remains, the Studio does not let the user agree: the status line says `N questions to turn into decisions`, a notice above the design lists them after `N questions to turn into decisions.` with **Ask the Architect to turn them into decisions**, which sends the Architect the questions about the change ([`send_team_message`](#send_team_message)), and the primary button's reason reads `The change still has N questions to turn into decisions. Ask the Architect, from the notice above the design or in the conversation, to turn them into decisions you can answer here.` |
 | `examples` | Concrete card-level examples (`scenario`, `input_summary`, `expected_outcome`, and `verification_kind`: `deterministic` or `model_judged`). A card whose evaluated design is a system's (see [Design evaluation](#design-evaluation)) may pass `[]` when its examples live on Story flows (`required_tests[].example_ids`); any other card needs at least one (`examples: at least one example is required`). `verification_kind` is a saved label for people and the Tester. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
 | `preserved_behaviors` | The behaviors the change must keep, possibly none. |
 
@@ -3562,10 +3562,10 @@ parts, top to bottom and left to right:
 
 | Part | What it is |
 | --- | --- |
-| **Studio bar** | One 48-pixel row: the system's name, the subject badge, **Workstreams**, the view tabs, **Split**, the status, the primary action, **Team (n)** and `⋯`. |
-| **Stage** | The selected view of the subject: **Flows**, **System (C4)** or **Design Doc**, or **Flows** and **System (C4)** side by side with **Split**. Notices about the subject and the change overview sit above it. |
-| **Team rail** | The conversation with the Architect and the team, above the list of agents, with the **Checks** drawer at the bottom. |
-| **Drawers and sheets** | **Workstreams** (the changes and the build queue), **Verification evidence**, **Try it live**, and the terminal drawer. |
+| **Studio bar** | One 48-pixel row: a breadcrumb of the system's name, the change switcher (the open change's short title, then, for a change compared with an earlier design, how many changes it makes, such as `· 7 changes`) and the subject badge; the view tabs and **Split**; the status, the primary action and `⋯`. |
+| **Stage** | The selected view of the subject: **Flows**, **System (C4)** or **Design Doc**, or **Flows** and **System (C4)** side by side with **Split**. Notices about the subject sit above it. |
+| **Team rail** | The conversation with the Architect and the team, above the list of agents, with a line at the bottom that says, for a change, where the Skeptic's review of the revision on screen stands: `Review in progress`; `Review finished · <n> review note(s) need(s) your decision →`, counting the snapshot's `review_note` blockers no open Decision addresses, which the panel lists as rows, a button that opens the first of them on **Flows**; else `Review finished · <n> review note(s) is/are on open decision(s) →`, counting the `review_note` blockers an open Decision addresses, whose rows carry a `Review note` mark, a button that opens the first such Decision; else, on a proposal, `Review finished · nothing needs your decision` (with ` · <n> notes` when the Skeptic found any), and on an agreed change no line; `Review skipped: you agreed without it`; or `No review ran for this revision`. A button on its left edge (`Hide the team panel`, `Show the team panel`) collapses it to a strip of the agents' initials and opens it again; the strip opens it too. Hidden on narrow screens, and while the conversation is maximized. |
+| **Drawers and sheets** | **Changes** (the open change's details, the changes and the build queue), **Verification evidence**, **Try it live**, and the terminal drawer. |
 
 A *subject* is what the Studio shows: the design in the repository's current
 commit, a Change Card's agreed revision, or its proposed revision. The page
@@ -3589,12 +3589,11 @@ found`.
 
 | Control | What it does |
 | --- | --- |
-| **Workstreams** (or the open change's short title) | Opens the **Changes** drawer (see [Changes and builds](#studio-changes-and-builds)). |
+| The open change's short title (**Changes** when none is open) | Opens the **Changes** drawer, which starts with the open change's details (see [Changes and builds](#studio-changes-and-builds)). For a change compared with an earlier design that changes something, the count of its changes follows the title (`· <n> change(s)`), and the button's name and tooltip end with `(<n> change(s) to the design)`; the title gives way first on a narrow bar. On a phone the bar leaves the count out, and the details' `What it changes` says it. |
 | **Flows**, **System (C4)**, **Design Doc** | Selects the view. Hidden on the first-goal screen. |
 | **Split** | Shows **Flows** and **System (C4)** together. Hidden on narrow screens. |
-| Status | Where the subject stands, such as `Not evaluated yet`, `Skeptic reviewing…`, `✓ Ready`, `Queued · #2`, `Builds paused · #2 in queue`, `Build dropped`, `✓ Verified`, `✓ Approved · not merged yet` or `✓ Merged`; while the Architect has not yet made a change asked on a step, `Waiting for the Architect (<n> step(s))` replaces `✓ Ready`, `Skeptic reviewing…`, `✓ Verified` and `✓ Approved · not merged yet`. While Decisions remain open, it is the button `N Decisions left →` (`N review notes to settle →` when only review notes wait, `N left to decide →` with both), which moves to the first one. The count is the snapshot's `decision` and `review_note` blockers, with a review note an open Decision settles counted once with it. |
+| Status | Where the subject stands, such as `Not evaluated yet`, `Skeptic reviewing…`, `✓ Ready`, `Queued · #2`, `Builds paused · #2 in queue`, `Build dropped`, `✓ Verified`, `✓ Approved · not merged yet` or `✓ Merged`; while the Architect has not yet made a change asked on a step, `Waiting for the Architect (<n> step(s))` replaces `✓ Ready`, `Skeptic reviewing…`, `✓ Verified` and `✓ Approved · not merged yet`. While Decisions remain open, it is the button `N decisions left →` (`N review notes to decide →` when only review notes wait, `N left to decide →` with both), outlined in amber, which moves to the first one; the primary action beside it waits as a plain label, without border or fill. The count is the snapshot's `decision` and `review_note` blockers, with a review note an open Decision settles counted once with it. |
 | Primary action | One button, described below; absent when the subject needs nothing from the user, and while the page cannot follow the server. |
-| **Team (n)** | Shows or hides the Team rail. Hidden on narrow screens. |
 | `⋯` | **Choose agent / model…** and **Support info…** (see [Team rail and terminals](#studio-team-rail)). |
 
 The primary action is one of these:
@@ -3626,7 +3625,8 @@ then offers you to review and adopt. Until you adopt it, the build and its
 checks stay those of the agreed revision, and merging leaves your change
 out.` On a change not agreed yet, it says `Agreeing now agrees to the design
 as it is, without your change.` A step a waiting review note is about
-carries a `Review note` mark. The page keeps these requests for the change on screen only:
+carries a `Review note` mark, which opens the note in the **Needs your
+decision** panel. The page keeps these requests for the change on screen only:
 another change, or the revision proposed for it, starts with none.
 
 ### Views
@@ -3643,18 +3643,29 @@ card's tooltip. When the flow is wider than its pane,
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
 the canvas, scroll it by most of a pane; a side with nothing hidden keeps its control, out of
 sight and disabled, for the keyboard. **Whole flow** beside them zooms the
-canvas out to the width of its pane, so that every step shows at once, and
+canvas out to its pane (its width, and its height where the pane has a fixed
+one), so that every step shows at once, and
 then reads **Actual size**, which brings the canvas and its edges back. With
-several flows, the `Flow` picker selects one; an unfinished flow carries
-`Incomplete`. A design without flows shows `No flow yet. The first flow
+several flows, the `Flow` picker selects one, each named with `(<n> to
+decide)` when it has open Decisions; an unfinished flow carries
+`Incomplete`. The flow's name, **▶ Step through** and these controls head
+the view; the **Needs your decision** panel (see
+[Decisions and review notes](#studio-decisions)) sits under the flow. Where
+the stage and the rail are side by side and the steps are drawn, the head
+and the panel keep their places and the canvas scrolls between them; where
+the stage scrolls as one, as on a phone, the panel follows the steps, and a
+line above them, `Answer the next decision ↓` (`Decide the next review note
+↓` when only review notes await the user), opens the first item that awaits
+the user. A design without flows shows `No flow yet. The first flow
 appears here once the Architect describes what the system does.`
 
 - **▶ Step through** walks a flow example by example, one causal moment at a
   time (`Example`, **Back**, `Moment X of Y`, **Next**, **Stop**), lighting up
   the C4 containers and relationships each moment uses. While it walks, its
-  controls stay at the top of the view as the steps scroll under them; where
-  the steps are a list, only the row of `Example`, **Back**, **Next** and
-  **Stop** stays, without the slider. The walk comes from
+  controls sit above the canvas; where the stage scrolls as one they stay at
+  the top of the view as the steps scroll under them, and where the steps
+  are a list, only the row of `Example`, **Back**, **Next** and **Stop**
+  stays, without the slider. The walk comes from
   the snapshot's `trace_ticks`. A step not yet bound reads `Not connected to a
   service yet`; a flow without an example reads `This flow has no example to
   step through yet.`
@@ -3698,7 +3709,37 @@ written yet…`.
 
 ### Decisions and review notes
 
-A Decision opens as a panel on its flow or step, showing `Decision needed` or
+Under the flow, the **Needs your decision** panel lists one row per
+Decision of the design, flow by flow (the flow on screen first; each flow's
+name, with `<n> to decide`, shows that flow), then, under `Review notes`,
+one row per review note that awaits the user and that no open Decision
+addresses, then `Notes that need nothing from you (<n>)` with where each
+other note stands. A row reads `Decision needed`, `Decided`
+(with the answer when there is room) or `Review note`, then the question or
+the note's title on one line; a Decision that addresses a review note adds
+a `Review note` mark after its question, and its name reads `Decision
+needed, with a review note: <question>`. The panel's title reads `Needs
+your decision` with what awaits the user (`12 decisions · 8 review notes`), open, or `Decisions and review
+notes` and `all settled`, closed; it opens or closes on request, and the
+user's choice holds while the subject is on screen. A row, a step's mark,
+the bar's status and the Team rail's review line open the item in the
+panel, with the keyboard on it, under `← All`, the item's place among the
+items that await the user (`<i> of <n>`, where `<n>` is the bar's count),
+**Previous** and **Next**, which step through those items; a Decision
+already decided has no place, and **Previous** and **Next** step from it
+through every row. While an item about a step of a flow is open (a
+Decision's step, or the step a review note's `target_key` names), **Flows**
+shows that flow, brings the step into view on the canvas without moving the
+keyboard, and rings it in amber. Once the page took an answer or a
+dismissal, the panel opens the next item that awaits the user, or its
+list, only while the user is still where they gave it: the panel is open
+on that item, **Flows** is on screen (on a small screen, on the Design
+surface) with the same flow, and the keyboard is in the panel or on
+nothing. A reply that lands after the user moved to another item, closed
+the panel, chose another flow, showed another view or surface, put the
+keyboard elsewhere, or opened another change changes nothing on screen.
+
+An open Decision shows `Decision needed` or
 `Decided`, the step it is about when it names one the flow draws (`About the
 step “<summary>”.` and **Show the step**, which brings that step into the
 middle of the view and moves the keyboard to it), the Architect's view
@@ -3721,38 +3762,41 @@ answer stands:
 | `options_updated` | `The options changed since you answered. Choose again.` |
 | `superseded` | `The design changed since you answered. Confirm it or choose again.` |
 
-The Studio calls the Skeptic's findings *review notes*. The **Checks**
-drawer at the bottom of the Team rail counts them with the design
-evaluation's diagnostics (`Checks: 2 issues · 2 review notes, 1 to settle`,
-or `errors` when the evaluation failed) and opens on each one. The notes to
-settle are those that await you, by themselves or through the open Decision
-that settles them (`none to settle` when there are none); the others are
-settled, dismissed, or need nothing from the user.
+The Studio calls the Skeptic's findings *review notes*. A note that an open
+Decision addresses shows inside that Decision (`Skeptic:`) and nowhere else
+in the panel: answering the Decision settles it. Under the Skeptic's words,
+the Decision says where the note stands once it was dismissed or its target
+changed (`Dismissed: <reason>`, `the design changed since the review`, or
+both joined by ` · `), and, on a proposal while the note is a `review_note`
+blocker, offers
+**Dismiss with reason**, which calls
+[`dismiss_skeptic_finding`](#dismiss_skeptic_finding) and leaves the
+Decision on screen. A note the Skeptic leaves after the user agreed
+appears with the next proposed revision.
 Above the views, the newest draft's diagnostics read `<n> issue(s) the
-Architect must fix before you can agree`: the agreement gate counts each
-one. It names each diagnostic by
-its code:
+Architect must fix before you can agree`, which opens on each one's file,
+line and message: the agreement gate counts each one. The codes mean:
 
-| Code | Shown as |
+| Code | Means |
 | --- | --- |
-| `compile_error` | `The design does not compile` |
-| `unresolved_key` | `A name the design uses is not declared` |
-| `missing_c4_edge` | `A call has no relationship on the diagram` |
-| `option_mismatch` | `An option's changes are not in the design` |
-| `missing_doc_anchor` | `A document names something the design does not have` |
-| `missing_service_doc` | `A service has no specification yet` |
+| `compile_error` | The design does not compile |
+| `unresolved_key` | A name the design uses is not declared |
+| `missing_c4_edge` | A call has no relationship on the diagram |
+| `option_mismatch` | An option's changes are not in the design |
+| `missing_doc_anchor` | A document names something the design does not have |
+| `missing_service_doc` | A service has no specification yet |
 
-Each review note shows what the Skeptic found and where it stands (`Needs
-your decision`, `Awaiting the decision: …`, `Settled by the decision: …`,
-`Not needed for agreement`, `Noted by the Skeptic`, or `Dismissed: <reason>`),
-with ` · the design changed since the review` when its target changed. On a
-proposal, a note is awaited exactly when the snapshot's `agreement` lists it
-as a `review_note` blocker, and only such a note offers **Dismiss with
-reason**: the user answers `Why does
+Under `Notes that need nothing from you`, each note shows what the Skeptic found and where
+it stands (`Awaiting the decision: …`, `Settled by the
+decision: …`, `Not needed for agreement`, `Noted by the Skeptic`, or
+`Dismissed: <reason>`), with ` · the design changed since the review` when
+its target changed. On a proposal, a note is awaited exactly when the
+snapshot's `agreement` lists it as a `review_note` blocker. Such a note that
+no open Decision addresses is a row of its own; opened, it offers
+**Dismiss with reason**: the user answers `Why does
 this note not need a decision?` (up to 600 characters) and chooses **Dismiss
 the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
-or **Keep it**. The **Flows** view also lists such a note above the flow when
-no open Decision addresses it, badged `Review note to settle`, with its
+or **Keep it**. Opened, such a note is badged `Review note`, with its
 title, what it is about (`About the step “<summary>”.`, or the Decision,
 flow, area, service, event stream, job pool, diagram element or relationship
 its `target_key` names, in any form `submit_design_review` accepts, such as
@@ -3766,32 +3810,33 @@ the server holds that answer as confirmed, that last line reads
 settles the note, dismiss it with that reason; otherwise ask the Architect
 to settle it with a decision of the design.`, and **Dismiss with reason**
 opens with `Settled by the answer to “<prompt>”: <answer>` to send or edit.
-The note offers there
-the same **Dismiss with reason** and **Ask the Architect**. **Ask the
-Architect** sends the note's title and the Skeptic's view to the Architect
+Beside **Dismiss with reason**, the note offers **Ask the Architect**, which
+sends the note's title and the Skeptic's view to the Architect
 with `send_team_message`, about the change's newest revision (the proposal
 waiting, if one is); the button then reads `Sent to the Architect`. Every
 request the page sends the Architect is cut to `send_team_message`'s 3500
 characters.
 
-Above the stage, the change overview shows `This change:`, `What you asked
-for`, `The Architect's note`, `Keeps working` (the preserved behaviors) and
-`Checked against` (the card-level examples).
+At the top of the **Changes** drawer, the change's details show its summary
+under `Your request` (a first design, whose `compared_with` is `none`) or
+`This change`, then `What you asked for` (left out when it says no more
+than the summary), `The Architect's note`, `Keeps working` (the preserved
+behaviors) and `Checked against` (the card-level examples).
 
 The snapshot's `compared_with` says what the subject's `changes` are
 measured against: `none` for the design in the repository and a first
 change with no earlier design, `base_commit` (with `base_commit`) for a
 change compared with the commit it started from, and `confirmed_revision`
 for a revision proposed while the agreed one is built. When it is not
-`none`, the overview's line ends with the counts (`· <n> changes to the
-design (<n> changed, <n> added, <n> removed)`, or `· nothing changed`), and
-the opened overview's
-`What it changes` says `Compared with commit <short sha>.` (or `the revision
-agreed before it`) and lists each item of `changes` as `<Added|Changed|
-Removed> <kind>: <title>`, with `(in <flow or service>)` for an item inside
-one; a service and the container it runs, changed the same way, are one
-line and one count, as the service, unless the container's `before` or
-`after` says something the service's does not. Under a line goes what the item said
+`none`, the details' `What it changes` says `<n> change(s), compared with
+commit <short sha>.` (or `the revision agreed before it`), counting as the
+bar's change switcher does, and lists each item of `changes` as
+`<Added|Changed|Removed> <kind>: <title>`, with `(in <flow or service>)`
+for an item inside one, or says `Compared with commit <short sha>.` and
+`Nothing in the system changes.`; a service and the container it runs,
+changed the same way, are one line, as the service, unless the
+container's `before` or `after` says something the service's does not.
+Under a line goes what the item said
 and says, when the server gives it: an item's `after` (an added item) or
 `before` (a removed one) as one line of text; for a changed item, `Before`
 and `After` rows with the words that differ marked (struck out on `Before`,
@@ -3812,10 +3857,12 @@ design on screen: each view lists the removed items of its part on a line
 led by `Removed` (`<kind>: <title>`), and the diagram draws no mark for
 them. When the subject changes nothing **Flows** draws (no area, flow,
 step, branch or Decision, and removes no example), **Flows** says `This
-change leaves the steps of the flows as they were. What it changes:` and lists the
-subject's `changes` as the overview does; when the subject adds or changes an
-element or relationship a view of the diagram draws, it offers **Show what
-changed on the diagram**, which selects the first one (preferring one the
+change does not alter the flows. It makes <n> change(s) to the design.` on
+one line, with **See the <n> changes** (**See the change** for one), which
+opens the change's details in the **Changes** drawer with their `What it
+changes` row at its top, and, when the subject adds or changes an element
+or relationship a view of the diagram draws, **Show them on the diagram**
+(**Show it on the diagram** for one), which selects the first one (preferring one the
 view shown first draws), turns **System (C4)** to a view that draws it, and
 opens its sheet. **System (C4)** names what the change removed from the
 system as a whole (services, people, systems, containers, relationships,
@@ -3836,8 +3883,8 @@ are looking at the previous design.`
 
 ### Changes and builds
 
-The **Changes** drawer (from **Workstreams**) groups the project's Change
-Cards: `Being built`, `Passed · ready to merge`, or `Passed · earlier revision` when the open build's revision is no longer the change's agreed one (the open build, with
+The **Changes** drawer (from the change switcher in the bar) starts with
+the open change's details and groups the project's Change Cards: `Being built`, `Passed · ready to merge`, or `Passed · earlier revision` when the open build's revision is no longer the change's agreed one (the open build, with
 **Stop build…**, confirmed with **Stop the build** or cancelled with **Keep
 building**, which calls [`drop_build`](#drop_build)); `Queued to build` (with
 **↑**, **↓** and **Take out**, and **Pause the queue** or **Resume the

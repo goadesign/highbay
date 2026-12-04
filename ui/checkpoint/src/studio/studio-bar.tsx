@@ -65,7 +65,7 @@ export function ViewTabs({ view, splitOn, onSelect }: { view: StudioView; splitO
 }
 
 // StatusText says in one line where the work stands. Decisions awaiting the
-// user are a button that takes them to the first one.
+// user are a button, drawn as a link, that takes them to the first one.
 export function StatusText({ id, current, onShowDecisions }: { id: string; current: Status; onShowDecisions: () => void }) {
   if (current.kind === "none") {
     return null;
@@ -91,14 +91,15 @@ export function StatusText({ id, current, onShowDecisions }: { id: string; curre
   );
 }
 
-// decisionsLabel words what awaits the user's decision: decisions, review
-// notes, or both.
+// decisionsLabel words what awaits the user's decision, in lower case after
+// the count: decisions ("12 decisions left"), review notes ("8 review notes
+// to decide"), or both ("20 left to decide").
 function decisionsLabel(current: Extract<Status, { kind: "decisions" }>): string {
   if (current.notes === 0) {
-    return plural(current.left, "Decision", "Decisions") + " left";
+    return plural(current.left, "decision", "decisions") + " left";
   }
   if (current.notes === current.left) {
-    return plural(current.notes, "review note", "review notes") + " to settle";
+    return plural(current.notes, "review note", "review notes") + " to decide";
   }
   return current.left + " left to decide";
 }
@@ -111,7 +112,7 @@ function statusLabel(current: Exclude<Status, { kind: "none" } | { kind: "decisi
         ? "Architect is fixing " + plural(current.errors, "error", "errors") + "…"
         : "Draft has " + plural(current.errors, "error", "errors");
     case "card_questions":
-      return plural(current.count, "question", "questions") + " to turn into Decisions";
+      return plural(current.count, "question", "questions") + " to turn into decisions";
     case "not_evaluated":
       return "Not evaluated yet";
     case "updating":
@@ -179,7 +180,9 @@ function waitingReason(current: Status): string {
       return (
         "The change still has " +
         plural(current.count, "question", "questions") +
-        " to turn into Decisions. Ask the Architect, from the overview below or in the conversation, to turn them into Decisions you can answer here."
+        " to turn into decisions. Ask the Architect, from the notice above the design or in the conversation, to turn " +
+        (current.count === 1 ? "it" : "them") +
+        " into decisions you can answer here."
       );
     case "drafting_services":
       return "The services are still being drafted.";

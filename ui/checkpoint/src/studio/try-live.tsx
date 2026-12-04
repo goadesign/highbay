@@ -7,7 +7,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { ConfigureModelPayload, LiveTargetStatus, ModelConnection } from "../types";
-import { Button } from "../components/shadcn";
+import { Button, Select } from "../components/shadcn";
 import { liveWords, modelWords } from "./live-model";
 import { useUnsentDraft } from "./unsent";
 
@@ -217,14 +217,14 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
           {services.length > 1 && (
             <label className="studio-live-field">
               Service
-              <select className="highbay-input" value={draftService} onChange={(event) => setDraftService(event.target.value)}>
+              <Select value={draftService} onChange={(event) => setDraftService(event.target.value)}>
                 <option value="">Any service</option>
                 {services.map((service) => (
                   <option key={service.service_key} value={service.service_key}>
                     {service.service_key}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <label className="studio-live-field">
@@ -279,8 +279,7 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
             <>
               <label className="studio-live-field">
                 Provider
-                <select
-                  className="highbay-input"
+                <Select
                   value={provider}
                   onChange={(event) => {
                     setEdited(true);
@@ -289,7 +288,7 @@ export function TryLive({ live, model, onClose, onStopLiveTarget, onConfigureMod
                 >
                   <option value="anthropic">Anthropic</option>
                   <option value="openai">OpenAI</option>
-                </select>
+                </Select>
               </label>
               <label className="studio-live-field">
                 Model name

@@ -262,6 +262,13 @@ let card = await propose("chg-refresh", "Route refunds to a manager.", "Auto-app
 const page = await openPage(origin, { link: input.link });
 await until(() => shows(page, "chg-refresh"), "the Studio did not open the project's only change");
 await until(() => page.sent("GET", "/change-updates").length >= 1, "the page did not open wait_for_changes");
+// The change's details, with the examples it is checked against, open from
+// the bar's change switcher and stay open while the change is revised.
+page.$(".studio-workstreams").click();
+await until(
+  () => page.$('.studio[data-subject="chg-refresh"] .studio-change-details .studio-overview-examples'),
+  "the change switcher did not open the change's details"
+);
 const before = new Set((await history()).map((span) => span.span_id));
 const lists = answered(page, "/changes");
 const cards = answered(page, "/changes/chg-refresh");
@@ -271,7 +278,7 @@ for (const outcome of ["Manager approval", "Manager approval within a day", "Man
   await until(
     () =>
       answered(page, "/changes/chg-refresh") > reads &&
-      page.text('.studio[data-subject="chg-refresh"] .studio-overview-examples').includes(outcome),
+      page.text('.studio[data-subject="chg-refresh"] .studio-change-details .studio-overview-examples').includes(outcome),
     "the Studio did not show the revised change"
   );
 }
@@ -1035,7 +1042,7 @@ await until(
 
 const maxBtn = page.$("#highbay-conversation-maximize");
 expect(maxBtn && maxBtn.getAttribute("aria-pressed") === "false", "Maximize button missing or pressed initially");
-expect(page.$(".studio-team-pill")?.getAttribute("aria-expanded") === "true", "the Team pill did not say the rail is open");
+expect(page.$(".studio-rail-toggle")?.getAttribute("aria-expanded") === "true", "the rail's edge button did not say the rail is open");
 maxBtn.click();
 await until(
   () =>
@@ -1043,9 +1050,9 @@ await until(
     page.$("#highbay-conversation-maximize").getAttribute("aria-pressed") === "true",
   "clicking Maximize did not switch the Studio to data-rail=maximized"
 );
-// A maximized rail shows the team whatever the Team pill would say; the
-// conversation's own control gives the stage back.
-expect(!page.$(".studio-team-pill"), "the Team pill stayed beside a maximized rail");
+// A maximized rail cannot be collapsed: the conversation's own control
+// gives the stage back, and the rail's edge button is gone.
+expect(!page.$(".studio-rail-toggle"), "the rail's edge button stayed on a maximized rail");
 expect(
   page.$$("button.shadcn-btn-primary").length <= 1,
   "Maximized chat exceeded single primary button invariant"
@@ -1057,7 +1064,7 @@ await until(
     page.$("#highbay-conversation-maximize").getAttribute("aria-pressed") === "false",
   "Escape did not restore Split view from maximized chat"
 );
-expect(page.$(".studio-team-pill")?.getAttribute("aria-expanded") === "true", "the Team pill did not come back with the rail open");
+expect(page.$(".studio-rail-toggle")?.getAttribute("aria-expanded") === "true", "the rail's edge button did not come back with the rail open");
 expect(
   page.win.localStorage.length === 1 && page.win.localStorage.getItem("highbay.session") !== null,
   "chat layout controls wrote extra keys to localStorage"

@@ -453,12 +453,14 @@ summary {
 }
 .shadcn-btn:hover:not(:disabled),
 .highbay-pill:hover:not(:disabled),
-.highbay-btn:hover:not(:disabled) {
+.highbay-btn:hover:not(:disabled),
+.highbay-select-control:hover:not(:disabled) {
   background-color: var(--muted);
 }
 .shadcn-btn:focus-visible,
 .highbay-pill:focus-visible,
 .highbay-input:focus-visible,
+.highbay-select-control:focus-visible,
 .highbay-link-btn:focus-visible,
 .highbay-terminal-tab:focus-visible,
 .highbay-terminal-resize:focus-visible,
@@ -468,7 +470,8 @@ summary:focus-visible {
 }
 .shadcn-btn:disabled,
 .highbay-pill:disabled,
-.highbay-input:disabled {
+.highbay-input:disabled,
+.highbay-select-control:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -591,6 +594,60 @@ summary:focus-visible {
   color: var(--foreground);
   font-family: inherit;
   font-size: 0.85rem;
+}
+/* Select (shadcn.tsx) dresses the native <select> like the buttons beside
+   it. Long option text ends in an ellipsis instead of widening the row. The
+   wrapper draws the chevron from two borders of a square turned 45 degrees,
+   not an image: the page's Content-Security-Policy loads no images. Its
+   currentColor follows the system colors in forced-colors mode. */
+.highbay-select {
+  position: relative;
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.highbay-select::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0.8rem;
+  inset-block-start: calc(50% - 6px);
+  inline-size: 7px;
+  block-size: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--muted-foreground);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.highbay-select:has(> .highbay-select-control:disabled)::after {
+  opacity: 0.55;
+}
+.highbay-select-control {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 32px;
+  margin: 0;
+  padding-block: 0.28rem;
+  padding-inline: 0.68rem 2.1rem;
+  border: 1px solid var(--control-border);
+  border-radius: calc(var(--radius) - 3px);
+  background-color: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.highbay-select-control option {
+  background: var(--card);
+  color: var(--foreground);
 }
 .highbay-toolbar-actions {
   display: flex;
@@ -1928,7 +1985,8 @@ summary:focus-visible {
   .highbay-pill,
   .highbay-btn,
   .highbay-terminal-tab,
-  .highbay-input {
+  .highbay-input,
+  .highbay-select-control {
     min-block-size: 44px;
   }
 }

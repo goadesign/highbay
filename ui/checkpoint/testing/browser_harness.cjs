@@ -827,9 +827,9 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
     }
   }
 
-  // The only change opens by itself; its question of the earlier card format
-  // opens the overview.
-  await until(tab, "document.querySelector('.studio-overview-questions li') !== null && " + STUDIO_READY);
+  // The only change opens by itself; a notice above the design says its
+  // question of the earlier card format.
+  await until(tab, "document.querySelector('.studio-questions-notice li') !== null && " + STUDIO_READY);
   await sleep(80);
 
   // Measure 1280x820 desktop geometry: 2-column Studio, first open question inside
@@ -837,7 +837,7 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
   const desktopGeometry = await evaluate(
     tab,
     `(() => {
-      const qCard = document.querySelector(".studio-overview-questions li");
+      const qCard = document.querySelector(".studio-questions-notice li");
       const qRect = qCard ? qCard.getBoundingClientRect() : null;
       const rail = document.getElementById("highbay-conversation-panel");
       const feed = document.getElementById("highbay-conversation-messages");
@@ -865,35 +865,44 @@ async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
     })()`
   );
 
-  // A rail the user widened still collapses to its strip of agents.
+  // A rail the user widened still collapses to its strip of agents, from
+  // the button on its edge.
   const railCollapse = await evaluate(
     tab,
     `(async () => {
       const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const resizer = document.getElementById("highbay-conversation-resizer");
-      const pill = document.querySelector(".studio-team-pill");
-      if (resizer === null || pill === null) {
-        return { widened: false, collapsed_width: -1 };
+      const toggle = document.querySelector(".studio-rail-toggle");
+      if (resizer === null || toggle === null) {
+        return { widened: false, collapsed_width: -1, toggle_found: false };
       }
+      // The button lies over the conversation's own edge, which drags the
+      // rail's width: the browser finds the button at both of its sides.
+      const box = toggle.getBoundingClientRect();
+      const found = [box.left + 2, box.right - 2].every((x) => {
+        const hit = document.elementFromPoint(x, box.top + box.height / 2);
+        return hit !== null && toggle.contains(hit);
+      });
       for (let step = 0; step < 4; step++) {
         resizer.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
       }
       await frames();
       const widened = document.querySelector(".studio").style.getPropertyValue("--studio-rail-custom-width") !== "";
-      pill.click();
+      toggle.click();
       await frames();
       const collapsed = document.querySelector(".studio-rail").getBoundingClientRect().width;
-      document.querySelector(".studio-team-pill").click();
+      document.querySelector(".studio-rail-toggle").click();
       await frames();
       document.getElementById("highbay-conversation-resizer")?.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
       );
       await frames();
-      return { widened, collapsed_width: Math.round(collapsed) };
+      return { widened, collapsed_width: Math.round(collapsed), toggle_found: found };
     })()`
   );
   desktopGeometry.rail_widened = railCollapse.widened;
   desktopGeometry.collapsed_rail_width = railCollapse.collapsed_width;
+  desktopGeometry.rail_toggle_found = railCollapse.toggle_found;
 
   if (input.capture_directory) {
     await captureScreenshot(tab, path.join(input.capture_directory, "agree-desktop-light.png"));

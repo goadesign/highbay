@@ -1,30 +1,33 @@
-// workstreams.tsx renders the Workstreams drawer of the Studio: every change
-// of the project, grouped as changes-model.ts groups them, with what the
-// user can do from here: open a change, ask the Architect for a new one,
-// reorder or pause the build queue, queue an agreed change or take one out
-// of the queue, and stop the build under way after saying what stopping
-// does. The drawer hands each request to the page; it changes nothing
-// itself.
+// workstreams.tsx renders the Changes drawer of the Studio, which the change
+// switcher of the bar opens: at its top, the details of the change on screen
+// (change-details.tsx); under them, every change of the project, grouped as
+// changes-model.ts groups them, with what the user can do from here: open a
+// change, ask the Architect for a new one, reorder or pause the build queue,
+// queue an agreed change or take one out of the queue, and stop the build
+// under way after saying what stopping does. The drawer hands each request
+// to the page; it changes nothing itself.
 
-import React, { useEffect, useId, useRef, useState } from "react";
-import type { ChangeBuild, ChangeList } from "../types";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { ChangeList } from "../types";
 import { Button } from "../components/shadcn";
+import { ChangeDetails } from "./change-details";
 import { type ChangeRow, changeGroups, moved } from "./changes-model";
 import { NewChangeForm, type NewChange } from "./new-change";
+import type { StudioSubject } from "./studio-model";
 
-// WorkstreamsProps gives the drawer the project's changes, the change on
-// screen, and the page's handlers. A handler may return a promise: the
-// drawer then says the request is being sent until it settles, and says the
-// reason when it is rejected.
+// WorkstreamsProps gives the drawer the subject on screen and the page's
+// handlers. A handler may return a promise: the drawer then says the request
+// is being sent until it settles, and says the reason when it is rejected.
 export interface WorkstreamsProps {
-  // changes is the project's list of changes, null until the page has it.
-  changes: ChangeList | null;
-  // openBuild is the open build as the server returned it, null while the
-  // page does not have it.
-  openBuild: ChangeBuild | null;
-  // currentChangeId is the change the Studio shows, null for the design in
-  // the repository.
-  currentChangeId: string | null;
+  // subject is what the Studio shows. The drawer reads from it the details
+  // of the change on screen (none for the design in the repository), the
+  // project's list of changes and the open build, each absent until the
+  // page has read it.
+  subject: StudioSubject;
+  // showChanges brings what the change on screen changes, in its details,
+  // into view as the drawer opens, as when the user asked to see the
+  // changes; otherwise the drawer opens at its top.
+  showChanges: boolean;
   onClose: () => void;
   onOpenChange?: (changeId: string) => void;
   // newChange is the user's request for a new change, kept by the frame so
@@ -41,9 +44,8 @@ export interface WorkstreamsProps {
 
 // Workstreams renders the drawer.
 export function Workstreams({
-  changes,
-  openBuild,
-  currentChangeId,
+  subject,
+  showChanges,
   onClose,
   onOpenChange,
   newChange,
@@ -53,6 +55,28 @@ export function Workstreams({
 }: WorkstreamsProps) {
   const titleId = useId();
   const drawer = useRef<HTMLElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  // The head (the title and Close) stays at the top of the drawer while
+  // the rest scrolls under it: whatever the drawer brings into view, such
+  // as the row of what the change changes or a control the keyboard moves
+  // to, stops below the head, at the height it has, which grows when it
+  // wraps on a narrow screen.
+  useLayoutEffect(() => {
+    const scroller = drawer.current;
+    const stays = head.current;
+    if (scroller === null || stays === null) {
+      return;
+    }
+    const fit = () => {
+      scroller.style.scrollPaddingTop = stays.offsetHeight + "px";
+    };
+    fit();
+    const resized = new ResizeObserver(fit);
+    resized.observe(stays);
+    return () => resized.disconnect();
+  }, []);
+  const changes = subject.workspace?.changes ?? null;
+  const currentChangeId = subject.change?.change_id ?? null;
   // sending names the request under way; failure is why the last one failed.
   const [sending, setSending] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | undefined>(undefined);
@@ -76,7 +100,7 @@ export function Workstreams({
     }
   };
 
-  const groups = changes === null ? undefined : changeGroups(changes, openBuild);
+  const groups = changes === null ? undefined : changeGroups(changes, subject.workspace?.openBuild ?? null);
   // queue is the build queue as the drawer lists it, each change once.
   const queue = groups?.queued.map((change) => change.changeId) ?? [];
   // row renders one change, with the actions given.
@@ -111,7 +135,7 @@ export function Workstreams({
         }
       }}
     >
-      <div className="studio-drawer-head">
+      <div ref={head} className="studio-drawer-head">
         <h2 id={titleId} className="studio-drawer-title">
           Changes
         </h2>
@@ -135,6 +159,7 @@ export function Workstreams({
         </p>
       )}
       {newChange !== undefined && newChange.composing && <NewChangeForm request={newChange} />}
+      <ChangeDetails subject={subject} showChanges={showChanges} />
       {groups === undefined ? (
         <p className="studio-empty">The list of changes is not loaded yet.</p>
       ) : (

@@ -9,6 +9,7 @@ import type { StudioPlace } from "./doc-refs";
 import { DesignDocView } from "./design-doc-view";
 import { type AskedStep, type AskedSteps, FlowsView } from "./flows-view";
 import type { StudioGesture } from "./gestures";
+import type { DecisionsRequest } from "./needs-you";
 import type { FlowWalk } from "./step-through";
 import { type StudioView, VIEW_TITLES } from "./studio-bar";
 import type { StudioSubject } from "./studio-model";
@@ -25,10 +26,12 @@ export interface Preview {
 }
 
 // ViewPane renders one view of the stage as a tab panel, hidden while the
-// view is not shown.
+// view is not shown. onScreen is whether the user sees it: shown, and on a
+// screen that shows one surface at a time, on the Design surface shown.
 export function ViewPane({
   view,
   shown,
+  onScreen,
   subject,
   labelled,
   flowKey,
@@ -51,6 +54,8 @@ export function ViewPane({
   onGesture,
   onAskArchitect,
   onDismissFinding,
+  onShowChange,
+  decisionsRequest,
   asked,
   onAsked,
   onSaveLayout,
@@ -59,6 +64,7 @@ export function ViewPane({
 }: {
   view: StudioView;
   shown: boolean;
+  onScreen: boolean;
   subject: StudioSubject;
   labelled: boolean;
   flowKey: string | undefined;
@@ -83,6 +89,12 @@ export function ViewPane({
   // onAskArchitect hands the Architect words about the change on screen.
   onAskArchitect?: (text: string) => Promise<void> | void;
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // onShowChange opens what the change on screen changes, from the button
+  // the user pressed.
+  onShowChange?: (button: HTMLElement) => void;
+  // decisionsRequest is the user's latest request for what awaits their
+  // decision; see FlowsViewProps.
+  decisionsRequest: DecisionsRequest;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
@@ -120,6 +132,9 @@ export function ViewPane({
           onAsked={onAsked}
           onGo={onGo}
           onAskArchitect={onAskArchitect}
+          onShowChange={onShowChange}
+          decisionsRequest={decisionsRequest}
+          onScreen={onScreen}
         />
       )}
       {view === "system" && (

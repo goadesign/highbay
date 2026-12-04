@@ -1,9 +1,11 @@
 // studio-frame.tsx renders the Studio: one screen-high workspace for a
-// system's design. A 48px bar names the system and what is being looked at,
-// offers the views (Flows, System (C4), Design Doc), says in one line where
-// the work stands, and carries the single button that moves it forward.
-// Under it the stage shows the chosen view, or Flows and the system together
-// with Split, and a rail beside it shows the team. Below 1080px the Studio
+// system's design. A 48px bar names, as a breadcrumb, the system and the
+// change being looked at (which opens the Changes drawer with the change's
+// details), offers the views (Flows, System (C4), Design Doc), says in one
+// line where the work stands, and carries the single button that moves it
+// forward. Under it the stage shows the chosen view, or Flows and the system
+// together with Split, and a rail beside it shows the team; a button on the
+// rail's edge hides it to a strip and shows it again. Below 1080px the Studio
 // shows one surface at a time: Design, Chat & team (Team when there is no
 // conversation) or Terminals.
 //
@@ -28,7 +30,6 @@ import type {
   StudioDecisionOptionItem,
   VerificationReviewResult,
 } from "../types";
-import { changeShortTitle } from "../components/role-labels";
 import { Badge, Button } from "../components/shadcn";
 import { splitCollapsesRail, stageLayout } from "./stage-layout";
 import {
@@ -38,12 +39,10 @@ import {
   type StudioSubject,
   draftProgress,
   lifecycle,
-  openDecisions,
   primaryAction,
   status,
   subjectBadge,
   teamSize,
-  unsettledReviewNotes,
 } from "./studio-model";
 import { PrimaryButton, SPLIT_VIEWS, StatusText, type StudioView, VIEW_TITLES, ViewTabs } from "./studio-bar";
 import type { StudioGesture } from "./gestures";
@@ -51,13 +50,15 @@ import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { architectRequest, refreshRequest } from "./build-notices";
-import { ChangeOverview } from "./change-overview";
+import { switcherWords } from "./change-details";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
 import { TryLive } from "./try-live";
 import { Workstreams } from "./workstreams";
 import { type AskedStep, type AskedSteps, pendingSteps } from "./flows-view";
+import type { DecisionsRequest } from "./needs-you";
+import type { ReviewTarget } from "./needs-you-model";
 import { type Preview, ViewPane, shownPreview } from "./view-pane";
 import { PendingConfirm } from "./pending-confirm";
 import { Welcome } from "./welcome";
@@ -66,6 +67,11 @@ import { useNewChange } from "./new-change";
 
 // Drawer names a drawer the frame opens over the stage.
 type Drawer = "workstreams" | "live" | "evidence";
+
+// DrawerPart names the part of a drawer brought into view as it opens: its
+// top, or, in the Changes drawer, the row of the change's details that says
+// what the change changes.
+type DrawerPart = "top" | "changes";
 
 // StudioSurface names the one surface shown at a time on a small screen.
 export type StudioSurface = "design" | "team" | "terminals";
@@ -103,13 +109,13 @@ export interface StudioFrameProps {
   // frame runs the bar's other actions itself, with the handlers below.
   onPrimaryAction?: (action: PrimaryAction) => Promise<void> | void;
   // onOpenChange runs when the user opens another change from the
-  // Workstreams drawer, with its ID. onNewChange sends the Architect the
+  // Changes drawer, with its ID. onNewChange sends the Architect the
   // user's request for a new change, written in that drawer; it may return
   // a promise, and a rejection's message is shown with the request kept.
   onOpenChange?: (changeId: string) => void;
   onNewChange?: (request: string) => Promise<void> | void;
   // onSetBuildQueue, onSetBuildPaused and onDropBuild run the requests of
-  // the Workstreams drawer: the queue in its new order, whether the queue is
+  // the Changes drawer: the queue in its new order, whether the queue is
   // paused, and the change being built with when its build started. Each
   // may return a promise; a rejection's message is shown to the user.
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
@@ -130,9 +136,10 @@ export interface StudioFrameProps {
   onStartBuild?: (request: BuildRequest) => Promise<void> | void;
   onStartWorkers?: () => Promise<void> | void;
   onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
-  // onDismissFinding runs when the user dismisses a review note of the
-  // Checks drawer, with the reason they gave. It may return a promise; a
-  // rejection's message is shown to the user.
+  // onDismissFinding runs when the user dismisses a review note in the
+  // "Needs your decision" panel of the Flows view, with the reason they
+  // gave. It may return a promise; a rejection's message is shown to the
+  // user.
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   // onReviewRevision, onAdoptRevision and onDeclineRevision run the requests
   // of the Proposed Revision banner; see RevisionHandlers.
@@ -247,12 +254,17 @@ export function StudioFrame({
   }, []);
   const [split, setSplit] = useState(false);
   // opened is the drawer open over the stage, if one is, with the subject it
-  // opened on and the button that opened it, which gets the keyboard back
-  // when it closes. The evidence sheet belongs to its subject: it is closed
-  // once another subject is on screen.
-  const [opened, setOpened] = useState<{ readonly name: Drawer; readonly subjectId: string; readonly opener: HTMLElement } | null>(
-    null
-  );
+  // opened on, the button that opened it, which gets the keyboard back when
+  // it closes, and the part of it to bring into view as it opens: its top,
+  // or what the change changes, in the Changes drawer's details. The
+  // evidence sheet belongs to its subject: it is closed once another subject
+  // is on screen.
+  const [opened, setOpened] = useState<{
+    readonly name: Drawer;
+    readonly subjectId: string;
+    readonly opener: HTMLElement;
+    readonly part: DrawerPart;
+  } | null>(null);
   // The evidence sheet of a subject no longer on screen is closed for good,
   // so that it does not open again when that subject comes back.
   if (opened !== null && opened.name === "evidence" && opened.subjectId !== subjectId) {
@@ -279,7 +291,9 @@ export function StudioFrame({
       frame.style.setProperty("--studio-rail-custom-width", railWidth + "px");
     }
   }, [railWidth]);
-  const teamPillRef = useRef<HTMLButtonElement>(null);
+  // railToggle is the button on the rail's edge, which keeps the keyboard
+  // when the strip of the collapsed rail opens it.
+  const railToggle = useRef<HTMLButtonElement>(null);
   const viewportWidth = useViewportWidth();
   const stageWidth = useElementWidth(stageRef);
   const arrangement = stageLayout(viewportWidth, stageWidth, split);
@@ -318,6 +332,17 @@ export function StudioFrame({
   if (asked.subjectKey !== askedOn) {
     setAsked({ subjectKey: askedOn, steps: new Map() });
   }
+  // decisionsAsked is, for the subject on screen, the user's latest request
+  // from the bar or the Team rail for what awaits their decision; the Flows
+  // view opens what it names at each new nonce. Another subject starts from
+  // none.
+  const [decisionsAsked, setDecisionsAsked] = useState<{
+    readonly subjectKey: string;
+    readonly request: DecisionsRequest;
+  }>({ subjectKey: askedOn, request: NO_REQUEST });
+  if (decisionsAsked.subjectKey !== askedOn) {
+    setDecisionsAsked({ subjectKey: askedOn, request: NO_REQUEST });
+  }
   const recordAsked = useCallback(
     (key: string, entry: AskedStep | null) => {
       setAsked((before) => {
@@ -346,7 +371,7 @@ export function StudioFrame({
     shownSubject.current = subjectId;
   }, [subjectId]);
   // newChange is the request for a new change the user writes in the
-  // Workstreams drawer, kept while the drawer is closed.
+  // Changes drawer, kept while the drawer is closed.
   const newChange = useNewChange(onNewChange);
 
   const state = lifecycle(subject);
@@ -365,14 +390,15 @@ export function StudioFrame({
   }, []);
 
   // openDrawer opens a drawer over the stage, showing the Design surface on
-  // a small screen, and remembers the button that opened it.
-  const openDrawer = (name: Drawer, opener: HTMLElement) => {
+  // a small screen, at the part asked, and remembers the button that opened
+  // it.
+  const openDrawer = (name: Drawer, opener: HTMLElement, part: DrawerPart = "top") => {
     setSurface("design");
-    setOpened({ name, subjectId, opener });
+    setOpened({ name, subjectId, opener, part });
   };
 
   // closeDrawer closes the drawer and gives the keyboard back to the button
-  // that opened it, or to the Workstreams button once that one is gone.
+  // that opened it, or to the bar's change switcher once that one is gone.
   const closeDrawer = () => {
     const opener = opened?.opener;
     setOpened(null);
@@ -511,29 +537,16 @@ export function StudioFrame({
     setSplit(!split);
   };
 
-  // showDecisions opens the Flows view on the first decision awaiting the
-  // user and moves the keyboard to it. A review note that needs a decision
-  // shows above every flow; a decision shows with its flow, so the view
-  // turns to the flow of the first open decision when no note comes first.
-  const showDecisions = useCallback(() => {
-    const decision = openDecisions(subject.studio)[0];
-    if (unsettledReviewNotes(subject.studio).length === 0 && decision !== undefined) {
-      place({ flowKey: decision.flow_key });
-    }
+  // showDecisions shows the Flows view alone and asks it for what awaits
+  // the user's decision: the item target names in its "Needs your decision"
+  // panel, in its flow, or, without one, the first open item, with the
+  // keyboard there.
+  const showDecisions = useCallback((target: ReviewTarget | undefined) => {
     setView("flows");
     setSplit(false);
     setSurface("design");
-    requestAnimationFrame(() => {
-      const first = stageRef.current?.querySelector<HTMLElement>('.studio-decision[data-open="true"]');
-      if (first) {
-        first.tabIndex = -1;
-        // The top of the item, where its question is, even when the item is
-        // taller than the pane.
-        first.scrollIntoView({ block: "start" });
-        first.focus();
-      }
-    });
-  }, [subject.studio, place]);
+    setDecisionsAsked((was) => ({ subjectKey: was.subjectKey, request: { nonce: was.request.nonce + 1, target } }));
+  }, []);
 
   // go shows a place one view asks for in another: a flow, an element of
   // the diagram, a document. Split shows Flows and the diagram together, so
@@ -600,7 +613,7 @@ export function StudioFrame({
   if (panes.some((pane) => !places.visited.has(pane))) {
     setPlaces({ ...places, visited: new Set([...places.visited, ...panes]) });
   }
-  const change = subject.change;
+  const switcher = switcherWords(subject);
 
   return (
     <div
@@ -614,40 +627,49 @@ export function StudioFrame({
       data-surface={single ? surface : undefined}
     >
       <header className="studio-bar" aria-label="Studio">
+        {/* A breadcrumb: the system, then the change looked at, which opens
+            the Changes drawer with its details, then what the subject is. */}
         <div className="studio-bar-identity">
           <h1 className="studio-title" title={title}>
             {title}
           </h1>
           {/* A project with nothing designed has no subject to label yet. */}
           {!welcome && (
-            <Badge className="studio-subject" variant={badge.tone === "neutral" ? "outline" : badge.tone} title={badge.detail}>
-              {badge.label}
-            </Badge>
+            <>
+              <span className="studio-crumb" aria-hidden="true">
+                /
+              </span>
+              {/* The change's short title gives way first; the count of
+                  what it changes stays whole after it. */}
+              <Button
+                ref={workstreamsButton}
+                variant="ghost"
+                className="studio-workstreams"
+                aria-label={switcher.name}
+                aria-expanded={drawer === "workstreams"}
+                aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
+                title={switcher.title}
+                onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
+              >
+                <span className="studio-workstreams-label">{switcher.label}</span>
+                {switcher.count !== undefined && <span className="studio-workstreams-count">· {switcher.count}</span>}
+                <span className="studio-workstreams-chevron" aria-hidden="true">
+                  ▾
+                </span>
+              </Button>
+              <Badge className="studio-subject" variant={badge.tone === "neutral" ? "outline" : badge.tone} title={badge.detail}>
+                {badge.label}
+              </Badge>
+            </>
           )}
         </div>
-        {!welcome && (
-          <Button
-            ref={workstreamsButton}
-            className="studio-workstreams"
-            aria-label={change === null ? "Workstreams" : "Workstreams. This change: " + change.summary}
-            aria-expanded={drawer === "workstreams"}
-            aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
-            title={change === null ? undefined : change.summary}
-            onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
-          >
-            <span className="studio-workstreams-label">
-              {change === null ? "Workstreams" : changeShortTitle(change.summary, change.change_id, 40)}
-            </span>
-            <span aria-hidden="true">▾</span>
-          </Button>
-        )}
         {!welcome && (
           <div className="studio-views">
             <ViewTabs view={view} splitOn={splitOn} onSelect={selectView} />
             {!single && !railMaximized && (
               <Button
                 className="studio-split"
-                variant="pill"
+                variant="ghost"
                 aria-pressed={split}
                 title="Show Flows and System (C4) together"
                 onClick={toggleSplit}
@@ -658,7 +680,7 @@ export function StudioFrame({
           </div>
         )}
         <div className="studio-bar-end">
-          <StatusText id={statusId} current={shownStatus} onShowDecisions={showDecisions} />
+          <StatusText id={statusId} current={shownStatus} onShowDecisions={() => showDecisions(undefined)} />
           <PrimaryButton
             action={action}
             current={current}
@@ -667,20 +689,6 @@ export function StudioFrame({
             quiet={pending.length > 0 && landsOrAgrees(action)}
             onPress={pressable(action) ? pressBar : undefined}
           />
-          {/* A maximized rail shows the team whatever the pill says; the
-              conversation's own control gives the stage back. */}
-          {!single && !railMaximized && (
-            <Button
-              ref={teamPillRef}
-              className="studio-team-pill"
-              variant="pill"
-              aria-expanded={railOpen}
-              aria-controls={railId}
-              onClick={() => setRailOpen((open) => !open)}
-            >
-              Team ({teamSize(subject.team)})
-            </Button>
-          )}
           {menu !== undefined && <div className="studio-bar-menu">{menu}</div>}
         </div>
       </header>
@@ -690,9 +698,8 @@ export function StudioFrame({
           {drawer === "workstreams" && (
             <div id={workstreamsId} className="studio-drawer-slot">
               <Workstreams
-                changes={subject.workspace?.changes ?? null}
-                openBuild={subject.workspace?.openBuild ?? null}
-                currentChangeId={change?.change_id ?? null}
+                subject={subject}
+                showChanges={opened?.part === "changes"}
                 onClose={closeDrawer}
                 onOpenChange={
                   onOpenChange === undefined
@@ -738,13 +745,6 @@ export function StudioFrame({
           {/* What the drawers lie over: on a phone it scrolls as one, under
               drawers that stay where they open. */}
           <div className="studio-stage-content">
-          {!welcome && (
-            <ChangeOverview
-              key={subjectId + "/" + (subject.studio.request_revision ?? "")}
-              subject={subject}
-              onAskArchitect={onAskArchitect}
-            />
-          )}
           {refused !== null && refused.subjectId === subjectId && (
             <p className="studio-change-error studio-bar-refused" role="alert">
               That did not go through: {refused.message}
@@ -797,6 +797,7 @@ export function StudioFrame({
                   key={subjectId + "/" + subject.studio.subject_kind + "/" + name}
                   view={name}
                   shown={panes.includes(name)}
+                  onScreen={panes.includes(name) && (!single || surface === "design")}
                   subject={subject}
                   labelled={splitOn}
                   flowKey={places.flowKey}
@@ -819,6 +820,8 @@ export function StudioFrame({
                   onGesture={onGesture}
                   onDismissFinding={onDismissFinding}
                   onAskArchitect={askAboutChange}
+                  onShowChange={(button) => openDrawer("workstreams", button, "changes")}
+                  decisionsRequest={decisionsAsked.subjectKey === askedOn ? decisionsAsked.request : NO_REQUEST}
                   asked={asked.subjectKey === askedOn ? asked.steps : NO_STEPS}
                   onAsked={recordAsked}
                   onSaveLayout={onSaveLayout}
@@ -831,6 +834,25 @@ export function StudioFrame({
           </div>
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
+          {/* The rail's edge hides it to its strip and shows it again, where
+              the rail can be collapsed: not on one surface at a time, and not
+              while maximized, when the conversation's own control gives the
+              stage back. It stays the same button whether the rail is open
+              or collapsed, so that it keeps the keyboard. */}
+          {!single && !railMaximized && (
+            <button
+              type="button"
+              className="studio-rail-toggle"
+              ref={railToggle}
+              aria-expanded={railOpen}
+              aria-controls={railId}
+              aria-label={railOpen ? "Hide the team panel" : "Show the team panel"}
+              title={railOpen ? "Hide the team panel" : "Show the team panel"}
+              onClick={() => setRailOpen((open) => !open)}
+            >
+              <span aria-hidden="true">{railOpen ? "›" : "‹"}</span>
+            </button>
+          )}
           {single || railOpen || railMaximized ? (
             <>
               {rail !== undefined && !(single && surface === "terminals") && (
@@ -839,9 +861,9 @@ export function StudioFrame({
               <TeamPanel
                 subject={subject}
                 terminalsOnly={single && surface === "terminals"}
-                onDismissFinding={onDismissFinding}
                 onOpenTerminal={onOpenTerminal}
                 terminalOpen={terminalOpen}
+                onShowReview={showDecisions}
               />
             </>
           ) : (
@@ -849,9 +871,9 @@ export function StudioFrame({
               roles={subject.team.roles}
               onOpen={() => {
                 // The strip goes away with the press: the keyboard moves
-                // to the pill, which now controls the open rail.
+                // to the rail's edge, which now hides the open rail.
                 setRailOpen(true);
-                teamPillRef.current?.focus();
+                railToggle.current?.focus();
               }}
             />
           )}
@@ -880,6 +902,10 @@ export function StudioFrame({
 
 // NO_STEPS holds no asked change, for a subject whose own are not known yet.
 const NO_STEPS: AskedSteps = new Map();
+
+// NO_REQUEST is no request for what awaits the user's decision, as a
+// subject starts.
+const NO_REQUEST: DecisionsRequest = { nonce: 0 };
 
 // landsOrAgrees reports whether a bar action agrees to the design or lands
 // its build: the actions that go ahead without a change still asked for.

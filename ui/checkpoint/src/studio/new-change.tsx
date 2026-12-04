@@ -1,4 +1,4 @@
-// new-change.tsx renders the form in the Workstreams drawer where the user
+// new-change.tsx renders the form in the Changes drawer where the user
 // asks the Architect for a new change in their own words, beside the
 // changes already planned or built. The Architect drafts it as a Change
 // Card of its own, which the drawer lists once it is saved.
@@ -8,7 +8,7 @@ import { Button } from "../components/shadcn";
 import { useUnsentDraft } from "./unsent";
 
 // NewChange is the request for a new change as the Studio frame keeps it,
-// so that closing and opening the Workstreams drawer neither forgets it nor
+// so that closing and opening the Changes drawer neither forgets it nor
 // sends it twice, with what the drawer can do with it. composing is true
 // while its form is open; draft is the words written; sending is true while
 // the Architect is being sent them, when they cannot be edited, cancelled

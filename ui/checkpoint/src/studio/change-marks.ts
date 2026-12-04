@@ -3,7 +3,7 @@
 // baseline (changes), and what that baseline is (compared_with). The server
 // compares; nothing here decides what changed. The views ask it for the mark
 // of a flow, a step, an element of the diagram or an item of a service's
-// contract, and the overview for the whole list. Nothing here draws.
+// contract, and the change's details for the whole list. Nothing here draws.
 
 import type { StudioChangeItem, StudioSnapshotResult } from "../types";
 import type { DiffMark } from "../vendor/model-viewer/model-viewer.js";
@@ -12,18 +12,11 @@ import { defaultView, indexModel, modelViews, viewsDrawing } from "./system-mode
 // ChangeKind is the kind of an item the server reports.
 export type ChangeKind = StudioChangeItem["kind"];
 
-// ChangeCounts counts the changes of the subject by what happened to each.
-export interface ChangeCounts {
-  readonly added: number;
-  readonly changed: number;
-  readonly removed: number;
-}
-
-// ChangeLine is one change as the overview lists it: what happened, the kind
-// of item in plain words, its title, the flow or service it belongs to when
-// it has one, and what the item said before and says after the change when
-// the server says it (a changed document gives the lines it took out and
-// put in).
+// ChangeLine is one change as the change's details list it: what happened,
+// the kind of item in plain words, its title, the flow or service it belongs
+// to when it has one, and what the item said before and says after the
+// change when the server says it (a changed document gives the lines it took
+// out and put in).
 export interface ChangeLine {
   readonly change: StudioChangeItem["change"];
   readonly kind: string;
@@ -80,36 +73,9 @@ export function comparedWithWords(studio: StudioSnapshotResult): string | undefi
   }
 }
 
-// changeCounts counts the subject's changes, or returns undefined when the
-// subject is not compared with anything.
-export function changeCounts(studio: StudioSnapshotResult): ChangeCounts | undefined {
-  if (!compared(studio)) {
-    return undefined;
-  }
-  const listed = listedChanges(studio);
-  const count = (change: StudioChangeItem["change"]) => listed.filter((item) => item.change === change).length;
-  return { added: count("added"), changed: count("changed"), removed: count("removed") };
-}
-
-// changeCountWords says the counts in a few words ("1 changed, 1 added"), or
-// "nothing changed"; the order is changed, added, removed.
-export function changeCountWords(counts: ChangeCounts): string {
-  const parts: string[] = [];
-  if (counts.changed > 0) {
-    parts.push(counts.changed + " changed");
-  }
-  if (counts.added > 0) {
-    parts.push(counts.added + " added");
-  }
-  if (counts.removed > 0) {
-    parts.push(counts.removed + " removed");
-  }
-  return parts.length === 0 ? "nothing changed" : parts.join(", ");
-}
-
-// changeLines lists the subject's changes for the overview, in the order the
-// server reports them, each naming the flow or service it belongs to by its
-// title when the design on screen has it.
+// changeLines lists the subject's changes for the change's details, in the
+// order the server reports them, each naming the flow or service it belongs
+// to by its title when the design on screen has it.
 export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
   return listedChanges(studio).map((item) => {
     const within = item.parent_key === undefined ? undefined : parentTitle(studio, item.kind, item.parent_key);
@@ -124,12 +90,20 @@ export function changeLines(studio: StudioSnapshotResult): ChangeLine[] {
   });
 }
 
-// listedChanges returns the changes the overview lists and counts: the
-// server reports a service and the container it runs as two items, and
-// when both change the same way they are one part of the design, listed
-// once, as the service, unless the container's line says something the
-// service's does not (the container's own description changed, say). The
-// views still mark each where it is drawn.
+// changeCount counts what the subject changes in the design, as the
+// change's details list it: what the bar's change switcher and the line of
+// a change that leaves the flows as they were say. The server reports no
+// change for a subject compared with no baseline (a first design): 0.
+export function changeCount(studio: StudioSnapshotResult): number {
+  return listedChanges(studio).length;
+}
+
+// listedChanges returns the changes the change's details list: the server
+// reports a service and the container it runs as two items, and when both
+// change the same way they are one part of the design, listed once, as the
+// service, unless the container's line says something the service's does
+// not (the container's own description changed, say). The views still mark
+// each where it is drawn.
 function listedChanges(studio: StudioSnapshotResult): StudioChangeItem[] {
   const containerOf = new Map(
     studio.service_contracts.map((contract) => [contract.service_key, contract.container_key ?? contract.service_key])

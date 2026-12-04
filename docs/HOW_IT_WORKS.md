@@ -143,57 +143,66 @@ the repository, labeled **Design read from repository · Not yet checked**
 until a verification checks it. With a change open, its parts are:
 
 - **The Studio bar**, one row at the top:
-  - the system's name and a badge saying what you look at:
-    **Proposal**, **Proposed revision**, **Building**, or
-    **Checked · `<commit>`** once a verification passed;
-  - the **Workstreams** button, which shows the open change's title and opens
-    the list of every change;
+  - a breadcrumb: the system's name, the open change's title, and a badge
+    saying what you look at: **Proposal**, **Proposed revision**,
+    **Building**, or **Checked · `<commit>`** once a verification passed.
+    The change's title opens the **Changes** drawer, which starts with the
+    change's details (below) above the list of every change. When the change
+    is compared with an earlier design, the count of what it changes follows
+    the title, for example **· 7 changes**;
   - the view tabs **Flows**, **System (C4)** and **Design Doc**, and
     **Split**, which shows Flows and System (C4) together;
-  - one status line, for example **2 Decisions left →**,
-    **Skeptic reviewing…**, **✓ Ready**, **Queued · #1**,
-    **Building · 1 of 3 checked…** or **✓ Verified**;
+  - one status line, for example **2 decisions left →** (outlined in amber,
+    as the next thing to press), **Skeptic reviewing…**, **✓ Ready**,
+    **Queued · #1**, **Building · 1 of 3 checked…** or **✓ Verified**;
   - one primary button, described in the table below;
-  - **Team (N)**, which shows or hides the Team rail, and **⋯**, with
-    **Choose agent / model…** and **Support info…**.
-- **The stage** under the bar. A folded line, **This change:** and the
-  change's summary, opens on **What you asked for**, **The Architect's note**,
-  **Keeps working** and the examples the change is **Checked against**. When
-  the change is compared with an earlier design (the commit it started
-  from, or the revision agreed before a proposed one), the line also counts
-  what it changes, such as `· 2 changes to the design (1 changed, 1 added)`,
-  and the opened overview
-  lists each change under **What it changes**, removed items included, with
-  what it said **Before** and says **After** the change, the words that
-  differ marked (for a document, the lines it takes out and puts in). The
-  views mark the same changes **Added** or **Changed**: a flow's title, its
-  steps and its Decisions, the diagram's elements and relationships, each
+  - **⋯**, with **Choose agent / model…** and **Support info…**.
+- **The change's details**, at the top of the **Changes** drawer: the
+  change's summary, under **Your request** for a first design or **This
+  change** for a change to an earlier design, then **What you asked for**,
+  **The Architect's note**, **Keeps working** and the examples the change is
+  **Checked against**. When the change is compared with an earlier design
+  (the commit it started from, or the revision agreed before a proposed
+  one), **What it changes** says how many, for example **7 changes,
+  compared with commit aaaaaaa.**, and lists each change, removed items
+  included, with what it said **Before** and says **After** the change, the
+  words that differ marked (for a document, the lines it takes out and puts
+  in).
+- **The stage** under the bar. The views mark the changes of the details
+  **Added** or **Changed**: a flow's title, its steps and its Decisions,
+  the diagram's elements and relationships, each
   service under **Services as a list**, the items of a contract sheet
   (methods, agents, agent tools, clients, event streams and job pools) and
   the documents of the Design Doc, which opens on the first document the
   change adds or changes. What a change removed is no longer drawn, so each
   view lists it on a **Removed** line instead. When a change leaves the
-  steps of the flows as they were, Flows says so and lists what it changes
-  (a service and the container it runs, changed together, are one line
-  unless the container changed in its own way)
-  and, when the
-  change adds or changes something the diagram draws, offers **Show what
-  changed on the diagram**. Notices about the build and the latest
+  steps of the flows as they were, Flows says, for example, **This change
+  does not alter the flows. It makes 7 changes to the design.** on one line,
+  with **See the 7 changes**, which opens these details at **What it
+  changes**, and, when the change adds or changes something the diagram
+  draws, **Show them on the diagram** (**See the change** and **Show it on
+  the diagram** for one change). Notices about the build and the latest
   evaluation sit above the view you chose: an issue in the newest draft
   says the Architect must fix it before you can agree, and a step change
   you ask for on an agreed change says the Architect proposes it as a
   revision, which a notice then offers you to adopt: until then the build
   and its checks stay those of the agreed revision, and merging leaves your
   change out.
-- **The Team rail** on the right. At its top is the conversation with the
-  Architect. While a build is open, **To:** also offers **Builder**, **Tester**
+- **The Team rail** on the right. A button on its left edge hides it to a
+  strip of the agents' initials and shows it again. At its top is the
+  conversation with the Architect. While a build is open, **To:** also offers **Builder**, **Tester**
   and **Team**. Below it, each agent shows its state (**Starting**, **Working**, **Idle**,
   **Needs you**, **Stopped**, **Stopped with an error**, **Not started**, or
   **Status unavailable**), with a **Terminal** button when it has one. A
   Builder shows the service it builds, for example **Builder (intake)**. The
-  **Checks** drawer at the bottom lists what the evaluation reported and the
-  Skeptic's review notes, and says how many notes are left to settle, for
-  example **Checks: 2 review notes, 1 to settle**.
+  line at the bottom says where the Skeptic's review stands, for example
+  **Review in progress**; **Review finished · 2 review notes need your
+  decision →** for notes no Decision addresses, which opens the first of
+  them on **Flows**; **Review finished · 2 review notes are on open
+  decisions →** when each waits inside the Decision that addresses it,
+  which opens the first such Decision; or **Review finished · nothing needs
+  your decision**. On an agreed change, once the review finished, the line
+  goes away.
 - **The terminal drawer** under the stage, which shows the terminal of the
   agent you chose.
 
@@ -201,7 +210,7 @@ The primary button always names the one action that moves the work forward:
 
 | Button | When it appears | What it does |
 | --- | --- | --- |
-| **Agree & Build** | On a proposal. It stays outlined, with the server's reason on hover, until the server reports that nothing blocks agreement. | Agrees to the change and queues its build. |
+| **Agree & Build** | On a proposal. Until the server reports that nothing blocks agreement, it stays in its place as a plain label, without border or fill, with the server's reason on hover. | Agrees to the change and queues its build. |
 | **Agree without review** | On a proposal when the server reports that a Skeptic review still running is the only thing left. | Agrees and waives that running review. |
 | **Queue build** | On an agreed change that is not in the build queue. | Adds it to the end of the queue. |
 | **Resume builds** | On an agreed change waiting in a paused queue. | Resumes the queue. |
@@ -244,10 +253,11 @@ has four connected parts:
 | Contracts | `design/` and `services/<service>/design/` | Goa service contracts, Goa-AI agents and their tools, and Pulse streams and worker pools. |
 | The design doc | `docs/design/` | An index, one specification per service (`docs/design/<service>.md`), and one record per decision, citing the design with references such as `@service:intake`. |
 
-Highbay evaluates the four parts together and reports where they disagree.
-The **Checks** drawer words each kind of finding:
+Highbay evaluates the four parts together and reports where they disagree,
+as findings of these kinds; the notice above the views lists each one with
+its file, line and message:
 
-| Code | Wording in the Checks drawer |
+| Code | What it means |
 | --- | --- |
 | `compile_error` | The design does not compile |
 | `unresolved_key` | A name the design uses is not declared |
@@ -286,12 +296,20 @@ Architect.
 The Skeptic looks for missing failure modes, gaps at trust and service
 boundaries, consequential actions without a person's approval, and unbounded
 results, and records each finding against a key of the design, such as a
-step or a service. A note that **needs your decision** appears above the flows
-and in the Checks drawer; a note the Skeptic only records says
-**Noted by the Skeptic**. When the Architect revises the change, notes carry
+step or a service. A note that **needs your decision** appears in the
+**Needs your decision** panel under the flow: inside the Decision that
+addresses it, whose row carries a quiet **Review note** mark, or, when none
+does, as a row of its own, with a **Review note** mark on the step it is
+about. The panel lists the other notes under **Notes that need nothing from
+you**, where a note the Skeptic only records says **Noted by the
+Skeptic**. When the Architect revises the change, notes carry
 over to the new revision, and a note whose target changed says
 **the design changed since the review**; when nothing else settles it, it
-reads **Not needed for agreement**.
+reads **Not needed for agreement**. A note the Skeptic leaves after you
+agreed appears with the next proposed revision. Inside the
+Decision that addresses it, a note that was dismissed, or whose target
+changed, says so under the Skeptic's words, for example **Dismissed:
+Already handled by the responder procedure.**
 
 Once the Skeptic finishes, any undecided review note without a linked
 Decision goes to the Architect. The Architect can add a Decision to the
@@ -300,8 +318,17 @@ change to the design, the Architect asks you first.
 
 ### Decisions
 
-A Decision appears with its flow, pinned to a step, marked
-**Decision needed** until it is settled and **Decided** after. It names the
+A Decision appears as a row of the **Needs your decision** panel under its
+flow, and as a mark on the step it is about, **Decision needed** until it is
+settled and **Decided** after. The row or the mark opens it in the panel,
+with its place among the items that await you, for example **2 of 8**,
+**Previous** and **Next** through those items, and **← All** back to the
+list; once the server takes your answer, the panel moves on to the next
+item that awaits you, unless, while the answer was being sent, you moved
+to another item, closed the panel, chose another flow, left **Flows**, or
+put the keyboard somewhere else, in which case it stays where you left it.
+While it is open, Flows shows the step it is about, ringed in amber and
+brought into view. It names the
 step it is about, for example "About the step “Deploy controller rolls back
 suspect canary after responder confirmation”.", with **Show the step**,
 which brings that step into view. It shows the
@@ -315,8 +342,8 @@ moving the keyboard to it, previews its change on the System (C4) diagram;
 answer in your words.
 
 While Decisions await you, the status line says so, for example
-**2 Decisions left →**; pressing it takes you to the first one. When only
-review notes wait, it says **1 review note to settle →**, and with both,
+**2 decisions left →**; pressing it opens the first one in the panel. When only
+review notes wait, it says **1 review note to decide →**, and with both,
 **3 left to decide →**. While a change you asked for on a step is not in the
 design yet, a status that would invite you to agree or merge reads
 **Waiting for the Architect (1 step)** instead, and the button that would
@@ -341,15 +368,21 @@ answer needs a new proposed revision from the Architect.
 
 ### Dismissing a review note
 
-When a note that needs a decision has no Decision that settles it, choose
-**Dismiss with reason** on the note above the flows or in the **Checks**
-drawer, answer
+When a note that needs a decision has no Decision that settles it, open it
+from its row in the **Needs your decision** panel or from its **Review
+note** mark on the step, choose **Dismiss with reason**, answer
 **Why does this note not need a decision?**, and press **Dismiss the note**.
 The reason is saved on the Change Card (`dismiss_skeptic_finding`) and shown
 with the note. When the note does apply, press **Ask the Architect** on the
-note above the flows instead: the Studio sends the note to the Architect,
+note instead: the Studio sends the note to the Architect,
 which settles it with a Decision for you to answer, and the button then
 reads **Sent to the Architect**.
+
+A note that an open Decision addresses is dismissed the same way from that
+Decision, while it still blocks agreement on a proposal: **Dismiss with
+reason** sits under the Skeptic's words. The Decision stays open on screen,
+since it still needs an answer, and then shows **Dismissed:** with your
+reason where the button was.
 
 ### A short example
 
@@ -398,7 +431,7 @@ Architect to make it.
 
 You agree on the proposal itself. The server decides whether you can agree,
 and the Studio bar shows what it reports: the status line, and the primary
-button with the server's reason while it stays outlined. Highbay refuses
+button with the server's reason while it waits. Highbay refuses
 agreement while any of these holds:
 
 1. A Decision on a finished flow has no settled answer. An answer is settled
@@ -460,14 +493,20 @@ intake.read_error_spans"; pointing at it shows the whole text. When the flow is 
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
 the canvas, scroll it sideways, and **Whole flow** zooms it out to show
 every step at once (**Actual size** brings it back). Below 600 pixels of view width, the steps are a plain list.
+The **Needs your decision** panel sits under the flow and keeps its place
+while the canvas scrolls; where the stage scrolls as one, as on a phone, it
+follows the steps, and a line above them, **Answer the next decision ↓**
+(**Decide the next review note ↓** when only review notes wait), opens the
+first item that awaits you.
 
 **▶ Step through** walks the flow with one of its Examples, chosen under
 **Example**. **Back**, **Next** and the slider move through the moments, for
 example **Moment 3 of 7**, marking the steps that happened, are happening and
 are to come. For each step happening, it shows the contract it uses and the
 Example's value, and the System (C4) view highlights the services and calls
-involved. Its controls stay at the top of the view while the steps scroll
-under them (on a phone, the row of **Back** and **Next**). A flow without an Example says
+involved. Its controls stay above the canvas, and where the stage scrolls
+as one they stay at the top of the view while the steps scroll under them
+(on a phone, the row of **Back** and **Next**). A flow without an Example says
 **This flow has no example to step through yet.**
 
 Each step's **⋯** asks the Architect for a change: **Add a step after**,
@@ -528,7 +567,7 @@ declares: its containers (the services, agents and toolsets, and the C4
 model's people, systems and containers) and the relationships between them,
 each agent's run limits and tools, and each flow's steps and whether the flow
 is finished. It does not report Areas, Decisions, the design doc, or the
-findings the **Checks** drawer lists; the Studio shows those.
+findings of the evaluation; the Studio shows those.
 
 ## Building
 
@@ -537,8 +576,9 @@ time: when no build is open and the queue is not paused, it starts the first
 queued change at its agreed revision. The status line says where the change
 waits, for example **Queued · #2** or **Builds paused · #1 in queue**.
 
-**Workstreams** opens the list of changes: **Being built** (or
-**Passed · ready to merge**, or **Passed · earlier revision** when you have
+The open change's title in the bar (**Changes** when no change is open)
+opens the **Changes** drawer, which lists the changes under the open
+change's details: **Being built** (or **Passed · ready to merge**, or **Passed · earlier revision** when you have
 since adopted a newer revision), **Queued to build**, **Waiting for your
 agreement**, and **Agreed · not queued**. There you can open any change, ask
 the Architect for a **+ New change**, move queued changes with **↑** and
@@ -895,12 +935,12 @@ which revision a build, a run or an approval belongs to.
 | --- | --- | --- |
 | The Architect revises an agreed change | The agreed revision stays in force with its answers, build, runs and approval. A banner says the Architect proposed a revision; **Review the revision** shows it, badged **Proposed revision**. | Nothing until you decide. |
 | You decline the proposed revision (**Decline it**) | Everything, exactly as it was. | Nothing. |
-| You adopt it (**Adopt it**, offered once its agreement is ready, including the Skeptic's review; **Back to the build** returns to the agreed revision) | Earlier runs stay readable for their revision. | The adopted revision has a new `request_revision`, no approval, and a place in the build queue. A build of the earlier revision that is still open holds the queue, and Highbay can no longer approve or merge it: Workstreams shows it as **Passed · earlier revision** once it passed. The change offers **Build the adopted revision…**; after **Build the adopted revision**, a new build of the adopted revision replaces the earlier one, whose branches stay in the repository. |
+| You adopt it (**Adopt it**, offered once its agreement is ready, including the Skeptic's review; **Back to the build** returns to the agreed revision) | Earlier runs stay readable for their revision. | The adopted revision has a new `request_revision`, no approval, and a place in the build queue. A build of the earlier revision that is still open holds the queue, and Highbay can no longer approve or merge it: the **Changes** drawer shows it as **Passed · earlier revision** once it passed. The change offers **Build the adopted revision…**; after **Build the adopted revision**, a new build of the adopted revision replaces the earlier one, whose branches stay in the repository. |
 | The options of a Decision change after you answered, or an edit to the design undoes what an answer settled | Your other answers, and an answer a later settled Decision replaced. | Give that answer again before agreeing. |
 | The Architect revises a proposal the Skeptic reviewed | Review notes carry over; a note whose target changed is marked **the design changed since the review** and no longer blocks. | When the revision changes service boundaries, approval rules or the structure of a flow, the Skeptic reviews again. |
 | You restart a build while it runs or after it passed (**Restart build…**, then **Restart build**) | The agreed revision. The earlier build's branches stay in the repository. | A new build number and a new base commit made on the same project commit the build started from. New slice and tests branches start at that base, so the Builders and the Tester start over, and the tests are checked and accepted again before verification. |
 | A change's build is merged | What you merged. | Nothing: the branch holds the agreed design, so the Studio offers no way to build the same revision again. The next step is a revision of the change or another change. |
-| You stop a build (**Stop build…** in Workstreams, then **Stop the build**) | Every commit on its branches; the Studio lists the **Kept branches**. | The build is dropped and its workers' tools say so. Every agreed revision drafted before the stop, including changes waiting in the queue, must be refreshed: its button becomes **Ask Architect to refresh**, the Architect refreshes and revises, and you adopt the revision before it builds. |
+| You stop a build (**Stop build…** in the **Changes** drawer, then **Stop the build**) | Every commit on its branches; the Studio lists the **Kept branches**. | The build is dropped and its workers' tools say so. Every agreed revision drafted before the stop, including changes waiting in the queue, must be refreshed: its button becomes **Ask Architect to refresh**, the Architect refreshes and revises, and you adopt the revision before it builds. |
 | The Tester reports again | The build. | Its earlier verdict is cleared; Highbay checks the report again. |
 | A verification run fails | Checked slices of services the failure does not reach. | The owning slices reopen; their Builders fix and check them, and the first Builder verifies the new candidate. |
 | The queue could not start a change ("The build could not start: …") | The change's place in the queue. | Fix the cause, then **Retry build now** or **Ask Architect**. |

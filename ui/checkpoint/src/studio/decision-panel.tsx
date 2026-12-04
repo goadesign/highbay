@@ -6,6 +6,13 @@
 // settled decision offers to change its answer; an answer that something
 // replaced without settling the decision is offered again, ready to confirm.
 //
+// The review note the decision addresses is shown here and nowhere else:
+// under what the Skeptic found, the decision says where the note stands
+// (dismissed and why, or the design changed since the review), and, on a
+// proposal while the note keeps it from being agreed to, offers to dismiss
+// the note with a reason. Dismissing it leaves the decision on screen: the
+// decision is still open.
+//
 // The form mirrors the answer the server holds until the user picks or types
 // something; from then on it keeps what the user entered, whatever the
 // server sends, until that answer is taken.
@@ -17,12 +24,20 @@
 // (it is settled, or the answer is being sent) the page is told to drop
 // any preview of it.
 
-import React, { useEffect, useId, useState } from "react";
-import type { DecisionAnswerStateItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
+import React, { useEffect, useId, useRef, useState } from "react";
+import type {
+  DecisionAnswerStateItem,
+  SkepticFindingItem,
+  StudioDecisionItem,
+  StudioDecisionOptionItem,
+  StudioSnapshotResult,
+} from "../types";
 import { Badge, Button } from "../components/shadcn";
 import { MARK_TONES, MARK_WORDS, markOf } from "./change-marks";
 import { type Picked, addresses, answerState, decisionSettled, deltaText, pickedFrom, replacedBy } from "./decisions";
+import { linkedNoteDismissable, linkedNoteState } from "./needs-you-model";
 import { optionPreview } from "./option-preview";
+import { ReviewNoteDismissal } from "./review-note";
 import { useUnsentDraft } from "./unsent";
 
 // DecisionPanelProps gives the panel the decision, the snapshot it belongs
@@ -37,12 +52,19 @@ export interface DecisionPanelProps {
   // reason when the server refused or could not be reached. The panel then
   // says the reason and keeps what the user entered.
   onAnswer?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  // onAnswered runs once onAnswer took the answer: the panel that shows the
+  // decision moves on to what is left.
+  onAnswered?: () => void;
   // onPreview receives the option whose changes to preview, null when the
   // user leaves it, and hold true when the user asks to keep the preview.
   onPreview?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
   // onRelease receives the decision when it stops taking an answer here:
   // the page drops any preview of its options, held or not.
   onRelease?: (decision: StudioDecisionItem) => void;
+  // onDismissFinding receives the review note the decision addresses and the
+  // user's reason to dismiss it; see ReviewNoteDismissal for what the
+  // promise it may return means. Without it the note offers no dismissal.
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   // step names the step of the flow on screen the decision is about, and
   // shows it when the user asks; undefined when the decision names no step
   // the flow draws.
@@ -50,7 +72,16 @@ export interface DecisionPanelProps {
 }
 
 // DecisionPanel renders one decision.
-export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease, step }: DecisionPanelProps) {
+export function DecisionPanel({
+  decision,
+  studio,
+  onAnswer,
+  onAnswered,
+  onPreview,
+  onRelease,
+  onDismissFinding,
+  step,
+}: DecisionPanelProps) {
   const name = useId();
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
@@ -68,6 +99,9 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
   const picked = edited ?? pickedFrom(decision, state?.answer);
   const answer = picked.own ? picked.words.trim() : picked.choice ?? "";
   const note = studio.skeptic_findings.find((finding) => addresses(decision, finding));
+  // noteWords says where that note stands, "" while it stands as the
+  // Skeptic wrote it.
+  const noteWords = note === undefined ? "" : linkedNoteState(note);
   const asking = !settled || changing;
   // An answer picked or written here and not taken by the server yet.
   useUnsentDraft("Answer to “" + decision.prompt + "”", asking && edited !== undefined ? answer : "");
@@ -98,6 +132,7 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
       await onAnswer(decision, answer);
       setEdited(undefined);
       setChanging(false);
+      onAnswered?.();
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
     } finally {
@@ -105,46 +140,77 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
     }
   };
 
+  // panel is the decision's own element. Dismissing the note it addresses
+  // takes the dismissal's controls away, and the keyboard with them: once
+  // the page has drawn that, the keyboard goes to the decision, unless the
+  // user has moved it elsewhere in the meantime.
+  const panel = useRef<HTMLDivElement>(null);
+  const keepKeyboard = () => {
+    requestAnimationFrame(() => {
+      if (document.activeElement === null || document.activeElement === document.body) {
+        panel.current?.focus();
+      }
+    });
+  };
+
   return (
-    <div className="studio-decision" data-decision-key={decision.key} data-open={settled ? "false" : "true"}>
-      <Badge variant={settled ? "success" : "warning"}>{settled ? "Decided" : "Decision needed"}</Badge>
-      {changeMark !== undefined && (
-        <Badge variant={MARK_TONES[changeMark]} data-mark="change" title="What this change does to the decision.">
-          {MARK_WORDS[changeMark]}
-        </Badge>
-      )}
-      <span className="studio-decision-prompt">{decision.prompt}</span>
-      {step !== undefined && (
-        <p className="studio-decision-step">
-          About the step “{step.name}”.{" "}
-          <Button className="studio-decision-show-step" onClick={step.onShow}>
-            Show the step
-          </Button>
-        </p>
-      )}
-      {decision.architect_view !== undefined && (
-        <p className="studio-decision-view">
-          <strong>Architect:</strong> {decision.architect_view}
-        </p>
-      )}
-      {note !== undefined && (
-        <p className="studio-decision-view">
-          <strong>Skeptic:</strong> {note.skeptic_view}
-        </p>
-      )}
-      {state !== undefined && !settled && (
-        <p className="studio-decision-status">
-          Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(state.status)}
-        </p>
-      )}
-      {replaced !== undefined && (
-        <p className="studio-decision-status studio-decision-replaced">Replaced by: {replaced}</p>
-      )}
-      {failure !== undefined && (
-        <p className="studio-decision-failure" role="alert">
-          Your answer was not taken: {failure}
-        </p>
-      )}
+    <div
+      ref={panel}
+      className="studio-decision"
+      data-decision-key={decision.key}
+      data-open={settled ? "false" : "true"}
+      tabIndex={-1}
+    >
+      {/* The question and what it rests on, which a wide panel lays out
+          beside the answer; otherwise the panel reads as one column. */}
+      <div className="studio-decision-context">
+        <Badge variant={settled ? "success" : "warning"}>{settled ? "Decided" : "Decision needed"}</Badge>
+        {changeMark !== undefined && (
+          <Badge variant={MARK_TONES[changeMark]} data-mark="change" title="What this change does to the decision.">
+            {MARK_WORDS[changeMark]}
+          </Badge>
+        )}
+        <span className="studio-decision-prompt">{decision.prompt}</span>
+        {step !== undefined && (
+          <p className="studio-decision-step">
+            About the step “{step.name}”.{" "}
+            <Button className="studio-decision-show-step" onClick={step.onShow}>
+              Show the step
+            </Button>
+          </p>
+        )}
+        {decision.architect_view !== undefined && (
+          <p className="studio-decision-view">
+            <strong>Architect:</strong> {decision.architect_view}
+          </p>
+        )}
+        {note !== undefined && (
+          <>
+            <p className="studio-decision-view">
+              <strong>Skeptic:</strong> {note.skeptic_view}
+            </p>
+            {noteWords !== "" && <p className="studio-decision-note-state">{noteWords}</p>}
+            {onDismissFinding !== undefined && linkedNoteDismissable(studio, note) && (
+              <div className="studio-decision-note-dismiss">
+                <ReviewNoteDismissal finding={note} onDismiss={onDismissFinding} onDismissed={keepKeyboard} />
+              </div>
+            )}
+          </>
+        )}
+        {state !== undefined && !settled && (
+          <p className="studio-decision-status">
+            Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(state.status)}
+          </p>
+        )}
+        {replaced !== undefined && (
+          <p className="studio-decision-status studio-decision-replaced">Replaced by: {replaced}</p>
+        )}
+        {failure !== undefined && (
+          <p className="studio-decision-failure" role="alert">
+            Your answer was not taken: {failure}
+          </p>
+        )}
+      </div>
       {sending !== undefined ? (
         <p className="studio-decision-status studio-decision-sending" role="status">
           Sending your answer: {sending}

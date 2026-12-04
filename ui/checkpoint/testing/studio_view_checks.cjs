@@ -8,6 +8,33 @@
 
 const { evaluate, navigate, setViewport } = require("./browser_harness.cjs");
 
+// FIRST_OPEN_DECISION names the row of the first open decision in the "Needs
+// your decision" panel under the flow.
+const FIRST_OPEN_DECISION = '.studio-queue-row[data-item^="decision:"][data-open="true"]';
+
+// openInPanel opens, in the "Needs your decision" panel under the flow, the
+// item of the first row that matches selector, opening the panel first when
+// it is closed. It reports whether there was such a row.
+async function openInPanel(tab, selector) {
+  const settle = () => evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  await evaluate(
+    tab,
+    "(() => { const toggle = document.querySelector('.studio-needs-you-toggle');" +
+      " if (toggle !== null && toggle.getAttribute('aria-expanded') === 'false') { toggle.click(); } })()"
+  );
+  await settle();
+  const found = await evaluate(
+    tab,
+    "(() => { const row = document.querySelector(" + JSON.stringify(selector) + "); if (row !== null) { row.click(); } return row !== null; })()"
+  );
+  await settle();
+  return found;
+}
+
+// SHOWN_ITEM reads the item the panel shows, "" while it shows its list.
+const SHOWN_ITEM =
+  "(() => { const item = document.querySelector('.studio-needs-you[data-view=\"detail\"] .studio-queue-item:not([hidden])'); return item === null ? '' : item.dataset.item; })()";
+
 // expectedSystem returns, from a fixture, the view the System (C4) view
 // shows first (the first container view, else the first view the model
 // declares), how many elements it draws and their keys, and the first
@@ -340,7 +367,7 @@ async function designDoc(tab, expected, whileFirstShown) {
     await click("#studio-tab-doc");
     await evaluate(
       tab,
-      "(() => { const picker = document.querySelector('.studio-doc-picker');" +
+      "(() => { const picker = document.querySelector('.studio-doc-picker select');" +
         " Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, " +
         JSON.stringify(expected.source) +
         "); picker.dispatchEvent(new Event('change', { bubbles: true })); })()"
@@ -380,7 +407,8 @@ function expectedPreview(studio) {
 }
 
 // previewOption checks how the diagram previews the changes of an option.
-// It presses "Show on the diagram" on the option and reports whether the
+// It opens the first open decision in the panel under the flow, presses
+// "Show on the diagram" on the option and reports whether the
 // System view came forward, how many proposals the diagram drew and what
 // the view said; then presses "Stop showing" and reports how many are left.
 // With split true it then turns Split on, so that the option stays on screen
@@ -410,6 +438,7 @@ async function previewOption(tab, expected, split) {
     focused: -1,
     after_blur: -1,
   };
+  await openInPanel(tab, FIRST_OPEN_DECISION);
   facts.offered = await evaluate(tab, "document.querySelector(" + JSON.stringify(choice + " .studio-decision-show") + ") !== null");
   if (!facts.offered) {
     return facts;
@@ -465,12 +494,13 @@ async function previewOption(tab, expected, split) {
 //   - released: how many proposals the diagram draws for a held preview
 //     once the decision is answered;
 //   - unshowable: whether an option whose only change is a person's approval
-//     on a step offers to show it on the diagram;
-//   - drawer: the Workstreams drawer on the building fixture: whether it
-//     took the keyboard, how many changes each group lists, and what the
-//     page was handed when the user moved the first queued change down,
-//     paused the queue and stopped the build; and whether Escape closed it
-//     and gave the keyboard back to the Workstreams button;
+//     on a step offers to show it on the diagram, once its decision is open
+//     in the panel (unshowable_opened);
+//   - drawer: the Changes drawer on the building fixture: whether it took
+//     the keyboard, how many changes each group lists, and what the page
+//     was handed when the user moved the first queued change down, paused
+//     the queue and stopped the build; and whether Escape closed it and
+//     gave the keyboard back to the bar's change switcher;
 //   - live: the Try Live drawer on the building fixture (no live target:
 //     what the page was handed when the user asked the Builder to start
 //     one) and on the verified fixture (a running target: how many services
@@ -484,16 +514,63 @@ async function previewOption(tab, expected, split) {
 //     bar) and with no approval yet (the request it offers and hands);
 //   - review: the fixes of the 2C-3 review: whether a stop-build
 //     confirmation survives another build becoming the open one, whether
-//     a refused prompt-draft request keeps the user's draft, which of an
-//     unanswered decision's review notes wait and can be dismissed on a
-//     proposal and on an agreed change, and whether Workstreams opened
-//     from the Team surface of a small window is shown;
-//   - checks: the Checks drawer when a decision settles the review note
-//     (how many notes wait for the user, how many can be dismissed, and
-//     what the note says of its decision), and when no decision settles it:
-//     whether it starts closed, how many checks it lists once open, how
-//     many wait for the user, and what the page was handed when the user
-//     dismissed the note with a reason;
+//     a refused prompt-draft request keeps the user's draft, where an
+//     unanswered decision's review note shows on a proposal, and the notes
+//     of an agreed change, and whether the list offers to dismiss them, and
+//     whether the Changes drawer opened from the Team surface of a small
+//     window is shown;
+//   - panel: the "Needs your decision" panel under the flow. When a decision
+//     settles the review note: whether it starts closed, what its title
+//     says, and what it lists of the note for the record. When no decision
+//     settles two notes: how many rows await the user and what the bar and
+//     the Team rail's review line say; the steps marked, and the note a
+//     step's mark opens with the keyboard; what the note says it is about
+//     and how to settle it, the reason its dismissal opens with and where
+//     the keyboard goes, what dismissing it hands the page and what the
+//     panel shows next, also when the reply lands once the page shows the
+//     snapshot without the note; what asking the Architect hands the page and says,
+//     and again on a new revision; what dismissing the note an open
+//     decision addresses hands the page and what the panel shows then, and
+//     what that decision says, and offers, once the note was dismissed;
+//     what the review line says once all is settled, and what it and a
+//     step's mark of a decision open; and what the line says and opens
+//     beside a decision that carries a note and a note no decision
+//     addresses;
+//   - show_step: a decision's line about its step, and the step Show the
+//     step brings into view with the keyboard on it;
+//   - count: at 1280x820, eight review notes no decision addresses beside
+//     a decided decision: what the panel's title and the bar say, how many
+//     decided rows there are, and, with the first note open, its place and
+//     the way back to the list;
+//   - heavy: at 1280x820, twelve open decisions over three flows, the
+//     first eight each addressing a review note: the Team rail's line, the
+//     rows marked as carrying a review note (by their badge and by their
+//     name), the panel's title and the bar; then, from the bar, the place
+//     of the first item and, after Next twice, of the third, what it says
+//     of its step, the steps marked as being decided, whether the marked
+//     step is inside the canvas's visible box clear of the names at its
+//     left, whether the keyboard stayed in the panel, and the steps marked
+//     once back on the list;
+//   - reply: answers whose reply the page holds until the check lets it
+//     land. In the heavy case, the first decision answered and the user on
+//     the third, writing their own answer, as the reply lands: the item
+//     shown, the words and whether the keyboard is still in them, and the
+//     flow picked before and after; then the item shown, and whether the
+//     keyboard is on it, when the reply lands with the user still on the
+//     first. The item shown once back on Flows when the reply landed while
+//     the System view showed, and at 375, while the Team surface showed;
+//     with another flow chosen in the picker as it lands, the flow picked,
+//     whether the picker kept the keyboard, and the item shown, also with
+//     the keyboard then on nothing; with the keyboard put on a step,
+//     whether it stayed there, and the item shown; and at 375 and 1280,
+//     with the Changes drawer opened over the panel, whether the drawer
+//     kept the keyboard and stayed open, and the item shown. With two flows, an
+//     answer given on one change whose reply lands once another change
+//     with the same flows is on screen: that change, the flow it shows, and
+//     what its panel shows;
+//   - toggle_room: how far the nearest control of the stage lies from the
+//     button on the rail's edge, on Flows and on the System view at 1280
+//     and 1440 with the rail open and collapsed, and with Split on;
 //   - revision: a revision the Architect proposed while the change is built:
 //     what the banner offers on the revision in force and on the proposal,
 //     and what the page was handed when the user reviewed, adopted and
@@ -540,16 +617,21 @@ async function stageChecks(tab, page, fixtureText) {
     layout: {},
     released: -1,
     unshowable: true,
+    unshowable_opened: false,
     build: {},
     drawer: {},
     live: {},
-    checks: {},
+    panel: {},
     pending: {},
     revision: {},
     evidence: {},
     review: {},
     canvas: {},
     show_step: {},
+    count: {},
+    heavy: {},
+    reply: {},
+    toggle_room: [],
     errors: [],
   };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
@@ -557,6 +639,7 @@ async function stageChecks(tab, page, fixtureText) {
 
   // What the user started in Flows is there after a visit to the diagram.
   await fresh(fixture("4_open_decisions_skeptic"));
+  await openInPanel(tab, FIRST_OPEN_DECISION);
   await type(".studio-decision-own", "Ask the release manager");
   for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next"]) {
     await click(control);
@@ -622,6 +705,7 @@ async function stageChecks(tab, page, fixtureText) {
   const preview = expectedPreview(open.studio);
   if (preview.option !== "") {
     await fresh(open);
+    await openInPanel(tab, FIRST_OPEN_DECISION);
     const choice = ".studio-decision-choice[data-option=" + JSON.stringify(preview.option) + "]";
     await click(choice + " .studio-decision-show");
     await waitFor(proposals + " > 0");
@@ -754,17 +838,43 @@ async function stageChecks(tab, page, fixtureText) {
   facts.review.refused_draft = await evaluate(tab, "document.querySelector('.studio-live-draft-words').value");
   await collect();
 
-  // The Checks drawer, with a review note a decision settles.
-  await fresh(fixture("6_ready_to_agree"));
-  await click(".studio-checks-summary");
-  facts.checks.settled = {
-    awaiting: await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length"),
-    dismissable: await evaluate(tab, "document.querySelectorAll('.studio-check-dismiss').length"),
-    state: await evaluate(tab, "document.querySelector('[data-finding-id=\"finding_01\"] .studio-check-state').textContent"),
+  // The panel under the flow, with a review note a decision settles: it
+  // starts closed and says all is settled; opened, it lists the note for the
+  // record, with where it stands.
+  const toggleSays = "(document.querySelector('.studio-needs-you-toggle') || { textContent: '' }).textContent";
+  const expand = async () => {
+    await evaluate(
+      tab,
+      "(() => { const toggle = document.querySelector('.studio-needs-you-toggle');" +
+        " if (toggle !== null && toggle.getAttribute('aria-expanded') === 'false') { toggle.click(); } })()"
+    );
+    await settle();
+    await evaluate(tab, "(() => { const others = document.querySelector('.studio-queue-others'); if (others !== null) { others.open = true; } })()");
+    await settle();
   };
+  const panelList = async () => ({
+    others_title: await evaluate(tab, "(document.querySelector('.studio-queue-others summary') || { textContent: '' }).textContent"),
+    note_rows: await evaluate(tab, "document.querySelectorAll('.studio-queue-row[data-item^=\"note:\"]').length"),
+    others: await evaluate(tab, "document.querySelectorAll('.studio-queue-other').length"),
+    dismissable: await evaluate(tab, "document.querySelectorAll('.studio-note-dismiss').length"),
+    state: await evaluate(
+      tab,
+      "(document.querySelector('.studio-queue-other[data-note=\"finding_01\"] .studio-queue-other-state') || { textContent: '' }).textContent"
+    ),
+  });
+  await fresh(fixture("6_ready_to_agree"));
+  facts.panel.settled = {
+    starts_closed: await evaluate(tab, "(document.querySelector('.studio-needs-you-toggle') || { getAttribute: () => '' }).getAttribute('aria-expanded') === 'false'"),
+    title: await evaluate(tab, toggleSays),
+  };
+  await expand();
+  Object.assign(facts.panel.settled, await panelList());
 
-  // A review note whose decision is not answered yet waits for it; it can
-  // be dismissed on a proposal, not once the change is agreed.
+  // A review note whose decision is not answered yet shows inside that
+  // decision and nowhere else on a proposal. On an agreed change, the notes
+  // of the revision agreed to are listed for the record as they were saved,
+  // and the decided decision still shows what the Skeptic found. Neither
+  // list offers a dismissal.
   const unanswered = fixture("6_ready_to_agree");
   unanswered.studio.decision_answers = [];
   // The server's verdict on that proposal: the decision and the note wait.
@@ -777,23 +887,22 @@ async function stageChecks(tab, page, fixtureText) {
   };
   const noteOf = async (subject) => {
     await fresh(subject);
-    await click(".studio-checks-summary");
-    return {
-      awaiting: await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length"),
-      dismissable: await evaluate(tab, "document.querySelectorAll('.studio-check-dismiss').length"),
-      state: await evaluate(tab, "document.querySelector('[data-finding-id=\"finding_01\"] .studio-check-state').textContent"),
-    };
+    await expand();
+    const shown = await panelList();
+    await openInPanel(tab, '.studio-queue-row[data-item^="decision:"]');
+    shown.in_decision = await evaluate(
+      tab,
+      "[...document.querySelectorAll('.studio-queue-item:not([hidden]) .studio-decision-view')].some((line) => line.textContent.startsWith('Skeptic:'))"
+    );
+    return shown;
   };
   facts.review.awaiting_proposal = await noteOf(unanswered);
-  const agreedNotes = structuredClone(unanswered);
-  agreedNotes.studio.subject_kind = "confirmed";
-  agreedNotes.change.status = "confirmed";
-  // The server gives an agreed revision no agreement verdict.
-  delete agreedNotes.studio.agreement;
-  facts.review.awaiting_agreed = await noteOf(agreedNotes);
+  facts.review.agreed_notes = await noteOf(fixture("7_building_slices"));
   await collect();
 
-  // The Checks drawer, with a review note no decision settles.
+  // Review notes no decision settles: each awaits the user by itself, as a
+  // row of the panel. The fixture's note gets a second one, about another
+  // step.
   const unsettled = fixture("6_ready_to_agree");
   for (const finding of unsettled.studio.skeptic_findings) {
     delete finding.addressed_by_decision_key;
@@ -801,6 +910,13 @@ async function stageChecks(tab, page, fixtureText) {
   for (const decision of [...unsettled.studio.decisions, ...unsettled.studio.flows.flatMap((flow) => flow.decisions)]) {
     delete decision.addresses_finding_id;
   }
+  const firstFinding = unsettled.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
+  unsettled.studio.skeptic_findings.push({
+    ...structuredClone(firstFinding),
+    id: "finding_03",
+    title: "An approval never expires",
+    target_key: unsettled.studio.flows[0].steps.find((step) => step.key !== firstFinding.target_key).key,
+  });
   // The server's verdict: every note that needs a decision waits for one.
   const waiting = unsettled.studio.skeptic_findings.filter(
     (finding) => finding.status === "needs_decision" && finding.dismissed_reason === undefined
@@ -809,58 +925,88 @@ async function stageChecks(tab, page, fixtureText) {
     state: "blocked",
     blockers: waiting.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
   };
-  // dismissIn dismisses the first review note offered inside scope, with a
-  // reason, and returns the dismissals handed to the page: none when
-  // nothing inside scope offers one.
-  const dismissIn = async (scope) => {
-    if (!(await evaluate(tab, "document.querySelector('" + scope + " .studio-check-dismiss') !== null"))) {
-      return [];
-    }
-    await click(scope + " .studio-check-dismiss");
-    await evaluate(
-      tab,
-      "(() => { const field = document.querySelector('" + scope + " .studio-check-reason'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'The deploy controller has its own gate');" +
-        " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
-    );
-    await settle();
-    await click(scope + " .studio-check-dismiss-send");
-    return evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('dismiss:'))");
-  };
-  facts.checks.expected_handed = unsettled.studio.skeptic_findings
-    .filter((finding) => finding.status === "needs_decision")
-    .slice(0, 1)
-    .map((finding) => "dismiss:" + finding.id + ":The deploy controller has its own gate");
-  // The notes shown above the flows, where "Decisions left" leads, offer
-  // the same dismissal without opening the drawer.
+  const inShown = (selector) => ".studio-queue-item:not([hidden]) " + selector;
+  const textOf = (selector) => evaluate(tab, "(document.querySelector(" + JSON.stringify(selector) + ") || { textContent: '' }).textContent");
+  facts.panel.expected_rows = waiting.length;
+  facts.panel.expected_others = unsettled.studio.skeptic_findings.length - waiting.length;
+  facts.panel.expected_handed = ["dismiss:" + waiting[0].id + ":The deploy controller has its own gate"];
+  facts.panel.expected_mark_opens = "note:" + waiting[0].id;
+  facts.panel.expected_after_dismiss = "note:" + waiting[1].id;
+  facts.panel.expected_asked_note = waiting[0].title;
+  facts.panel.expected_noted = waiting.map((finding) => finding.target_key);
+  const notedStep = unsettled.studio.flows.flatMap((flow) => flow.steps).find((step) => step.key === waiting[0].target_key);
+  facts.panel.expected_about = notedStep === undefined ? "" : notedStep.summary;
   await fresh(unsettled);
-  facts.checks.in_flow = await evaluate(tab, "document.querySelectorAll('.studio-review-notes .studio-check-dismiss').length");
-  facts.checks.status = await evaluate(tab, "(document.querySelector('.studio-status') || { textContent: '' }).textContent");
-  facts.checks.handed_in_flow = await dismissIn(".studio-review-notes");
-  await fresh(unsettled);
-  facts.checks.summary = await evaluate(tab, "document.querySelector('.studio-checks-summary').textContent");
-  // The note says what it is about, and the step it is about is marked.
-  facts.checks.about = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-about') || { textContent: '' }).textContent");
-  facts.checks.note_badge = await evaluate(tab, "(document.querySelector('.studio-review-notes [data-review-note] .highbay-badge') || { textContent: '' }).textContent");
-  facts.checks.noted_steps = await evaluate(
+  await expand();
+  Object.assign(facts.panel, await panelList());
+  facts.panel.status = await textOf(".studio-status");
+  facts.panel.line = await textOf(".studio-review-line");
+  // The steps the notes are about are marked; a step's mark opens its note
+  // in the panel, with the keyboard on it. The note says what it is about.
+  facts.panel.noted_steps = await evaluate(
     tab,
     "[...document.querySelectorAll('li.studio-step')].filter((step) => step.querySelector('[data-mark=\"review-note\"]') !== null).map((step) => step.dataset.stepKey)"
   );
-  const firstNote = waiting[0];
-  const notedStep = unsettled.studio.flows.flatMap((flow) => flow.steps).find((step) => step.key === firstNote.target_key);
-  facts.checks.expected_about = notedStep === undefined ? "" : notedStep.summary;
-  facts.checks.expected_noted = waiting.map((finding) => finding.target_key);
-  // A note on a step whose Decision the user answered says so, and its
-  // dismissal opens with that answer as the reason.
-  facts.checks.settle_line = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-settle') || { textContent: '' }).textContent");
-  await click(".studio-review-notes .studio-check-dismiss");
-  facts.checks.suggested = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-check-reason') || { value: '' }).value");
-  const answeredDecision = unsettled.studio.decisions.find((decision) => decision.step_key === firstNote.target_key || decision.key === firstNote.target_key);
+  await click('li.studio-step[data-step-key="' + waiting[0].target_key + '"] .studio-step-note');
+  facts.panel.mark_opens = await evaluate(tab, SHOWN_ITEM);
+  facts.panel.mark_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
+  facts.panel.about = await textOf(inShown(".studio-review-note-about"));
+  facts.panel.note_badge = await textOf(inShown("[data-review-note] .highbay-badge"));
+  // A note on a step whose decision the user answered says so, and its
+  // dismissal opens with that answer as the reason; opening the reason moves
+  // the keyboard to it, and Escape gives it back.
+  facts.panel.settle_line = await textOf(inShown(".studio-review-note-settle"));
+  await click(inShown(".studio-note-dismiss"));
+  facts.panel.suggested = await evaluate(tab, "(document.querySelector(" + JSON.stringify(inShown(".studio-note-reason")) + ") || { value: '' }).value");
+  facts.panel.reason_has_keyboard = await evaluate(tab, "document.activeElement === document.querySelector(" + JSON.stringify(inShown(".studio-note-reason")) + ")");
+  await evaluate(tab, "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await settle();
+  facts.panel.escape_keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector(" + JSON.stringify(inShown(".studio-note-dismiss")) + ")");
+  const answeredDecision = unsettled.studio.decisions.find((decision) => decision.step_key === waiting[0].target_key || decision.key === waiting[0].target_key);
   const answered =
     answeredDecision === undefined
       ? undefined
       : unsettled.studio.decision_answers.find((item) => item.decision_key === answeredDecision.key && item.status === "confirmed");
-  facts.checks.expected_suggested =
+  facts.panel.expected_suggested =
     answered === undefined ? "" : "Settled by the answer to “" + answeredDecision.prompt + "”: " + answered.answer;
+  // Dismissed with a reason, the note is handed to the page, and the panel
+  // moves on to the next note.
+  await click(inShown(".studio-note-dismiss"));
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector(" + JSON.stringify(inShown(".studio-note-reason")) + "); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'The deploy controller has its own gate');" +
+      " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await click(inShown(".studio-note-dismiss-send"));
+  await settle();
+  facts.panel.handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('dismiss:'))");
+  facts.panel.after_dismiss = await evaluate(tab, SHOWN_ITEM);
+  facts.panel.after_dismiss_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
+  // As the views page replies: the page shows the snapshot without the
+  // dismissed note first, then says the dismissal was taken. The user did
+  // not move: the panel moves on to the next note all the same.
+  const withoutNote = structuredClone(unsettled);
+  withoutNote.studio.skeptic_findings.find((finding) => finding.id === waiting[0].id).dismissed_reason = "The deploy controller has its own gate";
+  withoutNote.studio.agreement.blockers = withoutNote.studio.agreement.blockers.filter((blocker) => blocker.target_key !== waiting[0].id);
+  await fresh(unsettled);
+  await openInPanel(tab, '.studio-queue-row[data-item="note:' + waiting[0].id + '"]');
+  await evaluate(tab, "window.studioProto.hold = true");
+  await click(inShown(".studio-note-dismiss"));
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector(" + JSON.stringify(inShown(".studio-note-reason")) + "); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'The deploy controller has its own gate');" +
+      " field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await click(inShown(".studio-note-dismiss-send"));
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(withoutNote)) + ")");
+  await settle();
+  await evaluate(tab, "window.studioProto.settle()");
+  await settle();
+  await settle();
+  facts.panel.after_shown_dismiss = await evaluate(tab, SHOWN_ITEM);
+  await evaluate(tab, "window.studioProto.hold = false");
   // An answer since replaced settles nothing: the note says nothing of it.
   const replaced = structuredClone(unsettled);
   for (const item of replaced.studio.decision_answers) {
@@ -869,68 +1015,467 @@ async function stageChecks(tab, page, fixtureText) {
     }
   }
   await fresh(replaced);
-  facts.checks.settle_line_replaced = await evaluate(
-    tab,
-    "(document.querySelector('.studio-review-notes .studio-review-note-settle') || { textContent: '' }).textContent"
-  );
+  await openInPanel(tab, '.studio-queue-row[data-item="note:' + waiting[0].id + '"]');
+  facts.panel.settle_line_replaced = await textOf(inShown(".studio-review-note-settle"));
+  // A note the user thinks applies is handed to the Architect in one press;
+  // the keyboard stays on the button, which says it was sent. A new revision
+  // with the note still open offers to ask again.
   await fresh(unsettled);
-  facts.checks.starts_closed = await evaluate(tab, "document.querySelector('.studio-checks').open === false");
-  await click(".studio-checks-summary");
-  facts.checks.listed = await evaluate(tab, "document.querySelectorAll('.studio-check').length");
-  facts.checks.awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
-  facts.checks.expected_listed = unsettled.studio.diagnostics.length + unsettled.studio.skeptic_findings.length;
-  facts.checks.expected_awaiting = waiting.length;
-  facts.checks.handed = await dismissIn(".studio-checks");
-  // Opening the reason moves the keyboard to it; Escape gives it back.
-  await fresh(unsettled);
-  await click(".studio-review-notes .studio-check-dismiss");
-  facts.checks.reason_has_keyboard = await evaluate(tab, "document.activeElement === document.querySelector('.studio-review-notes .studio-check-reason')");
-  await evaluate(tab, "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await openInPanel(tab, '.studio-queue-row[data-item="note:' + waiting[0].id + '"]');
+  await evaluate(tab, "(() => { const ask = document.querySelector(" + JSON.stringify(inShown(".studio-review-note-ask")) + "); if (ask) { ask.focus(); ask.click(); } })()");
   await settle();
-  facts.checks.escape_keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-review-notes .studio-check-dismiss')");
-  // A note the user thinks applies is handed to the Architect in one
-  // press; the keyboard stays on the button, which says it was sent.
-  await fresh(unsettled);
-  await evaluate(tab, "(() => { const ask = document.querySelector('.studio-review-notes .studio-review-note-ask'); if (ask) { ask.focus(); ask.click(); } })()");
-  await settle();
-  facts.checks.asked = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('architect:'))");
-  facts.checks.asked_label = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-ask') || { textContent: '' }).textContent");
-  facts.checks.asked_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.classList.contains('studio-review-note-ask')");
-  facts.checks.expected_asked_note = waiting[0].title;
-  // Ready, the notes are all settled.
-  await fresh(fixture("6_ready_to_agree"));
-  facts.checks.ready_summary = await evaluate(tab, "(document.querySelector('.studio-checks-summary') || { textContent: '' }).textContent");
-  // A note an open Decision settles is left to settle, as the drawer says,
-  // until the Decision is answered.
-  await fresh(fixture("4_open_decisions_skeptic"));
-  facts.checks.decision_summary = await evaluate(tab, "(document.querySelector('.studio-checks-summary') || { textContent: '' }).textContent");
-  await click(".studio-checks-summary");
-  facts.checks.decision_awaiting = await evaluate(tab, "document.querySelectorAll('.studio-check-state[data-awaiting=\"true\"]').length");
-  // A Decision names the step it is about; Show the step brings that step
-  // into the view, clear of everything over it, with the keyboard on it.
-  const deciding = fixture("2_first_frame_story");
-  await fresh(deciding);
-  facts.show_step.about = await evaluate(tab, "(document.querySelector('.studio-decision-step') || { textContent: '' }).textContent");
-  await click(".studio-decision-show-step");
-  await settle();
-  facts.show_step.focused = await evaluate(tab, "(document.activeElement && document.activeElement.dataset.stepKey) || ''");
-  facts.show_step.clear = await evaluate(
-    tab,
-    "(() => { const step = document.activeElement; const pane = step.closest('.studio-pane').getBoundingClientRect(); const box = step.getBoundingClientRect();" +
-      " const shown = document.elementFromPoint(box.left + box.width / 2, box.top + 12);" +
-      " return box.left >= pane.left && box.right <= pane.right && box.top >= pane.top && box.bottom <= pane.bottom && shown !== null && step.contains(shown); })()"
-  );
-  const decided = deciding.studio.flows[0].decisions[0];
-  const decidedStep = deciding.studio.flows[0].steps.find((step) => step.key === decided.step_key);
-  facts.show_step.expected_key = decided.step_key;
-  facts.show_step.expected_name = decidedStep.summary;
-  // A new revision with the note still open offers to ask again.
+  facts.panel.asked = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('architect:'))");
+  facts.panel.asked_label = await textOf(inShown(".studio-review-note-ask"));
+  facts.panel.asked_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.classList.contains('studio-review-note-ask')");
   const nextRevision = structuredClone(unsettled);
   nextRevision.studio.request_revision = "4".repeat(64);
   nextRevision.change.request_revision = "4".repeat(64);
   await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(nextRevision)) + ")");
   await settle();
-  facts.checks.asked_again_label = await evaluate(tab, "(document.querySelector('.studio-review-notes .studio-review-note-ask') || { textContent: '' }).textContent");
+  facts.panel.asked_again_label = await textOf(inShown(".studio-review-note-ask"));
+  await collect();
+
+  // A review note an open decision addresses, on a proposal that it blocks:
+  // the decision offers to dismiss it under what the Skeptic found, hands
+  // the page the note and the reason, and stays on screen, still open.
+  const linkedReason = "The responder procedure already gates rollbacks";
+  facts.panel.expected_linked_handed = ["dismiss:finding_01:" + linkedReason];
+  // pressIf presses what selector names when it is on screen, so that a
+  // control that never showed fails its check rather than the run.
+  const pressIf = async (selector) => {
+    await evaluate(tab, "(document.querySelector(" + JSON.stringify(selector) + ") || { click() {} }).click()");
+    await settle();
+  };
+  await fresh(fixture("4_open_decisions_skeptic"));
+  await openInPanel(tab, '.studio-queue-row[data-item="decision:auto_triage_and_rollback/rollback_gate"]');
+  await pressIf(inShown(".studio-decision-note-dismiss .studio-note-dismiss"));
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector(" + JSON.stringify(inShown(".studio-note-reason")) + "); if (field === null) { return; }" +
+      " Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, " +
+      JSON.stringify(linkedReason) +
+      "); field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await pressIf(inShown(".studio-note-dismiss-send"));
+  await settle();
+  facts.panel.linked_handed = await evaluate(tab, "window.studioProto.actions.filter((action) => action.startsWith('dismiss:'))");
+  facts.panel.linked_after_dismiss = await evaluate(tab, SHOWN_ITEM);
+  // The dismissal's controls are gone with it: the keyboard is on the
+  // decision, not lost to the page.
+  await evaluate(tab, "new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))");
+  facts.panel.linked_keyboard = await evaluate(
+    tab,
+    "(() => { const on = document.activeElement; const shown = document.querySelector(" +
+      JSON.stringify(inShown(".studio-decision")) +
+      "); return on !== null && on !== document.body && shown !== null && shown.contains(on); })()"
+  );
+  // Once dismissed (the server no longer counts it), the decision says so
+  // where the dismissal was, and offers none.
+  const linkedDismissed = fixture("4_open_decisions_skeptic");
+  linkedDismissed.studio.skeptic_findings[0].dismissed_reason = "Already handled by the responder procedure.";
+  linkedDismissed.studio.agreement.blockers = linkedDismissed.studio.agreement.blockers.filter((blocker) => blocker.kind !== "review_note");
+  await fresh(linkedDismissed);
+  await openInPanel(tab, '.studio-queue-row[data-item="decision:auto_triage_and_rollback/rollback_gate"]');
+  facts.panel.linked_dismissed_detail = await textOf(".studio-queue-item:not([hidden]) .studio-decision");
+  facts.panel.linked_dismissed_offers = await evaluate(tab, "document.querySelectorAll(" + JSON.stringify(inShown(".studio-note-dismiss")) + ").length");
+  await collect();
+
+  // The Team rail's review line: once all is settled it leads nowhere; with
+  // a note that an open decision addresses, it opens that decision with the
+  // keyboard on it, as a step's mark of the decision does.
+  await fresh(fixture("6_ready_to_agree"));
+  facts.panel.ready_line = await textOf(".studio-review-line");
+  facts.panel.ready_line_leads = await evaluate(tab, "document.querySelector('.studio-review-link') !== null");
+  const deciding = fixture("4_open_decisions_skeptic");
+  facts.panel.expected_decision = "decision:" + deciding.studio.flows[0].key + "/" + deciding.studio.flows[0].decisions[0].key;
+  await fresh(deciding);
+  facts.panel.decision_line = await textOf(".studio-review-line");
+  await click(".studio-review-link");
+  await settle();
+  facts.panel.line_opens = await evaluate(tab, SHOWN_ITEM);
+  facts.panel.line_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
+  await fresh(deciding);
+  facts.panel.pin_name = await evaluate(tab, "(document.querySelector('.studio-step-pin') || { getAttribute: () => '' }).getAttribute('aria-label')");
+  facts.panel.expected_pin_name = "Decision needed: " + deciding.studio.flows[0].decisions[0].prompt;
+  await click(".studio-step-pin");
+  await settle();
+  facts.panel.pin_opens = await evaluate(tab, SHOWN_ITEM);
+  facts.panel.pin_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
+  // Beside that decision, a review note no decision addresses: the line
+  // names the note, and opens it rather than the decision.
+  const mixed = fixture("4_open_decisions_skeptic");
+  const separate = mixed.studio.skeptic_findings.find((finding) => finding.id === "finding_02");
+  separate.status = "needs_decision";
+  mixed.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
+  await fresh(mixed);
+  facts.panel.mixed_line = await textOf(".studio-review-line");
+  await pressIf(".studio-review-link");
+  await settle();
+  facts.panel.mixed_opens = await evaluate(tab, SHOWN_ITEM);
+  facts.panel.mixed_note_shown = await evaluate(tab, "document.querySelector(" + JSON.stringify(inShown('[data-review-note="finding_02"]')) + ") !== null");
+  await collect();
+
+  // One count of what awaits the user, said the same way everywhere, at the
+  // primary desktop size. Eight review notes no decision addresses, beside
+  // a decided decision: the panel's title, the bar and the place of the
+  // first note opened count the same eight, and the way back to the list
+  // names no count.
+  await setViewport(tab, 1280, 820, false);
+  const eightNotes = fixture("6_ready_to_agree");
+  for (const decision of [...eightNotes.studio.decisions, ...eightNotes.studio.flows.flatMap((flow) => flow.decisions)]) {
+    delete decision.addresses_finding_id;
+  }
+  const noteTemplate = eightNotes.studio.skeptic_findings.find((finding) => finding.status === "needs_decision");
+  const stepKeys = eightNotes.studio.flows[0].steps.map((step) => step.key);
+  eightNotes.studio.skeptic_findings = stepKeys.concat(stepKeys).slice(0, 8).map((key, index) => {
+    const finding = { ...structuredClone(noteTemplate), id: "finding_" + (index + 1), title: "Review note " + (index + 1), target_key: key };
+    delete finding.addressed_by_decision_key;
+    return finding;
+  });
+  eightNotes.studio.agreement = {
+    state: "blocked",
+    blockers: eightNotes.studio.skeptic_findings.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
+  };
+  await fresh(eightNotes);
+  facts.count.title = await textOf(".studio-needs-you-count");
+  facts.count.status = await textOf(".studio-status");
+  facts.count.decided_rows = await evaluate(
+    tab,
+    "document.querySelectorAll('.studio-queue-row[data-item^=\"decision:\"][data-open=\"false\"]').length"
+  );
+  await openInPanel(tab, '.studio-queue-row[data-item^="note:"]');
+  facts.count.position = await textOf(".studio-queue-position");
+  facts.count.back = await textOf(".studio-queue-back");
+  await collect();
+
+  // A design under review: three flows with four open decisions each, the
+  // first eight each addressing a review note. The Team rail's line says
+  // the notes are on open decisions, and as many rows say they carry one;
+  // the panel's title, the bar and the pager count the same twelve.
+  const heavyDesign = fixture("4_open_decisions_skeptic");
+  const flowTemplate = heavyDesign.studio.flows[0];
+  const findingTemplate = heavyDesign.studio.skeptic_findings.find((finding) => finding.id === "finding_01");
+  const heavyFlows = [];
+  const heavyNotes = [];
+  for (let flowIndex = 0; flowIndex < 3; flowIndex++) {
+    const flow = { ...structuredClone(flowTemplate), key: "flow_" + (flowIndex + 1), title: "Flow " + (flowIndex + 1), decisions: [] };
+    for (let index = 0; index < 4; index++) {
+      const n = flowIndex * 4 + index + 1;
+      const decision = {
+        ...structuredClone(flowTemplate.decisions[0]),
+        key: "decision_" + n,
+        flow_key: flow.key,
+        step_key: flow.steps[(index * 2 + 1) % flow.steps.length].key,
+        prompt: "Question " + n + "?",
+      };
+      delete decision.addresses_finding_id;
+      if (n <= 8) {
+        decision.addresses_finding_id = "finding_" + n;
+        heavyNotes.push({
+          ...structuredClone(findingTemplate),
+          id: "finding_" + n,
+          title: "Review note " + n,
+          target_key: decision.step_key,
+          addressed_by_decision_key: decision.key,
+          status: "needs_decision",
+        });
+      }
+      flow.decisions.push(decision);
+    }
+    heavyFlows.push(flow);
+  }
+  const heavyDecisions = heavyFlows.flatMap((flow) => flow.decisions);
+  heavyDesign.studio.flows = heavyFlows;
+  heavyDesign.studio.decisions = structuredClone(heavyDecisions);
+  heavyDesign.studio.skeptic_findings = heavyNotes;
+  heavyDesign.studio.decision_answers = [];
+  heavyDesign.studio.agreement = {
+    state: "blocked",
+    blockers: [
+      ...heavyDecisions.map((decision) => ({ kind: "decision", target_key: decision.key, message: "Answer " + decision.key })),
+      ...heavyNotes.map((finding) => ({ kind: "review_note", target_key: finding.id, message: "Resolve " + finding.id })),
+    ],
+  };
+  await fresh(heavyDesign);
+  facts.heavy.line = await textOf(".studio-review-line");
+  facts.heavy.noted_rows = await evaluate(tab, "document.querySelectorAll('.studio-queue-row > .studio-queue-row-note').length");
+  facts.heavy.noted_names = await evaluate(
+    tab,
+    "[...document.querySelectorAll('.studio-queue-row')].filter((row) => (row.getAttribute('aria-label') || '').startsWith('Decision needed, with a review note: ')).length"
+  );
+  facts.heavy.title = await textOf(".studio-needs-you-count");
+  facts.heavy.status = await textOf(".studio-status");
+  // The bar's count opens the first open decision, and Next twice the
+  // third, whose step lies past the right edge of the canvas: the canvas
+  // brings it into view, the only step marked, with the keyboard left in
+  // the panel. Back on the list, no step is marked.
+  await click(".studio-status-link");
+  facts.heavy.first_position = await textOf(".studio-queue-position");
+  await click(".studio-queue-next");
+  await click(".studio-queue-next");
+  await settle();
+  facts.heavy.position = await textOf(".studio-queue-position");
+  facts.heavy.about = await textOf(inShown(".studio-decision-step"));
+  facts.heavy.deciding = await evaluate(
+    tab,
+    "[...document.querySelectorAll('li.studio-step[data-deciding=\"true\"]')].map((step) => step.dataset.stepKey)"
+  );
+  facts.heavy.deciding_in_view = await evaluate(
+    tab,
+    "(() => { const step = document.querySelector('li.studio-step[data-deciding=\"true\"]'); const scroller = document.querySelector('.studio-flow-scroll');" +
+      " const names = document.querySelector('.studio-gutter-cell'); if (step === null || scroller === null) { return false; }" +
+      " const box = step.getBoundingClientRect(); const view = scroller.getBoundingClientRect(); const left = names === null ? view.left : names.getBoundingClientRect().right;" +
+      " return box.left >= left - 0.5 && box.right <= view.right + 0.5 && box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5; })()"
+  );
+  facts.heavy.keyboard_in_panel = await evaluate(tab, "document.activeElement !== null && document.activeElement.closest('.studio-needs-you') !== null");
+  const thirdDecision = heavyFlows[0].decisions[2];
+  facts.heavy.expected_step = thirdDecision.step_key;
+  facts.heavy.expected_about = flowTemplate.steps.find((step) => step.key === thirdDecision.step_key).summary;
+  facts.heavy.first_step = heavyFlows[0].decisions[0].step_key;
+  await click(".studio-queue-back");
+  facts.heavy.deciding_after_back = await evaluate(tab, "document.querySelectorAll('li.studio-step[data-deciding]').length");
+  await collect();
+
+  // A reply that lands late changes nothing the user is doing. The first
+  // decision is answered and its reply held; the user moves on to the third
+  // and writes an answer of their own there; the reply lands. The panel
+  // still shows the third, with the words and the keyboard where they were,
+  // and the same flow.
+  //
+  // answerShown answers the decision shown with its first option, pressing
+  // Answer as a pointer does, which puts the keyboard on it: the button then
+  // gives way to what is being sent, and leaves the keyboard on nothing.
+  const answerShown = async () => {
+    await click(inShown(".studio-decision-choice input[type=radio]"));
+    await evaluate(
+      tab,
+      "(() => { const answer = document.querySelector(" + JSON.stringify(inShown(".studio-decision-answer-button")) + "); answer.focus(); answer.click(); })()"
+    );
+    await settle();
+  };
+  const reply = async () => {
+    await evaluate(tab, "window.studioProto.settle()");
+    await settle();
+    await settle();
+  };
+  const picked = "(document.querySelector('.studio-flow-picker select') || { value: '' }).value";
+  const ownWords = "Ask the household before the garage opens";
+  await fresh(heavyDesign);
+  await click(".studio-status-link");
+  await evaluate(tab, "window.studioProto.hold = true");
+  await answerShown();
+  await click(".studio-queue-next");
+  await click(".studio-queue-next");
+  facts.reply.flow_before = await evaluate(tab, picked);
+  await evaluate(
+    tab,
+    "(() => { const field = document.querySelector(" + JSON.stringify(inShown(".studio-decision-own")) + "); if (field === null) { return; } field.focus();" +
+      " Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, " +
+      JSON.stringify(ownWords) +
+      "); field.dispatchEvent(new Event('input', { bubbles: true })); })()"
+  );
+  await settle();
+  await reply();
+  facts.reply.moved_shown = await evaluate(tab, SHOWN_ITEM);
+  facts.reply.moved_words = await evaluate(tab, "(document.querySelector(" + JSON.stringify(inShown(".studio-decision-own")) + ") || { value: '' }).value");
+  facts.reply.moved_keyboard = await evaluate(tab, "document.activeElement === document.querySelector(" + JSON.stringify(inShown(".studio-decision-own")) + ")");
+  facts.reply.flow_after = await evaluate(tab, picked);
+  // Still on the decision answered when the reply lands, the panel moves on
+  // to the next one, with the keyboard on it.
+  await fresh(heavyDesign);
+  await click(".studio-status-link");
+  await evaluate(tab, "window.studioProto.hold = true");
+  await answerShown();
+  await reply();
+  facts.reply.stayed_shown = await evaluate(tab, SHOWN_ITEM);
+  facts.reply.stayed_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
+  facts.reply.expected_moved = "decision:" + heavyFlows[0].key + "/" + heavyFlows[0].decisions[2].key;
+  facts.reply.expected_next = "decision:" + heavyFlows[0].key + "/" + heavyFlows[0].decisions[1].key;
+  facts.reply.expected_answered = "decision:" + heavyFlows[0].key + "/" + heavyFlows[0].decisions[0].key;
+  // answerFirst opens the first decision from the bar and answers it, its
+  // reply held.
+  const answerFirst = async () => {
+    await fresh(heavyDesign);
+    await click(".studio-status-link");
+    await evaluate(tab, "window.studioProto.hold = true");
+    await answerShown();
+  };
+  // Another view shown as the reply lands: back on Flows, the panel shows
+  // the decision answered.
+  await answerFirst();
+  await click("#studio-tab-system");
+  await reply();
+  await click("#studio-tab-flows");
+  facts.reply.hidden_shown = await evaluate(tab, SHOWN_ITEM);
+  // On a phone, the Team surface shown as the reply lands: back on the
+  // Design surface, the same.
+  const surface = (name) =>
+    evaluate(
+      tab,
+      "([...document.querySelectorAll('.studio-surface-tab')].find((tab) => tab.textContent.startsWith(" + JSON.stringify(name) + ")) || { click() {} }).click()"
+    );
+  await setViewport(tab, 375, 812, true);
+  await fresh(heavyDesign);
+  await openInPanel(tab, FIRST_OPEN_DECISION);
+  await evaluate(tab, "window.studioProto.hold = true");
+  await answerShown();
+  await surface("Team");
+  await settle();
+  await reply();
+  await surface("Design");
+  await settle();
+  facts.reply.hidden_phone_shown = await evaluate(tab, SHOWN_ITEM);
+  await setViewport(tab, 1280, 820, false);
+  // Another flow chosen in the picker as the reply lands: the picker keeps
+  // that flow and the keyboard, and the panel the decision answered; and
+  // so with the keyboard then on nothing.
+  const chosen = heavyFlows[1].key;
+  facts.reply.expected_chosen = chosen;
+  const choose = async () => {
+    await evaluate(
+      tab,
+      "(() => { const picker = document.querySelector('.studio-flow-picker select'); if (picker === null) { return; } picker.focus(); picker.value = " +
+        JSON.stringify(chosen) +
+        "; picker.dispatchEvent(new Event('change', { bubbles: true })); })()"
+    );
+    await settle();
+  };
+  const afterChoice = async () => ({
+    picked: await evaluate(tab, picked),
+    keyboard: await evaluate(tab, "document.activeElement === document.querySelector('.studio-flow-picker select')"),
+    shown: await evaluate(tab, SHOWN_ITEM),
+  });
+  await answerFirst();
+  await choose();
+  await reply();
+  facts.reply.chosen = await afterChoice();
+  await answerFirst();
+  await choose();
+  await evaluate(tab, "document.activeElement.blur()");
+  await reply();
+  facts.reply.chosen_unfocused = await afterChoice();
+  // The keyboard put on a step of the canvas as the reply lands: it stays
+  // there, and the panel on the decision answered.
+  await answerFirst();
+  await evaluate(tab, "(document.querySelector('li.studio-step') || { focus() {} }).focus()");
+  await settle();
+  await reply();
+  facts.reply.elsewhere = {
+    keyboard: await evaluate(tab, "document.activeElement !== null && document.activeElement === document.querySelector('li.studio-step')"),
+    shown: await evaluate(tab, SHOWN_ITEM),
+  };
+  // The Changes drawer opened over the panel as the reply lands, at 375
+  // and at 1280: the drawer keeps the keyboard and stays open, and the
+  // panel behind it the decision answered.
+  facts.reply.drawer = [];
+  for (const [width, height, phone] of [
+    [375, 812, true],
+    [1280, 820, false],
+  ]) {
+    await setViewport(tab, width, height, phone);
+    await fresh(heavyDesign);
+    await openInPanel(tab, FIRST_OPEN_DECISION);
+    await evaluate(tab, "window.studioProto.hold = true");
+    await answerShown();
+    await click(".studio-workstreams");
+    await reply();
+    facts.reply.drawer.push({
+      where: "at " + width,
+      keyboard: await evaluate(
+        tab,
+        "(() => { const drawer = document.querySelector('.studio-drawer'); return drawer !== null && drawer.contains(document.activeElement); })()"
+      ),
+      open: await evaluate(tab, "document.querySelector('.studio-workstreams-drawer') !== null"),
+      shown: await evaluate(tab, SHOWN_ITEM),
+    });
+  }
+  // A reply for a change no longer on screen: the decision of the first
+  // flow, the only one open there, is answered on one change; another change
+  // with the same flows comes on screen before the reply lands. That change
+  // still shows its first flow, and its panel its list.
+  const twoFlowed = fixture("4_open_decisions_skeptic");
+  const secondFlow = structuredClone(twoFlowed.studio.flows[0]);
+  secondFlow.key = "second_flow";
+  secondFlow.title = "Second flow";
+  secondFlow.decisions = [{ ...structuredClone(secondFlow.decisions[0]), key: "second_gate", flow_key: "second_flow", prompt: "Who pages the lead?" }];
+  delete secondFlow.decisions[0].addresses_finding_id;
+  twoFlowed.studio.flows.push(secondFlow);
+  twoFlowed.studio.decisions.push(structuredClone(secondFlow.decisions[0]));
+  twoFlowed.studio.agreement.blockers.push({ kind: "decision", target_key: "second_gate", message: "Answer second_gate" });
+  const otherChange = structuredClone(twoFlowed);
+  otherChange.change.change_id = "chg-other";
+  otherChange.studio.change_id = "chg-other";
+  facts.reply.expected_flow = twoFlowed.studio.flows[0].key;
+  await fresh(twoFlowed);
+  await openInPanel(tab, '.studio-queue-row[data-item="decision:' + twoFlowed.studio.flows[0].key + '/rollback_gate"]');
+  await evaluate(tab, "window.studioProto.hold = true");
+  await answerShown();
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(JSON.stringify(otherChange)) + ")");
+  await settle();
+  facts.reply.other_subject = await evaluate(tab, "document.querySelector('.studio').dataset.subject");
+  await reply();
+  facts.reply.other_flow = await evaluate(tab, picked);
+  facts.reply.other_view = await evaluate(tab, "(document.querySelector('.studio-needs-you') || { dataset: {} }).dataset.view || ''");
+  facts.reply.other_shown = await evaluate(tab, SHOWN_ITEM);
+  await evaluate(tab, "window.studioProto.hold = false");
+  await collect();
+
+  // The button on the rail's edge keeps clear of the controls beside it: on
+  // Flows and on the System view, at 1280 and 1440, with the rail open and
+  // collapsed, and with Split on at 1440, beside each other and stacked.
+  // gap is how far the nearest control of the stage (a button, a field, a
+  // link or a step) lies from the button.
+  const roomFrom =
+    "(() => { const toggle = document.querySelector('.studio-rail-toggle'); if (toggle === null) { return null; } const at = toggle.getBoundingClientRect();" +
+    " const controls = [...document.querySelectorAll('.studio-stage :is(button, select, input, textarea, a[href], li.studio-step)')]" +
+    ".map((control) => control.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);" +
+    " return Math.min(...controls.map((box) => Math.hypot(Math.max(0, at.left - box.right, box.left - at.right), Math.max(0, at.top - box.bottom, box.top - at.bottom)))); })()";
+  const room = async (where) => facts.toggle_room.push({ where, gap: await evaluate(tab, roomFrom) });
+  for (const [width, height] of [
+    [1280, 820],
+    [1440, 900],
+  ]) {
+    await setViewport(tab, width, height, false);
+    for (const rail of ["open", "collapsed"]) {
+      await fresh(fixture("6_ready_to_agree"));
+      if (rail === "collapsed") {
+        await click(".studio-rail-toggle");
+      }
+      await room(width + " Flows, rail " + rail);
+      await click("#studio-tab-system");
+      await waitFor("document.querySelector('.studio-system-export') !== null", 3000);
+      await room(width + " System (C4), rail " + rail);
+    }
+  }
+  await fresh(fixture("6_ready_to_agree"));
+  await click(".studio-split");
+  await waitFor(nodes + " > 0");
+  await room("1440 Split");
+  await click(".studio-rail-toggle");
+  await room("1440 Split, rail reopened");
+  await setViewport(tab, 1440, 900, false);
+  await collect();
+
+  // A decision names the step it is about; Show the step brings that step
+  // into the view, clear of everything over it, with the keyboard on it.
+  const stepping = fixture("2_first_frame_story");
+  await fresh(stepping);
+  await openInPanel(tab, FIRST_OPEN_DECISION);
+  facts.show_step.about = await textOf(inShown(".studio-decision-step"));
+  await click(inShown(".studio-decision-show-step"));
+  await settle();
+  facts.show_step.focused = await evaluate(tab, "(document.activeElement && document.activeElement.dataset.stepKey) || ''");
+  facts.show_step.clear = await evaluate(
+    tab,
+    "(() => { const step = document.activeElement; const pane = step.closest('.studio-flow-scroll').getBoundingClientRect(); const box = step.getBoundingClientRect();" +
+      " const shown = document.elementFromPoint(box.left + box.width / 2, box.top + 12);" +
+      " return box.left >= pane.left && box.right <= pane.right && box.top >= pane.top && box.bottom <= pane.bottom && shown !== null && step.contains(shown); })()"
+  );
+  const decided = stepping.studio.flows[0].decisions[0];
+  const decidedStep = stepping.studio.flows[0].steps.find((step) => step.key === decided.step_key);
+  facts.show_step.expected_key = decided.step_key;
+  facts.show_step.expected_name = decidedStep.summary;
   await collect();
 
   // The Verification Evidence sheet, with the approval on record and
@@ -1197,6 +1742,7 @@ async function stageChecks(tab, page, fixtureText) {
     }
   }
   await fresh(approval);
+  facts.unshowable_opened = await openInPanel(tab, FIRST_OPEN_DECISION);
   facts.unshowable = await evaluate(tab, "document.querySelector('.studio-decision-show') !== null");
   await collect();
 
@@ -1264,4 +1810,14 @@ async function stageChecks(tab, page, fixtureText) {
   return facts;
 }
 
-module.exports = { expectedSystem, systemView, expectedDoc, designDoc, expectedPreview, previewOption, stageChecks };
+module.exports = {
+  FIRST_OPEN_DECISION,
+  openInPanel,
+  expectedSystem,
+  systemView,
+  expectedDoc,
+  designDoc,
+  expectedPreview,
+  previewOption,
+  stageChecks,
+};

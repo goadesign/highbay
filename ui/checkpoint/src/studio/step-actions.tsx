@@ -7,7 +7,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { StudioFlowItem, StudioFlowStepItem, StudioSnapshotResult } from "../types";
-import { Button } from "../components/shadcn";
+import { Button, Select } from "../components/shadcn";
 import { type StudioGesture, addStepAfter, askAbout, crossing, deleteStep, moveStep, renameStep, splitArea } from "./gestures";
 import { stepName } from "./steps";
 import { useUnsentDraft } from "./unsent";
@@ -159,9 +159,9 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
           {change === "move" && (
             <>
               <label htmlFor={fieldId}>Which area should it move to?</label>
-              <select
+              <Select
                 id={fieldId}
-                className="highbay-input studio-step-actions-area"
+                className="studio-step-actions-area"
                 value={areaKey}
                 onChange={(event) => setAreaKey(event.target.value)}
               >
@@ -171,7 +171,7 @@ export function StepActions({ studio, flow, step, onSend, onClose }: StepActions
                     {item.title}
                   </option>
                 ))}
-              </select>
+              </Select>
               {crosses !== undefined && (
                 <p className="studio-step-actions-crossing">
                   Crosses {crosses.from} → {crosses.to} · the two services need a contract for it.

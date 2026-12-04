@@ -5,7 +5,7 @@ import React, { useEffect } from "react";
 import { roleChoiceError } from "../agent-choices";
 import type { WorkerChoices, WorkerRole } from "../agent-choices";
 import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "../types";
-import { Alert, Button } from "./shadcn";
+import { Alert, Button, Select } from "./shadcn";
 
 // AgentPickerProps supplies page-owned discovery, draft values, and actions.
 export interface AgentPickerProps {
@@ -142,10 +142,9 @@ export function RoleChoiceFields({
       <div className="highbay-field-row">
         <label className="highbay-field-label" htmlFor={idPrefix + "-client"}>
           Agent
-          <select
+          <Select
             id={idPrefix + "-client"}
             name={idPrefix + "-client"}
-            className="highbay-input"
             value={choice === undefined ? "" : optionKey(choice)}
             aria-describedby={choiceError !== null ? idPrefix + "-choice-error" : undefined}
             onChange={(event) => {
@@ -171,7 +170,7 @@ export function RoleChoiceFields({
                   : ""}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {choice !== undefined && option?.model_supported ? (
           <label className="highbay-field-label" htmlFor={idPrefix + "-model"}>
@@ -208,10 +207,9 @@ export function RoleChoiceFields({
         {choice !== undefined && option?.thinking_supported ? (
           <label className="highbay-field-label" htmlFor={idPrefix + "-thinking"}>
             Reasoning effort
-            <select
+            <Select
               id={idPrefix + "-thinking"}
               name={idPrefix + "-thinking"}
-              className="highbay-input"
               value={choice.thinking ?? ""}
               disabled={unavailable}
               onChange={(event) => onChange({ ...choice, thinking: event.currentTarget.value || undefined })}
@@ -227,7 +225,7 @@ export function RoleChoiceFields({
                   {effort}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
       </div>

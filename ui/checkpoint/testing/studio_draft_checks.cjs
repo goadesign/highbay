@@ -7,6 +7,7 @@
 "use strict";
 
 const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
+const { FIRST_OPEN_DECISION, openInPanel } = require("./studio_view_checks.cjs");
 
 // draftChecks mounts the fixtures at a 1440x900 window and reports:
 //   - question: on the ready-to-agree fixture (6_ready_to_agree), the
@@ -129,8 +130,10 @@ async function draftChecks(tab, page, fixtureText) {
   facts.unsent.new_change_cancelled = await warns();
   await collect();
 
-  // An answer to a decision in the user's own words.
+  // An answer to a decision in the user's own words, in the panel under the
+  // flow.
   await fresh(fixture("4_open_decisions_skeptic"));
+  await openInPanel(tab, FIRST_OPEN_DECISION);
   await type(".studio-decision-own", "Ask the release manager");
   facts.unsent.answer_written = await warns();
   await collect();

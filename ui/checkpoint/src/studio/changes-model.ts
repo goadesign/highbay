@@ -1,4 +1,4 @@
-// changes-model.ts sorts the project's changes for the Workstreams drawer:
+// changes-model.ts sorts the project's changes for the Changes drawer:
 // the change being built (or whose build passed and waits to be merged),
 // the changes queued to be built in queue order, the changes waiting for
 // the user's agreement, and the changes agreed and not queued, with where
