@@ -30,7 +30,7 @@ import type {
   StudioFlowStepItem,
   StudioSnapshotResult,
 } from "../types";
-import { Badge, Button } from "../components/shadcn";
+import { Badge, Button, Select } from "../components/shadcn";
 import { CARD_WIDTH, type CardBox, type FlowLayout, GUTTER, edgePath, layoutFlow } from "../layout/flows-layout";
 import { MARK_TONES, MARK_WORDS, firstDiagramChange, flowsUntouched, markOf, removedItems } from "./change-marks";
 import { RemovedLine } from "./removed-line";
@@ -211,13 +211,13 @@ export function FlowsView({
       {studio.flows.length > 1 && (
         <label className="studio-flow-picker">
           Flow
-          <select className="highbay-input" value={flow?.key} onChange={(event) => onChooseFlow(event.target.value)}>
+          <Select value={flow?.key} onChange={(event) => onChooseFlow(event.target.value)}>
             {studio.flows.map((item) => (
               <option key={item.key} value={item.key}>
                 {item.title}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       {flow !== undefined && (
@@ -746,8 +746,7 @@ function StepThrough({
         {runs.length > 1 && (
           <label className="studio-walk-run">
             Example
-            <select
-              className="highbay-input"
+            <Select
               value={runs.indexOf(run)}
               onChange={(event) => onChange({ run: runs[Number(event.target.value)].id, position: 0 })}
             >
@@ -756,7 +755,7 @@ function StepThrough({
                   {runTitle(flow, item)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <Button

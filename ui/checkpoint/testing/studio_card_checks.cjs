@@ -204,7 +204,7 @@ async function cardChecks(tab, page, fixtureText) {
   // The Design Doc's picker marks each document the change changes.
   await evaluate(tab, "document.getElementById('studio-tab-doc').click()");
   await settle();
-  facts.day2.doc_open = await evaluate(tab, "(document.querySelector('.studio-doc-picker') || { value: '' }).value");
+  facts.day2.doc_open = await evaluate(tab, "(document.querySelector('.studio-doc-picker select') || { value: '' }).value");
   facts.day2.doc_options = await evaluate(
     tab,
     "[...document.querySelectorAll('.studio-doc-picker option')].filter((option) => / · (Added|Changed|Removed)$/.test(option.textContent)).map((option) => option.value)"

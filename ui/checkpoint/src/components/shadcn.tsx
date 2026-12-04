@@ -121,6 +121,21 @@ export function Textarea({ className = "", ...rest }: React.ComponentPropsWithRe
   return <textarea className={["shadcn-textarea", className].filter(Boolean).join(" ")} {...rest} />;
 }
 
+// Select renders a dropdown styled like the buttons beside it. The <select>
+// stays native, so the browser keeps its keyboard, screen-reader, form and
+// mobile-picker behaviour; the wrapper only draws the chevron. className lays
+// out the wrapper; every other prop, and the ref, goes to the <select>.
+export const Select = React.forwardRef<HTMLSelectElement, React.ComponentPropsWithoutRef<"select">>(function Select(
+  { className = "", ...rest },
+  ref
+) {
+  return (
+    <span className={["highbay-select", className].filter(Boolean).join(" ")}>
+      <select ref={ref} className="highbay-select-control" {...rest} />
+    </span>
+  );
+});
+
 export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: "default" | "warning" | "destructive";
   children?: React.ReactNode;

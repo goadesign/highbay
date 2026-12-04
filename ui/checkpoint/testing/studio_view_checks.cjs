@@ -340,7 +340,7 @@ async function designDoc(tab, expected, whileFirstShown) {
     await click("#studio-tab-doc");
     await evaluate(
       tab,
-      "(() => { const picker = document.querySelector('.studio-doc-picker');" +
+      "(() => { const picker = document.querySelector('.studio-doc-picker select');" +
         " Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, " +
         JSON.stringify(expected.source) +
         "); picker.dispatchEvent(new Event('change', { bubbles: true })); })()"
