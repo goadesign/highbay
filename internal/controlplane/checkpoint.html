@@ -2535,11 +2535,11 @@ summary:focus-visible {
   background: var(--warning-soft);
 }
 
-/* While agreeing is not possible yet the button keeps its place, with
-   neither border nor fill: a label that names what comes after, which says
-   why it waits when pointed at or focused. */
+/* While agreeing is not possible yet the button keeps its place as a faint
+   outline with no fill: it reads as a button that waits, not as one of the
+   views beside it, and says why it waits when pointed at or focused. */
 .studio-primary[aria-disabled="true"] {
-  border-color: transparent;
+  border-color: var(--border);
   background: transparent;
   box-shadow: none;
   color: var(--muted-foreground);
@@ -4910,6 +4910,19 @@ button.studio-doc-ref:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* A drawer's title and its Close stay at the top while what it lists
+   scrolls under them, so that the way out is in view wherever the drawer
+   was opened at. The head takes the drawer's own padding around it. */
+.studio-drawer-head {
+  position: sticky;
+  top: -0.75rem;
+  z-index: 1;
+  margin: -0.75rem -1rem 0;
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
 }
 
 .studio-drawer-title {
