@@ -15,17 +15,38 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"golang.org/x/sys/unix"
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
 )
+
+// waitReadProbe tells a test when the server holds the page's waiting read,
+// and whether that read was still open when the server began to stop. It
+// watches the span the wait starts once its request is inside the handler.
+// Go's HTTP server answers a request that got that far; one it reads after a
+// stop began it closes unanswered.
+type waitReadProbe struct {
+	// stopping ends when the server begins to stop.
+	stopping context.Context
+	// held is called when a waiting read's span starts.
+	held func()
+	// endedAfterStop takes, when a waiting read's span ends, whether the
+	// server had begun to stop. It keeps one value: the first read's.
+	endedAfterStop chan<- bool
+}
+
+// waitReadSpan names the span of the page's waiting read.
+const waitReadSpan = "highbay.controlplane.wait_for_changes"
 
 // pageRequest sends one request the way the project's page does, with its
 // session credential, and returns the status and body.
@@ -78,7 +99,23 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		}
 	)
 	runtime := testProjectRuntime()
+	// held is closed once the server holds the page's waiting read;
+	// endedAfterStop then says whether that read outlasted the stop's start.
+	held, endedAfterStop := make(chan struct{}), make(chan bool, 1)
+	markHeld := sync.OnceFunc(func() { close(held) })
+	// The serve entry asks for the team once it has installed its own trace
+	// provider and before it listens, with the context that ends when the
+	// stop begins: the one place a test can attach a probe to that server.
 	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
+		provider, ok := otel.GetTracerProvider().(*sdktrace.TracerProvider)
+		if !ok {
+			// The serve entry returns this error to no one the test reads
+			// before its start deadline, so the test records it itself.
+			err := errors.New("the server installed no trace provider of its own before asking for the team")
+			t.Error(err)
+			return project.TeamDependencies{}, err
+		}
+		provider.RegisterSpanProcessor(waitReadProbe{stopping: ctx, held: markHeld, endedAfterStop: endedAfterStop})
 		return fixtureTeam(ctx), nil
 	}
 	runtime.updates = func() (project.UpdateDependencies, error) {
@@ -151,8 +188,10 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	require.NotNil(t, identity.Version)
 	assert.Equal(t, "v0.5.0", *identity.Version)
 
-	// The page keeps one waiting read open, as it always does. It must not
-	// hold the update: the server answers it as soon as the stop begins.
+	// The page keeps one waiting read open, as it always does. The update
+	// must answer it, not cut it off. That the answer comes as soon as the
+	// stop begins is checked where the wait lives
+	// (TestWaitForChangesEndsWhenTheServerStops).
 	status, raw = pageRequest(t, state, http.MethodGet, "/changes", session.Session, "")
 	require.Equal(t, http.StatusOK, status, string(raw))
 	var list struct {
@@ -160,8 +199,9 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &list))
 	type waited struct {
-		status int
-		err    error
+		status  int
+		version string
+		err     error
 	}
 	waiting := make(chan waited, 1)
 	waitRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, state.Origin()+"/change-updates?since="+url.QueryEscape(list.Version), nil)
@@ -176,8 +216,29 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 			waiting <- waited{err: err}
 			return
 		}
-		waiting <- waited{status: response.StatusCode, err: response.Body.Close()}
+		raw, err := io.ReadAll(response.Body)
+		var answered struct {
+			Version string `json:"version"`
+		}
+		if err == nil {
+			err = json.Unmarshal(raw, &answered)
+		}
+		waiting <- waited{
+			status:  response.StatusCode,
+			version: answered.Version,
+			err:     errors.Join(err, response.Body.Close()),
+		}
 	}()
+	// A page's read is open in the server before any update is asked for.
+	// A read that reaches the server after the stop began is one the
+	// server never held: it closes the connection, and the page asks again.
+	select {
+	case <-held:
+	case got := <-waiting:
+		t.Fatalf("the page's waiting read ended before the update was asked for: status %d, %v", got.status, got.err)
+	case <-ctx.Done():
+		t.Fatal("the server never held the page's waiting read")
+	}
 
 	result, err := projectClient(state).ApplyUpdate(ctx, &genproject.ApplyUpdatePayload{Version: "v0.5.1"})
 	require.NoError(t, err)
@@ -192,8 +253,18 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	case got := <-waiting:
 		require.NoError(t, got.err, "the page's open waiting read was cut off instead of answered")
 		assert.Equal(t, http.StatusOK, got.status)
+		assert.Equal(t, list.Version, got.version, "the answer names the list the page already has")
 	case <-ctx.Done():
 		t.Fatal("the page's open waiting read never ended")
+	}
+	// The read ended after the server began to stop. One that its own four
+	// seconds of waiting ended first would leave the case of a read open
+	// during the stop unchecked.
+	select {
+	case afterStop := <-endedAfterStop:
+		assert.True(t, afterStop, "the waiting read ended before the server began to stop")
+	default:
+		t.Fatal("the server returned without ending the waiting read's span")
 	}
 	assert.Equal(t, []string{"0.5.1"}, installed)
 	assert.Equal(t, []string{next}, prepared)
@@ -292,3 +363,29 @@ func TestServeCutsOffARequestThatOutlivesTheDrain(t *testing.T) {
 		t.Fatal("the slow request's connection was left open")
 	}
 }
+
+// OnStart reports a waiting read the server now holds: its span starts
+// inside the handler, on the request's own goroutine, before the wait.
+func (p waitReadProbe) OnStart(_ context.Context, span sdktrace.ReadWriteSpan) {
+	if span.Name() == waitReadSpan {
+		p.held()
+	}
+}
+
+// OnEnd records whether the server had begun to stop when a waiting read
+// ended.
+func (p waitReadProbe) OnEnd(span sdktrace.ReadOnlySpan) {
+	if span.Name() != waitReadSpan {
+		return
+	}
+	select {
+	case p.endedAfterStop <- p.stopping.Err() != nil:
+	default:
+	}
+}
+
+// Shutdown has nothing to release: the probe holds no resource of its own.
+func (waitReadProbe) Shutdown(context.Context) error { return nil }
+
+// ForceFlush has nothing to send: the probe keeps no spans.
+func (waitReadProbe) ForceFlush(context.Context) error { return nil }
