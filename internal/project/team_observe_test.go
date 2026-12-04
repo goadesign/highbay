@@ -267,6 +267,10 @@ func TestRoleStateWhileWatching(t *testing.T) {
 			state := func() *genhighbay.TeamRoleState {
 				return observed.roleState(now, test.role, "/bin/zsh")
 			}
+			observed.assignmentsRead(test.unassigned, true)
+			observed.chorusRead(nil, true, "")
+			assert.Equal(t, "working", state().State, "a connection without a view cannot establish a watch")
+			observed.assignmentsRead(controlplane.TeamAssignments{}, false)
 			watch := &genchorus.SwarmView{Agents: []*genchorus.Agent{
 				{Handle: test.role.Handle, WatchingOnThisServer: true},
 			}}
