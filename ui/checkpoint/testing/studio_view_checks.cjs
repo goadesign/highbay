@@ -515,10 +515,10 @@ async function previewOption(tab, expected, split) {
 //   - review: the fixes of the 2C-3 review: whether a stop-build
 //     confirmation survives another build becoming the open one, whether
 //     a refused prompt-draft request keeps the user's draft, where an
-//     unanswered decision's review note shows and whether the list offers
-//     to dismiss it, on a proposal and on an agreed change, and whether the
-//     Changes drawer opened from the Team surface of a small window is
-//     shown;
+//     unanswered decision's review note shows on a proposal, and the notes
+//     of an agreed change, and whether the list offers to dismiss them, and
+//     whether the Changes drawer opened from the Team surface of a small
+//     window is shown;
 //   - panel: the "Needs your decision" panel under the flow. When a decision
 //     settles the review note: whether it starts closed, what its title
 //     says, and what it lists of the note for the record. When no decision
@@ -533,12 +533,9 @@ async function previewOption(tab, expected, split) {
 //     decision addresses hands the page and what the panel shows then, and
 //     what that decision says, and offers, once the note was dismissed;
 //     what the review line says once all is settled, and what it and a
-//     step's mark of a decision open; what the line says and opens beside a
-//     decision that carries a note and a note no decision addresses; and on
-//     an agreed change with a note that landed after agreement, what it says
-//     and whether pressing it left the notes listed for the record open,
-//     that note inside the panel's visible box, and the keyboard on their
-//     title;
+//     step's mark of a decision open; and what the line says and opens
+//     beside a decision that carries a note and a note no decision
+//     addresses;
 //   - show_step: a decision's line about its step, and the step Show the
 //     step brings into view with the keyboard on it;
 //   - count: at 1280x820, eight review notes no decision addresses beside
@@ -558,11 +555,19 @@ async function previewOption(tab, expected, split) {
 //     land. In the heavy case, the first decision answered and the user on
 //     the third, writing their own answer, as the reply lands: the item
 //     shown, the words and whether the keyboard is still in them, and the
-//     flow picked before and after; then the item shown when the reply lands
-//     with the user still on the first. With two flows, an answer given on
-//     one change whose reply lands once another change with the same flows
-//     is on screen: that change, the flow it shows, and what its panel
-//     shows;
+//     flow picked before and after; then the item shown, and whether the
+//     keyboard is on it, when the reply lands with the user still on the
+//     first. The item shown once back on Flows when the reply landed while
+//     the System view showed, and at 375, while the Team surface showed;
+//     with another flow chosen in the picker as it lands, the flow picked,
+//     whether the picker kept the keyboard, and the item shown, also with
+//     the keyboard then on nothing; with the keyboard put on a step,
+//     whether it stayed there, and the item shown; and at 375 and 1280,
+//     with the Changes drawer opened over the panel, whether the drawer
+//     kept the keyboard and stayed open, and the item shown. With two flows, an
+//     answer given on one change whose reply lands once another change
+//     with the same flows is on screen: that change, the flow it shows, and
+//     what its panel shows;
 //   - toggle_room: how far the nearest control of the stage lies from the
 //     button on the rail's edge, on Flows and on the System view at 1280
 //     and 1440 with the rail open and collapsed, and with Split on;
@@ -851,7 +856,6 @@ async function stageChecks(tab, page, fixtureText) {
     others_title: await evaluate(tab, "(document.querySelector('.studio-queue-others summary') || { textContent: '' }).textContent"),
     note_rows: await evaluate(tab, "document.querySelectorAll('.studio-queue-row[data-item^=\"note:\"]').length"),
     others: await evaluate(tab, "document.querySelectorAll('.studio-queue-other').length"),
-    awaiting: await evaluate(tab, "document.querySelectorAll('.studio-queue-other-state[data-awaiting=\"true\"]').length"),
     dismissable: await evaluate(tab, "document.querySelectorAll('.studio-note-dismiss').length"),
     state: await evaluate(
       tab,
@@ -867,9 +871,10 @@ async function stageChecks(tab, page, fixtureText) {
   Object.assign(facts.panel.settled, await panelList());
 
   // A review note whose decision is not answered yet shows inside that
-  // decision and nowhere else on a proposal; on an agreed change, which has
-  // no verdict, it is listed for the record as waiting for the next
-  // proposed revision. Neither list offers a dismissal.
+  // decision and nowhere else on a proposal. On an agreed change, the notes
+  // of the revision agreed to are listed for the record as they were saved,
+  // and the decided decision still shows what the Skeptic found. Neither
+  // list offers a dismissal.
   const unanswered = fixture("6_ready_to_agree");
   unanswered.studio.decision_answers = [];
   // The server's verdict on that proposal: the decision and the note wait.
@@ -892,12 +897,7 @@ async function stageChecks(tab, page, fixtureText) {
     return shown;
   };
   facts.review.awaiting_proposal = await noteOf(unanswered);
-  const agreedNotes = structuredClone(unanswered);
-  agreedNotes.studio.subject_kind = "confirmed";
-  agreedNotes.change.status = "confirmed";
-  // The server gives an agreed revision no agreement verdict.
-  delete agreedNotes.studio.agreement;
-  facts.review.awaiting_agreed = await noteOf(agreedNotes);
+  facts.review.agreed_notes = await noteOf(fixture("7_building_slices"));
   await collect();
 
   // Review notes no decision settles: each awaits the user by itself, as a
@@ -1114,25 +1114,6 @@ async function stageChecks(tab, page, fixtureText) {
   await settle();
   facts.panel.mixed_opens = await evaluate(tab, SHOWN_ITEM);
   facts.panel.mixed_note_shown = await evaluate(tab, "document.querySelector(" + JSON.stringify(inShown('[data-review-note="finding_02"]')) + ") !== null");
-  // On an agreed change, a note that landed after agreement waits for the
-  // next proposed revision among the notes listed for the record: the line
-  // opens them, with that note in the panel's view and the keyboard on
-  // their title.
-  const landed = fixture("7_building_slices");
-  landed.studio.decision_answers = [];
-  await fresh(landed);
-  facts.panel.agreed_line = await textOf(".studio-review-line");
-  await pressIf(".studio-review-link");
-  await settle();
-  facts.panel.agreed_opened = await evaluate(
-    tab,
-    "(() => { const others = document.querySelector('.studio-queue-others'); const body = document.querySelector('.studio-needs-you-body');" +
-      " const state = others === null ? null : others.querySelector('.studio-queue-other-state[data-awaiting=\"true\"]');" +
-      " if (others === null || body === null || state === null) { return { open: false, in_view: false, keyboard: false, state: '' }; }" +
-      " const note = state.closest('li').getBoundingClientRect(); const box = body.getBoundingClientRect();" +
-      " return { open: others.open, in_view: note.height > 0 && note.top >= Math.max(0, box.top) - 0.5 && note.bottom <= Math.min(window.innerHeight, box.bottom) + 0.5," +
-      " keyboard: document.activeElement === others.querySelector('summary'), state: state.textContent }; })()"
-  );
   await collect();
 
   // One count of what awaits the user, said the same way everywhere, at the
@@ -1261,9 +1242,17 @@ async function stageChecks(tab, page, fixtureText) {
   // and writes an answer of their own there; the reply lands. The panel
   // still shows the third, with the words and the keyboard where they were,
   // and the same flow.
+  //
+  // answerShown answers the decision shown with its first option, pressing
+  // Answer as a pointer does, which puts the keyboard on it: the button then
+  // gives way to what is being sent, and leaves the keyboard on nothing.
   const answerShown = async () => {
     await click(inShown(".studio-decision-choice input[type=radio]"));
-    await click(inShown(".studio-decision-answer-button"));
+    await evaluate(
+      tab,
+      "(() => { const answer = document.querySelector(" + JSON.stringify(inShown(".studio-decision-answer-button")) + "); answer.focus(); answer.click(); })()"
+    );
+    await settle();
   };
   const reply = async () => {
     await evaluate(tab, "window.studioProto.settle()");
@@ -1293,15 +1282,114 @@ async function stageChecks(tab, page, fixtureText) {
   facts.reply.moved_keyboard = await evaluate(tab, "document.activeElement === document.querySelector(" + JSON.stringify(inShown(".studio-decision-own")) + ")");
   facts.reply.flow_after = await evaluate(tab, picked);
   // Still on the decision answered when the reply lands, the panel moves on
-  // to the next one.
+  // to the next one, with the keyboard on it.
   await fresh(heavyDesign);
   await click(".studio-status-link");
   await evaluate(tab, "window.studioProto.hold = true");
   await answerShown();
   await reply();
   facts.reply.stayed_shown = await evaluate(tab, SHOWN_ITEM);
+  facts.reply.stayed_keyboard = await evaluate(tab, "document.activeElement !== null && document.activeElement.matches('.studio-queue-detail')");
   facts.reply.expected_moved = "decision:" + heavyFlows[0].key + "/" + heavyFlows[0].decisions[2].key;
   facts.reply.expected_next = "decision:" + heavyFlows[0].key + "/" + heavyFlows[0].decisions[1].key;
+  facts.reply.expected_answered = "decision:" + heavyFlows[0].key + "/" + heavyFlows[0].decisions[0].key;
+  // answerFirst opens the first decision from the bar and answers it, its
+  // reply held.
+  const answerFirst = async () => {
+    await fresh(heavyDesign);
+    await click(".studio-status-link");
+    await evaluate(tab, "window.studioProto.hold = true");
+    await answerShown();
+  };
+  // Another view shown as the reply lands: back on Flows, the panel shows
+  // the decision answered.
+  await answerFirst();
+  await click("#studio-tab-system");
+  await reply();
+  await click("#studio-tab-flows");
+  facts.reply.hidden_shown = await evaluate(tab, SHOWN_ITEM);
+  // On a phone, the Team surface shown as the reply lands: back on the
+  // Design surface, the same.
+  const surface = (name) =>
+    evaluate(
+      tab,
+      "([...document.querySelectorAll('.studio-surface-tab')].find((tab) => tab.textContent.startsWith(" + JSON.stringify(name) + ")) || { click() {} }).click()"
+    );
+  await setViewport(tab, 375, 812, true);
+  await fresh(heavyDesign);
+  await openInPanel(tab, FIRST_OPEN_DECISION);
+  await evaluate(tab, "window.studioProto.hold = true");
+  await answerShown();
+  await surface("Team");
+  await settle();
+  await reply();
+  await surface("Design");
+  await settle();
+  facts.reply.hidden_phone_shown = await evaluate(tab, SHOWN_ITEM);
+  await setViewport(tab, 1280, 820, false);
+  // Another flow chosen in the picker as the reply lands: the picker keeps
+  // that flow and the keyboard, and the panel the decision answered; and
+  // so with the keyboard then on nothing.
+  const chosen = heavyFlows[1].key;
+  facts.reply.expected_chosen = chosen;
+  const choose = async () => {
+    await evaluate(
+      tab,
+      "(() => { const picker = document.querySelector('.studio-flow-picker select'); if (picker === null) { return; } picker.focus(); picker.value = " +
+        JSON.stringify(chosen) +
+        "; picker.dispatchEvent(new Event('change', { bubbles: true })); })()"
+    );
+    await settle();
+  };
+  const afterChoice = async () => ({
+    picked: await evaluate(tab, picked),
+    keyboard: await evaluate(tab, "document.activeElement === document.querySelector('.studio-flow-picker select')"),
+    shown: await evaluate(tab, SHOWN_ITEM),
+  });
+  await answerFirst();
+  await choose();
+  await reply();
+  facts.reply.chosen = await afterChoice();
+  await answerFirst();
+  await choose();
+  await evaluate(tab, "document.activeElement.blur()");
+  await reply();
+  facts.reply.chosen_unfocused = await afterChoice();
+  // The keyboard put on a step of the canvas as the reply lands: it stays
+  // there, and the panel on the decision answered.
+  await answerFirst();
+  await evaluate(tab, "(document.querySelector('li.studio-step') || { focus() {} }).focus()");
+  await settle();
+  await reply();
+  facts.reply.elsewhere = {
+    keyboard: await evaluate(tab, "document.activeElement !== null && document.activeElement === document.querySelector('li.studio-step')"),
+    shown: await evaluate(tab, SHOWN_ITEM),
+  };
+  // The Changes drawer opened over the panel as the reply lands, at 375
+  // and at 1280: the drawer keeps the keyboard and stays open, and the
+  // panel behind it the decision answered.
+  facts.reply.drawer = [];
+  for (const [width, height, phone] of [
+    [375, 812, true],
+    [1280, 820, false],
+  ]) {
+    await setViewport(tab, width, height, phone);
+    await fresh(heavyDesign);
+    await openInPanel(tab, FIRST_OPEN_DECISION);
+    await evaluate(tab, "window.studioProto.hold = true");
+    await answerShown();
+    await click(".studio-workstreams");
+    await reply();
+    facts.reply.drawer.push({
+      where: "at " + width,
+      keyboard: await evaluate(
+        tab,
+        "(() => { const drawer = document.querySelector('.studio-drawer'); return drawer !== null && drawer.contains(document.activeElement); })()"
+      ),
+      open: await evaluate(tab, "document.querySelector('.studio-workstreams-drawer') !== null"),
+      shown: await evaluate(tab, SHOWN_ITEM),
+    });
+  }
   // A reply for a change no longer on screen: the decision of the first
   // flow, the only one open there, is answered on one change; another change
   // with the same flows comes on screen before the reply lands. That change

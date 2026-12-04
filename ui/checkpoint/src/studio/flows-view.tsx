@@ -125,6 +125,10 @@ export interface FlowsViewProps {
   // for what awaits their decision: each new nonce opens its target in the
   // panel, or its first open item, with the keyboard there.
   decisionsRequest: DecisionsRequest;
+  // onScreen is whether the user sees the view: its pane is shown, and on a
+  // screen that shows one surface at a time, the Design surface is. A reply
+  // that lands while it is not moves nothing in its panel.
+  onScreen: boolean;
 }
 
 // AskedStep is a change the user asked for on a step: the flow it is in,
@@ -179,12 +183,13 @@ export function FlowsView({
   onAskArchitect,
   onShowChange,
   decisionsRequest,
+  onScreen,
 }: FlowsViewProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(viewRef);
   const flow = studio.flows.find((item) => item.key === flowKey) ?? studio.flows[0];
   const queue = useMemo(() => needsYou(studio), [studio]);
-  const panel = useNeedsYou(queue, flow?.key, onChooseFlow);
+  const panel = useNeedsYou(queue, flow?.key, onScreen, onChooseFlow);
   // Each new request from outside the view opens what it asks for; the view
   // starts from no request, so that one made before it was first shown
   // opens it too.

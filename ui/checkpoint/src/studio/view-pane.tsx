@@ -26,10 +26,12 @@ export interface Preview {
 }
 
 // ViewPane renders one view of the stage as a tab panel, hidden while the
-// view is not shown.
+// view is not shown. onScreen is whether the user sees it: shown, and on a
+// screen that shows one surface at a time, on the Design surface shown.
 export function ViewPane({
   view,
   shown,
+  onScreen,
   subject,
   labelled,
   flowKey,
@@ -62,6 +64,7 @@ export function ViewPane({
 }: {
   view: StudioView;
   shown: boolean;
+  onScreen: boolean;
   subject: StudioSubject;
   labelled: boolean;
   flowKey: string | undefined;
@@ -131,6 +134,7 @@ export function ViewPane({
           onAskArchitect={onAskArchitect}
           onShowChange={onShowChange}
           decisionsRequest={decisionsRequest}
+          onScreen={onScreen}
         />
       )}
       {view === "system" && (

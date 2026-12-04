@@ -3553,7 +3553,7 @@ parts, top to bottom and left to right:
 | --- | --- |
 | **Studio bar** | One 48-pixel row: a breadcrumb of the system's name, the change switcher (the open change's short title, then, for a change compared with an earlier design, how many changes it makes, such as `· 7 changes`) and the subject badge; the view tabs and **Split**; the status, the primary action and `⋯`. |
 | **Stage** | The selected view of the subject: **Flows**, **System (C4)** or **Design Doc**, or **Flows** and **System (C4)** side by side with **Split**. Notices about the subject sit above it. |
-| **Team rail** | The conversation with the Architect and the team, above the list of agents, with a line at the bottom that says, for a change, where the Skeptic's review of the revision on screen stands: `Review in progress`; `Review finished · <n> review note(s) need(s) your decision →`, counting the snapshot's `review_note` blockers no open Decision addresses, which the panel lists as rows, a button that opens the first of them on **Flows**; else `Review finished · <n> review note(s) is/are on open decision(s) →`, counting the `review_note` blockers an open Decision addresses, whose rows carry a `Review note` mark, a button that opens the first such Decision; else, on an agreed change, `Review finished · <n> review note(s) wait(s) for the next proposed revision →`, counting the notes that landed after agreement and that nothing settled, a button that opens the panel's `Other review notes` with the first of them in view and the keyboard on that title; else, on a proposal, `Review finished · nothing needs your decision` (with ` · <n> notes` when the Skeptic found any), and on an agreed change no line; `Review skipped: you agreed without it`; or `No review ran for this revision`. A button on its left edge (`Hide the team panel`, `Show the team panel`) collapses it to a strip of the agents' initials and opens it again; the strip opens it too. Hidden on narrow screens, and while the conversation is maximized. |
+| **Team rail** | The conversation with the Architect and the team, above the list of agents, with a line at the bottom that says, for a change, where the Skeptic's review of the revision on screen stands: `Review in progress`; `Review finished · <n> review note(s) need(s) your decision →`, counting the snapshot's `review_note` blockers no open Decision addresses, which the panel lists as rows, a button that opens the first of them on **Flows**; else `Review finished · <n> review note(s) is/are on open decision(s) →`, counting the `review_note` blockers an open Decision addresses, whose rows carry a `Review note` mark, a button that opens the first such Decision; else, on a proposal, `Review finished · nothing needs your decision` (with ` · <n> notes` when the Skeptic found any), and on an agreed change no line; `Review skipped: you agreed without it`; or `No review ran for this revision`. A button on its left edge (`Hide the team panel`, `Show the team panel`) collapses it to a strip of the agents' initials and opens it again; the strip opens it too. Hidden on narrow screens, and while the conversation is maximized. |
 | **Drawers and sheets** | **Changes** (the open change's details, the changes and the build queue), **Verification evidence**, **Try it live**, and the terminal drawer. |
 
 A *subject* is what the Studio shows: the design in the repository's current
@@ -3703,8 +3703,7 @@ Decision of the design, flow by flow (the flow on screen first; each flow's
 name, with `<n> to decide`, shows that flow), then, under `Review notes`,
 one row per review note that awaits the user and that no open Decision
 addresses, then `Notes that need nothing from you (<n>)` with where each
-other note stands (`Other review notes (<n>)` on an agreed change where one
-of them still awaits the user). A row reads `Decision needed`, `Decided`
+other note stands. A row reads `Decision needed`, `Decided`
 (with the answer when there is room) or `Review note`, then the question or
 the note's title on one line; a Decision that addresses a review note adds
 a `Review note` mark after its question, and its name reads `Decision
@@ -3722,9 +3721,12 @@ Decision's step, or the step a review note's `target_key` names), **Flows**
 shows that flow, brings the step into view on the canvas without moving the
 keyboard, and rings it in amber. Once the page took an answer or a
 dismissal, the panel opens the next item that awaits the user, or its
-list, only while it is still open on the item the answer or dismissal was
-given on; a reply that lands after the user moved to another item, closed
-the panel or opened another change changes nothing on screen.
+list, only while the user is still where they gave it: the panel is open
+on that item, **Flows** is on screen (on a small screen, on the Design
+surface) with the same flow, and the keyboard is in the panel or on
+nothing. A reply that lands after the user moved to another item, closed
+the panel, chose another flow, showed another view or surface, put the
+keyboard elsewhere, or opened another change changes nothing on screen.
 
 An open Decision shows `Decision needed` or
 `Decided`, the step it is about when it names one the flow draws (`About the
@@ -3758,8 +3760,8 @@ both joined by ` · `), and, on a proposal while the note is a `review_note`
 blocker, offers
 **Dismiss with reason**, which calls
 [`dismiss_skeptic_finding`](#dismiss_skeptic_finding) and leaves the
-Decision on screen. A note listed for the record on an agreed change that
-still awaits the user reads `Waits for the next proposed revision`.
+Decision on screen. A note the Skeptic leaves after the user agreed
+appears with the next proposed revision.
 Above the views, the newest draft's diagnostics read `<n> issue(s) the
 Architect must fix before you can agree`, which opens on each one's file,
 line and message: the agreement gate counts each one. The codes mean:
@@ -3774,7 +3776,7 @@ line and message: the agreement gate counts each one. The codes mean:
 | `missing_service_doc` | A service has no specification yet |
 
 Under `Notes that need nothing from you`, each note shows what the Skeptic found and where
-it stands (`Needs your decision`, `Awaiting the decision: …`, `Settled by the
+it stands (`Awaiting the decision: …`, `Settled by the
 decision: …`, `Not needed for agreement`, `Noted by the Skeptic`, or
 `Dismissed: <reason>`), with ` · the design changed since the review` when
 its target changed. On a proposal, a note is awaited exactly when the

@@ -295,6 +295,7 @@ test("a later change says how many changes it makes, in the bar and on Flows whe
       asked: new Map(),
       onAsked: () => {},
       decisionsRequest: { nonce: 0 },
+      onScreen: true,
       onGo: () => {},
       onShowChange: () => {},
     });
@@ -346,8 +347,8 @@ test("the panel under the flow lists every decision by flow and every review not
   );
   assert.deepEqual(queue.notes, []);
   assert.deepEqual(
-    queue.others.map((other) => [other.note.id, other.state, other.awaiting]),
-    [["finding_02", "Noted by the Skeptic", false]]
+    queue.others.map((other) => [other.note.id, other.state]),
+    [["finding_02", "Noted by the Skeptic"]]
   );
   assert.equal(queue.open, 1);
 
@@ -388,26 +389,26 @@ test("the panel under the flow lists every decision by flow and every review not
 
 test("a review note the panel lists for the record says where it stands", () => {
   const states = (subject) =>
-    Object.fromEntries(needs.needsYou(subject.studio).others.map((other) => [other.note.id, [other.state, other.awaiting]]));
+    Object.fromEntries(needs.needsYou(subject.studio).others.map((other) => [other.note.id, other.state]));
   // Ready: the decision that addressed the note is answered.
   const ready = fixture("6_ready_to_agree");
   const prompt = ready.studio.decisions[0].prompt;
-  assert.deepEqual(states(ready).finding_01, ["Settled by the decision: " + prompt, false]);
-  // Agreed with the decision unanswered: the note waits, though the agreed
-  // change has no verdict that counts it, for the next proposed revision,
-  // where the decision can be answered.
+  assert.equal(states(ready).finding_01, "Settled by the decision: " + prompt);
+  // An agreed change keeps the notes of the revision agreed to, each saved
+  // as it stood: settled by its decision, noted by the Skeptic, or dismissed
+  // with its reason.
   const agreed = fixture("7_building_slices");
-  agreed.studio.decision_answers = [];
-  assert.deepEqual(states(agreed).finding_01, ["Waits for the next proposed revision", true]);
+  assert.deepEqual(states(agreed), { finding_01: "Settled by the decision: " + prompt, finding_02: "Noted by the Skeptic" });
+  agreed.studio.skeptic_findings[0].dismissed_reason = "The deploy controller has its own gate";
+  assert.equal(states(agreed).finding_01, "Dismissed: The deploy controller has its own gate");
   // On a proposal, a note whose decision is not settled and not open (the
   // Architect is updating the design for its answer) waits for it.
   const updating = fixture("6_ready_to_agree");
   updating.studio.decision_answers[0].status = "pending_architect";
-  assert.deepEqual(states(updating).finding_01, ["Awaiting the decision: " + prompt, false]);
-  // No decision addresses it: on an agreed change it waits for the next
-  // proposed revision too; on a proposal whose verdict does not count it, it
-  // is not needed for agreement; dismissed, it says why; a note whose target
-  // changed since the review says so.
+  assert.equal(states(updating).finding_01, "Awaiting the decision: " + prompt);
+  // No decision addresses it: on a proposal whose verdict does not count it,
+  // it is not needed for agreement; dismissed, it says why; a note whose
+  // target changed since the review says so.
   const unlinked = (subject) => {
     for (const decision of subject.studio.decisions) {
       delete decision.addresses_finding_id;
@@ -420,13 +421,12 @@ test("a review note the panel lists for the record says where it stands", () => 
     delete subject.studio.skeptic_findings[0].addressed_by_decision_key;
     return subject;
   };
-  assert.deepEqual(states(unlinked(fixture("7_building_slices"))).finding_01, ["Waits for the next proposed revision", true]);
   const proposal = unlinked(fixture("6_ready_to_agree"));
-  assert.deepEqual(states(proposal).finding_01, ["Not needed for agreement", false]);
+  assert.equal(states(proposal).finding_01, "Not needed for agreement");
   proposal.studio.skeptic_findings[0].stale_target = true;
-  assert.deepEqual(states(proposal).finding_01, ["Not needed for agreement · the design changed since the review", false]);
+  assert.equal(states(proposal).finding_01, "Not needed for agreement · the design changed since the review");
   proposal.studio.skeptic_findings[0].dismissed_reason = "The deploy controller has its own gate";
-  assert.equal(states(proposal).finding_01[0], "Dismissed: The deploy controller has its own gate · the design changed since the review");
+  assert.equal(states(proposal).finding_01, "Dismissed: The deploy controller has its own gate · the design changed since the review");
 });
 
 test("the Team rail says where the Skeptic's review stands and opens what its words name", () => {
@@ -496,24 +496,12 @@ test("the Team rail says where the Skeptic's review stands and opens what its wo
   const none = fixture("6_ready_to_agree");
   none.studio.skeptic_findings = [];
   assert.equal(line(none, "reviewed").words, "Review finished · nothing needs your decision");
-  // On an agreed change, being built or merged, a finished review with
-  // nothing left has no line; a note that landed after agreement and that
-  // nothing settled waits for the next proposed revision, among the notes
-  // the panel lists for the record, which the line opens.
+  // On an agreed change, being built or merged, a finished review has no
+  // line: agreeing needed every note that blocked it settled, and the notes
+  // of a review that ends after agreement come with the next proposed
+  // revision.
   assert.equal(line(fixture("7_building_slices"), "reviewed"), undefined);
   assert.equal(line(fixture("8_verified_day2_diff"), "same_model_family"), undefined);
-  const agreed = fixture("7_building_slices");
-  agreed.studio.decision_answers = [];
-  assert.deepEqual(line(agreed, "reviewed"), {
-    words: "Review finished · 1 review note waits for the next proposed revision",
-    target: { kind: "others" },
-  });
-  const unlinked = agreed.studio.skeptic_findings.find((finding) => finding.id === "finding_02");
-  unlinked.status = "needs_decision";
-  assert.deepEqual(line(agreed, "reviewed"), {
-    words: "Review finished · 2 review notes wait for the next proposed revision",
-    target: { kind: "others" },
-  });
   assert.deepEqual(line(fixture("7_building_slices"), "waived_while_running"), {
     words: "Review skipped: you agreed without it",
     target: undefined,
@@ -639,36 +627,48 @@ test("a decision shows where the review note it addresses stands, and offers to 
   assert.doesNotMatch(said, /studio-note-dismiss/);
 });
 
-test("an answer or a dismissal moves the panel on only while it still shows the item it was given on", () => {
+test("an answer or a dismissal moves the panel on only while the user is still where they gave it", () => {
   // Two flows with an open decision each, and a review note no decision
   // addresses.
   const subject = twoFlows();
   subject.studio.skeptic_findings.find((finding) => finding.id === "finding_02").status = "needs_decision";
   subject.studio.agreement.blockers.push({ kind: "review_note", target_key: "finding_02", message: "Resolve finding_02" });
   const queue = needs.needsYou(subject.studio);
-  const first = "decision:auto_triage_and_rollback/rollback_gate";
+  const flow = "auto_triage_and_rollback";
+  const first = "decision:" + flow + "/rollback_gate";
   const second = "decision:second_flow/second_gate";
   const note = "note:finding_02";
-  const after = (askedOn, now) => {
-    const decided = needs.afterReply(askedOn, now, queue);
+  // still is where the user stands when nothing they did since says
+  // otherwise: the panel expanded on the item, the Flows view on screen
+  // with the flow of the answer, the keyboard in the panel or on nothing.
+  const still = (id) => ({ expanded: true, id, onScreen: true, flowKey: flow, keyboardElsewhere: false });
+  const after = (id, change = {}, onQueue = queue) => {
+    const decided = needs.afterReply({ id, flowKey: flow }, { ...still(id), ...change }, onQueue);
     return decided.kind === "item" ? decided.item.id : decided.kind;
   };
-  // Still on the item answered: the next open item.
-  assert.equal(after(first, { expanded: true, id: first }), second);
-  assert.equal(after(note, { expanded: true, id: note }), first, "from the start again");
-  // Moved to another item, back to the list, or the panel closed while the
-  // reply was pending: the panel stays where the user is.
-  assert.equal(after(first, { expanded: true, id: note }), "stay");
-  assert.equal(after(first, { expanded: true, id: undefined }), "stay");
-  assert.equal(after(first, { expanded: false, id: first }), "stay");
+  // Still where the answer was given: the next open item.
+  assert.equal(after(first), second);
+  assert.equal(after(note), first, "from the start again");
+  // Any one thing the user did since changes nothing on screen: moved to
+  // another item or back to the list, or closed the panel; showed another
+  // view, or on a phone another surface; chose another flow; or put the
+  // keyboard on something outside the panel.
+  for (const [what, change] of [
+    ["another item", { id: note }],
+    ["the list", { id: undefined }],
+    ["the panel closed", { expanded: false }],
+    ["the view off screen", { onScreen: false }],
+    ["another flow", { flowKey: "second_flow" }],
+    ["the keyboard elsewhere", { keyboardElsewhere: true }],
+  ]) {
+    assert.equal(after(first, change), "stay", what);
+  }
   // A note the reply took off the list, the user still on it: the first
   // open item.
   subject.studio.agreement.blockers = subject.studio.agreement.blockers.filter((blocker) => blocker.target_key !== "finding_02");
-  const without = needs.needsYou(subject.studio);
-  assert.equal(needs.afterReply(note, { expanded: true, id: note }, without).item.id, first);
+  assert.equal(after(note, {}, needs.needsYou(subject.studio)), first);
   // Nothing else open: the list.
-  const last = fixture("4_open_decisions_skeptic");
-  assert.equal(needs.afterReply(first, { expanded: true, id: first }, needs.needsYou(last.studio)).kind, "list");
+  assert.equal(after(first, {}, needs.needsYou(fixture("4_open_decisions_skeptic").studio)), "list");
 });
 
 test("before the first change, the welcome says how far the setup and the draft are", () => {

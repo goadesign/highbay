@@ -249,21 +249,9 @@ export function StudioFrame({
   if (places.subjectId !== subjectId) {
     setPlaces(freshPlaces(subjectId));
   }
-  // movePlaces changes where the views stand, for the subject the frame was
-  // drawn for: every place a view asks for goes through it, so that a view
-  // asking once another subject is on screen, as when a reply to a request
-  // made on the earlier subject lands, changes nothing. The subject is
-  // compared as the change is applied, against the places it would change.
-  const movePlaces = useCallback(
-    (change: (current: ViewPlaces) => ViewPlaces) => {
-      setPlaces((current) => (current.subjectId === subjectId ? change(current) : current));
-    },
-    [subjectId]
-  );
-  const place = useCallback(
-    (change: Partial<Omit<ViewPlaces, "subjectId">>) => movePlaces((current) => ({ ...current, ...change })),
-    [movePlaces]
-  );
+  const place = useCallback((change: Partial<Omit<ViewPlaces, "subjectId">>) => {
+    setPlaces((current) => ({ ...current, ...change }));
+  }, []);
   const [split, setSplit] = useState(false);
   // opened is the drawer open over the stage, if one is, with the subject it
   // opened on, the button that opened it, which gets the keyboard back when
@@ -550,9 +538,9 @@ export function StudioFrame({
   };
 
   // showDecisions shows the Flows view alone and asks it for what awaits
-  // the user's decision: target in its "Needs your decision" panel (an item,
-  // in its flow, or the review notes listed for the record), or, without
-  // one, the first open item, with the keyboard there.
+  // the user's decision: the item target names in its "Needs your decision"
+  // panel, in its flow, or, without one, the first open item, with the
+  // keyboard there.
   const showDecisions = useCallback((target: ReviewTarget | undefined) => {
     setView("flows");
     setSplit(false);
@@ -570,7 +558,7 @@ export function StudioFrame({
           place({ flowKey: to.flowKey });
           break;
         case "system":
-          movePlaces((current) => ({ ...current, selectedKey: to.selectedKey, jumps: current.jumps + 1 }));
+          setPlaces((current) => ({ ...current, selectedKey: to.selectedKey, jumps: current.jumps + 1 }));
           break;
         case "doc":
           place({ docPath: to.path });
@@ -580,7 +568,7 @@ export function StudioFrame({
       setView(to.view);
       setSurface("design");
     },
-    [place, movePlaces]
+    [place]
   );
 
   // previewOption shows or clears the preview of an option. A held preview
@@ -588,7 +576,7 @@ export function StudioFrame({
   // the diagram.
   const previewOption = useCallback(
     (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => {
-      movePlaces((current) => {
+      setPlaces((current) => {
         const next =
           hold && option !== null
             ? { decisionKey: decision.key, optionLabel: option.label, deltas: JSON.stringify(option.deltas), held: true }
@@ -604,16 +592,15 @@ export function StudioFrame({
         setSurface("design");
       }
     },
-    [movePlaces]
+    []
   );
   // releasePreview drops the preview of a decision whose answer is no longer
   // being given: settled, being sent, or gone.
-  const releasePreview = useCallback(
-    (decision: StudioDecisionItem) => {
-      movePlaces((current) => (current.preview?.decisionKey === decision.key ? { ...current, preview: null } : current));
-    },
-    [movePlaces]
-  );
+  const releasePreview = useCallback((decision: StudioDecisionItem) => {
+    setPlaces((current) =>
+      current.preview?.decisionKey === decision.key ? { ...current, preview: null } : current
+    );
+  }, []);
   const stopPreview = useCallback(() => place({ preview: null }), [place]);
   // The preview shown is the one kept only while its option is still offered
   // with the same changes.
@@ -810,6 +797,7 @@ export function StudioFrame({
                   key={subjectId + "/" + subject.studio.subject_kind + "/" + name}
                   view={name}
                   shown={panes.includes(name)}
+                  onScreen={panes.includes(name) && (!single || surface === "design")}
                   subject={subject}
                   labelled={splitOn}
                   flowKey={places.flowKey}

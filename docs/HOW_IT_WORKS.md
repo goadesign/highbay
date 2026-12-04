@@ -200,12 +200,9 @@ until a verification checks it. With a change open, its parts are:
   decision →** for notes no Decision addresses, which opens the first of
   them on **Flows**; **Review finished · 2 review notes are on open
   decisions →** when each waits inside the Decision that addresses it,
-  which opens the first such Decision; **Review finished · 1 review note
-  waits for the next proposed revision →** on an agreed change, for a note
-  that landed after you agreed, which opens the panel's other review notes
-  with that note in view; or **Review finished · nothing needs your
-  decision**. On an agreed change, once the review leaves nothing for you,
-  the line goes away.
+  which opens the first such Decision; or **Review finished · nothing needs
+  your decision**. On an agreed change, once the review finished, the line
+  goes away.
 - **The terminal drawer** under the stage, which shows the terminal of the
   agent you chose.
 
@@ -308,9 +305,8 @@ you**, where a note the Skeptic only records says **Noted by the
 Skeptic**. When the Architect revises the change, notes carry
 over to the new revision, and a note whose target changed says
 **the design changed since the review**; when nothing else settles it, it
-reads **Not needed for agreement**. On an agreed change, a note that
-landed after you agreed and that nothing settled is listed under **Other
-review notes** as **Waits for the next proposed revision**. Inside the
+reads **Not needed for agreement**. A note the Skeptic leaves after you
+agreed appears with the next proposed revision. Inside the
 Decision that addresses it, a note that was dismissed, or whose target
 changed, says so under the Skeptic's words, for example **Dismissed:
 Already handled by the responder procedure.**
@@ -328,8 +324,9 @@ settled and **Decided** after. The row or the mark opens it in the panel,
 with its place among the items that await you, for example **2 of 8**,
 **Previous** and **Next** through those items, and **← All** back to the
 list; once the server takes your answer, the panel moves on to the next
-item that awaits you, unless you moved to another item or closed the panel
-while the answer was being sent, in which case it stays where you are.
+item that awaits you, unless, while the answer was being sent, you moved
+to another item, closed the panel, chose another flow, left **Flows**, or
+put the keyboard somewhere else, in which case it stays where you left it.
 While it is open, Flows shows the step it is about, ringed in amber and
 brought into view. It names the
 step it is about, for example "About the step “Deploy controller rolls back

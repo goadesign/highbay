@@ -1642,11 +1642,6 @@
   color: var(--muted-foreground);
 }
 
-.studio-queue-other-state[data-awaiting="true"] {
-  color: var(--warning);
-  font-weight: 600;
-}
-
 .studio-queue-detail {
   padding: 0 0.75rem 0.75rem;
 }
