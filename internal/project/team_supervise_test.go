@@ -200,6 +200,41 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 	})
 }
 
+// TestSuperviseNotifiesArchitectOfSkepticNotes checks who receives the
+// service notice and that it identifies the Architect's next action.
+func TestSuperviseNotifiesArchitectOfSkepticNotes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, fakes := teamServer(t)
+		record, roles := server.currentTeam()
+		architect, channel := server.guide(record, roles).Handle, "#"+record.Team
+		notice := &assignmentSource{assignments: controlplane.TeamAssignments{
+			Unread: []controlplane.AssignmentGeneration{
+				{Role: "guide", Generation: "saved-note", NoticeKind: controlplane.NoticeSkepticFollowup, ChangeID: "alerts-@team"},
+			},
+		}}
+		supervise(t, server, notice)
+		assert.Empty(t, fakes.chorus.posted(), "the Architect has yet to join")
+
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: architect, Channels: []string{channel}}}
+		})
+		time.Sleep(time.Second)
+		synctest.Wait()
+		posts := fakes.chorus.posted()
+		require.Len(t, posts, 1)
+		assert.Equal(t, highbayHandle(record), posts[0].Sender)
+		assert.Equal(t, "service", posts[0].Kind)
+		assert.Equal(t, channel, posts[0].To)
+		assert.Contains(t, posts[0].Text, "@"+architect+" Highbay: Skeptic review notes need a decision and have no linked Decision yet.")
+		assert.Contains(t, posts[0].Text, "get_change with change_id \"alerts-\\u0040team\"")
+		assert.NotContains(t, posts[0].Text, "@team")
+		assert.Contains(t, posts[0].Text, "get_studio_snapshot")
+		assert.Contains(t, posts[0].Text, "proposed_revision.request_revision when present, otherwise request_revision")
+		assert.Contains(t, posts[0].Text, "stale_target is false")
+		assert.Contains(t, posts[0].Text, "ask the user before changing the reviewed design")
+	})
+}
+
 // TestSuperviseDeduplicatesOverlappingSkepticGenerations verifies that
 // overlapping Skeptic revisions ([A] -> [A, B] -> [A], simultaneous [C, D] -> [C],
 // transient read failures, and rollback re-entry [A] -> [] -> [A]) notify once

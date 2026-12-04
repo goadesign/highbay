@@ -322,6 +322,14 @@ not blocked by a review that cannot happen. The Skeptic's findings carry over
 to later revisions by their target key, and a finding whose target changed is
 marked stale.
 
+After the review completes, the control plane reports current, undismissed
+review notes that need decisions and lack a linked Decision as work for the
+Architect. The project server uses its existing assignment notices to wake
+the Architect through Chorus. The Architect reads the current revision
+before acting. A Decision linked to an existing flow step can leave the
+reviewed design intact. Changes to boundaries, approvals, or flow structure
+trigger another review when the user asks for that change.
+
 Highbay requests terminals for missing workers after an accepted build: one
 Builder per worker slot and the Tester. The workers reuse saved
 choices or use installed defaults, authenticate through `highbay stdio`, and

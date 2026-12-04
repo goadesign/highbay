@@ -1,12 +1,13 @@
 // This file keeps the team observation current for the server's lifetime: it
 // follows this project's terminals in herdr-core, reads the project's Chorus
-// swarm, and reads the open build's assignments, telling a worker in Chorus
-// when it has one to read.
+// swarm, and posts assignment and review notices when a role has work to read.
 package project
 
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -64,14 +65,27 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 	return nil
 }
 
-// assignmentNotice is the fixed text that tells a role to read its pending
-// review, build, or verification repair assignment. The guide has none.
-func assignmentNotice(role, noticeKind string) string {
-	switch role {
+// assignmentNotice tells a role how to find and act on current work.
+func assignmentNotice(owed controlplane.AssignmentGeneration) string {
+	switch owed.Role {
+	case "guide":
+		if owed.NoticeKind == controlplane.NoticeSkepticFollowup {
+			// Quoting the ID keeps it readable as data. Escape @ so a
+			// change ID cannot mention another Chorus participant.
+			changeID := strings.ReplaceAll(strconv.Quote(owed.ChangeID), "@", "\\u0040")
+			return "Highbay: Skeptic review notes need a decision and have no linked Decision yet. " +
+				"Call get_change with change_id " + changeID + ". " +
+				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. " +
+				"Use the snapshot when skeptic_status is reviewed or same_model_family. " +
+				"Act on needs_decision notes where stale_target is false and the note has no dismissed_reason or addressed_by_decision_key. " +
+				"Add and link a Decision to an existing step when you can keep the reviewed design intact. " +
+				"Otherwise ask the user before changing the reviewed design. " +
+				"Tell the user which choices need their input. Only the user answers Decisions or dismisses review notes."
+		}
 	case "skeptic":
 		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to find every Change Card revision whose skeptic_status is pending or running, call submit_design_review for each at its exact reviewed_revision, and wait on `chorus watch` once none remain. Highbay reads no replies."
 	case "builder":
-		switch noticeKind {
+		switch owed.NoticeKind {
 		case controlplane.NoticeVerificationRepair:
 			return "Highbay: verification did not pass for the assembled candidate. Use list_builder_assignments, get_builder_assignment, list_verifications, and get_verification to reopen your service slice and inspect the public findings, repair the slice, run check_project, and call verify_change again. Highbay reads no replies."
 		case controlplane.NoticeVerificationHoldout:
@@ -242,9 +256,8 @@ func (s *Server) followAssignments(ctx context.Context, read controlplane.Assign
 	}
 }
 
-// refreshAssignments records the open build's assignments, ends the workers
-// of a build that was merged or dropped, and tells each worker in Chorus
-// about an assignment it has not read.
+// refreshAssignments records current work, ends workers of merged or dropped
+// builds, and posts assignment and review notices in Chorus.
 func (s *Server) refreshAssignments(ctx context.Context, read controlplane.AssignmentReader) {
 	assignments, err := read(ctx)
 	if err != nil {
@@ -260,23 +273,25 @@ func (s *Server) refreshAssignments(ctx context.Context, read controlplane.Assig
 	s.notifyAssignments(ctx, assignments)
 }
 
-// notifyAssignments posts at most one Chorus message per recipient handle and
-// wakeup text across newly unread assignment generations, mentioning the worker
-// that owes the read. Chorus wakes an idle agent for a mention. A worker that
-// has not joined the channel yet is told on a later pass: a post made before it
-// joins would never reach it.
+// notifyAssignments posts at most one Chorus message per recipient and notice
+// text across newly owed generations. Chorus wakes an idle agent for a mention.
+// A recipient becomes eligible when it joins the channel.
 func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane.TeamAssignments) {
 	record, roles := s.currentTeam()
 	channel := "#" + record.Team
 	var batches []pendingNoticeBatch
 	for _, owed := range assignments.Unread {
 		var worker teamRole
-		for _, role := range roles {
-			if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
-				worker = role
+		if owed.Role == "guide" {
+			worker = s.guide(record, roles)
+		} else {
+			for _, role := range roles {
+				if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
+					worker = role
+				}
 			}
 		}
-		text := assignmentNotice(owed.Role, owed.NoticeKind)
+		text := assignmentNotice(owed)
 		if worker.Handle == "" || text == "" || s.team.observed.notifiedOf(owed) || !s.team.observed.listening(worker.Handle, channel) {
 			continue
 		}

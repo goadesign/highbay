@@ -682,6 +682,191 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	assert.True(t, cardEdge3.SkepticFindings[1].StaleTarget, "updating pure visual C4 edge watch_ui in ModelJSON must mark it stale")
 }
 
+// TestSkepticNotesHandOffToArchitect follows an unfinished review through
+// saved notes, a retry, a copy-only revision, and linking a Decision.
+func TestSkepticNotesHandOffToArchitect(t *testing.T) {
+	t.Parallel()
+
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{
+		Team: &TeamBinding{Owner: studioOwner, Service: team},
+	})
+	guide := asCaller(studioOwner, CallerGuide)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	user := asCaller(studioOwner, CallerUser)
+	design := baseStudioSystemEval()
+	op := seedStudioRefreshOp(
+		t, cp, studioOwner, "11111111111111111111111111111101", "handoff-a", design,
+	)
+	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-review-handoff",
+		Prompt:           "Receive incident alerts",
+		StoryRefreshOpID: &op,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	waiting, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, waiting.Unread, 1)
+	assert.Equal(t, "skeptic", waiting.Unread[0].Role)
+
+	review := &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         card.ChangeID,
+		ReviewedRevision: card.RequestRevision,
+		Findings: []*genhighbay.SkepticFindingInput{
+			{
+				TargetKey:   "webhook_arrives",
+				Status:      "needs_decision",
+				Title:       "Repeated alerts",
+				SkepticView: "An alert may arrive twice. How long should duplicates be ignored?",
+			},
+			{
+				TargetKey:   "rollback_executed",
+				Status:      "needs_decision",
+				Title:       "Old rollback requests",
+				SkepticView: "An old request may arrive after a newer approval.",
+			},
+			{
+				TargetKey:   "intake",
+				Status:      "model_reviewed",
+				Title:       "Timeline access",
+				SkepticView: "Reading the timeline does not change any incident.",
+			},
+		},
+	}
+	reviewed, err := cp.SubmitDesignReview(skeptic, review)
+	require.NoError(t, err)
+	require.Len(t, reviewed.Findings, 3)
+	owed, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, owed.SkepticHasWork)
+	require.Len(t, owed.Unread, 2, "only unlinked blocking notes owe an Architect handoff")
+	for _, notice := range owed.Unread {
+		assert.Equal(t, "guide", notice.Role)
+		assert.Equal(t, NoticeSkepticFollowup, notice.NoticeKind)
+		assert.Equal(t, card.ChangeID, notice.ChangeID)
+	}
+	assert.NotEqual(t, owed.Unread[0].Generation, owed.Unread[1].Generation)
+
+	_, err = cp.SubmitDesignReview(skeptic, review)
+	require.NoError(t, err)
+	replayed, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, owed.Unread, replayed.Unread, "an exact replay has no new notice")
+
+	_, err = cp.DismissSkepticFinding(user, &genhighbay.DismissSkepticFindingPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		FindingID:       reviewed.Findings[1].ID,
+		Reason:          "The queue discards superseded requests.",
+	})
+	require.NoError(t, err)
+	remaining, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, owed.Unread[:1], remaining.Unread)
+
+	copyOp := seedStudioRefreshOp(
+		t, cp, studioOwner, "11111111111111111111111111111102", "handoff-b", design,
+	)
+	copyCard, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID:         card.ChangeID,
+		RequestRevision:  card.RequestRevision,
+		Prompt:           card.Prompt,
+		RevisionNote:     "Clarify the text describing the alert.",
+		StoryRefreshOpID: &copyOp,
+		Analysis:         studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	copied, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, remaining.Unread, copied.Unread, "copy edits carry the same review note")
+
+	linkedDesign := baseStudioSystemEval()
+	linkedID := reviewed.Findings[0].ID
+	linkedDesign.Decisions = append(linkedDesign.Decisions, &genhighbay.StudioDecisionItem{
+		Key:                "duplicate_alert_window",
+		FlowKey:            "auto_triage_and_rollback",
+		Prompt:             "How long should repeated alerts be ignored?",
+		AddressesFindingID: &linkedID,
+		Options: []*genhighbay.StudioDecisionOptionItem{
+			{Label: "Ignore for five minutes", NoStructuralChange: true},
+		},
+	})
+	linkOp := seedStudioRefreshOp(
+		t, cp, studioOwner, "11111111111111111111111111111103", "handoff-c", linkedDesign,
+	)
+	linked, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID:         card.ChangeID,
+		RequestRevision:  copyCard.RequestRevision,
+		Prompt:           card.Prompt,
+		RevisionNote:     "Ask how long to ignore repeated alerts.",
+		StoryRefreshOpID: &linkOp,
+		Analysis:         studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, reviewed.SkepticStatus, derefStr(linked.SkepticStatus))
+	done, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, done.SkepticHasWork, "linking a Decision does not restart review")
+	assert.Empty(t, done.Unread, "the user now owns the Decision")
+
+	// A later review repeating the same notes keeps their links and dismissals.
+	review.ReviewedRevision = linked.RequestRevision
+	_, err = cp.SubmitDesignReview(skeptic, review)
+	require.NoError(t, err)
+	repeated, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, repeated.Unread)
+
+	// A structural revision needs its own review. An earlier result cannot
+	// hand off work for the current draft while that review is pending.
+	nextDesign := baseStudioSystemEval()
+	nextDesign.Structural.Containers["audit"] = designeval.ContainerSnap{
+		Kind: "service", Fingerprint: "fp-audit",
+	}
+	nextDesign.Flows[0].Steps[0].Summary = "An upstream exchange delivers a signed alert"
+	nextOp := seedStudioRefreshOp(
+		t, cp, studioOwner, "11111111111111111111111111111104", "handoff-d", nextDesign,
+	)
+	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID:         linked.ChangeID,
+		RequestRevision:  linked.RequestRevision,
+		Prompt:           linked.Prompt,
+		RevisionNote:     "Add signed alerts and their audit record.",
+		StoryRefreshOpID: &nextOp,
+		Analysis:         studioCP1RevisionAnalysis(linked.Examples),
+	})
+	require.NoError(t, err)
+	review.Findings = append(review.Findings, &genhighbay.SkepticFindingInput{
+		TargetKey:   "alert_ingestion",
+		Status:      "needs_decision",
+		Title:       "Late correction",
+		SkepticView: "A corrected alert can arrive after responders close the incident.",
+	})
+	late, err := cp.SubmitDesignReview(skeptic, review)
+	require.NoError(t, err)
+	require.Len(t, late.Findings, 4)
+	assert.False(t, late.Findings[3].StaleTarget, "the late note's target is unchanged")
+	assert.Nil(t, late.Findings[3].AddressedByDecisionKey, "the note has no linked Decision")
+	awaitingCurrent, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, awaitingCurrent.Unread, 1)
+	assert.Equal(t, "skeptic", awaitingCurrent.Unread[0].Role)
+
+	current, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         next.ChangeID,
+		ReviewedRevision: next.RequestRevision,
+		Findings:         []*genhighbay.SkepticFindingInput{},
+	})
+	require.NoError(t, err)
+	assert.True(t, current.Findings[0].StaleTarget)
+	afterCurrent, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, afterCurrent.Unread, 1, "only the current, unlinked note needs an Architect handoff")
+	assert.Equal(t, "guide", afterCurrent.Unread[0].Role)
+	assert.Equal(t, NoticeSkepticFollowup, afterCurrent.Unread[0].NoticeKind)
+}
+
 // TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics verifies that:
 // (1) GetStoryRefresh returns eval_outcome and structured diagnostics for
 // succeeded_with_diagnostics Studio evaluations; and
