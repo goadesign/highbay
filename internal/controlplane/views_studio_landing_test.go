@@ -593,6 +593,7 @@ await until(
   () => outageCount() === outagesBeforeFailedReview + 1 && page.status().includes("Reconnecting"),
   "the wait outage before the failed review did not happen"
 );
+// A second failed update proves the retry delay grows to ten seconds.
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-retry-503", "The first reconnect attempt also failed.") });
 const retryAfterBackoff = page.holdTimeout(10000);
 await retryBeforeRefusal();

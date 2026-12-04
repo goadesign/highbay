@@ -272,7 +272,9 @@ async function control(origin, name, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body || {}),
   });
-  expect(response.status === 204, "test control " + name + " answered " + response.status);
+  if (response.status !== 204) {
+    throw new Error("test control " + name + " answered " + response.status + ": " + (await response.text()).trim());
+  }
 }
 
 // api calls the server as a program would, with a bearer credential and no

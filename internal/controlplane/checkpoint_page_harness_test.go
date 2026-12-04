@@ -338,8 +338,8 @@ func (ps *pageServer) control(apply func(pageReply)) http.HandlerFunc {
 	}
 }
 
-// waitHeld answers once a request reaches the already installed gate. For
-// answer-later, success means the server has computed the answer being held.
+// waitHeld waits up to ten seconds for a request to reach the installed gate.
+// For answer-later, success means the server has computed the held answer.
 func (ps *pageServer) waitHeld(w http.ResponseWriter, r *http.Request) {
 	var reply pageReply
 	if err := json.NewDecoder(r.Body).Decode(&reply); err != nil {
@@ -353,9 +353,13 @@ func (ps *pageServer) waitHeld(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "install a gate before waiting for it", http.StatusBadRequest)
 		return
 	}
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
 	select {
 	case <-gate.reached:
 		w.WriteHeader(http.StatusNoContent)
+	case <-timer.C:
+		http.Error(w, "no request reached the gate "+reply.Key, http.StatusGatewayTimeout)
 	case <-r.Context().Done():
 	}
 }
