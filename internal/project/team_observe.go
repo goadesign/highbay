@@ -295,6 +295,12 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		state.State, state.Attention = terminalState(now, live[0], shell)
+		// Waiting on Chorus can keep the terminal's current turn open after
+		// the role has finished its assigned work.
+		if state.State == "working" && (role.Role == "skeptic" || workerRole(role.Role)) &&
+			state.Assignment == "no_work" && o.chorusConnected && o.view != nil && o.watching(role.Handle) {
+			state.State = "waiting"
+		}
 	case len(terminals) > 0:
 		// The role's program ended. That outranks Chorus, which shows an
 		// agent as recently active for minutes after it is gone.
