@@ -305,6 +305,15 @@ func TestInitWritesABlankProjectByDefault(t *testing.T) {
 	assertOnly(t, dir, FirstCommitPaths(false)...)
 	assertOnly(t, filepath.Join(dir, "eval"), "go.mod", "go.sum", "design", "gen", "acceptance")
 	assertReadmeStagesTheProject(t, dir)
+	designDoc, err := os.ReadFile(filepath.Join(dir, "docs", "design", "index.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(designDoc), "Describe the first task someone needs to complete with @service:bakery.")
+	assert.NotContains(t, string(designDoc), "generated readiness endpoint")
+	assert.NotContains(t, string(designDoc), "the Story records")
+	serviceDoc, err := os.ReadFile(filepath.Join(dir, "docs", "design", "bakery.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(serviceDoc), "Describe what people and other services ask @service:bakery to do.")
+	assert.NotContains(t, string(serviceDoc), "generated readiness endpoint")
 }
 
 func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {

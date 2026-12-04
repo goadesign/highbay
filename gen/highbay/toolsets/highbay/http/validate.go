@@ -2549,6 +2549,9 @@ func ValidateCP1AnalysisTransport(body *CP1AnalysisTransport) (err error) {
 	}
 	if body.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.summary", *body.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
+		}
 	}
 	for _, e := range body.Ambiguities {
 		if e == nil {
@@ -2636,6 +2639,9 @@ func ValidateCP1RevisionAnalysisTransport(body *CP1RevisionAnalysisTransport) (e
 	}
 	if body.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.summary", *body.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
+		}
 	}
 	for _, e := range body.Ambiguities {
 		if e == nil {

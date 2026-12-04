@@ -41,14 +41,14 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 }
 
 // TestPlaybookAsksSystemChoicesAsDecisions verifies that the playbook every
-// role reads tells the guide to pin a system design's open choices as
-// Decisions in the Story, with no Change Card ambiguities, so the guide is
+// role reads sends system design choices to Decisions at the affected step and
+// keeps Change Card ambiguities for projects without a system design, so the guide is
 // never told to ask the same question two ways.
 func TestPlaybookAsksSystemChoicesAsDecisions(t *testing.T) {
 	t.Parallel()
 
 	md := ResourceMarkdown()
-	assert.Contains(t, md, "every open choice for the user is a `Decision` in the Story (`design/stories/`), pinned to the flow or step it affects, never a Change Card ambiguity: send `analysis.ambiguities: []`")
+	assert.Contains(t, md, "define each open choice as a `Decision` at the flow or step it affects in `design/stories/`. Send `analysis.ambiguities: []`")
 	assert.Contains(t, md, "The ambiguity rules that follow apply only to a project without a system design.")
 	// Every earlier instruction to ask through ambiguities is scoped the same
 	// way: a one-service system is still a system design.
@@ -82,4 +82,25 @@ func TestPlaybookRegeneratesEveryDesignWithHighbay(t *testing.T) {
 	assert.Contains(t, md, "never a separately installed `goa` or `protoc`")
 	assert.NotContains(t, md, "go run goa.design/goa/v3/cmd/goa gen")
 	assert.NotContains(t, md, "refuses a design with gRPC")
+}
+
+// TestPlaybookKeepsProductWritingPlain checks the writing rules agents read
+// from the Golden Path before drafting summaries and review notes.
+func TestPlaybookKeepsProductWritingPlain(t *testing.T) {
+	t.Parallel()
+
+	md := ResourceMarkdown()
+	assert.Contains(t, md, "Keep `summary` to one or two short sentences")
+	assert.Contains(t, md, "Use bullets for separate points in design docs and chat.")
+	assert.Contains(t, md, "Draft the design for each change from what the user provided before asking for design decisions.")
+	assert.Contains(t, md, "only when the user's request is about their API or CLI")
+	assert.Contains(t, md, "Use them only in tool calls or when the user asks how Highbay works.")
+	assert.Contains(t, md, "Keep Highbay runner flags and repository file paths out of Change Card fields.")
+	assert.Contains(t, md, "@symbol")
+	assert.Contains(t, md, "ArchitectView")
+	assert.Contains(t, md, "Keep Highbay's workflow terms out of product prose.")
+	assert.Contains(t, md, "Give a review note a short title that names the consequence.")
+	for _, obsolete := range []string{"pinned to the flow or step", "Decision pins", "2–4 plain sentences"} {
+		assert.NotContains(t, md, obsolete)
+	}
 }

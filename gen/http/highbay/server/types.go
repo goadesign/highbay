@@ -1858,7 +1858,7 @@ type GetStudioSnapshotResponseBody struct {
 	Areas []*StudioAreaItemResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
 	Flows []*StudioFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
-	// All declared Decision Pins across Flows.
+	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateItemResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
@@ -1924,7 +1924,7 @@ type AnswerDecisionResponseBody struct {
 	Areas []*StudioAreaItemResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
 	Flows []*StudioFlowItemResponseBody `form:"flows" json:"flows" xml:"flows"`
-	// All declared Decision Pins across Flows.
+	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateItemResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
@@ -6718,7 +6718,7 @@ type SkepticFindingItemResponseBody struct {
 	TargetKey string `form:"target_key" json:"target_key" xml:"target_key"`
 	// needs_decision or model_reviewed.
 	Status string `form:"status" json:"status" xml:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title string `form:"title" json:"title" xml:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView string `form:"skeptic_view" json:"skeptic_view" xml:"skeptic_view"`
@@ -7841,7 +7841,7 @@ type StudioFlowItemResponseBody struct {
 	Branches []*StudioFlowBranchItemResponseBody `form:"branches" json:"branches" xml:"branches"`
 	// Concrete per-flow Examples.
 	Examples []*StudioFlowExampleItemResponseBody `form:"examples" json:"examples" xml:"examples"`
-	// Flow- and step-anchored Decision Pins.
+	// Flow- and step-anchored Decisions.
 	Decisions []*StudioDecisionItemResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 }
 
@@ -7948,9 +7948,9 @@ type StudioDecisionItemResponseBody struct {
 	FlowKey string `form:"flow_key" json:"flow_key" xml:"flow_key"`
 	// Optional Step key when anchored directly to one step.
 	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
-	// Plain-English decision question.
+	// Ask what should happen in one plain question.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
-	// Architect's concise recommendation and tradeoff summary.
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
 	ArchitectView *string `form:"architect_view,omitempty" json:"architect_view,omitempty" xml:"architect_view,omitempty"`
 	// Optional server-owned skeptic_findings[].id this Decision resolves.
 	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
@@ -7961,9 +7961,9 @@ type StudioDecisionItemResponseBody struct {
 // StudioDecisionOptionItemResponseBody is used to define fields on response
 // body types.
 type StudioDecisionOptionItemResponseBody struct {
-	// Exact option label.
+	// Short label that says what happens under this choice.
 	Label string `form:"label" json:"label" xml:"label"`
-	// Optional plain-English explanation of tradeoffs.
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// True when DraftOption marked this choice in the Story DSL.
 	Draft bool `form:"draft" json:"draft" xml:"draft"`
@@ -8234,21 +8234,18 @@ type StudioChangeItemResponseBody struct {
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
 type CP1AnalysisRequestBody struct {
-	// Concise plain-English description (2–4 sentences) of what the product or
-	// change will do for its users, grounded strictly in what the requester stated
-	// (plus any draft_option choices flagged in ambiguities—never unstated
-	// capabilities, devices, or integrations). Never describe file paths,
-	// candidate runner flags, or removal of Highbay's worked example.
+	// Describe what changes for the user in one or two short sentences. Ground the
+	// summary in what they asked for and the options the draft already implements.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// In a project without a system design, open questions only the requester can
 	// answer: which capabilities, devices, channels, or external systems exist in
 	// their environment and are in scope, alongside product, domain, or policy
 	// choices that change user-visible behavior (including an option to omit an
-	// unconfirmed capability when optional). In a system design, pin open choices
-	// as Decisions in design/stories/ and send an empty list ([]). Never ask
-	// whether to replace Highbay's worked example or ask about internal Go/Goa
-	// plumbing. Do not ask about details the request already settles. Send an
-	// empty list when nothing is open.
+	// unconfirmed capability when optional). In a system design, define each open
+	// choice as a Decision at the flow or step it affects in design/stories/ and
+	// send an empty list ([]). Never ask whether to replace Highbay's worked
+	// example or ask about internal Go/Goa plumbing. Do not ask about details the
+	// request already settles. Send an empty list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -8312,11 +8309,9 @@ type CP1AnalysisExampleRequestBody struct {
 // CP1RevisionAnalysisRequestBody is used to define fields on request body
 // types.
 type CP1RevisionAnalysisRequestBody struct {
-	// Concise plain-English description (2–4 sentences) of the revised product
-	// behavior grounded strictly in what the requester stated and confirmed (plus
-	// any draft_option choices flagged in ambiguities—never unstated capabilities,
-	// devices, or integrations), without file paths, candidate runner flags, or
-	// references to Highbay's worked example.
+	// Describe what changes for the user in one or two short sentences. Ground the
+	// revised summary in what they asked for or confirmed and the options the
+	// draft already implements.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// In a project without a system design, open questions only the requester can
 	// answer: which capabilities, devices, channels, or external systems exist in
@@ -8324,9 +8319,10 @@ type CP1RevisionAnalysisRequestBody struct {
 	// choices that change user-visible behavior. Keep the current card's questions
 	// that still apply, each with its text unchanged, so the user's answers carry
 	// over; add a question only for a choice the request and design leave open. In
-	// a system design, pin open choices as Decisions in design/stories/ and send
-	// an empty list ([]). Never ask about Highbay's worked example or internal
-	// Go/Goa plumbing. Send an empty list when nothing is open.
+	// a system design, define each open choice as a Decision at the flow or step
+	// it affects in design/stories/ and send an empty list ([]). Never ask about
+	// Highbay's worked example or internal Go/Goa plumbing. Send an empty list
+	// when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones. For System Studio
@@ -8548,10 +8544,11 @@ type SkepticFindingInputRequestBody struct {
 	// explicit user dismissal before Agreement; model_reviewed records an examined
 	// area that passed review (never compiler_verified).
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
-	// Plain-English explanation of the concrete failure scenario or tradeoff;
-	// rendered directly on any linked Decision Pin.
+	// Explain when the problem can happen and what it means for the user in one or
+	// two plain sentences. For a check that passed, say what you verified. The
+	// note appears with any linked Decision.
 	SkepticView *string `form:"skeptic_view,omitempty" json:"skeptic_view,omitempty" xml:"skeptic_view,omitempty"`
 }
 
@@ -20118,6 +20115,9 @@ func ValidateCP1AnalysisRequestBody(body *CP1AnalysisRequestBody) (err error) {
 	}
 	if body.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.summary", *body.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
+		}
 	}
 	for _, e := range body.Ambiguities {
 		if e == nil {
@@ -20167,6 +20167,9 @@ func validateCP1AnalysisRequestBody(body *CP1AnalysisRequestBody, path string) (
 	}
 	if body.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".summary", *body.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
+		}
 	}
 	for _, e := range body.Ambiguities {
 		if e == nil {
@@ -20353,6 +20356,9 @@ func ValidateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 	}
 	if body.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.summary", *body.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
+		}
 	}
 	for _, e := range body.Ambiguities {
 		if e == nil {
@@ -20415,6 +20421,9 @@ func validateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 	}
 	if body.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".summary", *body.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
+		}
 	}
 	for _, e := range body.Ambiguities {
 		if e == nil {

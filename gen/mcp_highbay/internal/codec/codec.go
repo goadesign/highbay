@@ -379,7 +379,7 @@ type ApproveMergeResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -1360,7 +1360,7 @@ type ConfirmIntentResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -2179,7 +2179,7 @@ type DeclineRevisionResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -4307,7 +4307,7 @@ type GetChangeResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -5529,7 +5529,7 @@ type GetStudioSnapshotResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -5878,9 +5878,9 @@ type GetStudioSnapshotResultStudioDecisionItemTransport struct {
 	FlowKey *string `json:"flow_key"`
 	// Optional Step key when anchored directly to one step.
 	StepKey *string `json:"step_key,omitempty"`
-	// Plain-English decision question.
+	// Ask what should happen in one plain question.
 	Prompt *string `json:"prompt"`
-	// Architect's concise recommendation and tradeoff summary.
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
 	ArchitectView *string `json:"architect_view,omitempty"`
 	// Optional server-owned skeptic_findings[].id this Decision resolves.
 	AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
@@ -5927,9 +5927,9 @@ func ValidateGetStudioSnapshotResultStudioDecisionItemTransport(value *GetStudio
 
 // GetStudioSnapshotResultStudioDecisionOptionItemTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioDecisionOptionItemTransport struct {
-	// Exact option label.
+	// Short label that says what happens under this choice.
 	Label *string `json:"label"`
-	// Optional plain-English explanation of tradeoffs.
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
 	Summary *string `json:"summary,omitempty"`
 	// True when DraftOption marked this choice in the Story DSL.
 	Draft *bool `json:"draft"`
@@ -6257,7 +6257,7 @@ type GetStudioSnapshotResultStudioFlowItemTransport struct {
 	Branches []*GetStudioSnapshotResultStudioFlowBranchItemTransport `json:"branches"`
 	// Concrete per-flow Examples.
 	Examples []*GetStudioSnapshotResultStudioFlowExampleItemTransport `json:"examples"`
-	// Flow- and step-anchored Decision Pins.
+	// Flow- and step-anchored Decisions.
 	Decisions []*GetStudioSnapshotResultStudioDecisionItemTransport `json:"decisions"`
 }
 
@@ -7077,7 +7077,7 @@ type GetStudioSnapshotResultTransport struct {
 	Areas []*GetStudioSnapshotResultStudioAreaItemTransport `json:"areas"`
 	// Declared causal Flows.
 	Flows []*GetStudioSnapshotResultStudioFlowItemTransport `json:"flows"`
-	// All declared Decision Pins across Flows.
+	// All declared Decisions across Flows.
 	Decisions []*GetStudioSnapshotResultStudioDecisionItemTransport `json:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*GetStudioSnapshotResultDecisionAnswerStateItemTransport `json:"decision_answers"`
@@ -10391,21 +10391,18 @@ func ValidateProposeChangePayloadCP1AnalysisExampleTransport(value *ProposeChang
 
 // ProposeChangePayloadCP1AnalysisTransport stores JSON fields until they have been validated.
 type ProposeChangePayloadCP1AnalysisTransport struct {
-	// Concise plain-English description (2–4 sentences) of what the product or
-	// change will do for its users, grounded strictly in what the requester stated
-	// (plus any draft_option choices flagged in ambiguities—never unstated
-	// capabilities, devices, or integrations). Never describe file paths,
-	// candidate runner flags, or removal of Highbay's worked example.
+	// Describe what changes for the user in one or two short sentences. Ground the
+	// summary in what they asked for and the options the draft already implements.
 	Summary *string `json:"summary"`
 	// In a project without a system design, open questions only the requester can
 	// answer: which capabilities, devices, channels, or external systems exist in
 	// their environment and are in scope, alongside product, domain, or policy
 	// choices that change user-visible behavior (including an option to omit an
-	// unconfirmed capability when optional). In a system design, pin open choices
-	// as Decisions in design/stories/ and send an empty list ([]). Never ask
-	// whether to replace Highbay's worked example or ask about internal Go/Goa
-	// plumbing. Do not ask about details the request already settles. Send an
-	// empty list when nothing is open.
+	// unconfirmed capability when optional). In a system design, define each open
+	// choice as a Decision at the flow or step it affects in design/stories/ and
+	// send an empty list ([]). Never ask whether to replace Highbay's worked
+	// example or ask about internal Go/Goa plumbing. Do not ask about details the
+	// request already settles. Send an empty list when nothing is open.
 	Ambiguities []*ProposeChangePayloadCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -10440,6 +10437,9 @@ func ValidateProposeChangePayloadCP1AnalysisTransport(value *ProposeChangePayloa
 	}
 	if value.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.summary", *value.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 280, false))
+		}
 	}
 	for _, e := range value.Ambiguities {
 		if e == nil {
@@ -10829,7 +10829,7 @@ type ProposeChangeResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -13450,11 +13450,9 @@ func ValidateReviseChangePayloadCP1RevisionAnalysisExampleTransport(value *Revis
 
 // ReviseChangePayloadCP1RevisionAnalysisTransport stores JSON fields until they have been validated.
 type ReviseChangePayloadCP1RevisionAnalysisTransport struct {
-	// Concise plain-English description (2–4 sentences) of the revised product
-	// behavior grounded strictly in what the requester stated and confirmed (plus
-	// any draft_option choices flagged in ambiguities—never unstated capabilities,
-	// devices, or integrations), without file paths, candidate runner flags, or
-	// references to Highbay's worked example.
+	// Describe what changes for the user in one or two short sentences. Ground the
+	// revised summary in what they asked for or confirmed and the options the
+	// draft already implements.
 	Summary *string `json:"summary"`
 	// In a project without a system design, open questions only the requester can
 	// answer: which capabilities, devices, channels, or external systems exist in
@@ -13462,9 +13460,10 @@ type ReviseChangePayloadCP1RevisionAnalysisTransport struct {
 	// choices that change user-visible behavior. Keep the current card's questions
 	// that still apply, each with its text unchanged, so the user's answers carry
 	// over; add a question only for a choice the request and design leave open. In
-	// a system design, pin open choices as Decisions in design/stories/ and send
-	// an empty list ([]). Never ask about Highbay's worked example or internal
-	// Go/Goa plumbing. Send an empty list when nothing is open.
+	// a system design, define each open choice as a Decision at the flow or step
+	// it affects in design/stories/ and send an empty list ([]). Never ask about
+	// Highbay's worked example or internal Go/Goa plumbing. Send an empty list
+	// when nothing is open.
 	Ambiguities []*ReviseChangePayloadCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones. For System Studio
@@ -13503,6 +13502,9 @@ func ValidateReviseChangePayloadCP1RevisionAnalysisTransport(value *ReviseChange
 	}
 	if value.Summary != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.summary", *value.Summary, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Summary) > 280 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 280, false))
+		}
 	}
 	for _, e := range value.Ambiguities {
 		if e == nil {
@@ -13923,7 +13925,7 @@ type ReviseChangeResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`
@@ -14481,10 +14483,11 @@ type SubmitDesignReviewPayloadSkepticFindingInputTransport struct {
 	// explicit user dismissal before Agreement; model_reviewed records an examined
 	// area that passed review (never compiler_verified).
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
-	// Plain-English explanation of the concrete failure scenario or tradeoff;
-	// rendered directly on any linked Decision Pin.
+	// Explain when the problem can happen and what it means for the user in one or
+	// two plain sentences. For a check that passed, say what you verified. The
+	// note appears with any linked Decision.
 	SkepticView *string `json:"skeptic_view"`
 }
 
@@ -14582,7 +14585,7 @@ type SubmitDesignReviewResultSkepticFindingItemTransport struct {
 	TargetKey *string `json:"target_key"`
 	// needs_decision or model_reviewed.
 	Status *string `json:"status"`
-	// Short 1-line finding summary.
+	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
 	SkepticView *string `json:"skeptic_view"`

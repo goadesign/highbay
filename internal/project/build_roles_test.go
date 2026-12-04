@@ -305,19 +305,23 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"In a project without a system design, set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
 			"get_change lists them in pending_answers: revise the change so the draft implements each one, repeating that question's text exactly, including their exact answer in its options and setting its draft_option to it",
 			"keep accepting each answer get_change lists in draft_answers on the question you keep",
-			"put what the decision controls and its tradeoffs in its explanation",
+			"Put what the decision controls and its tradeoffs in each ambiguity's explanation",
 			"ask one short, plain question and wait; never ask for a Go module path, folder name or requirements checklist",
 			"call init_project with dir \".\" and no module path unless the user gave one",
 			"Before that call, tell the user in one sentence that creating the project downloads Go modules and can take a few minutes the first time, and that the Highbay page shows its progress.",
-			"instead of interviewing them in chat: in a system design, pin every open product, capability, environment, or boundary choice as a Decision in design/stories/",
+			"In a system design, define each open product, capability, environment, or boundary choice as a Decision at the flow or step it affects in design/stories/",
 			"in a project without a system design, put open product or capability questions into analysis.ambiguities with concrete options, which the user answers on the views page",
 			"Never invent or assume capabilities, devices, sensors, client apps, channels or external API features the user did not state and the project does not already declare",
 			"never treat unstated capabilities as product defaults",
 			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
 			"When the Skeptic starts a review, point the user to the Skeptic in the Team panel on the Highbay page. Any notes that need their decision appear with the other choices in Flows.",
+			"Write summary in one or two short sentences about what changes for the user.",
+			"Draft the design for each change from what the user provided before asking for design decisions.",
+			"Ask each open design question on the Highbay page.",
+			"Use bullets for separate points in design docs and chat.",
 			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
 			"The project's starting files are plumbing the user never asked about: never mention or ask about them on the Change Card or in chat",
-			"without repository file paths (such as design/design.go) or Highbay runner flags (such as -listen)",
+			"Follow the Golden Path writing rules for product prose and design references.",
 			"call update_draft before each new change",
 			"Work only in the draft folder returned by update_draft or refresh_story",
 			"never edit the project folder or copy design files between it and the draft",
@@ -333,7 +337,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"get_studio_snapshot",
 			"submit_design_review",
 			"wait on `chorus watch` once none remain",
-			"never claim compiler verification",
+			"Give each note a short title that names the consequence.",
+			"In skeptic_view, explain when the problem can happen and what it means for the user.",
+			"Never claim compiler verification.",
 		}},
 		{"builder", []string{
 			"Read each new assignment with get_builder_assignment before any other work",
@@ -365,6 +371,12 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				assert.Contains(t, message, text)
 			}
 			if tc.role == "guide" || tc.role == "skeptic" {
+				assert.Contains(t, message, "Keep Highbay's own terms such as Story, pin, brief, Change Card, and Studio revision out of product prose.")
+				for _, obsolete := range []string{
+					"Work through the Story", "pin every open", "Decision pins", "2–4 plain sentences",
+				} {
+					assert.NotContains(t, message, obsolete)
+				}
 				return
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")

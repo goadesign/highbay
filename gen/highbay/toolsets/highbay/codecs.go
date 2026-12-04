@@ -1994,7 +1994,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -2588,7 +2588,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -3128,7 +3128,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -3722,7 +3722,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -4144,7 +4144,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -4738,7 +4738,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -6651,7 +6651,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -7245,7 +7245,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -8322,12 +8322,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions")},
 		JSONType:    "array",
-		Description: "Flow- and step-anchored Decision Pins.",
+		Description: "Flow- and step-anchored Decisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Flow- and step-anchored Decision Pins.",
+		Description: "Flow- and step-anchored Decisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
@@ -8347,12 +8347,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("prompt")},
 		JSONType:    "string",
-		Description: "Plain-English decision question.",
+		Description: "Ask what should happen in one plain question.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("architect_view")},
 		JSONType:    "string",
-		Description: "Architect's concise recommendation and tradeoff summary.",
+		Description: "The Architect's recommendation and tradeoff in one or two plain sentences.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("addresses_finding_id")},
@@ -8372,12 +8372,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("label")},
 		JSONType:    "string",
-		Description: "Exact option label.",
+		Description: "Short label that says what happens under this choice.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Optional plain-English explanation of tradeoffs.",
+		Description: "Optional explanation of this choice's tradeoff in one or two plain sentences.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("draft")},
@@ -8437,12 +8437,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
 		JSONType:    "array",
-		Description: "All declared Decision Pins across Flows.",
+		Description: "All declared Decisions across Flows.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "All declared Decision Pins across Flows.",
+		Description: "All declared Decisions across Flows.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
@@ -8462,12 +8462,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("prompt")},
 		JSONType:    "string",
-		Description: "Plain-English decision question.",
+		Description: "Ask what should happen in one plain question.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("architect_view")},
 		JSONType:    "string",
-		Description: "Architect's concise recommendation and tradeoff summary.",
+		Description: "The Architect's recommendation and tradeoff in one or two plain sentences.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("addresses_finding_id")},
@@ -8487,12 +8487,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("label")},
 		JSONType:    "string",
-		Description: "Exact option label.",
+		Description: "Short label that says what happens under this choice.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Optional plain-English explanation of tradeoffs.",
+		Description: "Optional explanation of this choice's tradeoff in one or two plain sentences.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("draft")},
@@ -8622,7 +8622,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -11860,17 +11860,17 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.",
+		Description: "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -12286,7 +12286,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -12880,7 +12880,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -15456,17 +15456,17 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.",
+		Description: "Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
+		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -15897,7 +15897,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -16491,7 +16491,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -16645,12 +16645,12 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
 		JSONType:    "string",
-		Description: "Plain-English explanation of the concrete failure scenario or tradeoff; rendered directly on any linked Decision Pin.",
+		Description: "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.",
 	},
 }
 var submitDesignReviewResultFields = []tools.FieldMetadata{
@@ -16701,7 +16701,7 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
-		Description: "Short 1-line finding summary.",
+		Description: "A short title that names the consequence in everyday product language.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
@@ -27306,7 +27306,7 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
@@ -27327,7 +27327,7 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.",
+				typed[key], "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.",
 			); err != nil {
 				return err
 			}
@@ -28403,7 +28403,7 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Short 1-line finding summary.",
+				typed[key], "A short title that names the consequence in everyday product language.",
 			); err != nil {
 				return err
 			}
@@ -29027,7 +29027,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
+				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
@@ -29055,7 +29055,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.",
+				typed[key], "Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.",
 			); err != nil {
 				return err
 			}
@@ -35669,7 +35669,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "decisions":
 			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "All declared Decision Pins across Flows.",
+				typed[key], "All declared Decisions across Flows.",
 			); err != nil {
 				return err
 			}
@@ -36300,7 +36300,7 @@ func validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(path st
 		case "architect_view":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Architect's concise recommendation and tradeoff summary.",
+				typed[key], "The Architect's recommendation and tradeoff in one or two plain sentences.",
 			); err != nil {
 				return err
 			}
@@ -36328,7 +36328,7 @@ func validateGetStudioSnapshotResultStudioDecisionItemTransportJSONValue(path st
 		case "prompt":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English decision question.",
+				typed[key], "Ask what should happen in one plain question.",
 			); err != nil {
 				return err
 			}
@@ -36415,7 +36415,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(p
 		case "label":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact option label.",
+				typed[key], "Short label that says what happens under this choice.",
 			); err != nil {
 				return err
 			}
@@ -36429,7 +36429,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(p
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional plain-English explanation of tradeoffs.",
+				typed[key], "Optional explanation of this choice's tradeoff in one or two plain sentences.",
 			); err != nil {
 				return err
 			}
@@ -36783,7 +36783,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 		case "decisions":
 			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow- and step-anchored Decision Pins.",
+				typed[key], "Flow- and step-anchored Decisions.",
 			); err != nil {
 				return err
 			}
@@ -38277,7 +38277,7 @@ func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path
 		case "skeptic_view":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English explanation of the concrete failure scenario or tradeoff; rendered directly on any linked Decision Pin.",
+				typed[key], "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.",
 			); err != nil {
 				return err
 			}
@@ -38298,7 +38298,7 @@ func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Short 1-line finding summary.",
+				typed[key], "A short title that names the consequence in everyday product language.",
 			); err != nil {
 				return err
 			}

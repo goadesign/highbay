@@ -133,25 +133,25 @@ var StudioProposedDeltaItem = Type("StudioProposedDeltaItem", func() {
 	Required("op", "target")
 })
 
-// StudioDecisionOptionItem describes one selectable choice on a Studio Decision Pin.
+// StudioDecisionOptionItem describes one selectable choice on a Studio Decision.
 var StudioDecisionOptionItem = Type("StudioDecisionOptionItem", func() {
-	Description("One selectable option on a Decision Pin, carrying its draft marker and transition-verified structural deltas.")
-	Attribute("label", String, "Exact option label.", func() { MinLength(1) })
-	Attribute("summary", String, "Optional plain-English explanation of tradeoffs.")
+	Description("One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.")
+	Attribute("label", String, "Short label that says what happens under this choice.", func() { MinLength(1) })
+	Attribute("summary", String, "Optional explanation of this choice's tradeoff in one or two plain sentences.")
 	Attribute("draft", Boolean, "True when DraftOption marked this choice in the Story DSL.")
 	Attribute("deltas", ArrayOf(StudioProposedDeltaItem), "Structural deltas previewed on Flows and C4 when focusing or hovering this option.")
 	Attribute("no_structural_change", Boolean, "True when this option keeps the current C4/Contract/Flow topology unchanged.")
 	Required("label", "draft", "deltas", "no_structural_change")
 })
 
-// StudioDecisionItem describes one inline Decision Pin anchored to a Flow or Step.
+// StudioDecisionItem describes one inline Decision anchored to a Flow or Step.
 var StudioDecisionItem = Type("StudioDecisionItem", func() {
-	Description("Inline architectural or product Decision Pin anchored to a Flow or Step. Early drafts may hold 0 or 1 option until completed before Agreement.")
+	Description("Inline architectural or product Decision anchored to a Flow or Step. Early drafts may hold 0 or 1 option until completed before Agreement.")
 	Attribute("key", String, "Stable Decision key.", func() { MinLength(1) })
 	Attribute("flow_key", String, "Owning Flow key.", func() { MinLength(1) })
 	Attribute("step_key", String, "Optional Step key when anchored directly to one step.")
-	Attribute("prompt", String, "Plain-English decision question.")
-	Attribute("architect_view", String, "Architect's concise recommendation and tradeoff summary.")
+	Attribute("prompt", String, "Ask what should happen in one plain question.")
+	Attribute("architect_view", String, "The Architect's recommendation and tradeoff in one or two plain sentences.")
 	Attribute("addresses_finding_id", String, "Optional server-owned skeptic_findings[].id this Decision resolves.")
 	Attribute("options", ArrayOf(StudioDecisionOptionItem), "Declared options.")
 	Required("key", "flow_key", "prompt", "options")
@@ -167,7 +167,7 @@ var StudioFlowItem = Type("StudioFlowItem", func() {
 	Attribute("steps", ArrayOf(StudioFlowStepItem), "All trunk and branch steps in declaration order.")
 	Attribute("branches", ArrayOf(StudioFlowBranchItem), "Declared alternate/failure branches.")
 	Attribute("examples", ArrayOf(StudioFlowExampleItem), "Concrete per-flow Examples.")
-	Attribute("decisions", ArrayOf(StudioDecisionItem), "Flow- and step-anchored Decision Pins.")
+	Attribute("decisions", ArrayOf(StudioDecisionItem), "Flow- and step-anchored Decisions.")
 	Required("key", "title", "complete", "steps", "branches", "examples", "decisions")
 })
 
@@ -337,11 +337,11 @@ var SkepticFindingInput = Type("SkepticFindingInput", func() {
 	Attribute("status", String, "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).", func() {
 		Enum("needs_decision", "model_reviewed")
 	})
-	Attribute("title", String, "Short 1-line finding summary.", func() {
+	Attribute("title", String, "A short title that names the consequence in everyday product language.", func() {
 		Pattern(nonBlank)
 		MaxLength(200)
 	})
-	Attribute("skeptic_view", String, "Plain-English explanation of the concrete failure scenario or tradeoff; rendered directly on any linked Decision Pin.", func() {
+	Attribute("skeptic_view", String, "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.", func() {
 		Pattern(nonBlank)
 		MaxLength(1200)
 	})
@@ -350,13 +350,13 @@ var SkepticFindingInput = Type("SkepticFindingInput", func() {
 
 // SkepticFindingItem is the server-owned Skeptic finding record stored on a Change Card revision.
 var SkepticFindingItem = Type("SkepticFindingItem", func() {
-	Description("Server-owned Skeptic finding carried on a Change Card revision, rendered on linked Decision Pins and in the Checks drawer.")
+	Description("Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.")
 	Attribute("id", String, "Server-assigned stable finding identifier (for example finding_01).", func() { MinLength(1) })
 	Attribute("target_key", String, "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.", func() { MinLength(1) })
 	Attribute("status", String, "needs_decision or model_reviewed.", func() {
 		Enum("needs_decision", "model_reviewed")
 	})
-	Attribute("title", String, "Short 1-line finding summary.", func() { MinLength(1) })
+	Attribute("title", String, "A short title that names the consequence in everyday product language.", func() { MinLength(1) })
 	Attribute("skeptic_view", String, "Plain-English failure scenario or review note.", func() { MinLength(1) })
 	Attribute("reviewed_revision", String, "request_revision the Skeptic originally inspected.", func() { MinLength(1) })
 	Attribute("addressed_by_decision_key", String, "Decision key whose AddressesFinding(id) links to this finding, when present.")
@@ -367,7 +367,7 @@ var SkepticFindingItem = Type("SkepticFindingItem", func() {
 
 // DecisionAnswerStateItem records the revision-bound state of a user's answer to one Studio Decision.
 var DecisionAnswerStateItem = Type("DecisionAnswerStateItem", func() {
-	Description("Revision-bound resolution state of one Studio Decision Pin.")
+	Description("Revision-bound resolution state of one Studio Decision.")
 	Attribute("decision_key", String, "Decision key.", func() { MinLength(1) })
 	Attribute("answer", String, "Chosen option label or custom user text.", func() { MinLength(1) })
 	Attribute("seen_revision", String, "request_revision visible to the user when the answer was submitted.", func() { MinLength(1) })
@@ -476,7 +476,7 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Attribute("baseline_layout_dirty", Boolean, "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.")
 	Attribute("areas", ArrayOf(StudioAreaItem), "Declared domain Areas.")
 	Attribute("flows", ArrayOf(StudioFlowItem), "Declared causal Flows.")
-	Attribute("decisions", ArrayOf(StudioDecisionItem), "All declared Decision Pins across Flows.")
+	Attribute("decisions", ArrayOf(StudioDecisionItem), "All declared Decisions across Flows.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerStateItem), "Revision-bound Decision answer records.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
@@ -543,9 +543,9 @@ var SubmitDesignReviewResult = Type("SubmitDesignReviewResult", func() {
 	Required("change_id", "request_revision", "skeptic_status", "findings")
 })
 
-// AnswerDecisionPayload binds a user's Decision Pin answer to seen_revision.
+// AnswerDecisionPayload binds a user's Decision answer to seen_revision.
 var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
-	Description("Browser request recording the user's answer to one Studio Decision Pin at seen_revision.")
+	Description("Browser request recording the user's answer to one Studio Decision at seen_revision.")
 	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 	Attribute("request_revision", String, "Target Change Card or proposed revision digest.", func() {
 		Pattern("^[0-9a-f]{64}$")
@@ -626,7 +626,7 @@ func studioMethods() {
 	})
 
 	Method("answer_decision", func() {
-		Description("Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.")
+		Description("Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.")
 		Payload(AnswerDecisionPayload)
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")

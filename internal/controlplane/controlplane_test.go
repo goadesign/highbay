@@ -379,7 +379,9 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cp := newControlPlane(t, Options{})
-	saved := mustPropose(t, cp, alice, "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	atLimit := strings.Repeat("é", 280)
+	saved := mustPropose(t, cp, alice, "chg", "Refunds up to $50 are instant.", refundAnalysis(atLimit))
+	assert.Equal(t, atLimit, saved.Summary)
 
 	blankSummary := refundAnalysis(" \n\t")
 	noExamples := refundAnalysis("Refunds up to $50 are instant.")
@@ -396,6 +398,7 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 		want     string
 	}{
 		{"blank summary", "chg-blank", blankSummary, "summary"},
+		{"summary exceeds 280 characters", "chg-long", refundAnalysis(atLimit + "é"), "summary"},
 		{"no examples", "chg-none", noExamples, "examples"},
 		{"nil examples", "chg-nil", nilExamples, "examples"},
 		{"null question", "chg-null", nullQuestion, "ambiguities"},
@@ -414,25 +417,69 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 	}
 
 	check01 := "check_01"
-	_, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
-		ChangeID: "chg", RequestRevision: saved.RequestRevision, Prompt: "Refunds up to $60 are instant.",
-		RevisionNote: "Revise the change.",
-		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     "",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
-			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
-				PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
-				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
-			}},
-			RemovedExampleIds:  []string{},
-			PreservedBehaviors: []string{},
-		},
-	})
-	assertServiceError(t, err, "unprocessable")
-	assert.ErrorContains(t, err, "summary")
+	for _, summary := range []string{"", atLimit + "é"} {
+		_, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+			ChangeID: "chg", RequestRevision: saved.RequestRevision, Prompt: "Refunds up to $60 are instant.",
+			RevisionNote: "Revise the change.",
+			Analysis: &genhighbay.CP1RevisionAnalysis{
+				Summary:     summary,
+				Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
+					PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
+					ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
+				}},
+				RemovedExampleIds:  []string{},
+				PreservedBehaviors: []string{},
+			},
+		})
+		assertServiceError(t, err, "unprocessable")
+		assert.ErrorContains(t, err, "summary")
+	}
 	current, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	assert.Equal(t, saved.RequestRevision, current.RequestRevision, "a refused revision leaves the card unchanged")
+}
+
+// TestChangeAuthoringToolSchemasUsePlainLanguage checks the input descriptions
+// the Architect and Skeptic see when they write a proposal or a review.
+func TestChangeAuthoringToolSchemasUsePlainLanguage(t *testing.T) {
+	t.Parallel()
+
+	cp := newControlPlane(t, Options{})
+	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
+	tools, err := adapter.ToolsList(asCaller("alice@example.com", CallerUser), &genmcpadapter.ToolsListPayload{})
+	require.NoError(t, err)
+
+	expected := map[string][]string{
+		"propose_change": {
+			"one or two short sentences", "define each open choice as a Decision",
+			"Keep Highbay runner flags and repository file paths out of Change Card fields.",
+		},
+		"revise_change": {
+			"one or two short sentences", "define each open choice as a Decision",
+			"Keep Highbay runner flags and repository file paths out of Change Card fields.",
+		},
+		"submit_design_review": {"title that names the consequence", "what it means for the user"},
+	}
+	var checked []string
+	for _, tool := range tools.Tools {
+		want, ok := expected[tool.Name]
+		if !ok {
+			continue
+		}
+		checked = append(checked, tool.Name)
+		schema := string(tool.InputSchema)
+		for _, phrase := range want {
+			assert.Contains(t, schema, phrase, tool.Name)
+		}
+		if tool.Name == "propose_change" || tool.Name == "revise_change" {
+			assert.Regexp(t, `"maxLength"\s*:\s*280`, schema, tool.Name)
+		}
+		for _, phrase := range []string{"2–4 sentences", "pin open choices", "Decision Pin"} {
+			assert.NotContains(t, schema, phrase, tool.Name)
+		}
+	}
+	assert.ElementsMatch(t, []string{"propose_change", "revise_change", "submit_design_review"}, checked)
 }
 
 // TestEvaluatedArchitecturePreviewFastDraftAndAuthenticatedHTTP verifies
