@@ -316,7 +316,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
 			"When the Skeptic starts a review, point the user to the Skeptic in the Team panel on the Highbay page. Any notes that need their decision appear with the other choices in Flows.",
 			"Write summary in one or two short sentences about what changes for the user.",
-			"Draft the first design from what the user provided before asking for design decisions.",
+			"Draft the design for each change from what the user provided before asking for design decisions.",
 			"Ask each open design question on the Highbay page.",
 			"Use bullets for separate points in design docs and chat.",
 			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
@@ -371,6 +371,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				assert.Contains(t, message, text)
 			}
 			if tc.role == "guide" || tc.role == "skeptic" {
+				assert.Contains(t, message, "Keep Highbay's own terms such as Story, pin, brief, Change Card, and Studio revision out of product prose.")
 				for _, obsolete := range []string{
 					"Work through the Story", "pin every open", "Decision pins", "2–4 plain sentences",
 				} {

@@ -1118,20 +1118,21 @@ type C4EdgeItem struct {
 
 // Product-level Change Card shown to the requester on the Highbay browser page
 // to confirm intent before code is written. Write each field in everyday
-// product language about what the requester does or sees. Follow the writing
-// rules in highbay://golden-path. Ground the draft design, Story, summary, and
-// examples strictly in capabilities, devices, channels, and external systems
-// the requester stated or the project already declares; never invent or assume
-// unstated hardware, sensors, client apps, data feeds, or external API
-// capabilities as product defaults, and raise any open question about what
-// exists in the requester's environment as a Decision in design/stories/ on a
-// system design (sending ambiguities: []) or in ambiguities in a project
-// without a system design. When the project was created with Highbay's worked
-// example (init_project with worked_example: true) and the requester is
-// building their own product, replace that example silently in your draft:
-// never mention or ask about it on the Change Card. Highbay checks structure
-// and cross-field rules; it cannot judge whether the analysis is complete or
-// correct.
+// product language about what the requester does or sees. Keep Highbay runner
+// flags and repository file paths out of Change Card fields. Follow the
+// writing rules in highbay://golden-path. Ground the draft design, Story,
+// summary, and examples strictly in capabilities, devices, channels, and
+// external systems the requester stated or the project already declares; never
+// invent or assume unstated hardware, sensors, client apps, data feeds, or
+// external API capabilities as product defaults, and raise any open question
+// about what exists in the requester's environment as a Decision in
+// design/stories/ on a system design (sending ambiguities: []) or in
+// ambiguities in a project without a system design. When the project was
+// created with Highbay's worked example (init_project with worked_example:
+// true) and the requester is building their own product, replace that example
+// silently in your draft: never mention or ask about it on the Change Card.
+// Highbay checks structure and cross-field rules; it cannot judge whether the
+// analysis is complete or correct.
 type CP1Analysis struct {
 	// Describe what changes for the user in one or two short sentences. Ground the
 	// summary in what they asked for and the options the draft already implements.
@@ -1212,7 +1213,8 @@ type CP1AnalysisExample struct {
 // browser page, analyzed against the current Change Card (as get_change
 // returns it at request_revision), the draft design, and
 // highbay://golden-path. Write each field in everyday product language about
-// what the requester does or sees. Follow the writing rules in
+// what the requester does or sees. Keep Highbay runner flags and repository
+// file paths out of Change Card fields. Follow the writing rules in
 // highbay://golden-path. Ground the revised draft, Story, summary, and
 // examples strictly in capabilities, devices, channels, and external systems
 // the requester stated or confirmed; never invent or assume unstated

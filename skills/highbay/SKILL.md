@@ -64,8 +64,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 
 ## Work on a change with the user
 
-- Draft the first design from what the user provided before asking for
-  design decisions. Ask each open design question on the Highbay page.
+- Draft the design for each change from what the user provided before asking
+  for design decisions. Ask each open design question on the Highbay page.
   Give concrete options for questions such as which devices and external systems they
   have, who uses the product, or which limits and exceptions apply. In a
   system design, define a `Decision` at the flow or step it affects in `design/stories/`
@@ -92,7 +92,9 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 - Use everyday product language in design docs, flow titles and descriptions,
   questions, options, findings, and Chorus replies.
   Use one idea per sentence. Use bullets for separate points in design docs and chat.
-  Describe what happens under each choice. Follow the writing rules in
+  Describe what happens under each choice. Keep Highbay's own
+  terms such as Story, pin, brief, Change Card, and Studio revision out of
+  product prose. Follow the writing rules in
   `highbay://golden-path` for product prose and design references.
 - Write each ambiguity as one plain-sentence `question` with short one-line
   `options`. Put what the decision controls and its tradeoffs in

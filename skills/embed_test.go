@@ -39,7 +39,8 @@ func TestSkillKeepsProductWritingPlain(t *testing.T) {
 	md := string(HighbaySkillMD)
 	assert.Contains(t, md, "Keep `summary` to one or two short sentences")
 	assert.Contains(t, md, "Use bullets for separate points in design docs and chat.")
-	assert.Contains(t, md, "Draft the first design from what the user provided before asking for")
+	assert.Contains(t, md, "Draft the design for each change from what the user provided before asking")
+	assert.Contains(t, md, "terms such as Story, pin, brief, Change Card, and Studio revision out of")
 	assert.Contains(t, md, "Ask each open design question on the Highbay page.")
 	assert.Contains(t, md, "Give each note a short title that names the consequence.")
 	for _, obsolete := range []string{"Decision Pins", "pin open choices", "2–4 plain sentences"} {
