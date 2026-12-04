@@ -412,8 +412,8 @@ func (o *teamObservation) clearWorkerActivity(role teamRole) {
 	delete(o.activity, role.Role)
 }
 
-// workerAssignment is the role or worker slot's assignment state. The guide has
-// no assignments. o.mu is held.
+// workerAssignment is the role or worker slot's assignment state. The guide
+// receives review notices through Chorus. o.mu is held.
 func (o *teamObservation) workerAssignment(role teamRole) string {
 	switch {
 	case role.Role == "guide":

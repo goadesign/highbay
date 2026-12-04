@@ -837,8 +837,17 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 		Analysis:         studioCP1RevisionAnalysis(linked.Examples),
 	})
 	require.NoError(t, err)
-	_, err = cp.SubmitDesignReview(skeptic, review)
+	review.Findings = append(review.Findings, &genhighbay.SkepticFindingInput{
+		TargetKey:   "alert_ingestion",
+		Status:      "needs_decision",
+		Title:       "Late correction",
+		SkepticView: "A corrected alert can arrive after responders close the incident.",
+	})
+	late, err := cp.SubmitDesignReview(skeptic, review)
 	require.NoError(t, err)
+	require.Len(t, late.Findings, 4)
+	assert.False(t, late.Findings[3].StaleTarget, "the late note's target is unchanged")
+	assert.Nil(t, late.Findings[3].AddressedByDecisionKey, "the note has no linked Decision")
 	awaitingCurrent, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	require.Len(t, awaitingCurrent.Unread, 1)
@@ -853,7 +862,9 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	assert.True(t, current.Findings[0].StaleTarget)
 	afterCurrent, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, afterCurrent.Unread, "a stale or dismissed note needs no Architect handoff")
+	require.Len(t, afterCurrent.Unread, 1, "only the current, unlinked note needs an Architect handoff")
+	assert.Equal(t, "guide", afterCurrent.Unread[0].Role)
+	assert.Equal(t, NoticeSkepticFollowup, afterCurrent.Unread[0].NoticeKind)
 }
 
 // TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics verifies that:

@@ -1,7 +1,6 @@
 // This file keeps the team observation current for the server's lifetime: it
 // follows this project's terminals in herdr-core, reads the project's Chorus
-// swarm, and reads the open build's assignments, telling a worker in Chorus
-// when it has one to read.
+// swarm, and posts assignment and review notices when a role has work to read.
 package project
 
 import (
@@ -74,9 +73,11 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 			// Quoting the ID keeps it readable as data. Escape @ so a
 			// change ID cannot mention another Chorus participant.
 			changeID := strings.ReplaceAll(strconv.Quote(owed.ChangeID), "@", "\\u0040")
-			return "Highbay: The Skeptic finished a review and left notes for you. " +
+			return "Highbay: Skeptic review notes need a decision and have no linked Decision yet. " +
 				"Call get_change with change_id " + changeID + ". " +
-				"Read get_studio_snapshot at the current draft or proposed revision before acting on any live, undismissed needs_decision note with no linked Decision. " +
+				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. " +
+				"Use the snapshot when skeptic_status is reviewed or same_model_family. " +
+				"Act on needs_decision notes where stale_target is false and the note has no dismissed_reason or addressed_by_decision_key. " +
 				"Add and link a Decision to an existing step when you can keep the reviewed design intact. " +
 				"Otherwise ask the user before changing the reviewed design. " +
 				"Tell the user which choices need their input. Only the user answers Decisions or dismisses review notes."
@@ -255,9 +256,8 @@ func (s *Server) followAssignments(ctx context.Context, read controlplane.Assign
 	}
 }
 
-// refreshAssignments records the open build's assignments, ends the workers
-// of a build that was merged or dropped, and tells each worker in Chorus
-// about an assignment it has not read.
+// refreshAssignments records current work, ends workers of merged or dropped
+// builds, and posts assignment and review notices in Chorus.
 func (s *Server) refreshAssignments(ctx context.Context, read controlplane.AssignmentReader) {
 	assignments, err := read(ctx)
 	if err != nil {
@@ -273,11 +273,9 @@ func (s *Server) refreshAssignments(ctx context.Context, read controlplane.Assig
 	s.notifyAssignments(ctx, assignments)
 }
 
-// notifyAssignments posts at most one Chorus message per recipient handle and
-// wakeup text across newly unread assignment generations, mentioning the worker
-// that owes the read. Chorus wakes an idle agent for a mention. A worker that
-// has not joined the channel yet is told on a later pass: a post made before it
-// joins would never reach it.
+// notifyAssignments posts at most one Chorus message per recipient and notice
+// text across newly owed generations. Chorus wakes an idle agent for a mention.
+// A recipient becomes eligible when it joins the channel.
 func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane.TeamAssignments) {
 	record, roles := s.currentTeam()
 	channel := "#" + record.Team
