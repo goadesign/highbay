@@ -1029,7 +1029,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decision highbay
-            description: Record the user's answer to one Studio Decision Pin bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.
+            description: Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.
             operationId: highbay#answer_decision
             parameters:
                 - name: change_id
@@ -5830,7 +5830,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/CP1AnalysisAmbiguity'
-                description: 'In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay''s worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.'
+                description: 'In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay''s worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.'
                 example:
                     - draft_option: "\U00031313"
                       explanation: 3dy
@@ -5896,10 +5896,11 @@ definitions:
                     - "\U000A1062"
             summary:
                 type: string
-                description: Concise plain-English description (2–4 sentences) of what the product or change will do for its users, grounded strictly in what the requester stated (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations). Never describe file paths, candidate runner flags, or removal of Highbay's worked example.
-                example: "\U00018467"
+                description: Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.
+                example: 9qn
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-        description: 'Product-level Change Card shown to the requester on the Highbay browser page to confirm intent before code is written. Write every field for a requester who knows only their own goal, not the repository: use plain domain language about observable user behavior, never repository file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the draft design, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or the project already declares; never invent or assume unstated hardware, sensors, client apps, data feeds, or external API capabilities as product defaults, and raise any open question about what exists in the requester''s environment as a Decision in design/stories/ on a system design (sending ambiguities: []) or in ambiguities in a project without a system design. When the project was created with Highbay''s worked example (init_project with worked_example: true) and the requester is building their own product, replace that example silently in your draft: never mention or ask about it on the Change Card. Highbay checks structure and cross-field rules; it cannot judge whether the analysis is complete or correct.'
+                maxLength: 280
+        description: 'Product-level Change Card shown to the requester on the Highbay browser page to confirm intent before code is written. Write each field in everyday product language about what the requester does or sees. Follow the writing rules in highbay://golden-path. Ground the draft design, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or the project already declares; never invent or assume unstated hardware, sensors, client apps, data feeds, or external API capabilities as product defaults, and raise any open question about what exists in the requester''s environment as a Decision in design/stories/ on a system design (sending ambiguities: []) or in ambiguities in a project without a system design. When the project was created with Highbay''s worked example (init_project with worked_example: true) and the requester is building their own product, replace that example silently in your draft: never mention or ask about it on the Change Card. Highbay checks structure and cross-field rules; it cannot judge whether the analysis is complete or correct.'
         example:
             ambiguities:
                 - draft_option: "\U00031313"
@@ -5952,7 +5953,7 @@ definitions:
                 - "\U00035E8C"
                 - "\U000B1FE7"
                 - "\U000A1062"
-            summary: "\U00018467"
+            summary: 9qn
         required:
             - summary
             - ambiguities
@@ -6047,7 +6048,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/CP1AnalysisAmbiguity'
-                description: 'In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card''s questions that still apply, each with its text unchanged, so the user''s answers carry over; add a question only for a choice the request and design leave open. In a system design, pin open choices as Decisions in design/stories/ and send an empty list ([]). Never ask about Highbay''s worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.'
+                description: 'In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card''s questions that still apply, each with its text unchanged, so the user''s answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay''s worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.'
                 example:
                     - draft_option: "\U00031313"
                       explanation: 3dy
@@ -6107,10 +6108,11 @@ definitions:
                     - ug
             summary:
                 type: string
-                description: Concise plain-English description (2–4 sentences) of the revised product behavior grounded strictly in what the requester stated and confirmed (plus any draft_option choices flagged in ambiguities—never unstated capabilities, devices, or integrations), without file paths, candidate runner flags, or references to Highbay's worked example.
-                example: "\U00055E1A"
+                description: Describe what changes for the user in one or two short sentences. Ground the revised summary in what they asked for or confirmed and the options the draft already implements.
+                example: ku0
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-        description: 'Updated product-level Change Card shown to the requester on the Highbay browser page, analyzed against the current Change Card (as get_change returns it at request_revision), the draft design, and highbay://golden-path. Write every field for a requester who knows their own goal, not the repository: use plain domain language without file paths (such as design/design.go), Highbay candidate runner flags (such as -listen), references to Highbay''s worked example, or internal Goa/Goa-AI symbol names unless the requester explicitly asked about a CLI or API surface. Ground the revised draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or confirmed; never invent or assume unstated capabilities or environment features as product defaults. In a system design, ask open choices as Decisions in design/stories/ and send ambiguities: []. In a project without a system design, keep each question the current card asks, answered or not, repeating its text exactly, unless the revised request or design answers it or removes its scope: the user''s answers carry over to a question whose text is unchanged. A question listed in the card''s pending_answers must stay, with the user''s exact answer among its options and as its draft_option; a question listed in draft_answers must still accept that answer if you keep it. A confirmed answer stays settled unless the revised request or design contradicts it; when you drop its question, restate the decision in summary, examples or preserved_behaviors, because the revised card then no longer records it. An explicit instruction in the revised request or design replaces the decisions, examples and preserved behaviors it affects. Everything else on the current card stays unless the revised request or design changes it. Highbay checks the structure and the example accounting; it cannot judge whether the analysis is complete or correct.'
+                maxLength: 280
+        description: 'Updated product-level Change Card shown to the requester on the Highbay browser page, analyzed against the current Change Card (as get_change returns it at request_revision), the draft design, and highbay://golden-path. Write each field in everyday product language about what the requester does or sees. Follow the writing rules in highbay://golden-path. Ground the revised draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the requester stated or confirmed; never invent or assume unstated capabilities or environment features as product defaults. In a system design, ask open choices as Decisions in design/stories/ and send ambiguities: []. In a project without a system design, keep each question the current card asks, answered or not, repeating its text exactly, unless the revised request or design answers it or removes its scope: the user''s answers carry over to a question whose text is unchanged. A question listed in the card''s pending_answers must stay, with the user''s exact answer among its options and as its draft_option; a question listed in draft_answers must still accept that answer if you keep it. A confirmed answer stays settled unless the revised request or design contradicts it; when you drop its question, restate the decision in summary, examples or preserved_behaviors, because the revised card then no longer records it. An explicit instruction in the revised request or design replaces the decisions, examples and preserved behaviors it affects. Everything else on the current card stays unless the revised request or design changes it. Highbay checks the structure and the example accounting; it cannot judge whether the analysis is complete or correct.'
         example:
             ambiguities:
                 - draft_option: "\U00031313"
@@ -6150,7 +6152,7 @@ definitions:
             removed_example_ids:
                 - xi
                 - ug
-            summary: "\U00055E1A"
+            summary: ku0
         required:
             - summary
             - ambiguities
@@ -10401,7 +10403,7 @@ definitions:
                 type: string
                 description: request_revision where the chosen Option's structural deltas were verified.
                 example: Quae animi voluptas.
-        description: Revision-bound resolution state of one Studio Decision Pin.
+        description: Revision-bound resolution state of one Studio Decision.
         example:
             answer: r5
             decision_key: g
@@ -23735,7 +23737,7 @@ definitions:
                     - "\U00035E8C"
                     - "\U000B1FE7"
                     - "\U000A1062"
-                summary: "\U00018467"
+                summary: 9qn
             change_id: Omnis nesciunt vero aut.
             prompt: Deserunt pariatur distinctio occaecati aliquam.
             story_refresh_op_id: Est debitis enim reiciendis quisquam eos.
@@ -27200,7 +27202,7 @@ definitions:
                 removed_example_ids:
                     - xi
                     - ug
-                summary: "\U00055E1A"
+                summary: ku0
             change_id: Ad sed sit consectetur exercitationem.
             prompt: Recusandae voluptatem.
             request_revision: Dolores consequatur dicta minus.
@@ -27489,7 +27491,7 @@ definitions:
         properties:
             skeptic_view:
                 type: string
-                description: Plain-English explanation of the concrete failure scenario or tradeoff; rendered directly on any linked Decision Pin.
+                description: Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.
                 example: f2f
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 maxLength: 1200
@@ -27507,7 +27509,7 @@ definitions:
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
             title:
                 type: string
-                description: Short 1-line finding summary.
+                description: A short title that names the consequence in everyday product language.
                 example: hcc
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 maxLength: 200
@@ -27567,10 +27569,10 @@ definitions:
                 minLength: 1
             title:
                 type: string
-                description: Short 1-line finding summary.
+                description: A short title that names the consequence in everyday product language.
                 example: are
                 minLength: 1
-        description: Server-owned Skeptic finding carried on a Change Card revision, rendered on linked Decision Pins and in the Checks drawer.
+        description: Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.
         example:
             addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
             dismissed_reason: Animi a debitis sed.
@@ -31334,7 +31336,7 @@ definitions:
                 example: Cumque facilis.
             architect_view:
                 type: string
-                description: Architect's concise recommendation and tradeoff summary.
+                description: The Architect's recommendation and tradeoff in one or two plain sentences.
                 example: Fugiat eos consectetur.
             flow_key:
                 type: string
@@ -31392,13 +31394,13 @@ definitions:
                       summary: Est et ipsa blanditiis debitis.
             prompt:
                 type: string
-                description: Plain-English decision question.
+                description: Ask what should happen in one plain question.
                 example: Voluptatem rerum beatae ullam eum rerum quas.
             step_key:
                 type: string
                 description: Optional Step key when anchored directly to one step.
                 example: At impedit dolor eos.
-        description: Inline architectural or product Decision Pin anchored to a Flow or Step. Early drafts may hold 0 or 1 option until completed before Agreement.
+        description: Inline architectural or product Decision anchored to a Flow or Step. Early drafts may hold 0 or 1 option until completed before Agreement.
         example:
             addresses_finding_id: Cumque facilis.
             architect_view: Fugiat eos consectetur.
@@ -31480,7 +31482,7 @@ definitions:
                 example: true
             label:
                 type: string
-                description: Exact option label.
+                description: Short label that says what happens under this choice.
                 example: o
                 minLength: 1
             no_structural_change:
@@ -31489,9 +31491,9 @@ definitions:
                 example: false
             summary:
                 type: string
-                description: Optional plain-English explanation of tradeoffs.
+                description: Optional explanation of this choice's tradeoff in one or two plain sentences.
                 example: Est et ipsa blanditiis debitis.
-        description: One selectable option on a Decision Pin, carrying its draft marker and transition-verified structural deltas.
+        description: One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.
         example:
             deltas:
                 - container_kind: agent
@@ -31868,7 +31870,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/StudioDecisionItem'
-                description: Flow- and step-anchored Decision Pins.
+                description: Flow- and step-anchored Decisions.
                 example:
                     - addresses_finding_id: Cumque facilis.
                       architect_view: Fugiat eos consectetur.
@@ -33487,7 +33489,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/StudioDecisionItem'
-                description: All declared Decision Pins across Flows.
+                description: All declared Decisions across Flows.
                 example:
                     - addresses_finding_id: Cumque facilis.
                       architect_view: Fugiat eos consectetur.

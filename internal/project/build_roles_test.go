@@ -316,10 +316,12 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
 			"When the Skeptic starts a review, point the user to the Skeptic in the Team panel on the Highbay page. Any notes that need their decision appear with the other choices in Flows.",
 			"Write summary in one or two short sentences about what changes for the user.",
-			"Use one idea per sentence and bullets for separate points.",
+			"Draft the first design from what the user provided before asking for design decisions.",
+			"Ask each open design question on the Highbay page.",
+			"Use bullets for separate points in design docs and chat.",
 			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
 			"The project's starting files are plumbing the user never asked about: never mention or ask about them on the Change Card or in chat",
-			"Use file paths, internal tool names, and DSL terms only when the user asks about that implementation or API.",
+			"Follow the Golden Path writing rules for product prose and design references.",
 			"call update_draft before each new change",
 			"Work only in the draft folder returned by update_draft or refresh_story",
 			"never edit the project folder or copy design files between it and the draft",
@@ -336,7 +338,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"submit_design_review",
 			"wait on `chorus watch` once none remain",
 			"Give each note a short title that names the consequence.",
-			"In skeptic_view, say when the problem can happen and what the user would see.",
+			"In skeptic_view, explain when the problem can happen and what it means for the user.",
 			"Never claim compiler verification.",
 		}},
 		{"builder", []string{
@@ -369,6 +371,11 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				assert.Contains(t, message, text)
 			}
 			if tc.role == "guide" || tc.role == "skeptic" {
+				for _, obsolete := range []string{
+					"Work through the Story", "pin every open", "Decision pins", "2–4 plain sentences",
+				} {
+					assert.NotContains(t, message, obsolete)
+				}
 				return
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
