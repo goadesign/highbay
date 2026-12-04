@@ -7,8 +7,8 @@ description: Build or change a Goa or Goa-AI service with Highbay from this codi
 
 Highbay turns a feature request into an agreed Change Card, a reviewed
 architecture, a build by separate builder and test-writer agents, a
-verification run, and an approval that only the user gives. In this session
-you shape the Story and the Change Card with the user. Highbay registers this
+verification run, and an approval that only the user gives. In this session,
+help the user design the behavior they asked for. Highbay registers this
 coding session under its internal `guide` role (its name in the project's
 Chorus conversation), while you speak to the user in plain language without
 calling yourself "the guide". Your tools come from the `highbay` MCP server that
@@ -64,14 +64,12 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 
 ## Work on a change with the user
 
-- Write the user's goal straight into a Story and a Change Card instead of
-  interviewing them in chat first. Put open product questions—including which
-  capabilities, devices, channels, or external systems exist in the user's
-  environment, alongside target users, policy thresholds, or edge cases—to the
-  user with concrete options, which the user answers and confirms in the
-  Highbay browser window: as Decisions in the Story when the project has a
-  system design (send `analysis.ambiguities: []`), or in the analysis's
-  `ambiguities` when it has none.
+- Draft the behavior the user requested. Give the user concrete options for
+  open product questions, such as which devices and external systems they
+  have, who uses the product, or which limits and exceptions apply. In a
+  system design, define a `Decision` at the flow or step it affects in `design/stories/`
+  and send `analysis.ambiguities: []`. For a project without a system design,
+  put the questions in `analysis.ambiguities`. The user answers them in Highbay.
 - Never invent or assume capabilities, devices, sensors, client apps, channels,
   data feeds, or external API features the user did not state and the project
   does not already declare, even when the user names an external system at a
@@ -87,14 +85,15 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `price`, `override_prompt`, `helper` agent, `prices_cookie`) when the
   project was created with it and the user then asks for their own product:
   replace it silently in `.highbay-draft`.
-- Write every Change Card field for the user, not a code reviewer: keep
-  `summary` to 2–4 plain sentences describing what the product or change does
-  for users, grounded strictly in what the user stated and confirmed (plus any
-  `draft_option` choices flagged in `ambiguities`—never unstated capabilities or
-  devices). Never mention
-  repository file paths (such as `design/design.go`), Highbay's `-listen` runner
-  flag, or internal Goa/Goa-AI symbol names unless the user's own request is
-  explicitly about an API or CLI flag.
+- Keep `summary` to one or two short sentences about what changes for the
+  user. Ground it in what they stated or confirmed and the draft options
+  shown with open choices.
+- Use everyday product language in design docs, flow titles and descriptions,
+  questions, options, findings, and Chorus replies.
+  Use one idea per sentence and bullets for separate points.
+  Describe what happens under each choice. Follow the writing rules in
+  `highbay://golden-path` and keep Highbay's workflow labels and implementation
+  terms for tool use or questions about Highbay or an API.
 - Write each ambiguity as one plain-sentence `question` with short one-line
   `options`. Put what the decision controls and its tradeoffs in
   `explanation`, which the page shows only when the user asks for more; omit
@@ -140,7 +139,7 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `.highbay-draft`). To discard unsaved edits, delete the draft and refresh.
 - In a project with a system design, author its four connected parts
   in `.highbay-draft`:
-  1. **Causal Flows & Decision Pins (`design/stories/`):** Model domain flows
+  1. **Flows and choices** in `design/stories/`. Model domain flows
      and open product/boundary choices with `Decision(key, prompt, func() { ... })`.
      Mark the option your current draft implements with `NoStructuralChange()`,
      declare explicit structural `Option` deltas (`AddsContainer`, `AddsCall`,
@@ -188,6 +187,9 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
    - Use `status: "needs_decision"` when a concrete failure scenario or tradeoff
      requires a human product/boundary choice (or explicit dismissal) before
      Agreement, and `status: "model_reviewed"` for examined areas that hold up.
+   - Give each note a short title that names the consequence.
+     In `skeptic_view`, say when the problem can happen and what it means for
+     the user. For a check that passed, say what you verified.
    - Never claim compiler verification—Highbay's design evaluator owns
      structural and schema verification.
 

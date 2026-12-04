@@ -15,7 +15,7 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	t.Parallel()
 
 	md := string(HighbaySkillMD)
-	assert.Contains(t, md, "as Decisions in the Story when the project has a\n  system design (send `analysis.ambiguities: []`), or in the analysis's\n  `ambiguities` when it has none.")
+	assert.Contains(t, md, "define a `Decision` at the flow or step it affects in `design/stories/`\n  and send `analysis.ambiguities: []`.")
 	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
 	assert.NotContains(t, md, "integration choice in `ambiguities`")
 	// Only a Change Card ambiguity's answer arrives in pending_answers.
@@ -29,4 +29,16 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	assert.Contains(t, md, "run_in_background: true")
 	assert.Contains(t, md, "write_stdin")
 	assert.NotContains(t, md, "Chorus wakes your terminal")
+}
+
+// TestSkillKeepsProductWritingPlain checks the guidance delivered in the
+// embedded skill for customer-facing text and Skeptic notes.
+func TestSkillKeepsProductWritingPlain(t *testing.T) {
+	t.Parallel()
+
+	md := string(HighbaySkillMD)
+	assert.Contains(t, md, "Keep `summary` to one or two short sentences")
+	assert.Contains(t, md, "Use one idea per sentence and bullets for separate points.")
+	assert.Contains(t, md, "Give each note a short title that names the consequence.")
+	assert.NotContains(t, md, "2–4 plain sentences")
 }
