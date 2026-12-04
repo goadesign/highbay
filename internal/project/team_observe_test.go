@@ -216,6 +216,107 @@ func TestRoleState(t *testing.T) {
 	}
 }
 
+// TestRoleStateWhileWatching checks when a live Chorus watch makes a working
+// terminal appear idle and how the chip changes on the next observation.
+func TestRoleStateWhileWatching(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	for _, test := range []struct {
+		role        teamRole
+		unassigned  controlplane.TeamAssignments
+		assigned    controlplane.TeamAssignments
+		whileParked string
+	}{
+		{
+			role:        teamRole{Role: "skeptic", Handle: "skeptic-1"},
+			assigned:    controlplane.TeamAssignments{SkepticHasWork: true},
+			whileParked: "waiting",
+		},
+		{
+			role: teamRole{Role: "builder", Handle: "builder-2"},
+			unassigned: controlplane.TeamAssignments{
+				BuilderHasWork: true,
+				WorkerHasWork:  map[string]bool{"builder-1": true, "builder-2": false},
+			},
+			assigned: controlplane.TeamAssignments{
+				BuilderHasWork: true,
+				WorkerHasWork:  map[string]bool{"builder-1": true, "builder-2": true},
+			},
+			whileParked: "waiting",
+		},
+		{
+			role:        teamRole{Role: "test_writer", Handle: "tester-1"},
+			assigned:    controlplane.TeamAssignments{TestWriterHasWork: true, ReportCheckInFlight: true},
+			whileParked: "waiting",
+		},
+		{
+			role:        teamRole{Role: "guide", Handle: "guide-1"},
+			whileParked: "working",
+		},
+	} {
+		t.Run(test.role.Role, func(t *testing.T) {
+			var observed teamObservation
+			terminal := hc.Terminal{
+				Address: "t1", State: hc.StateLive,
+				Labels:     map[string]string{labelRole: test.role.Role, "chorus.handle": test.role.Handle},
+				Reported:   true,
+				Status:     &hc.Status{State: "working"},
+				Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
+			}
+			observed.replaceTerminals([]hc.Terminal{terminal})
+			state := func() *genhighbay.TeamRoleState {
+				return observed.roleState(now, test.role, "/bin/zsh")
+			}
+			observed.assignmentsRead(test.unassigned, true)
+			observed.chorusRead(nil, true, "")
+			assert.Equal(t, "working", state().State, "a connection without a view cannot establish a watch")
+			observed.assignmentsRead(controlplane.TeamAssignments{}, false)
+			watch := &genchorus.SwarmView{Agents: []*genchorus.Agent{
+				{Handle: test.role.Handle, WatchingOnThisServer: true},
+			}}
+			observed.chorusRead(watch, true, test.role.Handle)
+			assert.Equal(t, "working", state().State, "assignments have not been read")
+			observed.recordRoleActivity(test.role.Role, test.role.Handle, "chg-a", "Last step", nil)(true, "")
+
+			observed.assignmentsRead(test.assigned, true)
+			working := state()
+			assert.Equal(t, "working", working.State, "assignments still observed as open")
+			assert.Equal(t, new("Last step"), working.Activity)
+			observed.assignmentsRead(test.unassigned, true)
+			parked := state()
+			assert.Equal(t, test.whileParked, parked.State, "the next read observes completed assignments")
+			assert.Equal(t, "no_work", parked.Assignment)
+			assert.True(t, parked.HasTerminal)
+			if test.whileParked == "waiting" {
+				assert.Nil(t, parked.Activity)
+				assert.Nil(t, parked.ActiveChangeID)
+			}
+			observed.assignmentsRead(test.assigned, true)
+			assert.Equal(t, "working", state().State, "the next read observes newly assigned work")
+			observed.assignmentsRead(test.unassigned, true)
+			assert.Equal(t, test.whileParked, state().State)
+			observed.assignmentsRead(controlplane.TeamAssignments{}, false)
+			assert.Equal(t, "working", state().State, "a failed read cannot establish idle")
+
+			observed.assignmentsRead(test.unassigned, true)
+			observed.chorusRead(nil, false, "")
+			assert.Equal(t, "working", state().State, "a disconnected view cannot establish a watch")
+			observed.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
+				{Handle: test.role.Handle, LastSeenUnix: now.Unix()},
+				{Handle: "another-agent", WatchingOnThisServer: true},
+			}}, true, "")
+			assert.Equal(t, "working", state().State, "recent activity and someone else's watch are insufficient")
+
+			observed.chorusRead(watch, true, "")
+			observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
+				Reported: true, Status: &hc.Status{State: "blocked", Kind: "permission"},
+			}}, "")
+			assert.Equal(t, "needs_you", state().State)
+			assert.Equal(t, "permission", state().Attention)
+		})
+	}
+}
+
 // TestRoleStateOfAGuideWithoutATerminal checks the guide session that runs
 // outside herdr-core, known only through Chorus.
 func TestRoleStateOfAGuideWithoutATerminal(t *testing.T) {

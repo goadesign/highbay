@@ -3221,20 +3221,31 @@ verdict, returns at once and wakes the report checker.
 
 ## Team supervision
 
-The project server tracks each registered role, the work it owes on the
-current build, and the status of its Herdr Core terminal and Chorus
-connection. The browser sends messages through Chorus and opens live
-terminals through the project server. An external coding session may
-attach as the Architect (`guide`) and take terminal input in its own client.
+The project server tracks each registered role's assignments, Herdr Core
+terminal status, and Chorus connection. The browser sends messages through
+Chorus and opens live terminals through the project server. An external coding
+session may attach as the Architect (`guide`) and take terminal input in its
+own client.
+
 Chorus-connected sessions keep `chorus watch <handle> -wait 24h </dev/null`
-armed across turns (as a background task in Claude Code, which finishes its turn
-and reports `state: "waiting"`, or inside the turn via `write_stdin` in Codex
-once current work finishes, which stays `state: "working"` while its turn remains
-open). Managed terminals receive launch instructions when started and attached
-sessions read the installed `/highbay` skill (`highbay setup -global`); after
-upgrading Highbay, run `highbay setup -global` and restart already-running agent
-terminals (or re-invoke `/highbay` in an attached session) so existing sessions
-pick up updated waiting instructions.
+armed across turns. Claude Code runs the watch in the background and can finish
+its turn. Codex can wait inside an open turn using `write_stdin`, so Herdr Core
+can still report `working` after the agent finishes its assignment.
+
+Highbay shows the Skeptic, each Builder, and the Tester as **Idle** (`waiting`)
+even if their terminals report `working` when the latest assignment read
+succeeds and finds no work for that role and handle and the connected Chorus server
+shows the same handle holding a watch. The Architect's chip follows its terminal
+when one is present. An agent can still show **Idle** after receiving an
+assignment or **Working** after finishing one until Highbay reads assignments
+again. It reads assignments after terminal or swarm changes and every 30 seconds
+otherwise. The Chorus watch view updates separately through a 60-second long
+poll.
+
+Managed terminals receive waiting instructions when started. Attached sessions
+read them from the installed `/highbay` skill. After upgrading Highbay, run
+`highbay setup -global` and restart running agent terminals or re-invoke
+`/highbay` in an attached session to pick up updated instructions.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers
