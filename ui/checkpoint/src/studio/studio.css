@@ -384,7 +384,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* The request for a new change, written in the Workstreams drawer. */
+/* The request for a new change, written in the Changes drawer. */
 .studio-new-change-form {
   display: grid;
   gap: 0.4rem;
@@ -2750,14 +2750,16 @@ button.studio-doc-ref:focus-visible {
   font-size: 0.875rem;
 }
 
+/* The bar's status already says in amber what awaits the user; the rail's
+   line is a second way to the same place and stays quiet beside it. */
 .studio-review-link {
   padding: 0;
   border: 0;
   border-radius: 2px;
   background: none;
-  color: var(--warning);
+  color: var(--foreground);
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
