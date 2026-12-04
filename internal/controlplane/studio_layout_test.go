@@ -7,10 +7,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -673,9 +675,10 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 		t.Parallel()
 
 		cases := []struct {
-			name    string
-			in      string
-			wantErr string
+			name           string
+			in             string
+			wantErr        string
+			coordinatePath string // JSON pointer for a coordinate with the wrong type.
 		}{
 			{
 				name:    "non-object root",
@@ -708,9 +711,10 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 				wantErr: `unknown object member name "X"`,
 			},
 			{
-				name:    "node position rejects duplicate coordinate field",
-				in:      `{"concierge":{"x":"bad","x":10,"y":20}}`,
-				wantErr: `cannot unmarshal`,
+				name:           "node position rejects an invalid coordinate followed by a duplicate",
+				in:             `{"concierge":{"x":"bad","x":10,"y":20}}`,
+				wantErr:        `element "concierge" must be an {x, y} object`,
+				coordinatePath: "/x",
 			},
 			{
 				name:    "node position rejects null coordinate",
@@ -738,9 +742,10 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 				wantErr: `unknown object member name "Label"`,
 			},
 			{
-				name:    "route point rejects duplicate coordinate member with invalid first value",
-				in:      `{"e-route":[{"x":"bad","x":1,"y":2}]}`,
-				wantErr: `cannot unmarshal`,
+				name:           "route point rejects duplicate coordinate member with invalid first value",
+				in:             `{"e-route":[{"x":"bad","x":1,"y":2}]}`,
+				wantErr:        `route "e-route" must be an array of {x, y, label?, auto?} bend points`,
+				coordinatePath: "/0/x",
 			},
 			{
 				name:    "route point rejects duplicate valid coordinate member",
@@ -830,6 +835,12 @@ func TestValidateAndCanonicalizeViewLayout(t *testing.T) {
 				_, err := validateAndCanonicalizeViewLayout([]byte(tc.in))
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tc.wantErr)
+				if tc.coordinatePath != "" {
+					var cause *jsonv2.SemanticError
+					require.ErrorAs(t, err, &cause)
+					assert.Equal(t, tc.coordinatePath, string(cause.JSONPointer))
+					assert.Equal(t, reflect.TypeFor[float64](), cause.GoType)
+				}
 			})
 		}
 	})
