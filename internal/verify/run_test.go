@@ -284,10 +284,12 @@ func TestRunClonesARemoteRepositoryThroughTheUsersGitSettings(t *testing.T) {
 		"the remote repository was cloned: %v", err)
 }
 
-// git runs one git command in dir and returns its output.
+// git runs one fixture Git command in dir and returns its output. It disables
+// automatic maintenance so a fixture can snapshot its files when the command
+// returns.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", append([]string{"-c", "maintenance.auto=false"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "%s", out)
