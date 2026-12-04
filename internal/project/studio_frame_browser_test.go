@@ -140,7 +140,8 @@ type (
 		Width   int    `json:"width"`
 		Height  int    `json:"height"`
 		// ParseMS and MountMS are the time spent checking the fixture
-		// against the contract and drawing the frame.
+		// against the contract and drawing the frame, on a freshly loaded
+		// page of a browser that has drawn every fixture once before.
 		ParseMS float64 `json:"parse_ms"`
 		MountMS float64 `json:"mount_ms"`
 		// Lifecycle and Surfaces are what the frame says it shows.
@@ -626,6 +627,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			assert.Empty(t, c.Errors, "the page reported errors")
 			assert.Equal(t, expected.lifecycle, c.Lifecycle)
 			assert.Equal(t, expected.primary, c.PrimaryButtons, "primary buttons on screen")
+			assert.Positive(t, c.MountMS, "the harness measured no drawing time for this case")
 			assert.Less(t, c.ParseMS+c.MountMS, 200.0, "parsing took %.1fms and drawing %.1fms", c.ParseMS, c.MountMS)
 			assert.InDelta(t, c.ViewportHeight, c.StudioHeight, 0.5, "the frame fills the window")
 			assert.LessOrEqual(t, c.OverflowX, 0.0, "the page scrolls sideways")

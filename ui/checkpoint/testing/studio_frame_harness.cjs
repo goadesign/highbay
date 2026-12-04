@@ -6,6 +6,10 @@
 // reports what the browser drew: how long parsing and drawing took, whether
 // anything overflows, how the stage is arranged, and what Split does.
 //
+// It first measures how long parsing and drawing take, with nothing else
+// running in the browser. It then runs every other check on several pages
+// at the same time, each in a window of its own.
+//
 // The page is a test page: it is built here, into the caller's folder, and
 // is never part of checkpoint.html.
 "use strict";
@@ -14,7 +18,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const esbuild = require("esbuild");
-const { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
+const { DevTools, openWindow, navigate, evaluate, setViewport, captureScreenshot } = require("./browser_harness.cjs");
 const {
   FIRST_OPEN_DECISION,
   openInPanel,
@@ -42,6 +46,12 @@ const VIEWPORTS = [
   [960, 800],
   [375, 812],
 ];
+
+// LANES is how many pages the checks drive at the same time. The checks
+// spend most of their time waiting for the browser to draw frames, which
+// pages do side by side. Three pages keep the browser's work within the
+// four processors of the hosted CI runner; a fourth saves little time.
+const LANES = 3;
 
 // buildPage writes the Studio test page to directory and returns its path.
 // The page carries the views page's styles and the Studio's, and one script.
@@ -991,6 +1001,223 @@ async function changes(tab, page, fixtureText) {
   return facts;
 }
 
+// checkCase checks the fixture of run at one window size, [width, height],
+// and returns what the browser drew and did. Each check starts from the
+// page freshly loaded with the fixture mounted. timing is how long parsing
+// and drawing the fixture took when measureMounts measured it.
+async function checkCase(tab, page, input, { name, text }, [width, height], timing) {
+  await setViewport(tab, width, height, width < 500);
+  await navigate(tab, page);
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  const drawn = await evaluate(tab, DRAWN);
+  const marks = await evaluate(tab, MARKS);
+  if (input.capture_directory) {
+    await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
+    // The end of the flow, where its outcome and its decisions sit,
+    // for people who review how the marks look.
+    const last = "[...document.querySelectorAll('li.studio-step')].at(-1)";
+    if (await evaluate(tab, last + " !== undefined")) {
+      await evaluate(tab, last + ".focus()");
+      await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_end.png"));
+      // The checks that follow start from the frame as first drawn.
+      await navigate(tab, page);
+      await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+    }
+    // The flow shown whole, where the canvas offers it.
+    if (await evaluate(tab, "document.querySelector('.studio-flow-whole') !== null")) {
+      await evaluate(tab, "document.querySelector('.studio-flow-whole').click()");
+      await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+      await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_whole.png"));
+      await navigate(tab, page);
+      await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+    }
+  }
+  const flows = JSON.parse(text).studio.flows;
+  const observed = {
+    fixture: name,
+    width,
+    height,
+    ...timing,
+    ...drawn,
+    marks: marks.marks,
+    cut_marks: marks.cut,
+    // The first flow is the one shown.
+    expected_steps: flows.length === 0 ? 0 : flows[0].steps.length,
+  };
+  observed.keyboard = await evaluate(tab, KEYBOARD);
+  // Each check starts from the frame as first drawn.
+  await navigate(tab, page);
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  observed.expected_answer = expectedAnswer(JSON.parse(text).studio).action;
+  observed.expected_answer_item = expectedAnswer(JSON.parse(text).studio).item;
+  await openInPanel(tab, FIRST_OPEN_DECISION);
+  observed.answer = await evaluate(tab, ANSWER);
+  await navigate(tab, page);
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  observed.expected_gesture = expectedGesture(JSON.parse(text).studio);
+  observed.gesture = await evaluate(tab, GESTURE);
+  if (observed.gesture.offered) {
+    // The step now awaits the Architect: its marks, again.
+    observed.gesture.cut_marks = (await evaluate(tab, MARKS)).cut;
+    if (input.capture_directory) {
+      await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_pending.png"));
+    }
+    Object.assign(observed.gesture, await evaluate(tab, GESTURE_REFUSED));
+    // Again from the frame as first drawn: the bar's button while the
+    // change awaits the Architect.
+    await navigate(tab, page);
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+    await evaluate(tab, GESTURE);
+    observed.gesture.press = await evaluate(tab, PRESS_WHILE_PENDING);
+  }
+  await navigate(tab, page);
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  // The diagram is drawn by the model viewer, which has its own tests:
+  // the view around it is checked at one wide and one narrow window.
+  if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
+    observed.expected_system = expectedSystem(JSON.parse(text).studio);
+    observed.system = await systemView(
+      tab,
+      observed.expected_system,
+      async () => {
+        if (input.capture_directory) {
+          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
+        }
+      },
+      // The view as the user first sees it, before the checks reset
+      // or zoom it.
+      async () => {
+        if (input.capture_directory) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
+        }
+      }
+    );
+    observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
+    await navigate(tab, page);
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+    // The Design Doc view, at the same two windows.
+    observed.expected_doc = expectedDoc(JSON.parse(text).studio);
+    observed.doc = await designDoc(tab, observed.expected_doc, async () => {
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_doc.png"));
+      }
+    });
+    observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+    // The preview of an option's changes on the diagram.
+    await navigate(tab, page);
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+    observed.expected_preview = expectedPreview(JSON.parse(text).studio);
+    if (observed.expected_preview.option !== "") {
+      observed.preview = await previewOption(tab, observed.expected_preview, drawn.has_split);
+      observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
+    }
+    await navigate(tab, page);
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  }
+  observed.expected_walk = expectedWalk(JSON.parse(text).studio);
+  observed.walk = await evaluate(tab, WALK);
+  if (input.capture_directory && observed.walk.offered) {
+    // A walk at its third moment, for people who review how it looks.
+    const settle = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))";
+    for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next"]) {
+      await evaluate(tab, "document.querySelector(" + JSON.stringify(control) + ").click()");
+      await evaluate(tab, settle);
+    }
+    await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_walk.png"));
+  }
+  await navigate(tab, page);
+  await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  if (drawn.has_split) {
+    // Captured first, with Split on as the user gets it; the check
+    // then reopens the rail.
+    if (input.capture_directory) {
+      await evaluate(tab, 'document.querySelector(".studio-split").click()');
+      // As the user sees it once the diagram has settled in its pane:
+      // the views take their places, the diagram draws and is shown
+      // whole beside the flow (or two seconds pass).
+      await evaluate(
+        tab,
+        "new Promise((resolve) => { const end = performance.now() + 2000; const wait = () => {" +
+          " const viewer = document.querySelector('.studio-system-viewer'); const nodes = viewer === null ? [] : [...viewer.querySelectorAll('g.node')];" +
+          " const box = viewer === null ? null : viewer.getBoundingClientRect();" +
+          " const whole = nodes.length > 0 && nodes.every((node) => { const at = node.getBoundingClientRect();" +
+          " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; });" +
+          " if (whole || performance.now() > end) { resolve(); } else { requestAnimationFrame(wait); } }; wait(); })"
+      );
+      await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
+      await navigate(tab, page);
+      await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+    }
+    observed.after_split = await evaluate(tab, SPLIT);
+  }
+  return observed;
+}
+
+// measureMounts returns how long parsing and drawing took for each case,
+// in the order of cases, each on a freshly loaded page. Nothing else runs in
+// the browser meanwhile. It first mounts each of runs once without
+// measuring: a browser process draws a fixture for the first time several
+// times slower than it draws it again (it compiles the code the fixture
+// runs, for one), which says nothing of how long the page takes to draw. A
+// page that draws slowly is slow in every case.
+async function measureMounts(tab, page, runs, cases) {
+  await setViewport(tab, VIEWPORTS[0][0], VIEWPORTS[0][1], false);
+  for (const { text } of runs) {
+    await navigate(tab, page);
+    await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
+  }
+  // One window size at a time, as each change of size takes a while.
+  const timings = [];
+  for (const [width, height] of VIEWPORTS) {
+    await setViewport(tab, width, height, width < 500);
+    for (const [index, { run, viewport }] of cases.entries()) {
+      if (viewport[0] === width) {
+        await navigate(tab, page);
+        timings[index] = await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(run.text) + ")");
+      }
+    }
+  }
+  return timings;
+}
+
+// openLane opens a page in a window of its own, for checks to drive while
+// other windows are driven, in the color scheme of the run.
+async function openLane(dt, colorScheme) {
+  const tab = await openWindow(dt);
+  // The page follows the system's color scheme: fix it, so that what is
+  // drawn and captured does not depend on the machine.
+  await dt.send(
+    "Emulation.setEmulatedMedia",
+    { features: [{ name: "prefers-color-scheme", value: colorScheme || "light" }] },
+    tab.sessionId
+  );
+  return tab;
+}
+
+// inParallel runs each of tasks ({ name, run(tab) }) on the first of lanes
+// that is free, one task at a time on each lane, and returns their results
+// in the order of tasks. Every task sets its window size and loads the page
+// before it checks anything, so it does not depend on what ran before it on
+// its lane. A task that fails ends the run, naming the task.
+async function inParallel(lanes, tasks) {
+  const results = new Array(tasks.length);
+  let next = 0;
+  await Promise.all(
+    lanes.map(async (tab) => {
+      while (next < tasks.length) {
+        const index = next++;
+        try {
+          results[index] = await tasks[index].run(tab);
+        } catch (err) {
+          throw new Error(tasks[index].name + ": " + ((err && err.stack) || err));
+        }
+      }
+    })
+  );
+  return results;
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const page = pathToFileURL(await buildPage(input.out_dir)).href;
@@ -1034,185 +1261,42 @@ async function main() {
     viewports: VIEWPORTS.filter(([width]) => width === 1440 || width === 375),
   });
 
+  const fixtureText = (name) => runs.find((run) => run.name === name).text;
+  const cases = runs.flatMap((run) => run.viewports.map((viewport) => ({ run, viewport })));
+  // The checks that are not of one case, by the name the facts give them.
+  const sections = {
+    changes,
+    stage: stageChecks,
+    builds: buildChecks,
+    card: cardChecks,
+    start: startChecks,
+    evidence: evidenceChecks,
+    drafts: draftChecks,
+  };
+
   const dt = await DevTools.connect(input.devtools);
-  const cases = [];
-  let changed;
-  let stage;
-  let builds;
-  let card;
-  let start;
-  let evidence;
-  let drafts;
   try {
-    const tab = await openTab(dt);
-    // The page follows the system's color scheme: fix it, so that what is
-    // drawn and captured does not depend on the machine.
-    await dt.send(
-      "Emulation.setEmulatedMedia",
-      { features: [{ name: "prefers-color-scheme", value: input.color_scheme || "light" }] },
-      tab.sessionId
+    // First, alone in the browser, how long each case takes to draw; then
+    // every check, on pages driven at the same time.
+    const first = await openLane(dt, input.color_scheme);
+    const timings = await measureMounts(first, page, runs, cases);
+    const others = await Promise.all(Array.from({ length: LANES - 1 }, () => openLane(dt, input.color_scheme)));
+    const done = await inParallel(
+      [first, ...others],
+      [
+        ...Object.entries(sections).map(([name, check]) => ({ name, run: (tab) => check(tab, page, fixtureText) })),
+        ...cases.map(({ run, viewport }, index) => ({
+          name: run.name + " at " + viewport.join("x"),
+          run: (tab) => checkCase(tab, page, input, run, viewport, timings[index]),
+        })),
+      ]
     );
-    for (const { name, text, viewports } of runs) {
-      for (const [width, height] of viewports) {
-        await setViewport(tab, width, height, width < 500);
-        await navigate(tab, page);
-        const timing = await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        const drawn = await evaluate(tab, DRAWN);
-        const marks = await evaluate(tab, MARKS);
-        if (input.capture_directory) {
-          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + ".png"));
-          // The end of the flow, where its outcome and its decisions sit,
-          // for people who review how the marks look.
-          const last = "[...document.querySelectorAll('li.studio-step')].at(-1)";
-          if (await evaluate(tab, last + " !== undefined")) {
-            await evaluate(tab, last + ".focus()");
-            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_end.png"));
-            // The checks that follow start from the frame as first drawn.
-            await navigate(tab, page);
-            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-          }
-          // The flow shown whole, where the canvas offers it.
-          if (await evaluate(tab, "document.querySelector('.studio-flow-whole') !== null")) {
-            await evaluate(tab, "document.querySelector('.studio-flow-whole').click()");
-            await evaluate(tab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
-            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_whole.png"));
-            await navigate(tab, page);
-            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-          }
-        }
-        const flows = JSON.parse(text).studio.flows;
-        const observed = {
-          fixture: name,
-          width,
-          height,
-          ...timing,
-          ...drawn,
-          marks: marks.marks,
-          cut_marks: marks.cut,
-          // The first flow is the one shown.
-          expected_steps: flows.length === 0 ? 0 : flows[0].steps.length,
-        };
-        observed.keyboard = await evaluate(tab, KEYBOARD);
-        // Each check starts from the frame as first drawn.
-        await navigate(tab, page);
-        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        observed.expected_answer = expectedAnswer(JSON.parse(text).studio).action;
-        observed.expected_answer_item = expectedAnswer(JSON.parse(text).studio).item;
-        await openInPanel(tab, FIRST_OPEN_DECISION);
-        observed.answer = await evaluate(tab, ANSWER);
-        await navigate(tab, page);
-        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        observed.expected_gesture = expectedGesture(JSON.parse(text).studio);
-        observed.gesture = await evaluate(tab, GESTURE);
-        if (observed.gesture.offered) {
-          // The step now awaits the Architect: its marks, again.
-          observed.gesture.cut_marks = (await evaluate(tab, MARKS)).cut;
-          if (input.capture_directory) {
-            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_pending.png"));
-          }
-          Object.assign(observed.gesture, await evaluate(tab, GESTURE_REFUSED));
-          // Again from the frame as first drawn: the bar's button while the
-          // change awaits the Architect.
-          await navigate(tab, page);
-          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-          await evaluate(tab, GESTURE);
-          observed.gesture.press = await evaluate(tab, PRESS_WHILE_PENDING);
-        }
-        await navigate(tab, page);
-        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        // The diagram is drawn by the model viewer, which has its own tests:
-        // the view around it is checked at one wide and one narrow window.
-        if (drawn.lifecycle !== "welcome" && (width === 1440 || width === 375)) {
-          observed.expected_system = expectedSystem(JSON.parse(text).studio);
-          observed.system = await systemView(
-            tab,
-            observed.expected_system,
-            async () => {
-              if (input.capture_directory) {
-                await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_sheet.png"));
-              }
-            },
-            // The view as the user first sees it, before the checks reset
-            // or zoom it.
-            async () => {
-              if (input.capture_directory) {
-                await new Promise((resolve) => setTimeout(resolve, 250));
-                await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_system.png"));
-              }
-            }
-          );
-          observed.errors = await evaluate(tab, "window.studioProto.errors.slice()");
-          await navigate(tab, page);
-          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-          // The Design Doc view, at the same two windows.
-          observed.expected_doc = expectedDoc(JSON.parse(text).studio);
-          observed.doc = await designDoc(tab, observed.expected_doc, async () => {
-            if (input.capture_directory) {
-              await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_doc.png"));
-            }
-          });
-          observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
-          // The preview of an option's changes on the diagram.
-          await navigate(tab, page);
-          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-          observed.expected_preview = expectedPreview(JSON.parse(text).studio);
-          if (observed.expected_preview.option !== "") {
-            observed.preview = await previewOption(tab, observed.expected_preview, drawn.has_split);
-            observed.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
-          }
-          await navigate(tab, page);
-          await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        }
-        observed.expected_walk = expectedWalk(JSON.parse(text).studio);
-        observed.walk = await evaluate(tab, WALK);
-        if (input.capture_directory && observed.walk.offered) {
-          // A walk at its third moment, for people who review how it looks.
-          const settle = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))";
-          for (const control of [".studio-walk-start", ".studio-walk-next", ".studio-walk-next"]) {
-            await evaluate(tab, "document.querySelector(" + JSON.stringify(control) + ").click()");
-            await evaluate(tab, settle);
-          }
-          await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_walk.png"));
-        }
-        await navigate(tab, page);
-        await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-        if (drawn.has_split) {
-          // Captured first, with Split on as the user gets it; the check
-          // then reopens the rail.
-          if (input.capture_directory) {
-            await evaluate(tab, 'document.querySelector(".studio-split").click()');
-            // As the user sees it once the diagram has settled in its pane:
-            // the views take their places, the diagram draws and is shown
-            // whole beside the flow (or two seconds pass).
-            await evaluate(
-              tab,
-              "new Promise((resolve) => { const end = performance.now() + 2000; const wait = () => {" +
-                " const viewer = document.querySelector('.studio-system-viewer'); const nodes = viewer === null ? [] : [...viewer.querySelectorAll('g.node')];" +
-                " const box = viewer === null ? null : viewer.getBoundingClientRect();" +
-                " const whole = nodes.length > 0 && nodes.every((node) => { const at = node.getBoundingClientRect();" +
-                " return at.left >= box.left - 1 && at.right <= box.right + 1 && at.top >= box.top - 1 && at.bottom <= box.bottom + 1; });" +
-                " if (whole || performance.now() > end) { resolve(); } else { requestAnimationFrame(wait); } }; wait(); })"
-            );
-            await captureScreenshot(tab, path.join(input.capture_directory, name + "_" + width + "_split.png"));
-            await navigate(tab, page);
-            await evaluate(tab, "window.studioProto.mount(" + JSON.stringify(text) + ")");
-          }
-          observed.after_split = await evaluate(tab, SPLIT);
-        }
-        cases.push(observed);
-      }
-    }
-    changed = await changes(tab, page, (name) => runs.find((run) => run.name === name).text);
-    stage = await stageChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
-    builds = await buildChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
-    card = await cardChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
-    start = await startChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
-    evidence = await evidenceChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
-    drafts = await draftChecks(tab, page, (name) => runs.find((run) => run.name === name).text);
+    const names = Object.keys(sections);
+    const facts = { cases: done.slice(names.length), ...Object.fromEntries(names.map((name, index) => [name, done[index]])) };
+    process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
   }
-  process.stdout.write(JSON.stringify({ cases, changes: changed, stage, builds, card, start, evidence, drafts }));
 }
 
 main().catch((err) => {
