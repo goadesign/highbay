@@ -530,16 +530,17 @@ await until(() => !readRefusal(page) && land(page) && !land(page).disabled, "Ret
 //     the approval is blocked once the binaries changed.
 await control(origin, "act", { key: "mismatch-binaries" });
 const listsBeforeOutage = page.sent("GET", "/changes").length;
+const retryAfterMismatch = page.holdTimeout(5000);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503", "The update channel is temporarily unavailable.") });
 await until(
   () => page.sent("GET", "/change-updates").some((r) => r.status === 503) && page.status().includes("Reconnecting") && !land(page),
   "a wait outage left landing offered on what the page read before"
 );
 expect(evidence().includes(input.failedBinariesDir), "the wait outage hid the evidence on screen");
+await retryAfterMismatch();
 await until(
   () => page.status() === "This page is up to date with the Highbay server again." && !land(page) && page.$(".studio-evidence-refresh"),
-  "the recovery did not read the review again and say the approval is blocked",
-  15000
+  "the recovery did not read the review again and say the approval is blocked"
 );
 expect(page.sent("GET", "/changes").length === listsBeforeOutage, "same-version wait recovery issued an unnecessary GET /changes");
 await control(origin, "act", { key: "publish-matching-binaries" });
@@ -548,18 +549,27 @@ await until(() => land(page) && !land(page).disabled, "Check again did not offer
 
 // 3d. #153: a review read before an outage is never used after it.
 await settled(page);
+const reviewsBeforeHold = page.sent("GET", passedReviewPath).length;
 await control(origin, "answer-later", { key: "GET " + passedReviewPath });
 await control(origin, "act", { key: "touch" });
-await until(reviewReading, "the review read before the outage did not start");
-await sleep(40);
+await control(origin, "wait-held", { key: "GET " + passedReviewPath });
+const heldReview = await until(
+  () => page.sent("GET", passedReviewPath).slice(reviewsBeforeHold).find((r) => r.status === undefined && !r.aborted),
+  "the server held no pending review from before the outage"
+);
 await control(origin, "act", { key: "mismatch-binaries" });
 const outagesBefore = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
+const retryWithHeldReview = page.holdTimeout(5000);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503-race", "The update channel is temporarily unavailable.") });
-await until(() => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outagesBefore, "the second wait outage did not happen");
+await until(
+  () => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outagesBefore &&
+    page.status().includes("Reconnecting"),
+  "the second wait outage did not happen"
+);
+await retryWithHeldReview();
 await until(
   () => page.status() === "This page is up to date with the Highbay server again.",
-  "the wait did not recover while the review read before the outage was held",
-  15000
+  "the wait did not recover while the review read before the outage was held"
 );
 expect(!land(page) || land(page).disabled, "landing was offered while the review read before the outage was held");
 await control(origin, "release", { key: "GET " + passedReviewPath });
@@ -567,10 +577,7 @@ await until(
   () => !reviewReading() && !land(page) && page.$(".studio-evidence-refresh"),
   "the review read before the outage offered landing instead of the blocked review read after it"
 );
-expect(
-  page.sent("GET", passedReviewPath).some((r) => r.aborted),
-  "the page did not stop the review read it started before the outage"
-);
+expect(heldReview.aborted, "the page did not stop the review read it started before the outage");
 await control(origin, "act", { key: "publish-matching-binaries" });
 page.$(".studio-evidence-refresh").click();
 await until(() => land(page) && !land(page).disabled, "Check again did not offer landing after the review race");
@@ -578,15 +585,29 @@ await until(() => land(page) && !land(page).disabled, "Check again did not offer
 // 3e. #158/#160: a review read that fails after an outage offers no landing
 //     and Retry, without claiming a check still runs.
 await settled(page);
-const outagesBeforeFailedReview = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
-await control(origin, "reply", { key: "GET " + passedReviewPath, status: 503, body: unavailable("rev-post-outage-503", "Promotion target temporarily unreachable after reconnect.") });
+const outageCount = () => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
+const outagesBeforeFailedReview = outageCount();
+const retryBeforeRefusal = page.holdTimeout(5000);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503-then-rev-503", "The update channel is temporarily unavailable.") });
 await until(
-  () =>
-    page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outagesBeforeFailedReview &&
+  () => outageCount() === outagesBeforeFailedReview + 1 && page.status().includes("Reconnecting"),
+  "the wait outage before the failed review did not happen"
+);
+// A second failed update proves the retry delay grows to ten seconds.
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-retry-503", "The first reconnect attempt also failed.") });
+const retryAfterBackoff = page.holdTimeout(10000);
+await retryBeforeRefusal();
+await until(
+  () => outageCount() === outagesBeforeFailedReview + 2 && page.status().includes("Reconnecting"),
+  "the first reconnect attempt did not fail"
+);
+await settled(page);
+await control(origin, "reply", { key: "GET " + passedReviewPath, status: 503, body: unavailable("rev-post-outage-503", "Promotion target temporarily unreachable after reconnect.") });
+await retryAfterBackoff();
+await until(
+  () => page.status() === "This page is up to date with the Highbay server again." &&
     readRefusal(page)?.textContent.includes("after reconnect"),
-  "a review read that failed after the outage was not said with Retry",
-  15000
+  "a review read that failed after the outage was not said with Retry"
 );
 expect(!land(page) && !page.$(".studio-evidence-checking"), "a failed review read after the outage offered landing or claimed a check still runs");
 readRefusal(page).querySelector("button").click();

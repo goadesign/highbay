@@ -43,6 +43,44 @@ async function until(predicate, message, timeoutMs = 10000) {
   }
 }
 
+// holdTimeouts pauses a delay only between the test asking to hold it and
+// running its callback. A matching delay must identify exactly one callback.
+function holdTimeouts(win) {
+  const set = win.setTimeout.bind(win);
+  const clear = win.clearTimeout.bind(win);
+  const delays = new Set();
+  const held = new Map();
+  let nextID = 0;
+  win.setTimeout = (callback, delay, ...args) => {
+    if (!delays.has(delay)) {
+      return set(callback, delay, ...args);
+    }
+    const id = --nextID;
+    held.set(id, { delay, fire: () => callback(...args) });
+    return id;
+  };
+  win.clearTimeout = (id) => {
+    if (!held.delete(id)) {
+      clear(id);
+    }
+  };
+  return (delay) => {
+    expect(!delays.has(delay), "the test already holds " + delay + " ms timeouts");
+    delays.add(delay);
+    return async () => {
+      const matches = await until(() => {
+        const ready = Array.from(held).filter(([, item]) => item.delay === delay);
+        return ready.length > 0 ? ready : undefined;
+      }, "the page did not schedule a " + delay + " ms timeout");
+      expect(matches.length === 1, "expected one held " + delay + " ms timeout, found " + matches.length);
+      const [[id, timeout]] = matches;
+      held.delete(id);
+      delays.delete(delay);
+      timeout.fire();
+    };
+  };
+}
+
 // browserFetch sends one page request to origin the way a browser sends a
 // same-origin fetch, and records it, with the status and body of its answer
 // once the page reads them. A request to any other address fails as
@@ -172,11 +210,18 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
   });
   const win = dom.window;
   const doc = win.document;
+  let hold;
   const page = {
     dom,
     win,
     doc,
     requests,
+    // holdTimeout returns the function that runs the timed callback once the
+    // test is ready for it. Call before the page schedules that timeout.
+    holdTimeout(delay) {
+      hold ??= holdTimeouts(win);
+      return hold(delay);
+    },
     headers: shell.headers,
     $: (selector) => doc.querySelector(selector),
     $$: (selector) => Array.from(doc.querySelectorAll(selector)),
@@ -227,7 +272,9 @@ async function control(origin, name, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body || {}),
   });
-  expect(response.status === 204, "test control " + name + " answered " + response.status);
+  if (response.status !== 204) {
+    throw new Error("test control " + name + " answered " + response.status + ": " + (await response.text()).trim());
+  }
 }
 
 // api calls the server as a program would, with a bearer credential and no
