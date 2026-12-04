@@ -4015,7 +4015,11 @@ another change's open build; and `get_story_refresh` for the repository's
 design). It pauses while the tab is hidden and, when the
 server does not answer, shows `Reconnecting to Highbay server…` and retries
 after 5 seconds, doubling up to 30 seconds. While it cannot follow the server,
-the Studio offers none of its actions.
+the Studio offers none of its actions. When an **Update & Restart** request is
+accepted, the page pauses this read and checks for the requested version with
+its existing session. It offers **Reload** when the new version answers and
+reads the Studio again before restoring its actions. Unsaved input stays in
+the open page.
 
 **What the page never does.** It never starts a live target or sends a prompt
 draft to one: it asks the Builder. It never edits the design, proposes or

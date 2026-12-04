@@ -121,8 +121,8 @@ func startPageServer(t *testing.T, svc genhighbay.Service) *pageServer {
 	ps := &pageServer{t: t, usedLinks: map[string]bool{}, gates: map[string]*pageGate{}, replies: map[string][]pageReply{}, actions: map[string]func(){}}
 	mux := http.NewServeMux()
 	mux.Handle("GET /views", ViewsPage())
-	mux.HandleFunc("POST /project/browser-session", ps.exchange)
-	mux.HandleFunc("GET /project/browser-session", ps.session)
+	mux.Handle("POST /project/browser-session", ps.intercept(http.HandlerFunc(ps.exchange)))
+	mux.Handle("GET /project/browser-session", ps.intercept(http.HandlerFunc(ps.session)))
 	mux.HandleFunc("POST /__test/hold", ps.control(func(r pageReply) { ps.gates[r.Key] = newPageGate(false) }))
 	mux.HandleFunc("POST /__test/answer-later", ps.control(func(r pageReply) {
 		ps.gates[r.Key] = newPageGate(true)
