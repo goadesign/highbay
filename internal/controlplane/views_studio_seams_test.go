@@ -200,7 +200,7 @@ page.close();
 func TestViewsPageStudioWaitsForItsReadAfterAnOutage(t *testing.T) {
 	_, ps := studioSeamsSetup(t)
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
-const page = await openPage(origin, { link: input.link });
+const page = await openPage(origin, { link: input.link, controlledDelays: [5000] });
 await until(() => page.$(".studio-workstreams"), "the Studio did not show the project");
 await openChange(page, "chg-a");
 await until(() => bar(page, "chg-a")?.textContent === "Agree without review", "chg-a offered no Agree");
@@ -212,11 +212,11 @@ await control(origin, "reply", {
   body: { name: "unavailable", id: "wait-503", message: "The update channel is temporarily unavailable.", temporary: true, timeout: false, fault: false },
 });
 await until(() => page.status().includes("Reconnecting") && !bar(page, "chg-a"), "the outage left the Studio's actions offered");
+await page.runTimeout(5000);
 await until(
   () => page.status() === "This page is up to date with the Highbay server again." &&
     page.requests.some((r) => r.path === "/changes/chg-a" && r.status === undefined && !r.aborted),
-  "the page did not follow the server again and read chg-a",
-  15000
+  "the page did not follow the server again and read chg-a after the first outage"
 );
 expect(!bar(page, "chg-a"), "following the server again offered chg-a's actions before reading it");
 expect(page.text(".studio-page-lines").includes("Reading the design again"), "the Studio did not say it reads the design again");
@@ -236,10 +236,10 @@ await until(() => page.status().includes("Reconnecting"), "the second outage did
 await control(origin, "release", { key: "GET /changes/chg-a" });
 await until(() => !readingA(), "the read under way did not end during the outage");
 await control(origin, "hold", { key: "GET /changes/chg-a" });
+await page.runTimeout(5000);
 await until(
   () => page.status() === "This page is up to date with the Highbay server again." && readingA(),
-  "the page did not follow the server again and read chg-a",
-  15000
+  "the page did not follow the server again and read chg-a after the second outage"
 );
 expect(!bar(page, "chg-a"), "a read that ended during the outage made the Studio offer chg-a's actions after it");
 await control(origin, "release", { key: "GET /changes/chg-a" });
@@ -252,9 +252,10 @@ const readingList = () => page.requests.some((r) => r.path === "/changes" && r.s
 await settled(page);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: { ...unavailable, id: "wait-503-changed" } });
 await until(() => page.status().includes("Reconnecting") && !bar(page, "chg-a"), "the third outage did not begin");
-await control(origin, "act", { key: "touch" });
 await control(origin, "hold", { key: "GET /changes" });
-await until(readingList, "the page did not read the list after the outage", 15000);
+await control(origin, "act", { key: "touch" });
+await page.runTimeout(5000);
+await until(readingList, "the page did not read the list after the outage");
 // The user opens another change meanwhile: it is read, but offers no
 // action on the list from before the outage.
 page.$(".studio-workstreams").click();

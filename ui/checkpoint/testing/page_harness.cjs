@@ -43,6 +43,37 @@ async function until(predicate, message, timeoutMs = 10000) {
   }
 }
 
+// holdTimeouts lets a test run the page's timeouts for the given delays after
+// the server fixtures are ready. Other timeouts and the test's own waits keep
+// using real time. Running a timeout requires the page to schedule that delay.
+function holdTimeouts(win, delays) {
+  const set = win.setTimeout.bind(win);
+  const clear = win.clearTimeout.bind(win);
+  const held = new Map();
+  let nextID = 0;
+  win.setTimeout = (callback, delay, ...args) => {
+    if (!delays.includes(delay)) {
+      return set(callback, delay, ...args);
+    }
+    const id = --nextID;
+    held.set(id, { delay, fire: () => callback(...args) });
+    return id;
+  };
+  win.clearTimeout = (id) => {
+    if (!held.delete(id)) {
+      clear(id);
+    }
+  };
+  return async (delay) => {
+    const [id, timeout] = await until(
+      () => Array.from(held).find(([, item]) => item.delay === delay),
+      "the page did not schedule a " + delay + " ms timeout"
+    );
+    held.delete(id);
+    timeout.fire();
+  };
+}
+
 // browserFetch sends one page request to origin the way a browser sends a
 // same-origin fetch, and records it, with the status and body of its answer
 // once the page reads them. A request to any other address fails as
@@ -114,8 +145,9 @@ function browserFetch(win, origin, requests, tab, input, init) {
 // openPage loads origin/views (with #link=<link> when link is given) and runs
 // the page. hidden starts the tab hidden; storage copies origin-scoped
 // localStorage entries into the new window before bootstrap (modeling reload
-// or a sibling tab on the same origin).
-async function openPage(origin, { link, hidden, storage, historyState, historyEntries } = {}) {
+// or a sibling tab on the same origin). controlledDelays are the timeout
+// delays the test runs explicitly with page.runTimeout.
+async function openPage(origin, { link, hidden, storage, historyState, historyEntries, controlledDelays = [] } = {}) {
   const shell = await fetch(origin + "/views", {
     headers: { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
   });
@@ -124,6 +156,7 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
   const requests = [];
   const tab = { closed: false, inFlight: new Set() };
   let isHidden = Boolean(hidden);
+  let runTimeout;
   const dom = new JSDOM(html, {
     url: origin + "/views" + (link ? "#link=" + link : ""),
     runScripts: "dangerously",
@@ -162,6 +195,9 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
       };
       win.TextEncoder = TextEncoder;
       win.TextDecoder = TextDecoder;
+      if (controlledDelays.length > 0) {
+        runTimeout = holdTimeouts(win, controlledDelays);
+      }
       Object.defineProperty(win.document, "hidden", { configurable: true, get: () => isHidden });
       Object.defineProperty(win.document, "visibilityState", {
         configurable: true,
@@ -177,6 +213,7 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
     win,
     doc,
     requests,
+    runTimeout,
     headers: shell.headers,
     $: (selector) => doc.querySelector(selector),
     $$: (selector) => Array.from(doc.querySelectorAll(selector)),

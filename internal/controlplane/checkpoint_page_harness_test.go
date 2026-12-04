@@ -55,6 +55,11 @@ type (
 	pageGate struct {
 		// open closes on release.
 		open chan struct{}
+		// reached closes when the first request is held. An answer-later gate
+		// reaches this point once the handler has produced the held answer.
+		reached chan struct{}
+		// first closes reached once if several requests share this gate.
+		first sync.Once
 		// answered is true when the server handles the request first and
 		// only its answer waits.
 		answered bool
@@ -118,10 +123,11 @@ func startPageServer(t *testing.T, svc genhighbay.Service) *pageServer {
 	mux.Handle("GET /views", ViewsPage())
 	mux.HandleFunc("POST /project/browser-session", ps.exchange)
 	mux.HandleFunc("GET /project/browser-session", ps.session)
-	mux.HandleFunc("POST /__test/hold", ps.control(func(r pageReply) { ps.gates[r.Key] = &pageGate{open: make(chan struct{})} }))
+	mux.HandleFunc("POST /__test/hold", ps.control(func(r pageReply) { ps.gates[r.Key] = newPageGate(false) }))
 	mux.HandleFunc("POST /__test/answer-later", ps.control(func(r pageReply) {
-		ps.gates[r.Key] = &pageGate{open: make(chan struct{}), answered: true}
+		ps.gates[r.Key] = newPageGate(true)
 	}))
+	mux.HandleFunc("POST /__test/wait-held", ps.waitHeld)
 	mux.HandleFunc("POST /__test/release", ps.control(func(r pageReply) {
 		if gate, ok := ps.gates[r.Key]; ok {
 			close(gate.open)
@@ -144,6 +150,11 @@ func startPageServer(t *testing.T, svc genhighbay.Service) *pageServer {
 	return ps
 }
 
+// newPageGate makes a gate with separate signals for reaching and releasing it.
+func newPageGate(answered bool) *pageGate {
+	return &pageGate{open: make(chan struct{}), reached: make(chan struct{}), answered: answered}
+}
+
 // act registers a named server-side change a script runs with
 // control(origin, "act", {key}). Actions run without ps.mu, so one may wait
 // for a request the page has sent; an action that installs a gate uses
@@ -159,7 +170,7 @@ func (ps *pageServer) act(name string, action func()) {
 func (ps *pageServer) answerLater(key string, arm func()) {
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
-	ps.gates[key] = &pageGate{open: make(chan struct{}), answered: true}
+	ps.gates[key] = newPageGate(true)
 	arm()
 }
 
@@ -327,6 +338,28 @@ func (ps *pageServer) control(apply func(pageReply)) http.HandlerFunc {
 	}
 }
 
+// waitHeld answers once a request reaches the already installed gate. For
+// answer-later, success means the server has computed the answer being held.
+func (ps *pageServer) waitHeld(w http.ResponseWriter, r *http.Request) {
+	var reply pageReply
+	if err := json.NewDecoder(r.Body).Decode(&reply); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	ps.mu.Lock()
+	gate := ps.gates[reply.Key]
+	ps.mu.Unlock()
+	if gate == nil {
+		http.Error(w, "install a gate before waiting for it", http.StatusBadRequest)
+		return
+	}
+	select {
+	case <-gate.reached:
+		w.WriteHeader(http.StatusNoContent)
+	case <-r.Context().Done():
+	}
+}
+
 // runAction runs the named server-side action without holding ps.mu. A
 // request the page sent reaches the owner only after intercept takes ps.mu,
 // so an action that waits for that request under the lock would stall it
@@ -362,6 +395,7 @@ func (ps *pageServer) intercept(next http.Handler) http.Handler {
 			// The server does the work now; only its answer waits.
 			recorded := httptest.NewRecorder()
 			next.ServeHTTP(recorded, r)
+			gate.first.Do(func() { close(gate.reached) })
 			select {
 			case <-gate.open:
 			case <-r.Context().Done():
@@ -377,6 +411,7 @@ func (ps *pageServer) intercept(next http.Handler) http.Handler {
 			return
 		}
 		if gate != nil {
+			gate.first.Do(func() { close(gate.reached) })
 			select {
 			case <-gate.open:
 			case <-r.Context().Done():
