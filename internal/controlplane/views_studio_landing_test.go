@@ -411,7 +411,7 @@ func TestViewsPageHonorsApprovalOwnerAndRunBinaries(t *testing.T) {
 		"candidate":           commit,
 		"startedAt":           savedBuild.StartedAt.UTC().Format(time.RFC3339Nano),
 	}, viewsPageScriptHelpers+studioLandingScriptHelpers+`
-const page = await openPage(origin, { link: input.link, controlledDelays: [5000, 10000] });
+const page = await openPage(origin, { link: input.link });
 const passedReviewPath = "/verifications/" + input.passedRunID + "/review";
 const unavailable = (id, message) => ({ name: "unavailable", id, message, temporary: true, timeout: false, fault: false });
 const evidence = () => page.text(".studio-evidence");
@@ -530,13 +530,14 @@ await until(() => !readRefusal(page) && land(page) && !land(page).disabled, "Ret
 //     the approval is blocked once the binaries changed.
 await control(origin, "act", { key: "mismatch-binaries" });
 const listsBeforeOutage = page.sent("GET", "/changes").length;
+const retryAfterMismatch = page.holdTimeout(5000);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503", "The update channel is temporarily unavailable.") });
 await until(
   () => page.sent("GET", "/change-updates").some((r) => r.status === 503) && page.status().includes("Reconnecting") && !land(page),
   "a wait outage left landing offered on what the page read before"
 );
 expect(evidence().includes(input.failedBinariesDir), "the wait outage hid the evidence on screen");
-await page.runTimeout(5000);
+await retryAfterMismatch();
 await until(
   () => page.status() === "This page is up to date with the Highbay server again." && !land(page) && page.$(".studio-evidence-refresh"),
   "the recovery did not read the review again and say the approval is blocked"
@@ -558,13 +559,14 @@ const heldReview = await until(
 );
 await control(origin, "act", { key: "mismatch-binaries" });
 const outagesBefore = page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
+const retryWithHeldReview = page.holdTimeout(5000);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503-race", "The update channel is temporarily unavailable.") });
 await until(
   () => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length > outagesBefore &&
     page.status().includes("Reconnecting"),
   "the second wait outage did not happen"
 );
-await page.runTimeout(5000);
+await retryWithHeldReview();
 await until(
   () => page.status() === "This page is up to date with the Highbay server again.",
   "the wait did not recover while the review read before the outage was held"
@@ -585,20 +587,22 @@ await until(() => land(page) && !land(page).disabled, "Check again did not offer
 await settled(page);
 const outageCount = () => page.sent("GET", "/change-updates").filter((r) => r.status === 503).length;
 const outagesBeforeFailedReview = outageCount();
+const retryBeforeRefusal = page.holdTimeout(5000);
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-503-then-rev-503", "The update channel is temporarily unavailable.") });
 await until(
   () => outageCount() === outagesBeforeFailedReview + 1 && page.status().includes("Reconnecting"),
   "the wait outage before the failed review did not happen"
 );
 await control(origin, "reply", { key: "GET /change-updates", status: 503, body: unavailable("wait-retry-503", "The first reconnect attempt also failed.") });
-await page.runTimeout(5000);
+const retryAfterBackoff = page.holdTimeout(10000);
+await retryBeforeRefusal();
 await until(
   () => outageCount() === outagesBeforeFailedReview + 2 && page.status().includes("Reconnecting"),
   "the first reconnect attempt did not fail"
 );
 await settled(page);
 await control(origin, "reply", { key: "GET " + passedReviewPath, status: 503, body: unavailable("rev-post-outage-503", "Promotion target temporarily unreachable after reconnect.") });
-await page.runTimeout(10000);
+await retryAfterBackoff();
 await until(
   () => page.status() === "This page is up to date with the Highbay server again." &&
     readRefusal(page)?.textContent.includes("after reconnect"),
