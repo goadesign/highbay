@@ -119,8 +119,24 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// openTab opens a new tab in the browser's window and observes it. The new
+// tab is the one the window shows: the tab shown before it is hidden and
+// draws no frames until it is shown again.
 async function openTab(dt) {
-  const { targetId } = await dt.send("Target.createTarget", { url: "about:blank" });
+  return observePage(dt, await dt.send("Target.createTarget", { url: "about:blank" }));
+}
+
+// openWindow opens a page in a window of its own and observes it. Unlike a
+// tab, it is not hidden when another page opens, so that several pages can
+// be driven at the same time. The browser must also keep drawing windows
+// that others cover: it runs with --disable-backgrounding-occluded-windows.
+async function openWindow(dt) {
+  return observePage(dt, await dt.send("Target.createTarget", { url: "about:blank", newWindow: true }));
+}
+
+// observePage attaches to the page targetId names, records what it loads,
+// logs and runs, and returns it as a tab the other helpers drive.
+async function observePage(dt, { targetId }) {
   const { sessionId } = await dt.send("Target.attachToTarget", { targetId, flatten: true });
   const tab = {
     dt,
@@ -1182,7 +1198,7 @@ async function main() {
 // The Studio frame harness (studio_frame_harness.cjs) drives the browser with
 // the same DevTools helpers; the scenarios above run only when this file is
 // the script node was started with.
-module.exports = { DevTools, openTab, navigate, evaluate, setViewport, captureScreenshot };
+module.exports = { DevTools, openTab, openWindow, navigate, evaluate, setViewport, captureScreenshot };
 
 if (require.main === module) {
   main().catch((err) => {
