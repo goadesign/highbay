@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +27,43 @@ import (
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
 )
+
+type (
+	// heldWaitListener tells a test when the server holds the page's
+	// waiting read, that is when it runs the read's handler. net/http
+	// checks that the server is not stopping after it reads a request, and
+	// otherwise closes the connection unanswered; past that check it starts
+	// one more read of the connection, to notice a client that goes away,
+	// and calls the handler. That read is the first one to start after the
+	// end of the request's header, so it shows that the handler runs and
+	// answers the stop that follows.
+	heldWaitListener struct {
+		net.Listener
+		// held is called on each read of the waiting read's connection that
+		// starts after the end of its request's header.
+		held func()
+	}
+
+	// heldWaitConn is one connection the server accepted, watched for the
+	// page's waiting read.
+	heldWaitConn struct {
+		net.Conn
+		// held is the listener's held.
+		held func()
+		// mu guards header and headerRead: the server reads one connection
+		// from two goroutines, the one that reads requests and the one that
+		// notices a client going away.
+		mu sync.Mutex
+		// header is what the server read of the connection's request, up to
+		// the end of its header.
+		header []byte
+		// headerRead is set once header ends the request's header.
+		headerRead bool
+	}
+)
+
+// waitingReadLine starts the request line of the page's waiting read.
+const waitingReadLine = "GET /change-updates?"
 
 // pageRequest sends one request the way the project's page does, with its
 // session credential, and returns the status and body.
@@ -78,6 +116,16 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		}
 	)
 	runtime := testProjectRuntime()
+	// held is closed once the server holds the page's waiting read.
+	held := make(chan struct{})
+	markHeld := sync.OnceFunc(func() { close(held) })
+	runtime.listen = func(network, address string) (net.Listener, error) {
+		listener, err := net.Listen(network, address)
+		if err != nil {
+			return nil, err
+		}
+		return &heldWaitListener{Listener: listener, held: markHeld}, nil
+	}
 	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
 		return fixtureTeam(ctx), nil
 	}
@@ -151,8 +199,10 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	require.NotNil(t, identity.Version)
 	assert.Equal(t, "v0.5.0", *identity.Version)
 
-	// The page keeps one waiting read open, as it always does. It must not
-	// hold the update: the server answers it as soon as the stop begins.
+	// The page keeps one waiting read open, as it always does. The update
+	// must answer it, not cut it off. That the answer comes as soon as the
+	// stop begins is checked where the wait lives
+	// (TestWaitForChangesEndsWhenTheServerStops).
 	status, raw = pageRequest(t, state, http.MethodGet, "/changes", session.Session, "")
 	require.Equal(t, http.StatusOK, status, string(raw))
 	var list struct {
@@ -178,6 +228,16 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		}
 		waiting <- waited{status: response.StatusCode, err: response.Body.Close()}
 	}()
+	// A page's read is open in the server before any update is asked for.
+	// A read that reaches the server after the stop began is one the
+	// server never held: it closes the connection, and the page asks again.
+	select {
+	case <-held:
+	case got := <-waiting:
+		t.Fatalf("the page's waiting read ended before the update was asked for: status %d, %v", got.status, got.err)
+	case <-ctx.Done():
+		t.Fatal("the server never held the page's waiting read")
+	}
 
 	result, err := projectClient(state).ApplyUpdate(ctx, &genproject.ApplyUpdatePayload{Version: "v0.5.1"})
 	require.NoError(t, err)
@@ -291,4 +351,33 @@ func TestServeCutsOffARequestThatOutlivesTheDrain(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the slow request's connection was left open")
 	}
+}
+
+// Accept returns the next connection the server takes, watched for the
+// page's waiting read.
+func (l *heldWaitListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return &heldWaitConn{Conn: conn, held: l.held}, nil
+}
+
+// Read reads for the server. A read that starts after the end of the
+// waiting read's request header first reports that the server holds it.
+func (c *heldWaitConn) Read(p []byte) (int, error) {
+	c.mu.Lock()
+	again := c.headerRead && bytes.HasPrefix(c.header, []byte(waitingReadLine))
+	c.mu.Unlock()
+	if again {
+		c.held()
+	}
+	n, err := c.Conn.Read(p)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.headerRead {
+		c.header = append(c.header, p[:n]...)
+		c.headerRead = bytes.Contains(c.header, []byte("\r\n\r\n"))
+	}
+	return n, err
 }
