@@ -305,7 +305,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"In a project without a system design, set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
 			"get_change lists them in pending_answers: revise the change so the draft implements each one, repeating that question's text exactly, including their exact answer in its options and setting its draft_option to it",
 			"keep accepting each answer get_change lists in draft_answers on the question you keep",
-			"put what the decision controls and its tradeoffs in its explanation",
+			"Put what the decision controls and its tradeoffs in each ambiguity's explanation",
 			"ask one short, plain question and wait; never ask for a Go module path, folder name or requirements checklist",
 			"call init_project with dir \".\" and no module path unless the user gave one",
 			"Before that call, tell the user in one sentence that creating the project downloads Go modules and can take a few minutes the first time, and that the Highbay page shows its progress.",
