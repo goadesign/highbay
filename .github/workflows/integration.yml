@@ -226,7 +226,13 @@ jobs:
     runs-on: macos-latest
     needs: compiler-inputs
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
-    timeout-minutes: 5
+    # A cold/hang backstop like the other macOS jobs, not a timing claim. The
+    # 5m bound this job had was the Linux PR job's: warm, macos-latest spends
+    # about 2m restoring the compiler inputs (three times Linux) and 2m
+    # generating, so the job ran at 4m24s-5m18s and was cancelled in its last
+    # step whenever a restore ran slow. Follow up by restoring only what
+    # generation needs, which is the larger share of that time.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -260,10 +266,14 @@ jobs:
         run: |
           npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
           npm --prefix ui/checkpoint run typecheck </dev/null
-          go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design </dev/null
-          go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-          go run ./cmd/highbay gen -yes -dir examples/incidents </dev/null
-          go run ./cmd/highbay gen -yes -dir examples/incidents/eval </dev/null
+          # Each generator is built once and run twice, as the Linux job does.
+          mkdir -p "$RUNNER_TEMP/gen-bin"
+          go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
+          go build -o "$RUNNER_TEMP/gen-bin/highbay" ./cmd/highbay </dev/null
+          "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design </dev/null
+          "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
+          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
+          "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
           node ui/checkpoint/build.mjs --check </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"
