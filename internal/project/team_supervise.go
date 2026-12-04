@@ -7,6 +7,8 @@ package project
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -64,14 +66,25 @@ func (s *Server) Supervise(ctx context.Context, assignments controlplane.Assignm
 	return nil
 }
 
-// assignmentNotice is the fixed text that tells a role to read its pending
-// review, build, or verification repair assignment. The guide has none.
-func assignmentNotice(role, noticeKind string) string {
-	switch role {
+// assignmentNotice tells a role how to find and act on current work.
+func assignmentNotice(owed controlplane.AssignmentGeneration) string {
+	switch owed.Role {
+	case "guide":
+		if owed.NoticeKind == controlplane.NoticeSkepticFollowup {
+			// Quoting the ID keeps it readable as data. Escape @ so a
+			// change ID cannot mention another Chorus participant.
+			changeID := strings.ReplaceAll(strconv.Quote(owed.ChangeID), "@", "\\u0040")
+			return "Highbay: The Skeptic finished a review and left notes for you. " +
+				"Call get_change with change_id " + changeID + ". " +
+				"Read get_studio_snapshot at the current draft or proposed revision before acting on any live, undismissed needs_decision note with no linked Decision. " +
+				"Add and link a Decision to an existing step when you can keep the reviewed design intact. " +
+				"Otherwise ask the user before changing the reviewed design. " +
+				"Tell the user which choices need their input. Only the user answers Decisions or dismisses review notes."
+		}
 	case "skeptic":
 		return "Highbay: a Studio design revision is ready for independent Skeptic review. Use list_changes, get_change, and get_studio_snapshot to find every Change Card revision whose skeptic_status is pending or running, call submit_design_review for each at its exact reviewed_revision, and wait on `chorus watch` once none remain. Highbay reads no replies."
 	case "builder":
-		switch noticeKind {
+		switch owed.NoticeKind {
 		case controlplane.NoticeVerificationRepair:
 			return "Highbay: verification did not pass for the assembled candidate. Use list_builder_assignments, get_builder_assignment, list_verifications, and get_verification to reopen your service slice and inspect the public findings, repair the slice, run check_project, and call verify_change again. Highbay reads no replies."
 		case controlplane.NoticeVerificationHoldout:
@@ -271,12 +284,16 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 	var batches []pendingNoticeBatch
 	for _, owed := range assignments.Unread {
 		var worker teamRole
-		for _, role := range roles {
-			if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
-				worker = role
+		if owed.Role == "guide" {
+			worker = s.guide(record, roles)
+		} else {
+			for _, role := range roles {
+				if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
+					worker = role
+				}
 			}
 		}
-		text := assignmentNotice(owed.Role, owed.NoticeKind)
+		text := assignmentNotice(owed)
 		if worker.Handle == "" || text == "" || s.team.observed.notifiedOf(owed) || !s.team.observed.listening(worker.Handle, channel) {
 			continue
 		}

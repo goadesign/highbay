@@ -117,6 +117,37 @@ func isOlderRevision(order []string, candidateRev, existingRev string) bool {
 	return candIdx >= 0 && existIdx >= 0 && candIdx < existIdx
 }
 
+// appendSkepticFollowupNotices identifies completed review notes the Architect
+// still needs to link to Decisions. The reviewed revision, rather than the
+// current draft revision, keeps notices stable when notes carry forward.
+func appendSkepticFollowupNotices(
+	notices []AssignmentGeneration,
+	changeID string,
+	findings []*genhighbay.SkepticFindingItem,
+) ([]AssignmentGeneration, error) {
+	for _, finding := range findings {
+		if finding == nil || finding.Status != "needs_decision" || finding.StaleTarget ||
+			strings.TrimSpace(derefStr(finding.DismissedReason)) != "" || finding.AddressedByDecisionKey != nil {
+			continue
+		}
+		generation, err := assignmentGeneration(struct{ Change, Revision, Finding string }{
+			Change:   changeID,
+			Revision: finding.ReviewedRevision,
+			Finding:  finding.ID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		notices = append(notices, AssignmentGeneration{
+			Role:       "guide",
+			Generation: generation,
+			NoticeKind: NoticeSkepticFollowup,
+			ChangeID:   changeID,
+		})
+	}
+	return notices, nil
+}
+
 // nextSkepticFindingNumber returns 1 plus the highest numeric suffix among
 // finding_NN identifiers in findings.
 func nextSkepticFindingNumber(findings []*genhighbay.SkepticFindingItem) int {

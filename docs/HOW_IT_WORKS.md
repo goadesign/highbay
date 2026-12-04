@@ -293,6 +293,11 @@ over to the new revision, and a note whose target changed says
 **the design changed since the review**; when nothing else settles it, it
 reads **Not needed for agreement**.
 
+Once the Skeptic finishes, any undecided review note without a linked
+Decision goes to the Architect. The Architect can add a Decision to the
+reviewed design and tell you where to answer it. If the note calls for a
+change to the design, the Architect asks you first.
+
 ### Decisions
 
 A Decision appears with its flow, pinned to a step, marked

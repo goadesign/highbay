@@ -314,6 +314,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Never invent or assume capabilities, devices, sensors, client apps, channels or external API features the user did not state and the project does not already declare",
 			"never treat unstated capabilities as product defaults",
 			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
+			"When the Skeptic starts a review, tell the user where to see its progress and results in Studio.",
 			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
 			"The project's starting files are plumbing the user never asked about: never mention or ask about them on the Change Card or in chat",
 			"without repository file paths (such as design/design.go) or Highbay runner flags (such as -listen)",

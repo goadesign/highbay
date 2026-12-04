@@ -153,7 +153,7 @@ type (
 		WorkerHasWork map[string]bool
 		// WorkerSlices maps each registered Builder handle to its currently assigned service_key.
 		WorkerSlices map[string]string
-		// Unread holds the owed assignment generation for each role or worker handle with work that has not read it.
+		// Unread holds the existing worker assignments and Architect review notes that need a wakeup.
 		Unread []AssignmentGeneration
 	}
 	// BuildIdentity distinguishes rebuilds of the same change without exposing work content.
@@ -164,13 +164,14 @@ type (
 	// AssignmentGeneration names one currently owed read. Handle is non-empty
 	// when a specific Studio Builder worker slot owes the read. Generation is
 	// opaque to the team owner and contains no work text, identifiers or findings.
-	// NoticeKind selects the fixed wakeup wording (NoticeAssignment,
-	// NoticeVerificationRepair, or NoticeVerificationHoldout).
+	// NoticeKind selects the fixed wakeup wording for the kind of work owed.
 	AssignmentGeneration struct {
 		Role       string
 		Handle     string
 		Generation string
 		NoticeKind string
+		// ChangeID identifies the change whose review needs the Architect.
+		ChangeID string
 	}
 	// AssignmentReader returns the bound owner's current worker work and unread
 	// assignment generations. An error means unknown, neither no_work nor an
@@ -181,6 +182,8 @@ type (
 const (
 	// NoticeAssignment selects the standard unread-assignment wakeup sentence.
 	NoticeAssignment = ""
+	// NoticeSkepticFollowup wakes the Architect for a review note without a Decision.
+	NoticeSkepticFollowup = "skeptic_followup"
 	// NoticeVerificationRepair selects the fixed wakeup sentence directing one
 	// or more Studio Builders to inspect public verification findings and repair.
 	NoticeVerificationRepair = "verification_repair"
@@ -602,13 +605,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	result := TeamAssignments{
 		Unread: make([]AssignmentGeneration, 0, 2),
 	}
-	type pendingSkepticItem struct {
-		Change, Revision string
-	}
-	var (
-		skepticWork    bool
-		skepticPending []pendingSkepticItem
-	)
+	var studioUnread []AssignmentGeneration
 	// Dropped builds no longer appear in work lists, but their exact identity
 	// must remain visible to lifecycle cleanup until a later build replaces it.
 	c.mu.RLock()
@@ -625,12 +622,23 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			if !isCompleteStudioDraft(latest.systemEval) {
 				continue
 			}
-			if latest.skepticStatus == skepticStatusPending || latest.skepticStatus == skepticStatusRunning {
-				skepticWork = true
-				skepticPending = append(skepticPending, pendingSkepticItem{
+			switch latest.skepticStatus {
+			case skepticStatusPending, skepticStatusRunning:
+				generation, err := assignmentGeneration(struct{ Change, Revision string }{
 					Change:   rec.card.ChangeID,
 					Revision: latest.card.RequestRevision,
 				})
+				if err != nil {
+					loadErr = err
+					break
+				}
+				result.SkepticHasWork = true
+				studioUnread = append(studioUnread, AssignmentGeneration{Role: "skeptic", Generation: generation})
+			case skepticStatusReviewed, skepticStatusSameModelFamily:
+				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, latest.skepticFindings)
+			}
+			if loadErr != nil {
+				break
 			}
 		}
 	}
@@ -847,15 +855,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.Unread = nil
 		}
 	}
-	if skepticWork {
-		result.SkepticHasWork = true
-		for _, item := range skepticPending {
-			generation, err := assignmentGeneration(item)
-			if err != nil {
-				return TeamAssignments{}, err
-			}
-			result.Unread = append(result.Unread, AssignmentGeneration{Role: "skeptic", Generation: generation})
-		}
-	}
+	// Studio review work is independent of the open build and survives its completion.
+	result.Unread = append(result.Unread, studioUnread...)
 	return result, nil
 }
