@@ -257,9 +257,9 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the page's open waiting read never ended")
 	}
-	// The read was answered because the server stopped, not because its own
-	// four seconds of waiting ran out first, which would leave the case of a
-	// read open during the stop unchecked.
+	// The read ended after the server began to stop. One that its own four
+	// seconds of waiting ended first would leave the case of a read open
+	// during the stop unchecked.
 	select {
 	case afterStop := <-endedAfterStop:
 		assert.True(t, afterStop, "the waiting read ended before the server began to stop")
