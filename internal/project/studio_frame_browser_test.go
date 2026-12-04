@@ -52,7 +52,8 @@ type (
 		// Builds is what the Studio offered for agreed changes that nothing
 		// builds or whose build cannot go on by itself.
 		Builds studioFrameBuilds `json:"builds"`
-		// Card is the overview of the Change Card above the views.
+		// Card is the Change Card's details, which the bar's change switcher
+		// opens, and the notice of questions of the earlier card format.
 		Card studioFrameCard `json:"card"`
 		// Start is how the Studio starts work: the first goal, a new change,
 		// queuing an agreed change, and the open build once it passed.
@@ -185,6 +186,19 @@ type (
 		// with it, nil when the view has nothing to scroll or nothing is
 		// noticed above it.
 		NoticesScroll *bool `json:"notices_scroll"`
+		// FlowsLayout is how the Flows view lays out the flow and the panel
+		// of what awaits the user: "docked" or "inline". CanvasBelowStage
+		// and CanvasBelowPane are how far below the top of the stage and of
+		// the Flows pane the canvas starts, nil without a canvas.
+		// PanelHeadInWindow tells whether the title of the "Needs your
+		// decision" panel is inside the window, nil without the panel;
+		// JumpInWindow whether the line that leads to the panel is, nil
+		// when it is not drawn.
+		FlowsLayout       string   `json:"flows_layout"`
+		CanvasBelowStage  *float64 `json:"canvas_below_stage"`
+		CanvasBelowPane   *float64 `json:"canvas_below_pane"`
+		PanelHeadInWindow *bool    `json:"panel_head_in_window"`
+		JumpInWindow      *bool    `json:"jump_in_window"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
@@ -192,9 +206,11 @@ type (
 		Keyboard studioFrameKeyboard `json:"keyboard"`
 		// Answer is what answering the first open decision did, and
 		// ExpectedAnswer what the page should have been handed ("" when
-		// no decision awaits the user).
-		Answer         studioFrameAnswer `json:"answer"`
-		ExpectedAnswer string            `json:"expected_answer"`
+		// no decision awaits the user), ExpectedAnswerItem the row of that
+		// decision in the panel under the flow.
+		Answer             studioFrameAnswer `json:"answer"`
+		ExpectedAnswer     string            `json:"expected_answer"`
+		ExpectedAnswerItem string            `json:"expected_answer_item"`
 		// Gesture is what asking to reword the first step did, and
 		// ExpectedGesture what the page should have been handed ("" when
 		// no step is on screen).
@@ -223,15 +239,17 @@ type (
 		AfterSplit *studioFrameSplit `json:"after_split,omitempty"`
 	}
 
-	// studioFrameAnswer reports answering a decision while the page keeps
-	// the answer, then refuses it, then takes it at the second press:
-	// whether a decision was offered, whether the Answer button waited for
-	// a choice, what the page was handed, what the decision says while the
-	// answer is sent and whether its form is hidden meanwhile, what it says
-	// once refused and whether it kept the choice and lets the user press
-	// again, how many answers the page was handed in all, and whether the
-	// decision still says it is sending, or still shows the refusal, once
-	// the page took the answer.
+	// studioFrameAnswer reports answering a decision, opened from its row in
+	// the panel under the flow, while the page keeps the answer, then
+	// refuses it, then takes it at the second press: whether a decision was
+	// offered, whether the Answer button waited for a choice, what the page
+	// was handed, what the decision says while the answer is sent and
+	// whether its form is hidden meanwhile, what it says once refused and
+	// whether it kept the choice and lets the user press again, how many
+	// answers the page was handed in all, and whether the decision still
+	// says it is sending, or still shows the refusal, once the page took the
+	// answer. AfterAnswer is the item the panel then shows ("" for its
+	// list), and KeyboardAfterAnswer the row or item the keyboard is on.
 	studioFrameAnswer struct {
 		Offered                 bool   `json:"offered"`
 		WaitedForChoice         bool   `json:"waited_for_choice"`
@@ -243,6 +261,8 @@ type (
 		AnswersHanded           int    `json:"answers_handed"`
 		StillSending            bool   `json:"still_sending"`
 		RefusalCleared          bool   `json:"refusal_cleared"`
+		AfterAnswer             string `json:"after_answer"`
+		KeyboardAfterAnswer     string `json:"keyboard_after_answer"`
 	}
 
 	// studioFrameGesture reports a change asked on a step: whether it was
@@ -478,8 +498,9 @@ type (
 		// showed the next view and moved the keyboard to its tab.
 		ArrowMovesTab *bool `json:"arrow_moves_tab,omitempty"`
 		// DecisionsLinkFocusesOpenItem tells whether pressing the count
-		// of decisions left moved the keyboard to an open item on screen,
-		// and DecisionsLinkPageScrollY how far that scrolled the window.
+		// of decisions left moved the keyboard into the "Needs your
+		// decision" panel, on the open item it shows, which is on screen;
+		// DecisionsLinkPageScrollY is how far that scrolled the window.
 		DecisionsLinkFocusesOpenItem *bool    `json:"decisions_link_focuses_open_item,omitempty"`
 		DecisionsLinkPageScrollY     *float64 `json:"decisions_link_page_scroll_y,omitempty"`
 		// RailToggleWhole tells whether the button on the rail's edge shows
@@ -623,6 +644,29 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					noticesScrolled++
 					assert.True(t, *c.NoticesScroll, "the notices stay over the view on one surface at a time")
 				}
+				// The flow comes first. Beside the rail, the canvas starts
+				// under the flow's head, and the panel of what awaits the
+				// user keeps its title in the window under the flow. The
+				// verified day-2 fixture's build banner above the views
+				// (about 150px, outside the Flows view) puts its canvas
+				// further from the top of the stage. With one surface at a
+				// time, the line that leads to the panel is in the first
+				// window whenever something awaits the user.
+				if c.Width >= 1080 && c.ExpectedSteps > 0 {
+					assert.Equal(t, "docked", c.FlowsLayout, "the Flows view's layout beside the rail")
+					if assert.NotNil(t, c.CanvasBelowPane, "no canvas") {
+						assert.LessOrEqual(t, *c.CanvasBelowPane, 140.0, "the canvas starts far below the top of the Flows pane")
+					}
+					if c.Fixture != "8_verified_day2_diff" && assert.NotNil(t, c.CanvasBelowStage, "no canvas") {
+						assert.LessOrEqual(t, *c.CanvasBelowStage, 220.0, "the canvas starts far below the top of the stage")
+					}
+					if assert.NotNil(t, c.PanelHeadInWindow, "no panel of what awaits the user") {
+						assert.True(t, *c.PanelHeadInWindow, "the title of the panel of what awaits the user is out of the window")
+					}
+				}
+				if c.Width < 1080 && expected.decisions && assert.NotNil(t, c.JumpInWindow, "no line leads to the panel") {
+					assert.True(t, *c.JumpInWindow, "the line that leads to the panel is out of the first window")
+				}
 				// The Tab key stops on one step; the arrows move from there.
 				if c.ExpectedSteps > 0 {
 					assert.Equal(t, 1, c.StepTabStops, "steps the Tab key stops on")
@@ -660,6 +704,10 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 					assert.Equal(t, 2, c.Answer.AnswersHanded, "answers handed to the page")
 					assert.False(t, c.Answer.StillSending, "the decision still says it is sending")
 					assert.True(t, c.Answer.RefusalCleared, "the refusal stays once the answer is taken")
+					// Taken, the panel moves on; with nothing else open it
+					// shows its list, the keyboard on the answered row.
+					assert.Empty(t, c.Answer.AfterAnswer, "the panel stays on the answered decision")
+					assert.Equal(t, c.ExpectedAnswerItem, c.Answer.KeyboardAfterAnswer, "where the keyboard is once the answer is taken")
 				} else {
 					assert.False(t, c.Answer.Offered, "an answer is offered where no decision is open")
 				}
@@ -819,7 +867,7 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			if expected.decisions {
 				if assert.NotNil(t, c.Keyboard.DecisionsLinkFocusesOpenItem, "no count of decisions left is offered") {
 					assert.True(t, *c.Keyboard.DecisionsLinkFocusesOpenItem,
-						"the count of decisions left does not lead to an open item on screen")
+						"the count of decisions left does not lead, in the panel, to an open item on screen")
 				}
 				if assert.NotNil(t, c.Keyboard.DecisionsLinkPageScrollY) {
 					assert.Zero(t, *c.Keyboard.DecisionsLinkPageScrollY,
@@ -942,8 +990,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		assert.Equal(t, 1, changes.TabStopsAfterDelete, "tab stops once the step the keyboard was on is deleted")
 		assert.Equal(t, 1, changes.TabStopsAfterGain, "tab stops once a flow without steps gains its steps")
 
-		// The count of decisions left leads to the open decision, in
-		// whichever flow it is.
+		// The count of decisions left leads to the open decision in the
+		// panel, with its flow shown, in whichever flow it is.
 		assert.NotContains(t, changes.FlowBeforeDecisions, "Second flow")
 		assert.Contains(t, changes.AfterDecisions.Flow, "Second flow", "the flow of the open decision is not shown")
 		assert.True(t, changes.AfterDecisions.OnOpenDecision, "the keyboard is not on the open decision")

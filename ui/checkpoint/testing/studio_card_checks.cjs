@@ -32,10 +32,13 @@ const { navigate, evaluate, setViewport } = require("./browser_harness.cjs");
 //   - day2: the verified day-2 fixture (8_verified_day2_diff), whose change
 //     the server compared with its base commit: the switcher's accessible
 //     name, the details' heading and summary, what they say they compared
-//     with and the changes they list, the mark on the flow's title, and,
-//     with a service of the diagram reported changed too, how many marks
-//     the diagram draws; and what the details say of a compared change that
-//     changes nothing;
+//     with and the changes they list, the mark on the flow's title, the one
+//     line Flows says of a change that leaves the flows as they were, and
+//     where its two buttons lead (the Changes drawer with the change's
+//     details, giving the keyboard back to the button on Escape; the
+//     diagram's first changed element); and, with a service of the diagram
+//     reported changed too, how many marks the diagram draws; and what the
+//     details say of a compared change that changes nothing;
 //   - marks: the same day-2 change with changes to its flow, a step and the
 //     Incident Intake service, some removed: the marks on the flow's title
 //     and steps, the line of what it removed from the flow, whether Flows
@@ -70,7 +73,15 @@ async function cardChecks(tab, page, fixtureText) {
     );
   const noticeShown = async () => (await count(".studio-questions-notice")) === 1;
   const fixture = (name) => JSON.parse(fixtureText(name));
-  const facts = { ready: {}, asked: {}, agreed: {}, proposal: {}, day2: {}, marks: {}, errors: [] };
+  const facts = {
+    ready: {},
+    asked: {},
+    agreed: {},
+    proposal: {},
+    day2: { see_opens_details: false, see_keyboard_back: false },
+    marks: {},
+    errors: [],
+  };
   const collect = async () => facts.errors.push(...(await evaluate(tab, "window.studioProto.errors.slice()")));
   await setViewport(tab, 1440, 900, false);
 
@@ -227,11 +238,30 @@ async function cardChecks(tab, page, fixtureText) {
   // The switcher closes the drawer again, over the views it lies on.
   await switcher();
   facts.day2.flow_mark = await text(".studio-flow-title [data-mark=\"change\"]");
-  // A change that leaves the flows as they were says so on Flows and shows
-  // its first changed element on the diagram, with its sheet.
+  // A change that leaves the flows as they were says so on Flows in one
+  // line, which opens what the change changes, and shows its first changed
+  // element on the diagram, with its sheet.
   facts.day2.untouched = (await count(".studio-flows-untouched")) === 1;
-  facts.day2.untouched_lines = await count(".studio-flows-untouched li");
-  facts.day2.untouched_text = await text(".studio-flows-untouched p");
+  facts.day2.untouched_text = await evaluate(
+    tab,
+    "(() => { const line = document.querySelector('.studio-flows-untouched'); return line === null ? '' : line.firstChild.textContent; })()"
+  );
+  facts.day2.untouched_buttons = await evaluate(
+    tab,
+    "[...document.querySelectorAll('.studio-flows-untouched button')].map((button) => button.textContent)"
+  );
+  facts.day2.untouched_lists = await count(".studio-flows-untouched li, .studio-flows-untouched ul");
+  if ((await count(".studio-flows-see-change")) === 1) {
+    await evaluate(tab, "document.querySelector('.studio-flows-see-change').click()");
+    await settle();
+    facts.day2.see_opens_details = (await count(".studio-workstreams-drawer .studio-change-details")) === 1;
+    await evaluate(
+      tab,
+      "document.querySelector('.studio-workstreams-drawer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"
+    );
+    await settle();
+    facts.day2.see_keyboard_back = await evaluate(tab, "document.activeElement === document.querySelector('.studio-flows-see-change')");
+  }
   if ((await count(".studio-flows-show-change")) === 1) {
     await evaluate(tab, "document.querySelector('.studio-flows-show-change').click()");
     const shown = Date.now() + 5000;

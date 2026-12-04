@@ -472,30 +472,11 @@
 }
 
 /* What the change changes: one line per item, led by its mark. */
-.studio-flows-untouched p,
-.studio-flows-changes {
-  margin: 0;
-}
-
-.studio-overview-facts .studio-overview-changes,
-.studio-flows-changes {
+.studio-overview-facts .studio-overview-changes {
   display: grid;
   gap: 0.25rem;
   padding-left: 0;
   list-style: none;
-}
-
-/* Flows says when a change leaves the flows as they were. */
-.studio-flows-untouched {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0 0 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 2px);
-  background: var(--surface);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
 }
 
 .studio-overview-within {
@@ -505,8 +486,7 @@
 /* Under a line, what the item said before and says after the change, in
    smaller type set off by a rule; the words that differ are tinted and,
    for those who cannot tell the tints apart, struck out or underlined. */
-.studio-overview-changes li,
-.studio-flows-changes li {
+.studio-overview-changes li {
   display: grid;
   gap: 0.15rem;
 }
@@ -617,7 +597,7 @@
 }
 
 /* The conversation with the Architect takes the rail's free height and
-   scrolls its own feed; the team and the Checks drawer keep their size
+   scrolls its own feed; the team and the review line keep their size
    under it and scroll when the rail is short. */
 .studio-rail:has(.studio-rail-conversation) {
   overflow: hidden;
@@ -675,7 +655,8 @@
 /* ---------- Outlines ---------- */
 
 /* One column as wide as the pane and no wider: the canvas scrolls inside
-   it instead of widening it. */
+   it instead of widening it. Inline, as on a phone, the head, the flow and
+   the panel of what awaits the user follow each other. */
 .studio-flows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -683,36 +664,115 @@
   min-width: 0;
 }
 
+/* The flow's head, then its steps. */
 .studio-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
   min-width: 0;
 }
 
-.studio-flow-title,
-.studio-flow-description,
-.studio-flow-decisions,
-.studio-review-notes {
-  max-width: var(--studio-measure);
-}
-
-.studio-flow-picker {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: fit-content;
-  max-width: 100%;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.studio-flow-decisions {
+/* The flow's head: its name and tools on one row, its description on one
+   line, then what the user does on the flow. */
+.studio-flow-head {
   display: grid;
   gap: 0.4rem;
-  margin-top: 0.75rem;
+  min-width: 0;
 }
 
-.studio-flow-decisions .studio-decision {
-  margin-top: 0;
+/* Where the view scrolls with its steps, the head's parts are the flow's
+   own, so that the walk's controls stay at the top of the view over the
+   whole flow and not only over the head. */
+.studio-flows[data-layout="inline"] .studio-flow-head,
+.studio[data-surfaces="single"] .studio-flow-head {
+  display: contents;
+}
+
+.studio-flows[data-layout="inline"] > .studio-flow,
+.studio[data-surfaces="single"] .studio-flows > .studio-flow {
+  gap: 0.5rem;
+}
+
+.studio-flow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+/* The picker shrinks to the row, its title cut short, never past the
+   view's edge. */
+.studio-flow-picker {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.studio-flow-picker .highbay-select-control {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-flow-tools {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* A flow without an example says so beside the canvas's controls, on two
+   lines when the row is short, rather than push them to a row of their
+   own. */
+.studio-flow-tools > .studio-walk-none {
+  flex: 1 1 10rem;
+  min-width: 0;
+  text-align: right;
+}
+
+.studio-flow-description {
+  display: -webkit-box;
+  max-width: var(--studio-measure);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+/* A change that leaves the flows as they were says so on one line, with
+   where to see what it changes. */
+.studio-flows-untouched {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* Where the stage scrolls as one, one line above the steps leads to the
+   panel of what awaits the user. */
+.studio-queue-jump {
+  justify-self: start;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--warning);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.studio-queue-jump:hover,
+.studio-queue-jump:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .studio-flow-title,
@@ -735,7 +795,7 @@
 .studio-steps {
   display: grid;
   gap: 0.5rem;
-  margin: 0.75rem 0 0;
+  margin: 0;
   padding-left: 1.75rem;
 }
 
@@ -869,7 +929,6 @@
 
 .studio-flow-refused {
   max-width: var(--studio-measure);
-  margin-top: 0.5rem;
   font-size: 0.875rem;
 }
 
@@ -971,9 +1030,18 @@
   font-weight: 650;
 }
 
-.studio-review-notes {
-  display: grid;
-  gap: 0.4rem;
+/* The question and what it rests on read in the flow of the panel, unless
+   a wide panel lays them out beside the answer. */
+.studio-decision-context {
+  display: contents;
+}
+
+/* Answer reads as the thing to press without being a second primary
+   button of the page. */
+.studio-decision-answer-button:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .studio-decision-answer::before {
@@ -986,7 +1054,6 @@
   display: grid;
   gap: 0.4rem;
   max-width: var(--studio-measure);
-  margin-top: 0.75rem;
 }
 
 .studio-walk-start {
@@ -994,7 +1061,7 @@
 }
 
 .studio-walk-none {
-  margin: 0.75rem 0 0;
+  margin: 0;
   color: var(--muted-foreground);
   font-size: 0.875rem;
 }
@@ -1128,7 +1195,6 @@
   display: grid;
   gap: 0.5rem;
   max-width: var(--studio-measure);
-  margin-top: 0.75rem;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1170,13 +1236,437 @@
   width: 100%;
 }
 
+/* ---------- Flows: the docked layout ----------
+   Where the canvas is drawn beside the rail, the Flows pane does not scroll
+   as a whole: the head stays at the top, the panel of what awaits the user
+   at the bottom, and the canvas between them scrolls both ways, keeping
+   12rem. A pane too short for the three (a stacked Split, a low window)
+   scrolls as one. With one surface at a time the stage scrolls as one and
+   the layout is inline. */
+
+.studio:not([data-surfaces="single"]) .studio-pane[data-view="flows"]:not([hidden]):has(> .studio-flows[data-layout="docked"]) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.studio:not([data-surfaces="single"]) .studio-pane[data-view="flows"]:has(> .studio-flows[data-layout="docked"]) > .studio-pane-title {
+  margin: 0;
+  padding: 0.75rem 1rem 0;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 30rem;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] > .studio-flow {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-flow-head {
+  flex: none;
+  padding: 0.75rem 1rem 0.5rem;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-flow-frame {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 12rem;
+  margin: 0 1rem 0.5rem;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-flow-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The panel keeps to the bottom of the pane: as tall as its list, up to
+   46% of the pane, or 60% while it shows one item; it scrolls inside. */
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] > .studio-needs-you {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 46%;
+  overflow: hidden;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] > .studio-needs-you[data-view="detail"] {
+  max-height: 60%;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-needs-you-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-needs-you-head,
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-queue-list,
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-queue-detail {
+  padding-inline: 1rem;
+}
+
+/* The docked panel is in view: the line that leads to it is not needed. */
+.studio:not([data-surfaces="single"]) .studio-flows[data-layout="docked"] .studio-queue-jump {
+  display: none;
+}
+
+/* ---------- Needs your decision ----------
+   One compact row per item, plain but for its badge: the amber fill is
+   for the one item being answered. A row opens its item in the panel. */
+
+.studio-needs-you {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 0.875rem;
+}
+
+.studio-needs-you-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.35rem 0.75rem;
+}
+
+.studio-needs-you-title {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.studio-needs-you-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  min-height: 32px;
+  margin-left: -0.4rem;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.studio-needs-you-toggle:hover {
+  background: var(--muted);
+}
+
+.studio-needs-you-chevron {
+  width: 1ch;
+  color: var(--muted-foreground);
+}
+
+.studio-needs-you-count {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.studio-needs-you-body,
+.studio-queue-list,
+.studio-queue-detail {
+  min-width: 0;
+}
+
+.studio-needs-you-body[hidden],
+.studio-queue-list[hidden],
+.studio-queue-detail[hidden],
+.studio-queue-item[hidden] {
+  display: none;
+}
+
+/* Back to the list, where the item stands among them, and the previous and
+   next items, beside the panel's title. */
+.studio-queue-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.studio-queue-nav .shadcn-btn {
+  min-height: 30px;
+  padding-block: 0.1rem;
+}
+
+.studio-queue-nav [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.studio-queue-position {
+  padding-inline: 0.25rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.studio-queue-list {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.studio-queue-group {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* A flow's name leads its decisions and shows the flow; the flow on screen
+   is marked. */
+.studio-queue-group-title {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.studio-queue-flow {
+  margin-left: -0.3rem;
+  padding: 0.1rem 0.3rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 4px);
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.studio-queue-flow:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.studio-queue-flow[aria-current="true"] {
+  color: var(--foreground);
+}
+
+.studio-queue-flow-count {
+  font-weight: 500;
+}
+
+.studio-queue-rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  list-style: none;
+}
+
+.studio-queue-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* A row on one line: its badge, its question cut at the panel's edge, the
+   answer of a decided decision when there is room, and a chevron. */
+.studio-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.studio-queue-row:hover {
+  background: var(--surface);
+}
+
+.studio-queue-row > .highbay-badge {
+  flex: none;
+  justify-content: center;
+  min-width: 7.4rem;
+  white-space: nowrap;
+}
+
+.studio-queue-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.studio-queue-row-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+/* The answer gives way first. */
+.studio-queue-row-answer {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+}
+
+.studio-queue-row-chevron {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.studio-queue-others summary {
+  width: fit-content;
+  padding: 0.15rem 0;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.studio-queue-other-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-queue-other {
+  display: grid;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.studio-queue-other-view,
+.studio-queue-other-state {
+  color: var(--muted-foreground);
+}
+
+.studio-queue-other-state[data-awaiting="true"] {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.studio-queue-detail {
+  padding: 0 0.75rem 0.75rem;
+}
+
+.studio-queue-detail .studio-decision {
+  margin-top: 0;
+  padding: 0.6rem 0.75rem;
+}
+
+/* A review note's way to settle it takes its own row. */
+.studio-queue-detail .studio-change-actions {
+  flex-basis: 100%;
+}
+
+/* A dismissal's reason takes the panel's width. */
+.studio-note-dismiss-form {
+  display: grid;
+  flex-basis: 100%;
+  gap: 0.25rem;
+}
+
+.studio-note-reason {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* A wide panel lays a decision out in two columns: the question and what it
+   rests on, beside the options and Answer. */
+@container (min-width: 820px) {
+  .studio-queue-detail .studio-decision[data-decision-key] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 0.5rem 1.25rem;
+  }
+
+  .studio-queue-detail .studio-decision-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .studio-queue-detail .studio-decision[data-decision-key] > :not(.studio-decision-context) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+.studio-queue-jump:focus-visible,
+.studio-needs-you-toggle:focus-visible,
+.studio-queue-flow:focus-visible,
+.studio-step-pin:focus-visible,
+.studio-step-note:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-queue-row:focus-visible,
+.studio-queue-detail:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The marks of what awaits the user on a step open it in the panel: each
+   is a button drawn as its badge. */
+.studio-step-pin,
+.studio-step-note {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.studio-step-pin:hover .highbay-badge,
+.studio-step-note:hover .highbay-badge {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ---------- Flows canvas ----------
    With room for it the list of steps is drawn as a canvas: each step at the
    box the layout gives it, over the bands of the services, the lanes of
    their areas and the lines between steps. The list stays a list. */
 
 .studio-flow-scroll {
-  margin-top: 0.75rem;
   overflow-x: auto;
 }
 
@@ -1189,10 +1679,12 @@
   column-gap: 1rem;
 }
 
-/* While the user steps through a flow, Step through stays at the top of
-   the view as the steps scroll under it, so that Back and Next stay at
-   hand on a long flow and on a phone. */
-.studio-flow-controls[data-walking="true"] {
+/* Where the view scrolls with its steps (inline, or with one surface at a
+   time), Step through stays at the top of the view while the user steps
+   through a flow, so that Back and Next stay at hand on a long flow and on
+   a phone. In the docked layout the head does not scroll. */
+.studio-flows[data-layout="inline"] .studio-flow-controls[data-walking="true"],
+.studio[data-surfaces="single"] .studio-flow-controls[data-walking="true"] {
   position: sticky;
   top: -1rem;
   z-index: 4;
@@ -1239,7 +1731,6 @@
   display: flex;
   flex: 0 0 auto;
   gap: 6px;
-  margin: 0.75rem 0 0 auto;
 }
 
 /* The frame holds the canvas; an edge that hides steps fades out. */
@@ -1250,7 +1741,7 @@
 .studio-flow-frame[data-later="true"]::after {
   content: "";
   position: absolute;
-  top: 0.75rem;
+  top: 0;
   right: 0;
   bottom: 0;
   width: 40px;
@@ -1276,14 +1767,22 @@
 }
 
 /* A side with nothing hidden keeps its control for the keyboard, out of
-   sight unless the keyboard is on it. */
+   sight and taking no room in the row unless the keyboard is on it. */
 .studio-flow-more[aria-disabled="true"] {
   cursor: default;
   opacity: 0.55;
 }
 
 .studio-flow-more[aria-disabled="true"]:not(:focus-visible) {
-  opacity: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -2241,43 +2740,37 @@ button.studio-doc-ref:focus-visible {
   overflow-wrap: anywhere;
 }
 
-/* The Checks drawer: one line at the bottom of the rail, open on demand. */
-.studio-checks {
+/* Where the Skeptic's review stands: one line at the bottom of the rail,
+   which leads to the review notes that need the user's decision. */
+.studio-review-line {
   margin: 0;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
   font-size: 0.875rem;
 }
 
-.studio-checks-summary {
-  width: fit-content;
-  color: var(--muted-foreground);
+.studio-review-link {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--warning);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
   cursor: pointer;
 }
 
-.studio-check-list {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
+.studio-review-link:hover,
+.studio-review-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.studio-check,
-.studio-check-form {
-  display: grid;
-  gap: 0.2rem;
-  overflow-wrap: anywhere;
-}
-
-.studio-check-state[data-awaiting="true"] {
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.studio-check-reason {
-  box-sizing: border-box;
-  width: 100%;
+.studio-review-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .studio-team-strip {
@@ -2342,6 +2835,7 @@ button.studio-doc-ref:focus-visible {
 .studio[data-surfaces="single"] .studio-flow-controls[data-walking="true"][data-drawn="false"] .studio-walk-controls {
   top: 0;
 }
+
 
 .studio[data-surfaces="single"] .studio-system-stage {
   min-height: max(20rem, 60vh);

@@ -27,9 +27,10 @@ import (
 // change being built, its services and those checked, what the build
 // banner says and how many marks the bands and the diagram carry; what
 // the Changes drawer listed and handed to the page; what the Try Live
-// drawer, the Checks drawer, the Proposed Revision banner and the
-// Verification Evidence sheet showed and handed; how the fixes of the 2C-3
-// review behave (Review); and what failed on the page.
+// drawer, the "Needs your decision" panel under the flow (Panel), the
+// Proposed Revision banner and the Verification Evidence sheet showed and
+// handed; how the fixes of the 2C-3 review behave (Review); and what failed
+// on the page.
 type studioFrameStage struct {
 	Review struct {
 		StopConfirmKept   bool                 `json:"stop_confirm_kept"`
@@ -65,9 +66,13 @@ type studioFrameStage struct {
 		OfferedWhenUnwritten bool `json:"offered_when_unwritten"`
 		Handed               int  `json:"handed"`
 	} `json:"layout"`
-	Released   int  `json:"released"`
-	Unshowable bool `json:"unshowable"`
-	Drawer     struct {
+	Released int `json:"released"`
+	// Unshowable tells whether an option whose only change has no place on
+	// the diagram offers to show it, once its decision was opened in the
+	// panel (UnshowableOpened).
+	Unshowable       bool `json:"unshowable"`
+	UnshowableOpened bool `json:"unshowable_opened"`
+	Drawer           struct {
 		TookKeyboard bool           `json:"took_keyboard"`
 		Groups       map[string]int `json:"groups"`
 		Handed       []string       `json:"handed"`
@@ -106,70 +111,88 @@ type studioFrameStage struct {
 		Reviewing      []string `json:"reviewing"`
 		Handed         []string `json:"handed"`
 	} `json:"revision"`
-	Checks struct {
+	// Panel is the "Needs your decision" panel under the flow.
+	Panel struct {
+		// Settled is the panel when a decision settles the review note:
+		// whether it starts closed, what its title says, and, opened, what
+		// it lists (studioFrameNoteState).
 		Settled struct {
-			Awaiting    int    `json:"awaiting"`
-			Dismissable int    `json:"dismissable"`
-			State       string `json:"state"`
+			StartsClosed bool   `json:"starts_closed"`
+			Title        string `json:"title"`
+			studioFrameNoteState
 		} `json:"settled"`
-		StartsClosed     bool     `json:"starts_closed"`
-		Listed           int      `json:"listed"`
-		ExpectedListed   int      `json:"expected_listed"`
-		Awaiting         int      `json:"awaiting"`
-		ExpectedAwaiting int      `json:"expected_awaiting"`
-		Handed           []string `json:"handed"`
-		ExpectedHanded   []string `json:"expected_handed"`
-		// InFlow counts the review notes above the flows that offer to be
-		// dismissed, and HandedInFlow is what dismissing the first of them
-		// handed the page.
-		InFlow       int      `json:"in_flow"`
-		HandedInFlow []string `json:"handed_in_flow"`
-		// ReasonHasKeyboard is whether opening the reason moved the
-		// keyboard to it, and EscapeKeyboardBack whether Escape gave it
-		// back to the button that opened it.
-		ReasonHasKeyboard  bool `json:"reason_has_keyboard"`
-		EscapeKeyboardBack bool `json:"escape_keyboard_back"`
-		// Asked is what pressing Ask the Architect on the first note above
-		// the flows handed the page, AskedLabel what the button then said,
-		// AskedKeyboard whether the keyboard stayed on it, and
-		// ExpectedAskedNote the title of that note.
+		// The rest is the panel when no decision settles two review notes.
+		// NoteRows and Others are the notes listed as rows and for the
+		// record, with what the fixture expects; Status is what the bar
+		// said and Line what the Team rail's review line said.
+		studioFrameNoteState
+		ExpectedRows   int    `json:"expected_rows"`
+		ExpectedOthers int    `json:"expected_others"`
+		Status         string `json:"status"`
+		Line           string `json:"line"`
+		// NotedSteps are the steps marked Review note, ExpectedNoted the
+		// targets of the notes awaiting the user. MarkOpens is the item the
+		// first note's step mark opened, ExpectedMarkOpens that note's, and
+		// MarkKeyboard whether the keyboard went to it.
+		NotedSteps        []string `json:"noted_steps"`
+		ExpectedNoted     []string `json:"expected_noted"`
+		MarkOpens         string   `json:"mark_opens"`
+		ExpectedMarkOpens string   `json:"expected_mark_opens"`
+		MarkKeyboard      bool     `json:"mark_keyboard"`
+		// About is what the note says it is about, ExpectedAbout the
+		// summary of the step it targets; NoteBadge is its badge.
+		About         string `json:"about"`
+		ExpectedAbout string `json:"expected_about"`
+		NoteBadge     string `json:"note_badge"`
+		// SettleLine is what the note says about settling it, Suggested the
+		// reason its dismissal opens with, and ExpectedSuggested the answer
+		// of the decision on its step; SettleLineReplaced is that line once
+		// the decision's answer was replaced. ReasonHasKeyboard is whether
+		// opening the reason moved the keyboard to it, and
+		// EscapeKeyboardBack whether Escape gave it back to the button that
+		// opened it.
+		SettleLine         string `json:"settle_line"`
+		SettleLineReplaced string `json:"settle_line_replaced"`
+		Suggested          string `json:"suggested"`
+		ExpectedSuggested  string `json:"expected_suggested"`
+		ReasonHasKeyboard  bool   `json:"reason_has_keyboard"`
+		EscapeKeyboardBack bool   `json:"escape_keyboard_back"`
+		// Handed is what dismissing the note handed the page, and
+		// AfterDismiss the item the panel showed next, with the keyboard on
+		// it (AfterDismissKeyboard).
+		Handed               []string `json:"handed"`
+		ExpectedHanded       []string `json:"expected_handed"`
+		AfterDismiss         string   `json:"after_dismiss"`
+		ExpectedAfterDismiss string   `json:"expected_after_dismiss"`
+		AfterDismissKeyboard bool     `json:"after_dismiss_keyboard"`
+		// Asked is what pressing Ask the Architect on the note handed the
+		// page, AskedLabel what the button then said, AskedKeyboard whether
+		// the keyboard stayed on it, ExpectedAskedNote the title of that
+		// note, and AskedAgainLabel the button once a new revision arrived
+		// with the note still open.
 		Asked             []string `json:"asked"`
 		AskedLabel        string   `json:"asked_label"`
 		AskedKeyboard     bool     `json:"asked_keyboard"`
 		ExpectedAskedNote string   `json:"expected_asked_note"`
-		// AskedAgainLabel is the button once a new revision arrived with
-		// the note still open.
-		AskedAgainLabel string `json:"asked_again_label"`
-		// Status is what the bar said while only review notes awaited the
-		// user; Summary is the Checks line then, and ReadySummary once the
-		// notes are all settled.
-		Status       string `json:"status"`
-		Summary      string `json:"summary"`
-		ReadySummary string `json:"ready_summary"`
-		// DecisionSummary is the Checks line while a note waits for the
-		// open Decision that settles it, DecisionAwaiting the notes the
-		// opened drawer then says await the user.
-		DecisionSummary  string `json:"decision_summary"`
-		DecisionAwaiting int    `json:"decision_awaiting"`
-		// SettleLine is what the first note says about settling it,
-		// Suggested the reason its dismissal opens with, and
-		// ExpectedSuggested the answer of the Decision on its step.
-		SettleLine string `json:"settle_line"`
-		// SettleLineReplaced is that line once the Decision's answer was
-		// replaced.
-		SettleLineReplaced string `json:"settle_line_replaced"`
-		Suggested          string `json:"suggested"`
-		ExpectedSuggested  string `json:"expected_suggested"`
-		// About is what the first note above the flows says it is about,
-		// ExpectedAbout the summary of the step it targets; NotedSteps are
-		// the steps marked Review note, ExpectedNoted the targets of the
-		// notes awaiting the user.
-		About         string   `json:"about"`
-		NoteBadge     string   `json:"note_badge"`
-		ExpectedAbout string   `json:"expected_about"`
-		NotedSteps    []string `json:"noted_steps"`
-		ExpectedNoted []string `json:"expected_noted"`
-	} `json:"checks"`
+		AskedAgainLabel   string   `json:"asked_again_label"`
+		// ReadyLine is the review line once all is settled, and
+		// ReadyLineLeads whether it is a button. DecisionLine is the line
+		// while a note waits for the open decision that addresses it, and
+		// LineOpens the item pressing it opened, with the keyboard on it
+		// (LineKeyboard). PinName is the step mark of that decision as
+		// assistive technology names it, PinOpens the item pressing it
+		// opened, with the keyboard on it (PinKeyboard).
+		ReadyLine        string `json:"ready_line"`
+		ReadyLineLeads   bool   `json:"ready_line_leads"`
+		DecisionLine     string `json:"decision_line"`
+		ExpectedDecision string `json:"expected_decision"`
+		LineOpens        string `json:"line_opens"`
+		LineKeyboard     bool   `json:"line_keyboard"`
+		PinName          string `json:"pin_name"`
+		ExpectedPinName  string `json:"expected_pin_name"`
+		PinOpens         string `json:"pin_opens"`
+		PinKeyboard      bool   `json:"pin_keyboard"`
+	} `json:"panel"`
 	// Pending reports what the Studio showed after changes asked on steps:
 	// after a question (AfterQuestion), after a reworded step and pressing
 	// the bar's button on another flow (OtherFlow), back on the step's flow
@@ -271,6 +294,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.True(t, stage.Layout.OfferedWhenUnwritten, "writing the layout is not offered when it is not written")
 	assert.Equal(t, 1, stage.Layout.Handed, "requests to write the layout handed to the page")
 	assert.Zero(t, stage.Released, "a held preview stays once its decision is answered")
+	assert.True(t, stage.UnshowableOpened, "the decision of the option that draws nothing did not open")
 	assert.False(t, stage.Unshowable, "an option that draws nothing offers to show it on the diagram")
 	// The Changes drawer lists each change once in its group and hands
 	// the page the queue in its new order, the pause, and the build to
@@ -337,17 +361,31 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 		"review:" + inForce,
 	}, stage.Revision.Handed)
 	// A review note a decision settles neither waits for the user nor
-	// offers a dismissal, and names its decision.
-	assert.Zero(t, stage.Checks.Settled.Awaiting, "a settled review note waits for the user")
-	assert.Zero(t, stage.Checks.Settled.Dismissable, "a settled review note can be dismissed")
-	assert.Contains(t, stage.Checks.Settled.State, "Settled by the decision: ")
-	// A note whose decision is not answered waits for it; it can be
-	// dismissed on a proposal, not once the change is agreed.
-	assert.Contains(t, stage.Review.AwaitingProposal.State, "Awaiting the decision: ")
-	assert.Equal(t, 1, stage.Review.AwaitingProposal.Awaiting, "notes waiting on a proposal")
-	assert.Equal(t, 1, stage.Review.AwaitingProposal.Dismissable, "notes that can be dismissed on a proposal")
-	assert.Equal(t, 1, stage.Review.AwaitingAgreed.Awaiting, "notes waiting on an agreed change")
-	assert.Zero(t, stage.Review.AwaitingAgreed.Dismissable, "a note can be dismissed on an agreed change")
+	// offers a dismissal: the panel starts closed, says all is settled, and
+	// lists the note for the record, naming its decision.
+	settled := stage.Panel.Settled
+	assert.True(t, settled.StartsClosed, "the panel starts open with nothing to decide")
+	assert.Equal(t, "▸Decisions and review notes all settled", settled.Title)
+	assert.Zero(t, settled.NoteRows, "a settled review note is a row of the panel")
+	assert.Zero(t, settled.Awaiting, "a settled review note waits for the user")
+	assert.Zero(t, settled.Dismissable, "a settled review note can be dismissed")
+	assert.Contains(t, settled.State, "Settled by the decision: ")
+	// A note whose decision is not answered shows inside that decision: on a
+	// proposal, nowhere else; on an agreed change, which has no verdict, it
+	// is also listed for the record as waiting for the decision. It is
+	// dismissed on neither: answering the decision settles it.
+	for name, note := range map[string]studioFrameNoteState{
+		"on a proposal":       stage.Review.AwaitingProposal,
+		"on an agreed change": stage.Review.AwaitingAgreed,
+	} {
+		assert.True(t, note.InDecision, "the note does not show inside its decision %s", name)
+		assert.Zero(t, note.NoteRows, "the note is a row of its own %s", name)
+		assert.Zero(t, note.Dismissable, "the note can be dismissed %s", name)
+	}
+	assert.Empty(t, stage.Review.AwaitingProposal.State, "the note is listed for the record beside its open decision")
+	assert.Zero(t, stage.Review.AwaitingProposal.Awaiting, "notes listed as waiting on a proposal")
+	assert.Contains(t, stage.Review.AwaitingAgreed.State, "Awaiting the decision: ")
+	assert.Equal(t, 1, stage.Review.AwaitingAgreed.Awaiting, "notes listed as waiting on an agreed change")
 	// A confirmation to stop one build is not one to stop another; a
 	// refused request keeps the draft; a drawer opened from the Team surface
 	// of a small window is shown.
@@ -358,46 +396,61 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.True(t, stage.Review.DrawerAtStageTop, "a drawer opened on a phone scrolled down is not at the top of the stage")
 	assert.True(t, stage.Review.ScrollKeptOpen, "opening a drawer on a phone moves the view under it")
 	assert.True(t, stage.Review.ScrollKeptClosed, "closing a drawer on a phone moves the view")
-	// The Checks drawer starts closed, lists every check, marks the note
-	// that waits for the user, and hands the page its dismissal.
-	assert.True(t, stage.Checks.StartsClosed, "the Checks drawer starts open")
-	assert.Equal(t, stage.Checks.ExpectedListed, stage.Checks.Listed, "checks listed")
-	require.Positive(t, stage.Checks.ExpectedAwaiting, "the fixture has no review note waiting for the user")
-	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.Awaiting, "review notes waiting for the user")
-	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.Handed, "dismissals handed to the page")
-	// Each note above the flows, where the count of decisions left leads,
-	// offers the same dismissal without opening the drawer.
-	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.InFlow, "review notes above the flows that can be dismissed")
+	// Notes no decision settles are rows of the panel, each awaiting the
+	// user; the bar and the Team rail's review line count them.
+	panel := stage.Panel
+	require.Positive(t, panel.ExpectedRows, "the fixture has no review note waiting for the user")
+	assert.Equal(t, panel.ExpectedRows, panel.NoteRows, "review notes listed as rows")
+	assert.Equal(t, panel.ExpectedOthers, panel.Others, "review notes listed for the record")
+	assert.Zero(t, panel.Dismissable, "a dismissal offered in the list")
 	notes := "review notes"
-	if stage.Checks.ExpectedAwaiting == 1 {
-		notes = "review note"
+	verb := "need"
+	if panel.ExpectedRows == 1 {
+		notes, verb = "review note", "needs"
 	}
-	assert.Equal(t, fmt.Sprintf("%d %s to decide →", stage.Checks.ExpectedAwaiting, notes), stage.Checks.Status,
+	assert.Equal(t, fmt.Sprintf("%d %s to decide →", panel.ExpectedRows, notes), panel.Status,
 		"the bar's status while only review notes await the user")
-	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
-	assert.Contains(t, stage.Checks.Summary, fmt.Sprintf(", %d to settle", stage.Checks.ExpectedAwaiting), "the Checks line's notes to settle")
-	assert.Contains(t, stage.Checks.ReadySummary, ", none to settle", "the Checks line when ready")
-	require.NotEmpty(t, stage.Checks.ExpectedSuggested, "the unsettled note's step has no answered Decision")
-	assert.Contains(t, stage.Checks.SettleLine, "You answered the Decision", "a note on a step whose Decision is answered")
-	assert.Equal(t, stage.Checks.ExpectedSuggested, stage.Checks.Suggested, "the reason the dismissal opens with")
-	assert.True(t, strings.HasPrefix(stage.Checks.SettleLineReplaced, "Dismiss it if it does not apply"),
-		"a note whose step's answer was replaced: %q", stage.Checks.SettleLineReplaced)
-	require.Positive(t, stage.Checks.DecisionAwaiting, "the open Decisions fixture has no note awaiting the user")
-	assert.Contains(t, stage.Checks.DecisionSummary, fmt.Sprintf(", %d to settle", stage.Checks.DecisionAwaiting),
-		"the Checks line while a note waits for its Decision")
-	require.NotEmpty(t, stage.Checks.ExpectedAbout, "the fixture's first note targets no step")
-	assert.Equal(t, "About the step “"+stage.Checks.ExpectedAbout+"”.", stage.Checks.About, "what the note is about")
-	assert.Equal(t, "Review note to settle", stage.Checks.NoteBadge, "the note's badge")
-	assert.ElementsMatch(t, stage.Checks.ExpectedNoted, stage.Checks.NotedSteps, "steps marked Review note")
-	assert.True(t, stage.Checks.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
-	assert.True(t, stage.Checks.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
-	if assert.Len(t, stage.Checks.Asked, 1, "requests handed to the Architect from a review note") {
-		assert.Contains(t, stage.Checks.Asked[0], stage.Checks.ExpectedAskedNote, "the request names the note")
-		assert.Contains(t, stage.Checks.Asked[0], `"change_id":"`, "the request names the change")
+	assert.Equal(t, fmt.Sprintf("Review finished · %d %s %s your decision →", panel.ExpectedRows, notes, verb), panel.Line,
+		"the Team rail's review line")
+	// The steps the notes are about are marked; a mark opens its note in the
+	// panel with the keyboard on it, and the note says what it is about.
+	assert.ElementsMatch(t, panel.ExpectedNoted, panel.NotedSteps, "steps marked Review note")
+	assert.Equal(t, panel.ExpectedMarkOpens, panel.MarkOpens, "the note a step's mark opens")
+	assert.True(t, panel.MarkKeyboard, "the keyboard is not on the note a step's mark opened")
+	require.NotEmpty(t, panel.ExpectedAbout, "the fixture's first note targets no step")
+	assert.Equal(t, "About the step “"+panel.ExpectedAbout+"”.", panel.About, "what the note is about")
+	assert.Equal(t, "Review note", panel.NoteBadge, "the note's badge")
+	// The note on a step whose decision is answered says so, and its
+	// dismissal opens with that answer; dismissed, the panel moves on to
+	// the next note.
+	require.NotEmpty(t, panel.ExpectedSuggested, "the unsettled note's step has no answered Decision")
+	assert.Contains(t, panel.SettleLine, "You answered the Decision", "a note on a step whose Decision is answered")
+	assert.Equal(t, panel.ExpectedSuggested, panel.Suggested, "the reason the dismissal opens with")
+	assert.True(t, strings.HasPrefix(panel.SettleLineReplaced, "Dismiss it if it does not apply"),
+		"a note whose step's answer was replaced: %q", panel.SettleLineReplaced)
+	assert.True(t, panel.ReasonHasKeyboard, "opening the reason to dismiss a note does not move the keyboard to it")
+	assert.True(t, panel.EscapeKeyboardBack, "Escape does not give the keyboard back to Dismiss with reason")
+	assert.Equal(t, panel.ExpectedHanded, panel.Handed, "dismissals handed to the page")
+	assert.Equal(t, panel.ExpectedAfterDismiss, panel.AfterDismiss, "what the panel shows once the note is dismissed")
+	assert.True(t, panel.AfterDismissKeyboard, "the keyboard is not on the next note once one is dismissed")
+	if assert.Len(t, panel.Asked, 1, "requests handed to the Architect from a review note") {
+		assert.Contains(t, panel.Asked[0], panel.ExpectedAskedNote, "the request names the note")
+		assert.Contains(t, panel.Asked[0], `"change_id":"`, "the request names the change")
 	}
-	assert.Equal(t, "Sent to the Architect", stage.Checks.AskedLabel)
-	assert.True(t, stage.Checks.AskedKeyboard, "sending a review note to the Architect moved the keyboard off its button")
-	assert.Equal(t, "Ask the Architect", stage.Checks.AskedAgainLabel, "a new revision with the note open does not offer to ask again")
+	assert.Equal(t, "Sent to the Architect", panel.AskedLabel)
+	assert.True(t, panel.AskedKeyboard, "sending a review note to the Architect moved the keyboard off its button")
+	assert.Equal(t, "Ask the Architect", panel.AskedAgainLabel, "a new revision with the note open does not offer to ask again")
+	// The review line says when nothing needs the user; while a note waits
+	// for an open decision it leads to that decision, as the decision's mark
+	// on its step does, with the keyboard on it.
+	assert.Equal(t, "Review finished · nothing needs your decision · 2 notes", panel.ReadyLine)
+	assert.False(t, panel.ReadyLineLeads, "the review line leads somewhere with nothing to decide")
+	assert.Equal(t, "Review finished · 1 review note needs your decision →", panel.DecisionLine)
+	assert.Equal(t, panel.ExpectedDecision, panel.LineOpens, "what the review line opens")
+	assert.True(t, panel.LineKeyboard, "the keyboard is not on the decision the review line opened")
+	assert.Equal(t, panel.ExpectedPinName, panel.PinName, "the decision's mark on its step")
+	assert.Equal(t, panel.ExpectedDecision, panel.PinOpens, "what the decision's mark opens")
+	assert.True(t, panel.PinKeyboard, "the keyboard is not on the decision its mark opened")
 	// A question about a step awaits nothing; a changed step holds agreeing
 	// behind a confirmation on every flow until the design shows it, and so
 	// does Adopt on a proposed revision.
@@ -492,11 +545,17 @@ type studioFramePending struct {
 	Label string `json:"label"`
 }
 
-// studioFrameNoteState is what the Checks drawer shows of a fixture's
-// review notes: how many wait for the user, how many offer a dismissal,
-// and what the note finding_01 says of where it stands.
+// studioFrameNoteState is what the "Needs your decision" panel shows of a
+// fixture's review notes: how many are rows that await the user, how many
+// it lists for the record and how many of those it says wait, how many
+// offer a dismissal, what it says of where the note finding_01 stands ("" when
+// not listed for the record), and whether the open decision shows what the
+// Skeptic found (InDecision, where checked).
 type studioFrameNoteState struct {
+	NoteRows    int    `json:"note_rows"`
+	Others      int    `json:"others"`
 	Awaiting    int    `json:"awaiting"`
 	Dismissable int    `json:"dismissable"`
 	State       string `json:"state"`
+	InDecision  bool   `json:"in_decision"`
 }

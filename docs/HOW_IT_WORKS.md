@@ -172,12 +172,10 @@ until a verification checks it. With a change open, its parts are:
   the documents of the Design Doc, which opens on the first document the
   change adds or changes. What a change removed is no longer drawn, so each
   view lists it on a **Removed** line instead. When a change leaves the
-  steps of the flows as they were, Flows says so and lists what it changes
-  (a service and the container it runs, changed together, are one line
-  unless the container changed in its own way)
-  and, when the
-  change adds or changes something the diagram draws, offers **Show what
-  changed on the diagram**. Notices about the build and the latest
+  steps of the flows as they were, Flows says **This change does not alter
+  the flows.** on one line, with **See what it changes**, which opens these
+  details, and, when the change adds or changes something the diagram
+  draws, **Show what changed on the diagram**. Notices about the build and the latest
   evaluation sit above the view you chose: an issue in the newest draft
   says the Architect must fix it before you can agree, and a step change
   you ask for on an agreed change says the Architect proposes it as a
@@ -191,9 +189,9 @@ until a verification checks it. With a change open, its parts are:
   **Needs you**, **Stopped**, **Stopped with an error**, **Not started**, or
   **Status unavailable**), with a **Terminal** button when it has one. A
   Builder shows the service it builds, for example **Builder (intake)**. The
-  **Checks** drawer at the bottom lists what the evaluation reported and the
-  Skeptic's review notes, and says how many notes are left to settle, for
-  example **Checks: 2 review notes, 1 to settle**.
+  line at the bottom says where the Skeptic's review stands, for example
+  **Review in progress**, or **Review finished · 2 review notes need your
+  decision →**, which opens the first of them on **Flows**.
 - **The terminal drawer** under the stage, which shows the terminal of the
   agent you chose.
 
@@ -244,10 +242,11 @@ has four connected parts:
 | Contracts | `design/` and `services/<service>/design/` | Goa service contracts, Goa-AI agents and their tools, and Pulse streams and worker pools. |
 | The design doc | `docs/design/` | An index, one specification per service (`docs/design/<service>.md`), and one record per decision, citing the design with references such as `@service:intake`. |
 
-Highbay evaluates the four parts together and reports where they disagree.
-The **Checks** drawer words each kind of finding:
+Highbay evaluates the four parts together and reports where they disagree,
+as findings of these kinds; the notice above the views lists each one with
+its file, line and message:
 
-| Code | Wording in the Checks drawer |
+| Code | What it means |
 | --- | --- |
 | `compile_error` | The design does not compile |
 | `unresolved_key` | A name the design uses is not declared |
@@ -286,9 +285,12 @@ Architect.
 The Skeptic looks for missing failure modes, gaps at trust and service
 boundaries, consequential actions without a person's approval, and unbounded
 results, and records each finding against a key of the design, such as a
-step or a service. A note that **needs your decision** appears above the flows
-and in the Checks drawer; a note the Skeptic only records says
-**Noted by the Skeptic**. When the Architect revises the change, notes carry
+step or a service. A note that **needs your decision** appears in the
+**Needs your decision** panel under the flow: inside the Decision that
+addresses it, or, when none does, as a row of its own, with a
+**Review note** mark on the step it is about. The panel lists the other
+notes under **Other review notes**, where a note the Skeptic only records
+says **Noted by the Skeptic**. When the Architect revises the change, notes carry
 over to the new revision, and a note whose target changed says
 **the design changed since the review**; when nothing else settles it, it
 reads **Not needed for agreement**.
@@ -300,8 +302,12 @@ change to the design, the Architect asks you first.
 
 ### Decisions
 
-A Decision appears with its flow, pinned to a step, marked
-**Decision needed** until it is settled and **Decided** after. It names the
+A Decision appears as a row of the **Needs your decision** panel under its
+flow, and as a mark on the step it is about, **Decision needed** until it is
+settled and **Decided** after. The row or the mark opens it in the panel,
+with **Previous** and **Next** to the other items and **← All** back to the
+list; once you answer it, the panel moves on to the next item that awaits
+you. It names the
 step it is about, for example "About the step “Deploy controller rolls back
 suspect canary after responder confirmation”.", with **Show the step**,
 which brings that step into view. It shows the
@@ -315,7 +321,7 @@ moving the keyboard to it, previews its change on the System (C4) diagram;
 answer in your words.
 
 While Decisions await you, the status line says so, for example
-**2 decisions left →**; pressing it takes you to the first one. When only
+**2 decisions left →**; pressing it opens the first one in the panel. When only
 review notes wait, it says **1 review note to decide →**, and with both,
 **3 left to decide →**. While a change you asked for on a step is not in the
 design yet, a status that would invite you to agree or merge reads
@@ -341,13 +347,13 @@ answer needs a new proposed revision from the Architect.
 
 ### Dismissing a review note
 
-When a note that needs a decision has no Decision that settles it, choose
-**Dismiss with reason** on the note above the flows or in the **Checks**
-drawer, answer
+When a note that needs a decision has no Decision that settles it, open it
+from its row in the **Needs your decision** panel or from its **Review
+note** mark on the step, choose **Dismiss with reason**, answer
 **Why does this note not need a decision?**, and press **Dismiss the note**.
 The reason is saved on the Change Card (`dismiss_skeptic_finding`) and shown
 with the note. When the note does apply, press **Ask the Architect** on the
-note above the flows instead: the Studio sends the note to the Architect,
+note instead: the Studio sends the note to the Architect,
 which settles it with a Decision for you to answer, and the button then
 reads **Sent to the Architect**.
 
@@ -460,14 +466,19 @@ intake.read_error_spans"; pointing at it shows the whole text. When the flow is 
 **Later steps →** and **← Earlier steps**, beside **▶ Step through** above
 the canvas, scroll it sideways, and **Whole flow** zooms it out to show
 every step at once (**Actual size** brings it back). Below 600 pixels of view width, the steps are a plain list.
+The **Needs your decision** panel sits under the flow and keeps its place
+while the canvas scrolls; where the stage scrolls as one, as on a phone, it
+follows the steps, and a line above them, for example
+**12 to decide · Answer next →**, opens the first item that awaits you.
 
 **▶ Step through** walks the flow with one of its Examples, chosen under
 **Example**. **Back**, **Next** and the slider move through the moments, for
 example **Moment 3 of 7**, marking the steps that happened, are happening and
 are to come. For each step happening, it shows the contract it uses and the
 Example's value, and the System (C4) view highlights the services and calls
-involved. Its controls stay at the top of the view while the steps scroll
-under them (on a phone, the row of **Back** and **Next**). A flow without an Example says
+involved. Its controls stay above the canvas, and where the stage scrolls
+as one they stay at the top of the view while the steps scroll under them
+(on a phone, the row of **Back** and **Next**). A flow without an Example says
 **This flow has no example to step through yet.**
 
 Each step's **⋯** asks the Architect for a change: **Add a step after**,
@@ -528,7 +539,7 @@ declares: its containers (the services, agents and toolsets, and the C4
 model's people, systems and containers) and the relationships between them,
 each agent's run limits and tools, and each flow's steps and whether the flow
 is finished. It does not report Areas, Decisions, the design doc, or the
-findings the **Checks** drawer lists; the Studio shows those.
+findings of the evaluation; the Studio shows those.
 
 ## Building
 

@@ -151,6 +151,10 @@ func TestViewsPageStudioKeepsWordsItCannotSend(t *testing.T) {
 	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
 await until(() => shows(page, "chg-d"), "chg-d did not open");
+// The decision opens from its row in the panel under the flow.
+const row = '.studio-queue-row[data-item$="/rollback_gate"]';
+await until(() => page.$(row), "the panel under the flow listed no rollback_gate decision");
+page.$(row).click();
 const decision = '.studio-decision[data-decision-key="rollback_gate"]';
 const own = () => page.$(decision + ' input[aria-label="Your own answer"]');
 await until(own, "the decision offered no answer of the user's own");
@@ -310,6 +314,10 @@ func TestViewsPageStudioKeepsWordsAcrossABackgroundRevision(t *testing.T) {
 	runPageScript(t, ps, map[string]any{"revision": card.RequestRevision}, viewsPageScriptHelpers+studioLandingScriptHelpers+`
 const page = await openPage(origin, { link: input.link });
 await until(() => shows(page, "chg-r"), "chg-r did not open");
+// The decision opens from its row in the panel under the flow.
+const row = '.studio-queue-row[data-item$="/rollback_gate"]';
+await until(() => page.$(row), "the panel under the flow listed no rollback_gate decision");
+page.$(row).click();
 const own = () => page.$('.studio-decision[data-decision-key="rollback_gate"] input[aria-label="Your own answer"]');
 await until(own, "the decision offered no answer of the user's own");
 page.type(own(), "Keep audits in the commander's own table");

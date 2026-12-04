@@ -51,6 +51,8 @@ export function ViewPane({
   onGesture,
   onAskArchitect,
   onDismissFinding,
+  onShowChange,
+  decisionsRequest,
   asked,
   onAsked,
   onSaveLayout,
@@ -83,6 +85,12 @@ export function ViewPane({
   // onAskArchitect hands the Architect words about the change on screen.
   onAskArchitect?: (text: string) => Promise<void> | void;
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  // onShowChange opens what the change on screen changes, from the button
+  // the user pressed.
+  onShowChange?: (button: HTMLElement) => void;
+  // decisionsRequest counts the times the user asked for what awaits their
+  // decision; see FlowsViewProps.
+  decisionsRequest: number;
   asked: AskedSteps;
   onAsked: (key: string, entry: AskedStep | null) => void;
   onSaveLayout?: (viewKey: string, viewLayoutJson: string) => void;
@@ -120,6 +128,8 @@ export function ViewPane({
           onAsked={onAsked}
           onGo={onGo}
           onAskArchitect={onAskArchitect}
+          onShowChange={onShowChange}
+          decisionsRequest={decisionsRequest}
         />
       )}
       {view === "system" && (

@@ -1,0 +1,430 @@
+// needs-you.tsx renders the "Needs your decision" panel the Flows view
+// docks under its flow: one compact row per decision of the design, flow by
+// flow, and per review note that awaits the user's decision by itself, then
+// the other review notes for the record. A row opens its item in the panel,
+// one at a time, with the way back to the list and to the previous and next
+// items. The marks on the steps, the bar's count of what is left and the
+// Team rail's review line open the items from outside the panel.
+//
+// Its state (open or closed, the item shown, the items opened so far) lives
+// in useNeedsYou, which the Flows view holds, so that the view's own
+// controls open items in it. An item once opened stays on the page, hidden
+// while another is shown, so that an answer being written survives a visit
+// to another item, as it does a visit to another view.
+
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { SkepticFindingItem, StudioDecisionItem, StudioDecisionOptionItem, StudioSnapshotResult } from "../types";
+import { Badge, Button } from "../components/shadcn";
+import { DecisionPanel } from "./decision-panel";
+import { answerState, decisionSettled } from "./decisions";
+import { type DecisionItem, type Queue, type QueueItem, firstOpen, nextOpen, queueItems } from "./needs-you-model";
+import { ReviewNoteLine } from "./review-note";
+import { stepName } from "./steps";
+import { plural } from "./words";
+
+// Focus says where the keyboard goes once the panel shows what was asked:
+// the item shown ("detail"), the row of an item back in the list ("row"),
+// the panel's toggle ("toggle"), or nowhere new ("stay"), as after Previous
+// and Next, which keep it. n tells one move from the next, and reveal
+// whether the panel is first brought into view, as when the item was opened
+// from outside it.
+interface Focus {
+  readonly to: "detail" | "row" | "toggle" | "stay";
+  readonly id?: string;
+  readonly n: number;
+  readonly reveal: boolean;
+}
+
+// NeedsYouControl is the state of the panel and what changes it. expanded
+// is whether the panel shows more than its title; selected the item it
+// shows, undefined while it shows the list; visited the IDs of the items
+// opened so far that it keeps on the page.
+export interface NeedsYouControl {
+  readonly queue: Queue;
+  readonly expanded: boolean;
+  readonly selected: QueueItem | undefined;
+  readonly visited: ReadonlySet<string>;
+  readonly focus: Focus | undefined;
+  // toggle opens or closes the panel; the user's choice holds until the
+  // subject changes.
+  toggle(): void;
+  // open shows the item with id, opening the panel and showing the flow of
+  // a decision. from says where the user asked: from outside the panel,
+  // which brings it into view; from a row, which gives the item the
+  // keyboard; or from Previous and Next, which keep it.
+  open(id: string, from: "outside" | "row" | "step"): void;
+  // back shows the list again, with the keyboard on the row of the item
+  // that was shown.
+  back(): void;
+  // moveOn shows, once the item with id is answered or dismissed, the next
+  // open item, or the list when none is left.
+  moveOn(id: string): void;
+  // reveal opens the first open item from outside the panel, or opens the
+  // panel on its list when nothing is open.
+  reveal(): void;
+}
+
+// useNeedsYou holds the panel's state for the Flows view of one subject.
+// shownFlowKey is the flow on screen; onChooseFlow shows another.
+export function useNeedsYou(
+  queue: Queue,
+  shownFlowKey: string | undefined,
+  onChooseFlow: (flowKey: string) => void
+): NeedsYouControl {
+  const [toggled, setToggled] = useState<boolean | undefined>(undefined);
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
+  const [focus, setFocus] = useState<Focus | undefined>(undefined);
+  // latest is what the panel shows now, for what an answer or a dismissal
+  // decides once the page took it, after renders the request did not see.
+  const latest = useRef({ queue, shownFlowKey });
+  useLayoutEffect(() => {
+    latest.current = { queue, shownFlowKey };
+  });
+  const items = queueItems(queue);
+  // An item the design no longer has is not shown: the panel shows its list.
+  const selected = items.find((item) => item.id === selectedId);
+  const moved = (to: Omit<Focus, "n">) => setFocus((was) => ({ ...to, n: (was?.n ?? 0) + 1 }));
+
+  // show opens an item, showing the flow of a decision when another is on
+  // screen.
+  const show = (item: QueueItem, to: "detail" | "stay", reveal: boolean) => {
+    setSelectedId(item.id);
+    setToggled(true);
+    setVisited((was) => (was.has(item.id) ? was : new Set(was).add(item.id)));
+    if (item.kind === "decision" && item.decision.flow_key !== latest.current.shownFlowKey) {
+      onChooseFlow(item.decision.flow_key);
+    }
+    moved({ to, reveal });
+  };
+  const find = (id: string) => queueItems(latest.current.queue).find((item) => item.id === id);
+  return {
+    queue,
+    expanded: toggled ?? queue.open > 0,
+    selected,
+    visited,
+    focus,
+    toggle: () => setToggled(!(toggled ?? queue.open > 0)),
+    open: (id, from) => {
+      const item = find(id);
+      if (item !== undefined) {
+        show(item, from === "step" ? "stay" : "detail", from === "outside");
+      }
+    },
+    back: () => {
+      setSelectedId(undefined);
+      moved({ to: "row", id: selectedId, reveal: false });
+    },
+    moveOn: (id) => {
+      const next = nextOpen(latest.current.queue, id);
+      if (next !== undefined) {
+        show(next, "detail", false);
+      } else {
+        setSelectedId(undefined);
+        moved({ to: "row", id, reveal: false });
+      }
+    },
+    reveal: () => {
+      const item = firstOpen(latest.current.queue);
+      if (item !== undefined) {
+        show(item, "detail", true);
+      } else {
+        setToggled(true);
+        setSelectedId(undefined);
+        moved({ to: "toggle", reveal: true });
+      }
+    },
+  };
+}
+
+// NeedsYouProps gives the panel its state, the snapshot, the flow on screen
+// and what to do with what the user does in it.
+export interface NeedsYouProps {
+  control: NeedsYouControl;
+  studio: StudioSnapshotResult;
+  shownFlowKey: string | undefined;
+  onChooseFlow: (flowKey: string) => void;
+  onAnswerDecision?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  onPreviewOption?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
+  onReleasePreview?: (decision: StudioDecisionItem) => void;
+  onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
+  onAskArchitect?: (text: string) => Promise<void> | void;
+  // onShowStep shows a step of a flow on the canvas, with the keyboard on it.
+  onShowStep: (flowKey: string, stepKey: string) => void;
+}
+
+// NeedsYou renders the panel, or nothing when the design has no decision
+// and no review note.
+export function NeedsYou({
+  control,
+  studio,
+  shownFlowKey,
+  onChooseFlow,
+  onAnswerDecision,
+  onPreviewOption,
+  onReleasePreview,
+  onDismissFinding,
+  onAskArchitect,
+  onShowStep,
+}: NeedsYouProps) {
+  const { queue, expanded, selected, focus } = control;
+  const titleId = useId();
+  const bodyId = useId();
+  const section = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  // Each move puts the keyboard where it was asked, an item from its top.
+  // In the docked layout the panel scrolls its own items, and is in view; in
+  // the inline layout the stage scrolls, and the panel is brought in from
+  // its title, so that a question taller than the window shows its start.
+  useEffect(() => {
+    if (focus === undefined) {
+      return;
+    }
+    const scrolls = body.current !== null && getComputedStyle(body.current).overflowY !== "visible";
+    if ((focus.to === "detail" || focus.to === "stay") && body.current !== null) {
+      body.current.scrollTop = 0;
+    }
+    if (focus.reveal) {
+      section.current?.scrollIntoView({ block: scrolls ? "nearest" : "start" });
+    }
+    if (focus.to === "stay") {
+      return;
+    }
+    const target =
+      focus.to === "detail"
+        ? detail.current
+        : focus.to === "row"
+          ? body.current?.querySelector<HTMLElement>('.studio-queue-row[data-item="' + CSS.escape(focus.id ?? "") + '"]')
+          : toggle.current;
+    // A row the list no longer has leaves the keyboard on the toggle.
+    (target ?? toggle.current)?.focus({ preventScroll: focus.reveal });
+  }, [focus]);
+
+  const items = queueItems(queue);
+  if (items.length === 0 && queue.others.length === 0) {
+    return null;
+  }
+  const position = selected === undefined ? -1 : items.indexOf(selected);
+  const decisions = queue.groups.reduce((count, group) => count + group.items.filter((item) => item.open).length, 0);
+  // The flow on screen comes first; the others follow in the design's order.
+  const groups = [...queue.groups].sort(
+    (a, b) => Number(b.flow.key === shownFlowKey) - Number(a.flow.key === shownFlowKey)
+  );
+  const step = (to: number) => {
+    const item = items[to];
+    if (item !== undefined) {
+      control.open(item.id, "step");
+    }
+  };
+  // name says which item the panel shows, for the item itself and, as it
+  // changes under Previous and Next, for a screen reader.
+  const name =
+    selected === undefined
+      ? ""
+      : (selected.kind === "decision" ? "Decision " : "Review note ") + (position + 1) + " of " + items.length;
+  return (
+    <section
+      ref={section}
+      className="studio-needs-you"
+      aria-labelledby={titleId}
+      data-expanded={expanded ? "true" : "false"}
+      data-view={selected === undefined ? "list" : "detail"}
+    >
+      <div className="studio-needs-you-head">
+        <h3 id={titleId} className="studio-needs-you-title">
+          <button
+            ref={toggle}
+            type="button"
+            className="studio-needs-you-toggle"
+            aria-expanded={expanded}
+            aria-controls={expanded ? bodyId : undefined}
+            onClick={control.toggle}
+          >
+            <span className="studio-needs-you-chevron" aria-hidden="true">
+              {expanded ? "▾" : "▸"}
+            </span>
+            <span>{queue.open > 0 ? "Needs your decision" : "Decisions and review notes"}</span>{" "}
+            <span className="studio-needs-you-count">
+              {queue.open > 0
+                ? [
+                    decisions > 0 ? plural(decisions, "decision", "decisions") : "",
+                    queue.notes.length > 0 ? plural(queue.notes.length, "review note", "review notes") : "",
+                  ]
+                    .filter((part) => part !== "")
+                    .join(" · ")
+                : "all settled"}
+            </span>
+          </button>
+        </h3>
+        {expanded && selected !== undefined && (
+          <div className="studio-queue-nav" role="group" aria-label="Move between items">
+            <Button variant="ghost" className="studio-queue-back" onClick={control.back}>
+              ← All ({items.length})
+            </Button>
+            <span className="studio-queue-position" aria-hidden="true">
+              {position + 1} of {items.length}
+            </span>
+            <span className="highbay-visually-hidden" role="status">
+              {name + ": " + (selected.kind === "decision" ? selected.decision.prompt : selected.note.title)}
+            </span>
+            <Button
+              className="studio-queue-previous"
+              aria-disabled={position <= 0}
+              onClick={() => position > 0 && step(position - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              className="studio-queue-next"
+              aria-disabled={position >= items.length - 1}
+              onClick={() => position < items.length - 1 && step(position + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
+      </div>
+      {/* Closed, the panel keeps its items on the page, so that an answer
+          being written is still there when it opens again. */}
+      <div id={bodyId} ref={body} className="studio-needs-you-body" hidden={!expanded}>
+        <div className="studio-queue-list" hidden={selected !== undefined}>
+          {groups.map((group) => {
+            const open = group.items.filter((item) => item.open).length;
+            return (
+              <div key={group.flow.key} className="studio-queue-group">
+                <h4 className="studio-queue-group-title">
+                  <button
+                    type="button"
+                    className="studio-queue-flow"
+                    aria-current={group.flow.key === shownFlowKey ? "true" : undefined}
+                    onClick={() => onChooseFlow(group.flow.key)}
+                  >
+                    {group.flow.title}
+                    {open > 0 && <span className="studio-queue-flow-count"> · {open} to decide</span>}
+                  </button>
+                </h4>
+                <ul className="studio-queue-rows">
+                  {group.items.map((item) => (
+                    <li key={item.id}>
+                      <QueueRow item={item} studio={studio} onOpen={() => control.open(item.id, "row")} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          {queue.notes.length > 0 && (
+            <div className="studio-queue-group">
+              <h4 className="studio-queue-group-title">Review notes</h4>
+              <ul className="studio-queue-rows">
+                {queue.notes.map((item) => (
+                  <li key={item.id}>
+                    <QueueRow item={item} studio={studio} onOpen={() => control.open(item.id, "row")} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {queue.others.length > 0 && (
+            <details className="studio-queue-others">
+              <summary>Other review notes ({queue.others.length})</summary>
+              <ul className="studio-queue-other-list">
+                {queue.others.map((other) => (
+                  <li key={other.note.id} className="studio-queue-other" data-note={other.note.id}>
+                    <strong>{other.note.title}</strong>
+                    <span className="studio-queue-other-view">{other.note.skeptic_view}</span>
+                    <span className="studio-queue-other-state" data-awaiting={other.awaiting ? "true" : "false"}>
+                      {other.state}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+        <div
+          ref={detail}
+          className="studio-queue-detail"
+          tabIndex={-1}
+          role="group"
+          aria-label={selected === undefined ? undefined : name}
+          hidden={selected === undefined}
+        >
+          {items
+            .filter((item) => control.visited.has(item.id))
+            .map((item) => (
+              <div key={item.id} className="studio-queue-item" data-item={item.id} hidden={item !== selected}>
+                {item.kind === "decision" ? (
+                  <DecisionPanel
+                    decision={item.decision}
+                    studio={studio}
+                    onAnswer={onAnswerDecision}
+                    onAnswered={() => control.moveOn(item.id)}
+                    onPreview={onPreviewOption}
+                    onRelease={onReleasePreview}
+                    step={decisionStep(item, onShowStep)}
+                  />
+                ) : (
+                  <ReviewNoteLine
+                    note={item.note}
+                    studio={studio}
+                    onDismiss={onDismissFinding}
+                    onDismissed={() => control.moveOn(item.id)}
+                    onAsk={onAskArchitect}
+                  />
+                )}
+              </div>
+            ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// QueueRow is one item of the list on one line: whether it awaits the user,
+// its question or title cut at the panel's edge, the answer of a decided
+// decision when there is room, and a mark that says it opens.
+function QueueRow({ item, studio, onOpen }: { item: QueueItem; studio: StudioSnapshotResult; onOpen: () => void }) {
+  const decided = item.kind === "decision" && !item.open && decisionSettled(studio, item.decision.key);
+  const title = item.kind === "decision" ? item.decision.prompt : item.note.title;
+  const answer = decided && item.kind === "decision" ? answerState(studio, item.decision.key)?.answer : undefined;
+  return (
+    <button
+      type="button"
+      className="studio-queue-row"
+      data-item={item.id}
+      data-open={item.open ? "true" : "false"}
+      onClick={onOpen}
+    >
+      <Badge variant={item.kind === "note" ? "warning" : decided ? "success" : "warning"}>
+        {item.kind === "note" ? "Review note" : decided ? "Decided" : "Decision needed"}
+      </Badge>{" "}
+      <span className="studio-queue-row-text">
+        <span className="studio-queue-row-title" title={title}>
+          {title}
+        </span>
+        {answer !== undefined && (
+          <>
+            {" "}
+            <span className="studio-queue-row-answer">{answer}</span>
+          </>
+        )}
+      </span>
+      <span className="studio-queue-row-chevron" aria-hidden="true">
+        ›
+      </span>
+    </button>
+  );
+}
+
+// decisionStep names the step a decision is about, when its flow has it, and
+// shows it on the canvas when the user asks.
+function decisionStep(
+  item: DecisionItem,
+  onShowStep: (flowKey: string, stepKey: string) => void
+): { name: string; onShow: () => void } | undefined {
+  const step = item.flow.steps.find((each) => each.key === item.decision.step_key);
+  return step === undefined ? undefined : { name: stepName(step), onShow: () => onShowStep(item.flow.key, step.key) };
+}

@@ -40,12 +40,10 @@ import {
   type StudioSubject,
   draftProgress,
   lifecycle,
-  openDecisions,
   primaryAction,
   status,
   subjectBadge,
   teamSize,
-  unsettledReviewNotes,
 } from "./studio-model";
 import { PrimaryButton, SPLIT_VIEWS, StatusText, type StudioView, VIEW_TITLES, ViewTabs } from "./studio-bar";
 import type { StudioGesture } from "./gestures";
@@ -132,9 +130,10 @@ export interface StudioFrameProps {
   onStartBuild?: (request: BuildRequest) => Promise<void> | void;
   onStartWorkers?: () => Promise<void> | void;
   onAskArchitect?: (text: string, context: RefineChangeContext) => Promise<void> | void;
-  // onDismissFinding runs when the user dismisses a review note of the
-  // Checks drawer, with the reason they gave. It may return a promise; a
-  // rejection's message is shown to the user.
+  // onDismissFinding runs when the user dismisses a review note in the
+  // "Needs your decision" panel of the Flows view, with the reason they
+  // gave. It may return a promise; a rejection's message is shown to the
+  // user.
   onDismissFinding?: (finding: SkepticFindingItem, reason: string) => Promise<void> | void;
   // onReviewRevision, onAdoptRevision and onDeclineRevision run the requests
   // of the Proposed Revision banner; see RevisionHandlers.
@@ -321,6 +320,14 @@ export function StudioFrame({
   });
   if (asked.subjectKey !== askedOn) {
     setAsked({ subjectKey: askedOn, steps: new Map() });
+  }
+  // decisionsAsked counts, for the subject on screen, the times the user
+  // asked from the bar or the Team rail for what awaits their decision; the
+  // Flows view opens the first open item at each new count. Another subject
+  // starts from none.
+  const [decisionsAsked, setDecisionsAsked] = useState({ subjectKey: askedOn, count: 0 });
+  if (decisionsAsked.subjectKey !== askedOn) {
+    setDecisionsAsked({ subjectKey: askedOn, count: 0 });
   }
   const recordAsked = useCallback(
     (key: string, entry: AskedStep | null) => {
@@ -515,29 +522,15 @@ export function StudioFrame({
     setSplit(!split);
   };
 
-  // showDecisions opens the Flows view on the first decision awaiting the
-  // user and moves the keyboard to it. A review note that needs a decision
-  // shows above every flow; a decision shows with its flow, so the view
-  // turns to the flow of the first open decision when no note comes first.
+  // showDecisions shows the Flows view alone and asks it for what awaits
+  // the user's decision: it opens the first open item of its "Needs your
+  // decision" panel, in that item's flow, with the keyboard on it.
   const showDecisions = useCallback(() => {
-    const decision = openDecisions(subject.studio)[0];
-    if (unsettledReviewNotes(subject.studio).length === 0 && decision !== undefined) {
-      place({ flowKey: decision.flow_key });
-    }
     setView("flows");
     setSplit(false);
     setSurface("design");
-    requestAnimationFrame(() => {
-      const first = stageRef.current?.querySelector<HTMLElement>('.studio-decision[data-open="true"]');
-      if (first) {
-        first.tabIndex = -1;
-        // The top of the item, where its question is, even when the item is
-        // taller than the pane.
-        first.scrollIntoView({ block: "start" });
-        first.focus();
-      }
-    });
-  }, [subject.studio, place]);
+    setDecisionsAsked((was) => ({ subjectKey: was.subjectKey, count: was.count + 1 }));
+  }, []);
 
   // go shows a place one view asks for in another: a flow, an element of
   // the diagram, a document. Split shows Flows and the diagram together, so
@@ -808,6 +801,8 @@ export function StudioFrame({
                   onGesture={onGesture}
                   onDismissFinding={onDismissFinding}
                   onAskArchitect={askAboutChange}
+                  onShowChange={(button) => openDrawer("workstreams", button)}
+                  decisionsRequest={decisionsAsked.subjectKey === askedOn ? decisionsAsked.count : 0}
                   asked={asked.subjectKey === askedOn ? asked.steps : NO_STEPS}
                   onAsked={recordAsked}
                   onSaveLayout={onSaveLayout}
@@ -847,9 +842,9 @@ export function StudioFrame({
               <TeamPanel
                 subject={subject}
                 terminalsOnly={single && surface === "terminals"}
-                onDismissFinding={onDismissFinding}
                 onOpenTerminal={onOpenTerminal}
                 terminalOpen={terminalOpen}
+                onShowDecisions={showDecisions}
               />
             </>
           ) : (

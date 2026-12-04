@@ -37,6 +37,9 @@ export interface DecisionPanelProps {
   // reason when the server refused or could not be reached. The panel then
   // says the reason and keeps what the user entered.
   onAnswer?: (decision: StudioDecisionItem, answer: string) => Promise<void> | void;
+  // onAnswered runs once onAnswer took the answer: the panel that shows the
+  // decision moves on to what is left.
+  onAnswered?: () => void;
   // onPreview receives the option whose changes to preview, null when the
   // user leaves it, and hold true when the user asks to keep the preview.
   onPreview?: (decision: StudioDecisionItem, option: StudioDecisionOptionItem | null, hold: boolean) => void;
@@ -50,7 +53,7 @@ export interface DecisionPanelProps {
 }
 
 // DecisionPanel renders one decision.
-export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease, step }: DecisionPanelProps) {
+export function DecisionPanel({ decision, studio, onAnswer, onAnswered, onPreview, onRelease, step }: DecisionPanelProps) {
   const name = useId();
   const state = answerState(studio, decision.key);
   const settled = decisionSettled(studio, decision.key);
@@ -98,6 +101,7 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
       await onAnswer(decision, answer);
       setEdited(undefined);
       setChanging(false);
+      onAnswered?.();
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : String(problem));
     } finally {
@@ -107,44 +111,48 @@ export function DecisionPanel({ decision, studio, onAnswer, onPreview, onRelease
 
   return (
     <div className="studio-decision" data-decision-key={decision.key} data-open={settled ? "false" : "true"}>
-      <Badge variant={settled ? "success" : "warning"}>{settled ? "Decided" : "Decision needed"}</Badge>
-      {changeMark !== undefined && (
-        <Badge variant={MARK_TONES[changeMark]} data-mark="change" title="What this change does to the decision.">
-          {MARK_WORDS[changeMark]}
-        </Badge>
-      )}
-      <span className="studio-decision-prompt">{decision.prompt}</span>
-      {step !== undefined && (
-        <p className="studio-decision-step">
-          About the step “{step.name}”.{" "}
-          <Button className="studio-decision-show-step" onClick={step.onShow}>
-            Show the step
-          </Button>
-        </p>
-      )}
-      {decision.architect_view !== undefined && (
-        <p className="studio-decision-view">
-          <strong>Architect:</strong> {decision.architect_view}
-        </p>
-      )}
-      {note !== undefined && (
-        <p className="studio-decision-view">
-          <strong>Skeptic:</strong> {note.skeptic_view}
-        </p>
-      )}
-      {state !== undefined && !settled && (
-        <p className="studio-decision-status">
-          Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(state.status)}
-        </p>
-      )}
-      {replaced !== undefined && (
-        <p className="studio-decision-status studio-decision-replaced">Replaced by: {replaced}</p>
-      )}
-      {failure !== undefined && (
-        <p className="studio-decision-failure" role="alert">
-          Your answer was not taken: {failure}
-        </p>
-      )}
+      {/* The question and what it rests on, which a wide panel lays out
+          beside the answer; otherwise the panel reads as one column. */}
+      <div className="studio-decision-context">
+        <Badge variant={settled ? "success" : "warning"}>{settled ? "Decided" : "Decision needed"}</Badge>
+        {changeMark !== undefined && (
+          <Badge variant={MARK_TONES[changeMark]} data-mark="change" title="What this change does to the decision.">
+            {MARK_WORDS[changeMark]}
+          </Badge>
+        )}
+        <span className="studio-decision-prompt">{decision.prompt}</span>
+        {step !== undefined && (
+          <p className="studio-decision-step">
+            About the step “{step.name}”.{" "}
+            <Button className="studio-decision-show-step" onClick={step.onShow}>
+              Show the step
+            </Button>
+          </p>
+        )}
+        {decision.architect_view !== undefined && (
+          <p className="studio-decision-view">
+            <strong>Architect:</strong> {decision.architect_view}
+          </p>
+        )}
+        {note !== undefined && (
+          <p className="studio-decision-view">
+            <strong>Skeptic:</strong> {note.skeptic_view}
+          </p>
+        )}
+        {state !== undefined && !settled && (
+          <p className="studio-decision-status">
+            Your answer: <span className="studio-decision-held">{state.answer}</span>. {statusText(state.status)}
+          </p>
+        )}
+        {replaced !== undefined && (
+          <p className="studio-decision-status studio-decision-replaced">Replaced by: {replaced}</p>
+        )}
+        {failure !== undefined && (
+          <p className="studio-decision-failure" role="alert">
+            Your answer was not taken: {failure}
+          </p>
+        )}
+      </div>
       {sending !== undefined ? (
         <p className="studio-decision-status studio-decision-sending" role="status">
           Sending your answer: {sending}

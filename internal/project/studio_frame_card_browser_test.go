@@ -88,8 +88,9 @@ type studioFrameCard struct {
 	// Day2 is what a day-2 change, compared with its base commit, shows it
 	// changes: the switcher's accessible name, the details' heading and
 	// summary, the line saying what they compared with, the changes listed
-	// and how many the snapshot holds, the mark on the flow's title and the
-	// marks the diagram draws.
+	// and how many the snapshot holds, the mark on the flow's title, the
+	// line Flows says of a change that leaves the flows as they were, and
+	// the marks the diagram draws.
 	Day2 struct {
 		Switcher     studioFrameSwitcher `json:"switcher"`
 		Heading      string              `json:"heading"`
@@ -99,12 +100,18 @@ type studioFrameCard struct {
 		FlowMark     string              `json:"flow_mark"`
 		DocOptions   []string            `json:"doc_options"`
 		Untouched    bool                `json:"untouched"`
-		// UntouchedLines counts the changes Flows lists when the change
-		// leaves the flows; DocOpen is the document the Design Doc opens
-		// on; IssueNotice is what a draft's design issue says above the
-		// views.
-		UntouchedLines int    `json:"untouched_lines"`
-		UntouchedText  string `json:"untouched_text"`
+		// UntouchedText is the sentence of the line Flows says when the
+		// change leaves the flows, UntouchedButtons its buttons, and
+		// UntouchedLists the lists it holds. SeeOpensDetails is whether "See
+		// what it changes" opened the change's details in the Changes
+		// drawer, and SeeKeyboardBack whether Escape gave the keyboard back
+		// to it. DocOpen is the document the Design Doc opens on;
+		// IssueNotice is what a draft's design issue says above the views.
+		UntouchedText    string   `json:"untouched_text"`
+		UntouchedButtons []string `json:"untouched_buttons"`
+		UntouchedLists   int      `json:"untouched_lists"`
+		SeeOpensDetails  bool     `json:"see_opens_details"`
+		SeeKeyboardBack  bool     `json:"see_keyboard_back"`
 		// NothingNotes is what the details say of a compared change that
 		// changes nothing.
 		NothingNotes []string `json:"nothing_notes"`
@@ -271,9 +278,16 @@ func checkStudioFrameCard(t *testing.T, c studioFrameCard) {
 	assert.NotEmpty(t, c.Day2.Expected.DocOptions, "the day-2 fixture changes no document")
 	assert.ElementsMatch(t, c.Day2.Expected.DocOptions, c.Day2.DocOptions, "documents marked in the Design Doc's picker")
 	require.True(t, c.Day2.Expected.Untouched, "the day-2 fixture changes its flows")
+	// The change leaves the flows: Flows says so in one line, which lists
+	// nothing and leads to the diagram and to the change's details, giving
+	// the keyboard back when those close.
 	assert.True(t, c.Day2.Untouched, "Flows does not say the change leaves the flows as they were")
-	assert.Equal(t, c.Day2.Expected.Lines, c.Day2.UntouchedLines, "changes Flows lists when the change leaves the flows")
-	assert.Contains(t, c.Day2.UntouchedText, "This change leaves the steps of the flows as they were.", "the notice of a change that leaves the flows")
+	assert.Equal(t, "This change does not alter the flows.", c.Day2.UntouchedText, "the line of a change that leaves the flows")
+	assert.Equal(t, []string{"Show what changed on the diagram", "See what it changes"}, c.Day2.UntouchedButtons,
+		"what the line of a change that leaves the flows offers")
+	assert.Zero(t, c.Day2.UntouchedLists, "the line of a change that leaves the flows lists the changes")
+	assert.True(t, c.Day2.SeeOpensDetails, "See what it changes does not open the change's details")
+	assert.True(t, c.Day2.SeeKeyboardBack, "closing the change's details does not give the keyboard back to See what it changes")
 	require.NotEmpty(t, c.Day2.Expected.DocOpen, "the day-2 fixture changes no document")
 	assert.Equal(t, c.Day2.Expected.DocOpen, c.Day2.DocOpen, "the document the Design Doc opens on")
 	assert.Equal(t, "1 issue the Architect must fix before you can agree", c.Day2.IssueNotice)
