@@ -191,7 +191,13 @@ expect(
   JSON.stringify(page.sent("PUT", "/builds/queue")[0].body.change_ids) === JSON.stringify(["chg-second", "chg-first"]),
   "Move up sent the wrong queue: " + JSON.stringify(page.sent("PUT", "/builds/queue")[0].body)
 );
-page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-first"] .studio-queue-out').click();
+// The page can show the reordered queue while Move up's response is
+// still pending and the queue controls are disabled.
+const takeOut = await until(() => {
+  const button = page.$('.studio-workstreams-drawer .studio-change[data-change-id="chg-first"] .studio-queue-out');
+  return button?.disabled === false ? button : null;
+}, "Take out did not enable after Move up");
+takeOut.click();
 await until(
   () =>
     JSON.stringify(queued(page)) === JSON.stringify(["chg-second"]) &&
