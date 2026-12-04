@@ -26,7 +26,7 @@ import (
 // only change has no place on the diagram offers to show it; for a
 // change being built, its services and those checked, what the build
 // banner says and how many marks the bands and the diagram carry; what
-// the Workstreams drawer listed and handed to the page; what the Try Live
+// the Changes drawer listed and handed to the page; what the Try Live
 // drawer, the Checks drawer, the Proposed Revision banner and the
 // Verification Evidence sheet showed and handed; how the fixes of the 2C-3
 // review behave (Review); and what failed on the page.
@@ -272,10 +272,10 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	assert.Equal(t, 1, stage.Layout.Handed, "requests to write the layout handed to the page")
 	assert.Zero(t, stage.Released, "a held preview stays once its decision is answered")
 	assert.False(t, stage.Unshowable, "an option that draws nothing offers to show it on the diagram")
-	// The Workstreams drawer lists each change once in its group and hands
+	// The Changes drawer lists each change once in its group and hands
 	// the page the queue in its new order, the pause, and the build to
 	// stop, named by when it started.
-	assert.True(t, stage.Drawer.TookKeyboard, "the Workstreams drawer does not take the keyboard")
+	assert.True(t, stage.Drawer.TookKeyboard, "the Changes drawer does not take the keyboard")
 	assert.Equal(t, map[string]int{
 		"Being built":                1,
 		"Queued to build":            2,
@@ -287,8 +287,8 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 		"paused:true",
 		"drop:chg-incidents:2026-11-29T22:00:00Z",
 	}, stage.Drawer.Handed)
-	assert.True(t, stage.Drawer.Closed, "Escape leaves the Workstreams drawer open")
-	assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the Workstreams button")
+	assert.True(t, stage.Drawer.Closed, "Escape leaves the Changes drawer open")
+	assert.True(t, stage.Drawer.KeyboardBack, "the keyboard does not go back to the bar's change switcher")
 	// The bar's Merge and Approve & Merge open the evidence of the passed
 	// build; the sheet hands the page the request with its fields.
 	land := func(kind, digest string) string {
@@ -353,7 +353,7 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	// of a small window is shown.
 	assert.False(t, stage.Review.StopConfirmKept, "the confirmation to stop a build stays for another build")
 	assert.Equal(t, "Answer in one sentence", stage.Review.RefusedDraft, "the prompt draft after a refused request")
-	assert.True(t, stage.Review.NarrowDrawerShown, "Workstreams opened from the Team surface is hidden")
+	assert.True(t, stage.Review.NarrowDrawerShown, "the Changes drawer opened from the Team surface is hidden")
 	assert.True(t, stage.Review.WholeAfterHidden, "a diagram marked while hidden does not open whole on a phone")
 	assert.True(t, stage.Review.DrawerAtStageTop, "a drawer opened on a phone scrolled down is not at the top of the stage")
 	assert.True(t, stage.Review.ScrollKeptOpen, "opening a drawer on a phone moves the view under it")
@@ -365,14 +365,14 @@ func checkStudioFrameStage(t *testing.T, stage studioFrameStage) {
 	require.Positive(t, stage.Checks.ExpectedAwaiting, "the fixture has no review note waiting for the user")
 	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.Awaiting, "review notes waiting for the user")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.Handed, "dismissals handed to the page")
-	// Each note above the flows, where Decisions left leads, offers the same
-	// dismissal without opening the drawer.
+	// Each note above the flows, where the count of decisions left leads,
+	// offers the same dismissal without opening the drawer.
 	assert.Equal(t, stage.Checks.ExpectedAwaiting, stage.Checks.InFlow, "review notes above the flows that can be dismissed")
 	notes := "review notes"
 	if stage.Checks.ExpectedAwaiting == 1 {
 		notes = "review note"
 	}
-	assert.Equal(t, fmt.Sprintf("%d %s to settle →", stage.Checks.ExpectedAwaiting, notes), stage.Checks.Status,
+	assert.Equal(t, fmt.Sprintf("%d %s to decide →", stage.Checks.ExpectedAwaiting, notes), stage.Checks.Status,
 		"the bar's status while only review notes await the user")
 	assert.Equal(t, stage.Checks.ExpectedHanded, stage.Checks.HandedInFlow, "dismissals handed from the flows")
 	assert.Contains(t, stage.Checks.Summary, fmt.Sprintf(", %d to settle", stage.Checks.ExpectedAwaiting), "the Checks line's notes to settle")

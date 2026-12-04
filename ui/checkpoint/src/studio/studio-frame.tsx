@@ -1,9 +1,11 @@
 // studio-frame.tsx renders the Studio: one screen-high workspace for a
-// system's design. A 48px bar names the system and what is being looked at,
-// offers the views (Flows, System (C4), Design Doc), says in one line where
-// the work stands, and carries the single button that moves it forward.
-// Under it the stage shows the chosen view, or Flows and the system together
-// with Split, and a rail beside it shows the team. Below 1080px the Studio
+// system's design. A 48px bar names, as a breadcrumb, the system and the
+// change being looked at (which opens the Changes drawer with the change's
+// details), offers the views (Flows, System (C4), Design Doc), says in one
+// line where the work stands, and carries the single button that moves it
+// forward. Under it the stage shows the chosen view, or Flows and the system
+// together with Split, and a rail beside it shows the team; a button on the
+// rail's edge hides it to a strip and shows it again. Below 1080px the Studio
 // shows one surface at a time: Design, Chat & team (Team when there is no
 // conversation) or Terminals.
 //
@@ -51,7 +53,7 @@ import type { StudioPlace } from "./doc-refs";
 import { buildMarks } from "./build-overlays";
 import { StageNotices } from "./stage-notices";
 import { architectRequest, refreshRequest } from "./build-notices";
-import { ChangeOverview } from "./change-overview";
+import { changeHeading } from "./change-details";
 import { type FlowWalk, walkHighlights } from "./step-through";
 import { TeamPanel, TeamStrip } from "./studio-team";
 import { EvidenceSheet } from "./evidence-sheet";
@@ -103,13 +105,13 @@ export interface StudioFrameProps {
   // frame runs the bar's other actions itself, with the handlers below.
   onPrimaryAction?: (action: PrimaryAction) => Promise<void> | void;
   // onOpenChange runs when the user opens another change from the
-  // Workstreams drawer, with its ID. onNewChange sends the Architect the
+  // Changes drawer, with its ID. onNewChange sends the Architect the
   // user's request for a new change, written in that drawer; it may return
   // a promise, and a rejection's message is shown with the request kept.
   onOpenChange?: (changeId: string) => void;
   onNewChange?: (request: string) => Promise<void> | void;
   // onSetBuildQueue, onSetBuildPaused and onDropBuild run the requests of
-  // the Workstreams drawer: the queue in its new order, whether the queue is
+  // the Changes drawer: the queue in its new order, whether the queue is
   // paused, and the change being built with when its build started. Each
   // may return a promise; a rejection's message is shown to the user.
   onSetBuildQueue?: (changeIds: string[]) => Promise<void> | void;
@@ -279,7 +281,9 @@ export function StudioFrame({
       frame.style.setProperty("--studio-rail-custom-width", railWidth + "px");
     }
   }, [railWidth]);
-  const teamPillRef = useRef<HTMLButtonElement>(null);
+  // railToggle is the button on the rail's edge, which keeps the keyboard
+  // when the strip of the collapsed rail opens it.
+  const railToggle = useRef<HTMLButtonElement>(null);
   const viewportWidth = useViewportWidth();
   const stageWidth = useElementWidth(stageRef);
   const arrangement = stageLayout(viewportWidth, stageWidth, split);
@@ -346,7 +350,7 @@ export function StudioFrame({
     shownSubject.current = subjectId;
   }, [subjectId]);
   // newChange is the request for a new change the user writes in the
-  // Workstreams drawer, kept while the drawer is closed.
+  // Changes drawer, kept while the drawer is closed.
   const newChange = useNewChange(onNewChange);
 
   const state = lifecycle(subject);
@@ -372,7 +376,7 @@ export function StudioFrame({
   };
 
   // closeDrawer closes the drawer and gives the keyboard back to the button
-  // that opened it, or to the Workstreams button once that one is gone.
+  // that opened it, or to the bar's change switcher once that one is gone.
   const closeDrawer = () => {
     const opener = opened?.opener;
     setOpened(null);
@@ -614,40 +618,48 @@ export function StudioFrame({
       data-surface={single ? surface : undefined}
     >
       <header className="studio-bar" aria-label="Studio">
+        {/* A breadcrumb: the system, then the change looked at, which opens
+            the Changes drawer with its details, then what the subject is. */}
         <div className="studio-bar-identity">
           <h1 className="studio-title" title={title}>
             {title}
           </h1>
           {/* A project with nothing designed has no subject to label yet. */}
           {!welcome && (
-            <Badge className="studio-subject" variant={badge.tone === "neutral" ? "outline" : badge.tone} title={badge.detail}>
-              {badge.label}
-            </Badge>
+            <>
+              <span className="studio-crumb" aria-hidden="true">
+                /
+              </span>
+              <Button
+                ref={workstreamsButton}
+                variant="ghost"
+                className="studio-workstreams"
+                aria-label={change === null ? "Changes" : "Changes. " + changeHeading(subject) + ": " + change.summary}
+                aria-expanded={drawer === "workstreams"}
+                aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
+                title={change === null ? undefined : change.summary}
+                onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
+              >
+                <span className="studio-workstreams-label">
+                  {change === null ? "Changes" : changeShortTitle(change.summary, change.change_id, 48)}
+                </span>
+                <span className="studio-workstreams-chevron" aria-hidden="true">
+                  ▾
+                </span>
+              </Button>
+              <Badge className="studio-subject" variant={badge.tone === "neutral" ? "outline" : badge.tone} title={badge.detail}>
+                {badge.label}
+              </Badge>
+            </>
           )}
         </div>
-        {!welcome && (
-          <Button
-            ref={workstreamsButton}
-            className="studio-workstreams"
-            aria-label={change === null ? "Workstreams" : "Workstreams. This change: " + change.summary}
-            aria-expanded={drawer === "workstreams"}
-            aria-controls={drawer === "workstreams" ? workstreamsId : undefined}
-            title={change === null ? undefined : change.summary}
-            onClick={(event) => (drawer === "workstreams" ? closeDrawer() : openDrawer("workstreams", event.currentTarget))}
-          >
-            <span className="studio-workstreams-label">
-              {change === null ? "Workstreams" : changeShortTitle(change.summary, change.change_id, 40)}
-            </span>
-            <span aria-hidden="true">▾</span>
-          </Button>
-        )}
         {!welcome && (
           <div className="studio-views">
             <ViewTabs view={view} splitOn={splitOn} onSelect={selectView} />
             {!single && !railMaximized && (
               <Button
                 className="studio-split"
-                variant="pill"
+                variant="ghost"
                 aria-pressed={split}
                 title="Show Flows and System (C4) together"
                 onClick={toggleSplit}
@@ -667,20 +679,6 @@ export function StudioFrame({
             quiet={pending.length > 0 && landsOrAgrees(action)}
             onPress={pressable(action) ? pressBar : undefined}
           />
-          {/* A maximized rail shows the team whatever the pill says; the
-              conversation's own control gives the stage back. */}
-          {!single && !railMaximized && (
-            <Button
-              ref={teamPillRef}
-              className="studio-team-pill"
-              variant="pill"
-              aria-expanded={railOpen}
-              aria-controls={railId}
-              onClick={() => setRailOpen((open) => !open)}
-            >
-              Team ({teamSize(subject.team)})
-            </Button>
-          )}
           {menu !== undefined && <div className="studio-bar-menu">{menu}</div>}
         </div>
       </header>
@@ -690,9 +688,7 @@ export function StudioFrame({
           {drawer === "workstreams" && (
             <div id={workstreamsId} className="studio-drawer-slot">
               <Workstreams
-                changes={subject.workspace?.changes ?? null}
-                openBuild={subject.workspace?.openBuild ?? null}
-                currentChangeId={change?.change_id ?? null}
+                subject={subject}
                 onClose={closeDrawer}
                 onOpenChange={
                   onOpenChange === undefined
@@ -738,13 +734,6 @@ export function StudioFrame({
           {/* What the drawers lie over: on a phone it scrolls as one, under
               drawers that stay where they open. */}
           <div className="studio-stage-content">
-          {!welcome && (
-            <ChangeOverview
-              key={subjectId + "/" + (subject.studio.request_revision ?? "")}
-              subject={subject}
-              onAskArchitect={onAskArchitect}
-            />
-          )}
           {refused !== null && refused.subjectId === subjectId && (
             <p className="studio-change-error studio-bar-refused" role="alert">
               That did not go through: {refused.message}
@@ -831,6 +820,25 @@ export function StudioFrame({
           </div>
         </main>
         <aside id={railId} className="studio-rail" aria-label="Team" hidden={single && surface === "design"}>
+          {/* The rail's edge hides it to its strip and shows it again, where
+              the rail can be collapsed: not on one surface at a time, and not
+              while maximized, when the conversation's own control gives the
+              stage back. It stays the same button whether the rail is open
+              or collapsed, so that it keeps the keyboard. */}
+          {!single && !railMaximized && (
+            <button
+              type="button"
+              className="studio-rail-toggle"
+              ref={railToggle}
+              aria-expanded={railOpen}
+              aria-controls={railId}
+              aria-label={railOpen ? "Hide the team panel" : "Show the team panel"}
+              title={railOpen ? "Hide the team panel" : "Show the team panel"}
+              onClick={() => setRailOpen((open) => !open)}
+            >
+              <span aria-hidden="true">{railOpen ? "›" : "‹"}</span>
+            </button>
+          )}
           {single || railOpen || railMaximized ? (
             <>
               {rail !== undefined && !(single && surface === "terminals") && (
@@ -849,9 +857,9 @@ export function StudioFrame({
               roles={subject.team.roles}
               onOpen={() => {
                 // The strip goes away with the press: the keyboard moves
-                // to the pill, which now controls the open rail.
+                // to the rail's edge, which now hides the open rail.
                 setRailOpen(true);
-                teamPillRef.current?.focus();
+                railToggle.current?.focus();
               }}
             />
           )}

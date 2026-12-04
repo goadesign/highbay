@@ -7,7 +7,7 @@
 // They run the TypeScript modules of src/studio as the page bundles them.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STUDIO_FIXTURES, fixture, load } from "./testing/studio_modules.mjs";
+import { STUDIO_FIXTURES, fixture, load, render, textOf } from "./testing/studio_modules.mjs";
 
 const model = load("src/studio/studio-model.ts");
 const changesModel = load("src/studio/changes-model.ts");
@@ -129,6 +129,95 @@ test("the card's questions of the earlier format keep the change from being agre
   // The design in the repository has no card.
   const head = fixture("1_empty_welcome");
   assert.equal(model.cardRevision(head), undefined);
+});
+
+test("questions of the earlier card format are said above the design, where they are handed to the Architect", () => {
+  const questions = [
+    { id: "q1", question: "Page the on-call lead?", options: ["Yes", "No"] },
+    { id: "q2", question: "Keep approvals for ten minutes?", options: ["Yes", "No"] },
+  ];
+  // notices draws what the stage says above the views of a subject, with or
+  // without a way to reach the Architect.
+  const notices = (subject, onAskArchitect) =>
+    render("src/studio/stage-notices.tsx", "StageNotices", {
+      subject,
+      current: model.status(subject),
+      revision: {},
+      build: { onAskArchitect },
+    });
+  const listed = (html) => [...html.matchAll(/<li>(.*?)<\/li>/g)].map((item) => textOf(item[1]));
+  // A card with nothing in the way has nothing to say above the design.
+  const ready = fixture("6_ready_to_agree");
+  assert.equal(notices(ready, () => {}), "");
+  // With questions and nothing else to say, the notice still shows: they
+  // alone keep the change from being agreed.
+  const asked = fixture("6_ready_to_agree");
+  asked.change.ambiguities = questions;
+  const html = notices(asked, () => {});
+  assert.match(html, /class="shadcn-alert shadcn-alert-warning studio-notice studio-questions-notice"/);
+  assert.match(textOf(html), /^2 questions to turn into decisions\. You answer decisions here; the Architect turns these questions into decisions\./);
+  assert.match(html, /<button[^>]* class="[^"]*studio-questions-ask"[^>]*>Ask the Architect to turn them into decisions<\/button>/);
+  assert.deepEqual(listed(html), ["Page the on-call lead?", "Keep approvals for ten minutes?"]);
+  // One question is "it"; without a way to the Architect, nothing is offered.
+  asked.change.ambiguities = questions.slice(0, 1);
+  assert.match(notices(asked, () => {}), />Ask the Architect to turn it into decisions</);
+  assert.doesNotMatch(notices(asked, undefined), /studio-questions-ask/);
+  assert.match(notices(asked, undefined), /studio-questions-notice/);
+  // An agreed card keeps its questions for the record: none is said.
+  const agreed = fixture("7_building_slices");
+  agreed.change.ambiguities = questions;
+  assert.doesNotMatch(notices(agreed, () => {}), /studio-questions-notice/);
+
+  // The bar's waiting button says where to ask.
+  const reason = (count) =>
+    /title="([^"]*)"/.exec(
+      render("src/studio/studio-bar.tsx", "PrimaryButton", {
+        action: { kind: "agree_and_build", enabled: false },
+        current: { kind: "card_questions", count },
+        describedBy: "status",
+        busy: false,
+        quiet: false,
+        onPress: () => {},
+      })
+    )[1];
+  assert.equal(
+    reason(2),
+    "The change still has 2 questions to turn into decisions. Ask the Architect, from the notice above the design or in" +
+      " the conversation, to turn them into decisions you can answer here."
+  );
+  assert.equal(
+    reason(1),
+    "The change still has 1 question to turn into decisions. Ask the Architect, from the notice above the design or in" +
+      " the conversation, to turn it into decisions you can answer here."
+  );
+});
+
+test("a change's details call a first design the user's request and a later one this change", () => {
+  const details = (subject) => render("src/studio/change-details.tsx", "ChangeDetails", { subject });
+  const heading = (html) => textOf(/<h3[^>]*>(.*?)<\/h3>/.exec(html)[1]);
+  const summary = (html) => textOf(/<p class="studio-details-summary">(.*?)<\/p>/.exec(html)[1]);
+  // A first design has nothing before it to compare with.
+  const first = fixture("6_ready_to_agree");
+  assert.equal(first.studio.compared_with, "none");
+  assert.equal(heading(details(first)), "Your request");
+  assert.equal(summary(details(first)), first.change.summary);
+  assert.doesNotMatch(details(first), /What it changes/);
+  // A later change is compared with the commit it started from, or with the
+  // revision agreed before it.
+  const later = fixture("8_verified_day2_diff");
+  assert.equal(later.studio.compared_with, "base_commit");
+  assert.equal(heading(details(later)), "This change");
+  assert.match(textOf(details(later)), /What it changesCompared with commit /);
+  later.studio.compared_with = "confirmed_revision";
+  assert.equal(heading(details(later)), "This change");
+  // The request in the user's words is left out when it says no more than
+  // the summary.
+  assert.match(details(first), /<dt>What you asked for<\/dt>/);
+  const same = fixture("6_ready_to_agree");
+  same.change.prompt = "  " + same.change.summary + "\n";
+  assert.doesNotMatch(details(same), /What you asked for/);
+  // The design in the repository has no change to detail.
+  assert.equal(details(fixture("1_empty_welcome")), "");
 });
 
 test("before the first change, the welcome says how far the setup and the draft are", () => {

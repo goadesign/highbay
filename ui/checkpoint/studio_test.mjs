@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { fixture, load } from "./testing/studio_modules.mjs";
+import { fixture, load, render, textOf } from "./testing/studio_modules.mjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -142,6 +142,26 @@ test("the bar counts the decisions the server says await the user, not the answe
   assert.deepEqual(model.openDecisions(ready.studio), []);
   assert.deepEqual(model.status(ready), { kind: "ready" });
   assert.deepEqual(model.primaryAction(ready), { kind: "agree_and_build", enabled: true });
+});
+
+test("the bar's link to what awaits the user's decision counts it in lower case", () => {
+  // label draws the bar's status for a count of decisions and review notes
+  // left, and returns its words; it is the link to the first of them.
+  const label = (left, notes) => {
+    const html = render("src/studio/studio-bar.tsx", "StatusText", {
+      id: "status",
+      current: { kind: "decisions", left, notes },
+      onShowDecisions: () => {},
+    });
+    assert.match(html, /^<button type="button" id="status" class="studio-status studio-status-link" data-status="decisions">/);
+    return textOf(html);
+  };
+  // Decisions alone, review notes alone, and both.
+  assert.equal(label(12, 0), "12 decisions left →");
+  assert.equal(label(1, 0), "1 decision left →");
+  assert.equal(label(8, 8), "8 review notes to decide →");
+  assert.equal(label(1, 1), "1 review note to decide →");
+  assert.equal(label(20, 8), "20 left to decide →");
 });
 
 test("a review note the server counts awaits the user once, with the decision that settles it", () => {
@@ -847,7 +867,6 @@ test("what a change does to the system is read as the server reports it", () => 
   // A first change, or the design in the repository, compares with nothing.
   const first = fixture("6_ready_to_agree");
   assert.equal(marks.compared(first.studio), false);
-  assert.equal(marks.changeCounts(first.studio), undefined);
   assert.equal(marks.comparedWithWords(first.studio), undefined);
   // A day-2 change compares with the commit it started from; its changes,
   // here a known list, are read as given.
@@ -866,16 +885,13 @@ test("what a change does to the system is read as the server reports it", () => 
     { kind: "method", key: "page", parent_key: "pager", change: "removed", title: "page" },
   ];
   assert.equal(marks.comparedWithWords(day2.studio), "commit " + day2.studio.base_commit.slice(0, 7));
-  // A removed service and the container it ran are one part of the
-  // design, listed and counted once, as the service.
-  assert.deepEqual(marks.changeCounts(day2.studio), { added: 2, changed: 3, removed: 3 });
-  assert.equal(marks.changeCountWords(marks.changeCounts(day2.studio)), "3 changed, 2 added, 3 removed");
-  assert.equal(marks.changeCountWords({ added: 0, changed: 0, removed: 0 }), "nothing changed");
   assert.equal(marks.markOf(day2.studio, "flow", flow.key), "changed");
   assert.equal(marks.markOf(day2.studio, "example", "paginate", flow.key), "added");
   assert.equal(marks.markOf(day2.studio, "example", "paginate"), undefined, "an example is named within its flow");
   assert.equal(marks.markOf(day2.studio, "decision", "gate", flow.key), "removed");
   assert.equal(marks.markOf(day2.studio, "method", "read_error_spans", service.service_key), "changed");
+  // A removed service and the container it ran are one part of the
+  // design, listed once, as the service.
   const lines = marks.changeLines(day2.studio);
   assert.equal(lines.length, 8);
   assert.deepEqual(lines[6], { change: "removed", kind: "Service", title: "Pager Service" });

@@ -466,11 +466,11 @@ async function previewOption(tab, expected, split) {
 //     once the decision is answered;
 //   - unshowable: whether an option whose only change is a person's approval
 //     on a step offers to show it on the diagram;
-//   - drawer: the Workstreams drawer on the building fixture: whether it
-//     took the keyboard, how many changes each group lists, and what the
-//     page was handed when the user moved the first queued change down,
-//     paused the queue and stopped the build; and whether Escape closed it
-//     and gave the keyboard back to the Workstreams button;
+//   - drawer: the Changes drawer on the building fixture: whether it took
+//     the keyboard, how many changes each group lists, and what the page
+//     was handed when the user moved the first queued change down, paused
+//     the queue and stopped the build; and whether Escape closed it and
+//     gave the keyboard back to the bar's change switcher;
 //   - live: the Try Live drawer on the building fixture (no live target:
 //     what the page was handed when the user asked the Builder to start
 //     one) and on the verified fixture (a running target: how many services
@@ -486,8 +486,8 @@ async function previewOption(tab, expected, split) {
 //     confirmation survives another build becoming the open one, whether
 //     a refused prompt-draft request keeps the user's draft, which of an
 //     unanswered decision's review notes wait and can be dismissed on a
-//     proposal and on an agreed change, and whether Workstreams opened
-//     from the Team surface of a small window is shown;
+//     proposal and on an agreed change, and whether the Changes drawer
+//     opened from the Team surface of a small window is shown;
 //   - checks: the Checks drawer when a decision settles the review note
 //     (how many notes wait for the user, how many can be dismissed, and
 //     what the note says of its decision), and when no decision settles it:
@@ -830,7 +830,7 @@ async function stageChecks(tab, page, fixtureText) {
     .filter((finding) => finding.status === "needs_decision")
     .slice(0, 1)
     .map((finding) => "dismiss:" + finding.id + ":The deploy controller has its own gate");
-  // The notes shown above the flows, where "Decisions left" leads, offer
+  // The notes shown above the flows, where "decisions left" leads, offer
   // the same dismissal without opening the drawer.
   await fresh(unsettled);
   facts.checks.in_flow = await evaluate(tab, "document.querySelectorAll('.studio-review-notes .studio-check-dismiss').length");

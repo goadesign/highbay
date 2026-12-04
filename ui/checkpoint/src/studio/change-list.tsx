@@ -1,7 +1,7 @@
 // change-list.tsx lists what the change on screen adds, changes and removes
 // in the system, one line per item with the part of the design it is in,
 // and under it what the item said before and says after the change, with
-// the words that differ marked. The change overview lists it under What it
+// the words that differ marked. The change's details list it under What it
 // changes; Flows leads with it when the change leaves the flows as they
 // were.
 

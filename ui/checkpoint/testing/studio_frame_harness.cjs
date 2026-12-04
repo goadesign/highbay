@@ -128,14 +128,15 @@ const DRAWN =
           return cues !== null && cues.scrollHeight > cues.clientHeight + 1;
         })
         .map((step) => step.dataset.stepKey),
-      // Whether the change's line scrolls away with the view: it is inside
-      // what the user scrolls the view with, and out of sight once that is
-      // scrolled to its end. False when the view runs past the window with
-      // nothing the user can scroll; null when the view fits.
-      overview_scrolls: (() => {
+      // Whether the notices above the view scroll away with it: they are
+      // inside what the user scrolls the view with, and out of sight once
+      // that is scrolled to its end. False when the view runs past the
+      // window with nothing the user can scroll; null when the view fits or
+      // nothing is noticed above it.
+      notices_scroll: (() => {
         const pane = document.querySelector(".studio-pane:not([hidden])");
-        const overview = document.querySelector(".studio-change-overview");
-        if (pane === null || overview === null) {
+        const notices = document.querySelector(".studio-notices");
+        if (pane === null || notices === null) {
           return null;
         }
         const scrolls = (element) =>
@@ -149,7 +150,7 @@ const DRAWN =
         }
         const was = scroller.scrollTop;
         scroller.scrollTop = scroller.scrollHeight;
-        const away = scroller.contains(overview) && overview.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 1;
+        const away = scroller.contains(notices) && notices.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 1;
         scroller.scrollTop = was;
         return away;
       })(),
@@ -198,9 +199,13 @@ const MARKS =
 // focus), on a following step after the right arrow, on the same control
 // after an arrow pressed on a control inside a step, clear of the names at
 // the left of the canvas when it moves to a step that lay under them, on the next
-// tab after the right arrow, on the open item after pressing the count of
-// decisions left, and on the Team pill after the collapsed rail was
-// reopened from its strip.
+// tab after the right arrow, and on the open item after pressing the count of
+// decisions left. Where the rail can be collapsed, it then presses the
+// button on the rail's edge: whether that button shows whole, hanging over
+// the rail's edge with nothing over it and over nothing of the rail, open
+// and collapsed; whether pressing it collapses the rail, and again opens
+// it, keeping the keyboard each time; and whether the keyboard is on it
+// after the collapsed rail was reopened from its strip.
 const KEYBOARD =
   "(" +
   function keyboard() {
@@ -289,12 +294,58 @@ const KEYBOARD =
           });
       })
       .then(() => {
-        const pill = document.querySelector(".studio-team-pill");
-        if (!pill) {
+        const toggle = document.querySelector(".studio-rail-toggle");
+        if (!toggle) {
           return facts;
         }
-        pill.click();
+        const studio = document.querySelector(".studio");
+        // whole reports whether the button shows whole inside the window,
+        // across the line between the stage and the rail, and is what the
+        // browser finds at each edge of its box (nothing covers or cuts
+        // it), without lying over the rail's title or its agents' initials.
+        const whole = () => {
+          const box = toggle.getBoundingClientRect();
+          const rail = document.querySelector(".studio-rail").getBoundingClientRect();
+          const inside =
+            box.width > 0 && box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight;
+          const hangs = box.left < rail.left && box.right > rail.left;
+          const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+          const found = [
+            [box.left + 2, middle.y],
+            [box.right - 2, middle.y],
+            [middle.x, box.top + 2],
+            [middle.x, box.bottom - 2],
+          ].every(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return hit !== null && toggle.contains(hit);
+          });
+          const clear = [...document.querySelectorAll(".studio-team-title, .studio-role-initial")].every((element) => {
+            const other = element.getBoundingClientRect();
+            return other.right <= box.left || other.left >= box.right || other.bottom <= box.top || other.top >= box.bottom;
+          });
+          return inside && hangs && found && clear;
+        };
+        const wholeOpen = whole();
+        toggle.focus();
+        toggle.click();
         return settled()
+          .then(() => {
+            facts.rail_toggle_closes =
+              studio.dataset.rail === "collapsed" &&
+              document.activeElement === toggle &&
+              toggle.getAttribute("aria-expanded") === "false";
+            facts.rail_toggle_whole = wholeOpen && whole();
+            toggle.click();
+            return settled();
+          })
+          .then(() => {
+            facts.rail_toggle_opens =
+              studio.dataset.rail === "open" &&
+              document.activeElement === toggle &&
+              toggle.getAttribute("aria-expanded") === "true";
+            toggle.click();
+            return settled();
+          })
           .then(() => {
             const strip = document.querySelector(".studio-team-strip");
             strip.focus();
@@ -303,8 +354,7 @@ const KEYBOARD =
           })
           .then(() => {
             facts.rail_reopen_keeps_focus =
-              document.querySelector(".studio").dataset.rail === "open" &&
-              document.activeElement === document.querySelector(".studio-team-pill");
+              studio.dataset.rail === "open" && document.activeElement === document.querySelector(".studio-rail-toggle");
             return facts;
           });
       });
@@ -714,7 +764,7 @@ const SPLIT =
       if (after.rail !== "collapsed") {
         return after;
       }
-      document.querySelector(".studio-team-pill").click();
+      document.querySelector(".studio-rail-toggle").click();
       return steady().then((reopened) => ({ ...after, with_rail_reopened: reopened }));
     });
   }.toString() +

@@ -95,9 +95,13 @@ type (
 			// TerminalBesideName is whether the Architect's Terminal button
 			// sits on the line of its name in the Team rail.
 			// RailWidened is whether the keyboard widened the rail, and
-			// CollapsedRailWidth the rail's width once collapsed after that.
+			// CollapsedRailWidth the rail's width once collapsed after that
+			// from the button on its edge. RailToggleFound is whether the
+			// browser finds that button at both of its sides, over the
+			// conversation's own edge that drags the rail's width.
 			RailWidened        bool `json:"rail_widened"`
 			CollapsedRailWidth int  `json:"collapsed_rail_width"`
+			RailToggleFound    bool `json:"rail_toggle_found"`
 			ComposerRight      int  `json:"composer_right"`
 			RailRight          int  `json:"rail_right"`
 			TerminalBesideName bool `json:"terminal_beside_name"`
@@ -112,8 +116,8 @@ type (
 			// whether its popover opens inside the screen.
 			MenuInFirstRow    bool `json:"menu_in_first_row"`
 			MenuPopoverInside bool `json:"menu_popover_inside"`
-			// WorkstreamsWidth is the width of the Workstreams button
-			// beside the bar's button.
+			// WorkstreamsWidth is the width of the change switcher in the
+			// bar's breadcrumb.
 			WorkstreamsWidth int `json:"workstreams_width"`
 			// WelcomeWithoutPrimary is whether the welcome's bar had no
 			// button; WelcomeMenuFlushRight whether the menu then kept the
@@ -610,6 +614,7 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	assert.LessOrEqual(t, facts.Studio.Desktop.PrimaryButtonCount, 1, "at most one primary CTA button per screen")
 	assert.True(t, facts.Studio.Desktop.RailWidened, "the keyboard did not widen the rail")
 	assert.InDelta(t, 80, facts.Studio.Desktop.CollapsedRailWidth, 1, "a widened rail did not collapse to its strip of agents")
+	assert.True(t, facts.Studio.Desktop.RailToggleFound, "the conversation's edge covers the button on the rail's edge")
 	assert.Positive(t, facts.Studio.Desktop.ComposerRight, "the conversation's composer was not found")
 	assert.LessOrEqual(t, facts.Studio.Desktop.ComposerRight, facts.Studio.Desktop.RailRight,
 		"the conversation's composer runs past the right edge of the Studio's rail")
@@ -620,7 +625,7 @@ func checkOnboardingAndStudioInBrowser(t *testing.T) {
 	assert.GreaterOrEqual(t, facts.Studio.Phone.MinTabHeight, 44, "mobile surface tabs must have >= 44px touch targets")
 	assert.True(t, facts.Studio.Phone.MenuInFirstRow, "the page's menu left the bar's first row on a phone")
 	assert.True(t, facts.Studio.Phone.MenuPopoverInside, "the page's menu opened outside the screen on a phone")
-	assert.GreaterOrEqual(t, facts.Studio.Phone.WorkstreamsWidth, 100, "the Workstreams button was squeezed on a phone")
+	assert.GreaterOrEqual(t, facts.Studio.Phone.WorkstreamsWidth, 100, "the change switcher was squeezed on a phone")
 	assert.True(t, facts.Studio.Phone.WelcomeWithoutPrimary, "the welcome's bar showed a button on a phone")
 	assert.True(t, facts.Studio.Phone.WelcomeMenuFlushRight,
 		"on a phone bar without a button, the page's menu left the bar's right edge")

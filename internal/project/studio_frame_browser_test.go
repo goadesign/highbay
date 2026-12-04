@@ -181,9 +181,10 @@ type (
 		// CuesCut names the steps on the canvas whose line of who does it
 		// and what it does through the contracts is cut short.
 		CuesCut []string `json:"cues_cut"`
-		// OverviewScrolls tells whether the change's line scrolls away with
-		// the view, nil when the view has nothing to scroll.
-		OverviewScrolls *bool `json:"overview_scrolls"`
+		// NoticesScroll tells whether the notices above the view scroll away
+		// with it, nil when the view has nothing to scroll or nothing is
+		// noticed above it.
+		NoticesScroll *bool `json:"notices_scroll"`
 		// Errors lists what failed on the page.
 		Errors []string `json:"errors"`
 		// Keyboard is where the keyboard ended up when the frame was used
@@ -481,8 +482,19 @@ type (
 		// and DecisionsLinkPageScrollY how far that scrolled the window.
 		DecisionsLinkFocusesOpenItem *bool    `json:"decisions_link_focuses_open_item,omitempty"`
 		DecisionsLinkPageScrollY     *float64 `json:"decisions_link_page_scroll_y,omitempty"`
+		// RailToggleWhole tells whether the button on the rail's edge shows
+		// whole across the line between the stage and the rail, with
+		// nothing over it and over neither the rail's title nor its
+		// agents' initials, with the rail open and collapsed.
+		// RailToggleCloses and RailToggleOpens tell whether pressing it
+		// collapsed the rail, then opened it, keeping the keyboard and
+		// saying whether the rail is open.
+		RailToggleWhole  *bool `json:"rail_toggle_whole,omitempty"`
+		RailToggleCloses *bool `json:"rail_toggle_closes,omitempty"`
+		RailToggleOpens  *bool `json:"rail_toggle_opens,omitempty"`
 		// RailReopenKeepsFocus tells whether reopening the collapsed
-		// rail from its strip left the keyboard on the Team pill.
+		// rail from its strip left the keyboard on the button on the
+		// rail's edge.
 		RailReopenKeepsFocus *bool `json:"rail_reopen_keeps_focus,omitempty"`
 	}
 
@@ -574,6 +586,9 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		"6_review_note_without_decision": {"open_decisions", 1, true},
 	}
 	require.Len(t, facts.Cases, 8*5+2, "eight fixtures at five window sizes, and the review note at two")
+	// noticesScrolled counts the cases on one surface at a time whose
+	// notices could be scrolled away, so that the check below is not empty.
+	noticesScrolled := 0
 	for _, c := range facts.Cases {
 		t.Run(fmt.Sprintf("%s at %dx%d", c.Fixture, c.Width, c.Height), func(t *testing.T) {
 			expected, known := want[c.Fixture]
@@ -602,10 +617,11 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 				}
 				assert.Zero(t, c.OverlappingSteps, "steps drawn over each other")
 				assert.Empty(t, c.CuesCut, "steps whose calls and events are cut short on the canvas")
-				// With one surface at a time, the change's line and the
-				// notices scroll away with the view rather than stay over it.
-				if c.Surfaces != "all" && c.OverviewScrolls != nil {
-					assert.True(t, *c.OverviewScrolls, "the change's line stays over the view on one surface at a time")
+				// With one surface at a time, the notices scroll away with
+				// the view rather than stay over it.
+				if c.Surfaces != "all" && c.NoticesScroll != nil {
+					noticesScrolled++
+					assert.True(t, *c.NoticesScroll, "the notices stay over the view on one surface at a time")
 				}
 				// The Tab key stops on one step; the arrows move from there.
 				if c.ExpectedSteps > 0 {
@@ -820,8 +836,20 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 			}
 			assert.Equal(t, "all", c.Surfaces)
 			assert.InDelta(t, 48, c.BarHeight, 0.5, "the bar is 48px high")
+			// The button on the rail's edge hides the rail to its strip and
+			// shows it again, keeping the keyboard, and shows whole either
+			// way; the strip opens the rail with the keyboard on it.
+			if assert.NotNil(t, c.Keyboard.RailToggleWhole, "no button on the rail's edge") {
+				assert.True(t, *c.Keyboard.RailToggleWhole, "the button on the rail's edge is cut, covered or covers the rail")
+			}
+			if assert.NotNil(t, c.Keyboard.RailToggleCloses) {
+				assert.True(t, *c.Keyboard.RailToggleCloses, "the button on the rail's edge does not collapse the rail and keep the keyboard")
+			}
+			if assert.NotNil(t, c.Keyboard.RailToggleOpens) {
+				assert.True(t, *c.Keyboard.RailToggleOpens, "the button on the rail's edge does not open the rail and keep the keyboard")
+			}
 			if assert.NotNil(t, c.Keyboard.RailReopenKeepsFocus) {
-				assert.True(t, *c.Keyboard.RailReopenKeepsFocus, "reopening the rail drops the keyboard")
+				assert.True(t, *c.Keyboard.RailReopenKeepsFocus, "reopening the rail from its strip drops the keyboard")
 			}
 			if c.Lifecycle == "welcome" {
 				assert.False(t, c.HasSplit, "Split is offered before there is a design")
@@ -854,6 +882,8 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		})
 	}
 
+	assert.Positive(t, noticesScrolled, "no case on one surface at a time had notices to scroll away")
+
 	// The stage keeps what the user started in a view while they visit
 	// another, and passes the walk, the preview and the repository's
 	// arrangement between them.
@@ -867,13 +897,14 @@ func TestStudioFrameInARealBrowser(t *testing.T) {
 		checkStudioFrameBuilds(t, facts.Builds)
 	})
 
-	// The Change Card's own words stay one line away, and its questions of
-	// the earlier format keep the change from being agreed, saying why.
-	t.Run("the Change Card above the views", func(t *testing.T) {
+	// The Change Card's own words open from the bar's change switcher, and
+	// its questions of the earlier format keep the change from being
+	// agreed, saying why above the design.
+	t.Run("the Change Card's details and questions", func(t *testing.T) {
 		checkStudioFrameCard(t, facts.Card)
 	})
 
-	// Work starts from the welcome stage and the Workstreams drawer, and a
+	// Work starts from the welcome stage and the Changes drawer, and a
 	// refused request keeps what the user wrote.
 	t.Run("how work starts", func(t *testing.T) {
 		checkStudioFrameStart(t, facts.Start)

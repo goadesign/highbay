@@ -1,24 +1,27 @@
 // stage-notices.tsx shows, above the views of the stage, what the user must
 // know before reading them: a revision the Architect proposed while the
-// change is built, what stands between an agreed change and its build, how
+// change is built, questions of the earlier card format that keep the change
+// from being agreed, what stands between an agreed change and its build, how
 // far the build of the change is, that the newest draft does not evaluate
 // and the views show the previous design, and what the evaluation reported.
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import type { StudioDesignDiagnosticItem } from "../types";
+import type { AmbiguityQuestion, StudioDesignDiagnosticItem } from "../types";
 import { Alert, Button } from "../components/shadcn";
-import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild } from "./build-notices";
+import { type BuildHandlers, BuildSetupNotice, BuildStartNotice, RestartBuild, architectRequest } from "./build-notices";
 import { type ServiceBuild, serviceBuilds, sliceBadge, testerFindings, testerWords } from "./build-overlays";
 import { runsOf } from "./evidence-model";
 import { PendingConfirm, pendingWords } from "./pending-confirm";
-import { type Status, type StudioSubject, agreed, agreedBuild, coveringApproval } from "./studio-model";
+import { type Status, type StudioSubject, agreed, agreedBuild, cardRevision, coveringApproval } from "./studio-model";
 import { plural } from "./words";
 
 // StageNotices shows, above the views, what the user must know before
 // reading them. When the newest draft does not evaluate it says that the
 // design on screen is the previous one and who repairs the draft, with the
 // errors one click away. Otherwise it offers the issues the last evaluation
-// reported, if any, as one quiet line.
+// reported, if any, as one quiet line. Questions of the earlier card format
+// on a revision not agreed yet are said either way, since they alone can
+// keep the change from being agreed.
 export function StageNotices({
   subject,
   current,
@@ -45,12 +48,26 @@ export function StageNotices({
   build: BuildHandlers;
 }) {
   const diagnostics = subject.studio.diagnostics;
+  // The card keeps the questions of an agreed revision for the record; only
+  // a revision not agreed yet still has them to settle.
+  const questions = agreed(subject) ? [] : (cardRevision(subject)?.ambiguities ?? []);
+  // Keyed by the revision on screen, so that a question handed to the
+  // Architect about one revision is not said to be sent for the next.
+  const questionsNotice = questions.length > 0 && (
+    <CardQuestions
+      key={subject.studio.request_revision ?? ""}
+      subject={subject}
+      questions={questions}
+      onAskArchitect={build.onAskArchitect}
+    />
+  );
   if (current.kind === "errors") {
     // The revision banner stays: from a proposed revision whose draft does
     // not evaluate, the user can still go back to the build or decline it.
     return (
       <div className="studio-notices">
         <RevisionBanner subject={subject} handlers={revision} pending={pending} />
+        {questionsNotice}
         <Alert variant="destructive" className="studio-notice" role="alert">
           <p className="studio-notice-text">
             <strong>You are looking at the previous design.</strong> The newest draft has{" "}
@@ -82,6 +99,7 @@ export function StageNotices({
           : undefined;
   if (
     pendingNotice === undefined &&
+    questions.length === 0 &&
     diagnostics.length === 0 &&
     !building(subject) &&
     !waiting &&
@@ -93,6 +111,7 @@ export function StageNotices({
   return (
     <div className="studio-notices">
       <RevisionBanner subject={subject} handlers={revision} pending={pending} />
+      {questionsNotice}
       <BuildStartNotice subject={subject} current={current} handlers={build} />
       <BuildBanner subject={subject} onTryLive={onTryLive} onShowEvidence={onShowEvidence} handlers={build} />
       {merged && (
@@ -183,7 +202,7 @@ function RevisionBanner({
     questions > 0
       ? "the Architect must turn its " +
         plural(questions, "question", "questions") +
-        " into Decisions you can answer here."
+        " into decisions you can answer here."
       : (subject.studio.agreement?.blockers[0]?.message ?? "The proposal cannot be agreed yet.");
   // send runs one request and records how it went.
   const send = async (name: string, request: (revision: string) => Promise<void> | void) => {
@@ -286,6 +305,80 @@ function RevisionBanner({
         )}
       </div>
     </div>
+  );
+}
+
+// CardQuestions says that the revision on screen has questions of the
+// earlier card format, which the Studio does not answer: the Architect turns
+// them into decisions the user answers here, and until then the change
+// cannot be agreed. It offers to hand them to the Architect in one press,
+// says once they were sent or why they were not, and lists them. Without
+// onAskArchitect it does not offer to ask.
+function CardQuestions({
+  subject,
+  questions,
+  onAskArchitect,
+}: {
+  subject: StudioSubject;
+  questions: readonly AmbiguityQuestion[];
+  onAskArchitect: BuildHandlers["onAskArchitect"];
+}) {
+  // asked is where handing the questions to the Architect stands.
+  const [asked, setAsked] = useState<{ state: "sending" | "sent" } | { state: "failed"; why: string } | undefined>(undefined);
+  const one = questions.length === 1;
+  // ask hands every question to the Architect, once: a press while the
+  // request is sent, or after it was, hands nothing more.
+  const ask = () => {
+    const request = architectRequest(
+      subject,
+      "Please turn the questions of this change into Decisions of the design: " +
+        questions.map((question) => question.question).join(" ")
+    );
+    if (onAskArchitect === undefined || request === undefined || asked?.state === "sending" || asked?.state === "sent") {
+      return;
+    }
+    setAsked({ state: "sending" });
+    void (async () => {
+      try {
+        await onAskArchitect(request.text, request.context);
+        setAsked({ state: "sent" });
+      } catch (problem) {
+        setAsked({ state: "failed", why: problem instanceof Error ? problem.message : String(problem) });
+      }
+    })();
+  };
+  return (
+    <Alert variant="warning" className="studio-notice studio-questions-notice">
+      <p className="studio-notice-text">
+        <strong>{plural(questions.length, "question", "questions")} to turn into decisions.</strong> You answer decisions
+        here; the Architect turns {one ? "this question" : "these questions"} into decisions. The change cannot be agreed
+        until then.
+      </p>
+      {onAskArchitect !== undefined && (
+        <Button
+          className="studio-questions-ask"
+          aria-disabled={asked?.state === "sending" || asked?.state === "sent"}
+          onClick={ask}
+        >
+          {asked?.state === "sent"
+            ? "Sent to the Architect"
+            : "Ask the Architect to turn " + (one ? "it" : "them") + " into decisions"}
+        </Button>
+      )}
+      <span className="highbay-visually-hidden" role="status">
+        {asked?.state === "sent" ? "Sent to the Architect." : ""}
+      </span>
+      {asked?.state === "failed" && (
+        <p className="studio-change-error" role="alert">
+          That did not go through: {asked.why}
+        </p>
+      )}
+      <ul className="studio-questions-list">
+        {questions.map((question) => (
+          <li key={question.id}>{question.question}</li>
+        ))}
+      </ul>
+    </Alert>
   );
 }
 
