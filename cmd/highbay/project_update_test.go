@@ -21,6 +21,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"golang.org/x/sys/unix"
 
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -28,42 +30,23 @@ import (
 	"github.com/goadesign/highbay/internal/project"
 )
 
-type (
-	// heldWaitListener tells a test when the server holds the page's
-	// waiting read, that is when it runs the read's handler. net/http
-	// checks that the server is not stopping after it reads a request, and
-	// otherwise closes the connection unanswered; past that check it starts
-	// one more read of the connection, to notice a client that goes away,
-	// and calls the handler. That read is the first one to start after the
-	// end of the request's header, so it shows that the handler runs and
-	// answers the stop that follows.
-	heldWaitListener struct {
-		net.Listener
-		// held is called on each read of the waiting read's connection that
-		// starts after the end of its request's header.
-		held func()
-	}
+// waitReadProbe tells a test when the server holds the page's waiting read,
+// and whether that read was still open when the server began to stop. It
+// watches the span the wait starts once its request is inside the handler.
+// Go's HTTP server answers a request that got that far; one it reads after a
+// stop began it closes unanswered.
+type waitReadProbe struct {
+	// stopping ends when the server begins to stop.
+	stopping context.Context
+	// held is called when a waiting read's span starts.
+	held func()
+	// endedAfterStop takes, when a waiting read's span ends, whether the
+	// server had begun to stop. It keeps one value: the first read's.
+	endedAfterStop chan<- bool
+}
 
-	// heldWaitConn is one connection the server accepted, watched for the
-	// page's waiting read.
-	heldWaitConn struct {
-		net.Conn
-		// held is the listener's held.
-		held func()
-		// mu guards header and headerRead: the server reads one connection
-		// from two goroutines, the one that reads requests and the one that
-		// notices a client going away.
-		mu sync.Mutex
-		// header is what the server read of the connection's request, up to
-		// the end of its header.
-		header []byte
-		// headerRead is set once header ends the request's header.
-		headerRead bool
-	}
-)
-
-// waitingReadLine starts the request line of the page's waiting read.
-const waitingReadLine = "GET /change-updates?"
+// waitReadSpan names the span of the page's waiting read.
+const waitReadSpan = "highbay.controlplane.wait_for_changes"
 
 // pageRequest sends one request the way the project's page does, with its
 // session credential, and returns the status and body.
@@ -116,17 +99,23 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		}
 	)
 	runtime := testProjectRuntime()
-	// held is closed once the server holds the page's waiting read.
-	held := make(chan struct{})
+	// held is closed once the server holds the page's waiting read;
+	// endedAfterStop then says whether that read outlasted the stop's start.
+	held, endedAfterStop := make(chan struct{}), make(chan bool, 1)
 	markHeld := sync.OnceFunc(func() { close(held) })
-	runtime.listen = func(network, address string) (net.Listener, error) {
-		listener, err := net.Listen(network, address)
-		if err != nil {
-			return nil, err
-		}
-		return &heldWaitListener{Listener: listener, held: markHeld}, nil
-	}
+	// The serve entry asks for the team once it has installed its own trace
+	// provider and before it listens, with the context that ends when the
+	// stop begins: the one place a test can attach a probe to that server.
 	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
+		provider, ok := otel.GetTracerProvider().(*sdktrace.TracerProvider)
+		if !ok {
+			// The serve entry returns this error to no one the test reads
+			// before its start deadline, so the test records it itself.
+			err := errors.New("the server installed no trace provider of its own before asking for the team")
+			t.Error(err)
+			return project.TeamDependencies{}, err
+		}
+		provider.RegisterSpanProcessor(waitReadProbe{stopping: ctx, held: markHeld, endedAfterStop: endedAfterStop})
 		return fixtureTeam(ctx), nil
 	}
 	runtime.updates = func() (project.UpdateDependencies, error) {
@@ -210,8 +199,9 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &list))
 	type waited struct {
-		status int
-		err    error
+		status  int
+		version string
+		err     error
 	}
 	waiting := make(chan waited, 1)
 	waitRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, state.Origin()+"/change-updates?since="+url.QueryEscape(list.Version), nil)
@@ -226,7 +216,18 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 			waiting <- waited{err: err}
 			return
 		}
-		waiting <- waited{status: response.StatusCode, err: response.Body.Close()}
+		raw, err := io.ReadAll(response.Body)
+		var answered struct {
+			Version string `json:"version"`
+		}
+		if err == nil {
+			err = json.Unmarshal(raw, &answered)
+		}
+		waiting <- waited{
+			status:  response.StatusCode,
+			version: answered.Version,
+			err:     errors.Join(err, response.Body.Close()),
+		}
 	}()
 	// A page's read is open in the server before any update is asked for.
 	// A read that reaches the server after the stop began is one the
@@ -252,8 +253,18 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	case got := <-waiting:
 		require.NoError(t, got.err, "the page's open waiting read was cut off instead of answered")
 		assert.Equal(t, http.StatusOK, got.status)
+		assert.Equal(t, list.Version, got.version, "the answer names the list the page already has")
 	case <-ctx.Done():
 		t.Fatal("the page's open waiting read never ended")
+	}
+	// The read was answered because the server stopped, not because its own
+	// four seconds of waiting ran out first, which would leave the case of a
+	// read open during the stop unchecked.
+	select {
+	case afterStop := <-endedAfterStop:
+		assert.True(t, afterStop, "the waiting read ended before the server began to stop")
+	default:
+		t.Fatal("the server returned without ending the waiting read's span")
 	}
 	assert.Equal(t, []string{"0.5.1"}, installed)
 	assert.Equal(t, []string{next}, prepared)
@@ -353,31 +364,28 @@ func TestServeCutsOffARequestThatOutlivesTheDrain(t *testing.T) {
 	}
 }
 
-// Accept returns the next connection the server takes, watched for the
-// page's waiting read.
-func (l *heldWaitListener) Accept() (net.Conn, error) {
-	conn, err := l.Listener.Accept()
-	if err != nil {
-		return nil, err
+// OnStart reports a waiting read the server now holds: its span starts
+// inside the handler, on the request's own goroutine, before the wait.
+func (p waitReadProbe) OnStart(_ context.Context, span sdktrace.ReadWriteSpan) {
+	if span.Name() == waitReadSpan {
+		p.held()
 	}
-	return &heldWaitConn{Conn: conn, held: l.held}, nil
 }
 
-// Read reads for the server. A read that starts after the end of the
-// waiting read's request header first reports that the server holds it.
-func (c *heldWaitConn) Read(p []byte) (int, error) {
-	c.mu.Lock()
-	again := c.headerRead && bytes.HasPrefix(c.header, []byte(waitingReadLine))
-	c.mu.Unlock()
-	if again {
-		c.held()
+// OnEnd records whether the server had begun to stop when a waiting read
+// ended.
+func (p waitReadProbe) OnEnd(span sdktrace.ReadOnlySpan) {
+	if span.Name() != waitReadSpan {
+		return
 	}
-	n, err := c.Conn.Read(p)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.headerRead {
-		c.header = append(c.header, p[:n]...)
-		c.headerRead = bytes.Contains(c.header, []byte("\r\n\r\n"))
+	select {
+	case p.endedAfterStop <- p.stopping.Err() != nil:
+	default:
 	}
-	return n, err
 }
+
+// Shutdown has nothing to release: the probe holds no resource of its own.
+func (waitReadProbe) Shutdown(context.Context) error { return nil }
+
+// ForceFlush has nothing to send: the probe keeps no spans.
+func (waitReadProbe) ForceFlush(context.Context) error { return nil }
