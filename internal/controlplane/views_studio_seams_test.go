@@ -276,6 +276,72 @@ page.close();
 `)
 }
 
+// TestViewsPageStudioRecoversAfterSelfUpdate holds the ordinary outage retry
+// while the new server comes up. The updated server can restore the Studio
+// as soon as it answers the fresh list and change reads.
+func TestViewsPageStudioRecoversAfterSelfUpdate(t *testing.T) {
+	_, ps := studioSeamsSetup(t)
+	runPageScript(t, ps, nil, viewsPageScriptHelpers+studioLandingScriptHelpers+`
+const session = { session: "page-test-session", project_name: "Refunds café", version: "v0.4.0", ui_build: "before" };
+await control(origin, "reply", { key: "POST /project/browser-session", status: 201, body: session });
+await control(origin, "reply", { key: "GET /project/update", status: 200, body: {
+  current_version: "v0.4.0", latest_version: "v0.5.0", update_available: true, can_auto_update: true,
+  release_url: "https://github.com/goadesign/highbay/releases/tag/v0.5.0",
+} });
+await control(origin, "hold", { key: "GET /change-updates" });
+const page = await openPage(origin, { link: input.link });
+const agree = () => bar(page, "chg-a")?.textContent === "Agree without review";
+await until(() => page.$(".studio-workstreams") && page.$("#highbay-update-install"), "the Studio did not open with an update");
+await openChange(page, "chg-a");
+await until(agree, "chg-a offered no Agree");
+const draft = "Keep this question through the update";
+page.type(page.$("#highbay-composer-input"), draft);
+
+await control(origin, "hold", { key: "POST /project/update" });
+page.$("#highbay-update-install").click();
+await control(origin, "wait-held", { key: "POST /project/update" });
+// The background read fails before the update acknowledgement reaches the
+// browser. Keep its normal retry from firing throughout the test.
+page.holdTimeout(5000);
+await control(origin, "reply", { key: "GET /change-updates", status: 503, body: {
+  name: "unavailable", id: "wait-503-update", message: "The old server has stopped.",
+  temporary: true, timeout: false, fault: false,
+} });
+await control(origin, "release", { key: "GET /change-updates" });
+await until(() => page.status().includes("Reconnecting") && !agree(), "the old server's failed read did not make the Studio stale");
+const waitsBeforeRestart = page.sent("GET", "/change-updates").length;
+
+await control(origin, "hold", { key: "GET /project/browser-session" });
+await control(origin, "reply", { key: "POST /project/update", status: 200, body: { status: "restarting", version: "v0.5.0" } });
+await control(origin, "release", { key: "POST /project/update" });
+await control(origin, "wait-held", { key: "GET /project/browser-session" });
+expect(page.text("#highbay-update-message").includes("to restart") && !agree(), "the Studio was actionable before the updated server answered");
+expect(page.sent("GET", "/change-updates").length === waitsBeforeRestart, "the page kept polling the old server during restart");
+
+await control(origin, "hold", { key: "GET /changes" });
+await control(origin, "hold", { key: "GET /changes/chg-a" });
+await control(origin, "reply", { key: "GET /project/browser-session", status: 200, body: {
+  ...session, version: "v0.5.0", ui_build: "after",
+} });
+await control(origin, "release", { key: "GET /project/browser-session" });
+await until(() => page.$("#highbay-update-reload"), "the page did not offer Reload for the updated server");
+expect(!page.status().includes("Reconnecting"), "the page still says Reconnecting after offering Reload");
+await control(origin, "wait-held", { key: "GET /changes" });
+expect(!agree(), "the Studio offered Agree on the old list");
+page.setHidden(true);
+page.setHidden(false);
+expect(page.sent("GET", "/change-updates").length === waitsBeforeRestart, "showing the tab resumed the wait before reading the new list");
+await control(origin, "release", { key: "GET /changes" });
+await control(origin, "wait-held", { key: "GET /changes/chg-a" });
+expect(!agree(), "the Studio offered Agree on the old change");
+await control(origin, "release", { key: "GET /changes/chg-a" });
+await until(agree, "the fresh change did not restore Agree without a retry timer");
+await until(() => page.sent("GET", "/change-updates").length > waitsBeforeRestart, "the page did not resume following changes");
+expect(page.$("#highbay-composer-input").value === draft && page.beforeUnload(), "the update lost the unsent question or its reload guard");
+page.close();
+`)
+}
+
 // TestViewsPageStudioKeepsWordsAcrossABackgroundRevision verifies that a
 // revision the Architect saves while the user writes an answer keeps the
 // answer on screen.

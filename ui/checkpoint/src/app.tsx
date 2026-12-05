@@ -161,6 +161,8 @@ export function bootstrapViewsPage() {
   // Domain state
   let changeList: ChangeList | null = null;
   let listError: string | null = null;
+  // waitOutage keeps the Studio read-only until it refreshes after a lost
+  // connection or an accepted server restart.
   let waitOutage = false;
   let storyRefresh: StoryRefreshResult | null = null;
 
@@ -173,9 +175,8 @@ export function bootstrapViewsPage() {
   let teamAgain = false;
   let conversationAgain = false;
   let listReads = 0;
-  // recoverWithList is true while the wait for changes came back from an
-  // outage with a new version: the page follows the server again only once
-  // it has read the list of that version, in the same step.
+  // recoverWithList is true while the page refreshes its list after a
+  // restart or after a wait outage with a new version.
   let recoverWithList = false;
   let teamConversation: TeamConversation | null = null;
   let conversationError: string | null = null;
@@ -224,7 +225,6 @@ export function bootstrapViewsPage() {
   // In-flight requests and rendering
   const inFlight = new Set<string>();
   let waitController: AbortController | null = null;
-  let waitLoopRunning = false;
   let syncingRegions = false;
   let syncAgain = false;
 
@@ -747,10 +747,12 @@ export function bootstrapViewsPage() {
       return true;
     }
     if (!outcome.ok) {
+      recoverWithList = false;
       listError = outcome.message;
       if (outcome.kind !== "session") {
         statusEl.textContent = "Could not read this project's changes; trying again.";
       }
+      startWaiting();
       syncAllRegions();
       return false;
     }
@@ -761,8 +763,8 @@ export function bootstrapViewsPage() {
     changeList = outcome.result;
     studioReads += 1;
     if (recoverWithList) {
-      // The list of the version the page was woken for after an outage:
-      // the page follows the server again, with this list.
+      // Restore following with the fresh list so the Studio can ask for
+      // the current version of its subject before it offers actions again.
       recoverWithList = false;
       waitOutage = false;
       delete statusEl.dataset.connectionWarning;
@@ -841,24 +843,29 @@ export function bootstrapViewsPage() {
   // that does not answer is asked again after a growing pause, and once it
   // answers the Studio reads its subject again.
   function startWaiting() {
-    if (waitLoopRunning || sessionState !== "active" || document.hidden || changeList === null) {
+    if (
+      waitController !== null ||
+      sessionState !== "active" ||
+      document.hidden ||
+      changeList === null ||
+      recoverWithList ||
+      updateProgress?.kind === "restarting"
+    ) {
       return;
     }
-    waitLoopRunning = true;
+    let observedSince = changeList.version;
     void (async () => {
       let retryMs = WAIT_RETRY_MS;
-      let observedSince = changeList.version;
       try {
         while (sessionState === "active" && !document.hidden && changeList !== null) {
           const since = observedSince;
           const controller = new AbortController();
           waitController = controller;
           const outcome = await send("wait_for_changes", { since }, controller.signal);
-          waitController = null;
+          if (controller.signal.aborted) {
+            break;
+          }
           if (!outcome.ok) {
-            if (outcome.kind === "aborted") {
-              break;
-            }
             if (outcome.kind === "session") {
               endSession();
               break;
@@ -867,40 +874,54 @@ export function bootstrapViewsPage() {
             statusEl.dataset.connectionWarning = "true";
             statusEl.textContent = "Reconnecting to Highbay server…";
             syncAllRegions();
-            await new Promise<void>((resolve) => window.setTimeout(resolve, retryMs));
-            retryMs = Math.min(WAIT_RETRY_MAX_MS, retryMs * 2);
-            continue;
-          }
-          const recoveringFromOutage = waitOutage;
-          if (outcome.result.version !== since) {
-            // After an outage the page follows the server again when the
-            // list of this version is read (see loadChanges).
-            recoverWithList = recoveringFromOutage;
+          } else if (outcome.result.version !== since || listError !== null) {
+            recoverWithList = waitOutage;
             void probeSessionBuild();
             const [changesOk] = await Promise.all([loadChanges(), loadTeam(), loadConversation()]);
-            if (!changesOk) {
-              recoverWithList = false;
-              if (sessionState !== "active" || document.hidden) {
-                break;
-              }
-              await new Promise<void>((resolve) => window.setTimeout(resolve, retryMs));
-              retryMs = Math.min(WAIT_RETRY_MAX_MS, retryMs * 2);
+            if (controller.signal.aborted) {
+              break;
+            }
+            if (changesOk) {
+              observedSince = changeList?.version ?? outcome.result.version;
+              retryMs = WAIT_RETRY_MS;
               continue;
             }
-            observedSince = changeList?.version ?? outcome.result.version;
-          } else if (recoveringFromOutage) {
-            // Nothing changed while the server did not answer, but what the
-            // Studio read before the outage may be stale: read it again.
-            waitOutage = false;
-            delete statusEl.dataset.connectionWarning;
-            statusEl.textContent = "This page is up to date with the Highbay server again.";
-            studioReads += 1;
-            syncAllRegions();
+          } else {
+            if (waitOutage) {
+              // The list did not change, but the Studio still needs a
+              // fresh read of its subject before it can offer actions.
+              waitOutage = false;
+              delete statusEl.dataset.connectionWarning;
+              statusEl.textContent = "This page is up to date with the Highbay server again.";
+              studioReads += 1;
+              syncAllRegions();
+            }
+            retryMs = WAIT_RETRY_MS;
+            continue;
           }
-          retryMs = WAIT_RETRY_MS;
+          if (sessionState !== "active" || document.hidden) {
+            break;
+          }
+          // A hidden tab, ended session, or accepted restart can interrupt
+          // the pause just as it can interrupt the request.
+          await new Promise<void>((resolve) => {
+            const timer = window.setTimeout(resolve, retryMs);
+            controller.signal.addEventListener("abort", () => {
+              window.clearTimeout(timer);
+              resolve();
+            }, { once: true });
+          });
+          if (controller.signal.aborted) {
+            break;
+          }
+          retryMs = Math.min(WAIT_RETRY_MAX_MS, retryMs * 2);
         }
       } finally {
-        waitLoopRunning = false;
+        const interrupted = waitController?.signal.aborted;
+        waitController = null;
+        if (interrupted) {
+          startWaiting();
+        }
       }
     })();
   }
@@ -1528,9 +1549,18 @@ export function bootstrapViewsPage() {
     syncAllRegions();
   }
 
+  // waitForUpdatedServer takes over from the ordinary change wait until the
+  // page's session sees the requested release or the restart check expires.
   async function waitForUpdatedServer(targetVersion: string) {
     const normalizedTarget = targetVersion.startsWith("v") ? targetVersion : "v" + targetVersion;
     updateProgress = { kind: "restarting", targetVersion: normalizedTarget };
+    waitController?.abort();
+    waitOutage = true;
+    recoverWithList = false;
+    if (statusEl.dataset.connectionWarning !== undefined) {
+      delete statusEl.dataset.connectionWarning;
+      statusEl.textContent = "";
+    }
     syncAllRegions();
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 30000);
@@ -1548,8 +1578,11 @@ export function bootstrapViewsPage() {
             serverVersion = out.result.version;
             updateStatus = null;
             updateProgress = { kind: "ready", version: normalizedTarget };
+            recoverWithList = true;
             syncAllRegions();
-            void loadChanges();
+            void loadTeam();
+            void loadConversation();
+            await loadChanges();
             return;
           }
         } else if (out.kind === "session") {
@@ -1568,6 +1601,7 @@ export function bootstrapViewsPage() {
       }
     } finally {
       window.clearTimeout(timer);
+      startWaiting();
     }
   }
 
