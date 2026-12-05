@@ -62,6 +62,7 @@ func NewIncidentCommanderAgentRegistration(rt *agentsruntime.Runtime, cfg Incide
 			MaxToolCalls:     8,
 			MaxRecoveryTurns: 2,
 			TimeBudget:       time.Duration(120000000000),
+			Thinking:         cfg.Thinking,
 		},
 		PromptSpecs: PromptSpecs(),
 	}, nil
