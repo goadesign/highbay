@@ -584,8 +584,20 @@ func assertPipelineResults(t *testing.T, family string, results []pipelineResult
 		require.NotEmpty(t, raw.Causes)
 		require.NotEmpty(t, consumer.Causes)
 		assert.Equal(t, raw.Provider, consumer.Provider)
-		assert.Equal(t, raw.Usage, consumer.Usage)
-		assert.Equal(t, raw.UsageIncomplete, consumer.UsageIncomplete)
+		expectedUsage, expectedIncomplete := raw.Usage, raw.UsageIncomplete
+		if family == "anthropic" && scenario == "casebroken" {
+			// Anthropic sends two input tokens at message_start. The gateway
+			// client retains those observed tokens when the stream fails.
+			expectedUsage = &model.TokenUsage{
+				Model:       "fixture-model",
+				ModelClass:  model.ModelClassDefault,
+				InputTokens: 2,
+				TotalTokens: 2,
+			}
+			expectedIncomplete = true
+		}
+		assert.Equal(t, expectedUsage, consumer.Usage)
+		assert.Equal(t, expectedIncomplete, consumer.UsageIncomplete)
 		t.Logf("%s generated client %s: provider=%+v usage=%+v causes=%d", family, scenario, consumer.Provider, consumer.Usage, len(consumer.Causes))
 	}
 	require.NotNil(t, byCase["case400"].Failure.Provider)
