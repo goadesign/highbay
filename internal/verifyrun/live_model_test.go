@@ -263,6 +263,9 @@ func TestWrittenLivePreparationMessagesUseStructuredStages(t *testing.T) {
 // turn that rejection into a generic provider failure, even when cleanup fails.
 func TestLiveStreamCreationPreservesRejectedOutput(t *testing.T) {
 	usage := model.TokenUsage{InputTokens: 7, OutputTokens: 2}
+	// The gateway client computes the billed total from the reported counts.
+	gatewayUsage := usage
+	gatewayUsage.TotalTokens = usage.InputTokens + usage.OutputTokens
 	rejected, err := model.RestoreOutputValidationError(model.OutputValidationToolArguments,
 		errors.New("unsafe-key-sentinel"), model.ResponseEvidence{}, &usage)
 	require.NoError(t, err)
@@ -279,7 +282,7 @@ func TestLiveStreamCreationPreservesRejectedOutput(t *testing.T) {
 			}}
 			stream, err := provider.Stream(t.Context(), &model.Request{})
 			assert.Nil(t, stream)
-			assertLiveOutputRejection(t, err, rejected)
+			assertLiveOutputRejection(t, err, rejected, usage)
 
 			client := startLiveTestGateway(t, provider)
 			remote, err := client.Stream(t.Context(), &model.Request{})
@@ -287,7 +290,7 @@ func TestLiveStreamCreationPreservesRejectedOutput(t *testing.T) {
 				_, err = remote.Recv()
 				assert.NoError(t, remote.Close())
 			}
-			assertLiveOutputRejection(t, err, rejected)
+			assertLiveOutputRejection(t, err, rejected, gatewayUsage)
 		})
 	}
 	t.Run("canceled cleanup", func(t *testing.T) {
@@ -305,13 +308,15 @@ func TestLiveStreamCreationPreservesRejectedOutput(t *testing.T) {
 
 // assertLiveOutputRejection verifies classification and bounded correction
 // survive without retaining the original unsafe error or cleanup cause.
-func assertLiveOutputRejection(t *testing.T, err error, original *model.OutputValidationError) {
+func assertLiveOutputRejection(
+	t *testing.T, err error, original *model.OutputValidationError, usage model.TokenUsage,
+) {
 	t.Helper()
 	var rejected *model.OutputValidationError
 	require.ErrorAs(t, err, &rejected)
 	assert.Equal(t, original.Kind(), rejected.Kind())
 	assert.Equal(t, original.Evidence(), rejected.Evidence())
-	assert.Equal(t, original.Usage(), rejected.Usage())
+	assert.Equal(t, &usage, rejected.Usage())
 	assert.Equal(t, original.RecoveryCorrection(), rejected.RecoveryCorrection())
 	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
 		assert.NotContains(t, cause.Error(), "sentinel")
