@@ -2316,12 +2316,6 @@ Architect attachment or bare `highbay` hand-over selects that provider's default
 model again.
 Verification does not use the choice.
 
-When upgrading to [Goa-AI v0.91.0](https://github.com/goadesign/goa-ai/releases/tag/v0.91.0),
-rebuild model gateways and the test or service binaries that call them with
-the same Goa-AI version. For a gateway Highbay starts for written tests with
-a direct provider, update those callers to v0.91.0 alongside Highbay. Mixed
-versions can reject model requests or responses.
-
 | Refusal | When |
 | --- | --- |
 | `400` | An unknown provider or another schema violation. |

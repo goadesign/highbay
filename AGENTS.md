@@ -340,6 +340,9 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 
 ## 6. Documentation, Positioning, and Repository Safety
 
+- **Before Highbay v1.0.0:** Update callers and current documentation as
+  contracts change. Backward compatibility and upgrade instructions are
+  optional during initial development.
 - **Documentation & positioning:** Update affected docs in the same change:
   [README.md](README.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md),
   [docs/REFERENCE.md](docs/REFERENCE.md),
@@ -357,10 +360,10 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
   matters, and before/after behavior for a reader unfamiliar with the chat or
   diff; cover ownership tradeoffs, compatibility/migration/rollback, and
   verification evidence without routine file/command boilerplate. Release notes
-  cover shipped diffs since the prior tag grouped by user outcome and explicit
-  upgrade actions (or state none are required). Never add AI co-author trailers,
-  generated-by notices, or model-prefixed branch names (`codex/`, `claude/`,
-  `gpt/`).
+  cover shipped diffs since the prior tag grouped by user outcome. Starting at
+  Highbay v1.0.0, include upgrade actions or state when none are required.
+  Never add AI co-author trailers, generated-by notices, or model-prefixed
+  branch names (`codex/`, `claude/`, `gpt/`).
 - **Git & operational safety:** Keep the primary checkout clean on
   `origin/main`. Use one isolated clone under `~/src` per writer on a feature
   branch from `origin/main` (never `/tmp`, never concurrent writers in one
