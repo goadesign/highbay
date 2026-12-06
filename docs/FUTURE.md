@@ -44,6 +44,7 @@ These needs complement the [product direction](PRODUCT_DIRECTION.md). The
 
 ## Decided against
 
-- **Ordering agreed changes inside one build.** A build carries its agreed
-  changes together, so their order within that build has no effect. The
-  [build queue](REFERENCE.md#set_build_queue) orders separate builds.
+- **Ordering agreed changes inside one build.** If a build carries several
+  agreed changes, it builds and verifies them together, so their order within
+  it has no effect. Today the [build queue](REFERENCE.md#set_build_queue)
+  orders separate builds.
