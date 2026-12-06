@@ -55,21 +55,21 @@ func OwnsState(names ...string) {
 
 // Trigger declares the initiating actor action of a causal Flow. ActorKey names
 // an Actor in the same Story. Inside fn, call Sees, InArea, Calls, Chapter,
-// Decision, Question, and Description.
+// Assumption, Decision, Question, and Description.
 func Trigger(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.TriggerKind, key, actorKey, summary, fn)
 }
 
 // Happens declares a domain fact or state transition in a Flow or Branch without
 // requiring an ActorKey. Inside fn, call After, InArea, Chapter, Publishes,
-// Dispatches, AsOutcome, Decision, Question, and Description.
+// Dispatches, AsOutcome, Assumption, Decision, Question, and Description.
 func Happens(key, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.HappensKind, key, "", summary, fn)
 }
 
 // Reaction declares an automated policy or Goa-AI Agent reaction in a Flow or
 // Branch. Inside fn, call When, After, InArea, ByAgent, Calls, Processes,
-// Publishes, Dispatches, RequiresConfirmation, AsOutcome, Decision, and Description.
+// Publishes, Dispatches, RequiresConfirmation, AsOutcome, Assumption, Decision, and Description.
 func Reaction(key, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.ReactionKind, key, "", summary, fn)
 }

@@ -85,6 +85,8 @@ type (
 		Summary string
 		// Description provides optional longer context.
 		Description string
+		// Assumptions records behavior defaults on this step in declaration order.
+		Assumptions []string
 		// Kind identifies whether this step is a start/trigger, action/happens/reaction, or outcome.
 		Kind StepKind
 		// IsOutcome marks a Happens or Reaction step as an observable Flow outcome.

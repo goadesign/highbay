@@ -3,6 +3,9 @@
 package dsl
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/goadesign/highbay/story/expr"
 	"goa.design/goa/v3/eval"
 )
@@ -48,23 +51,43 @@ func Flow(key, title string, fn func()) *expr.FlowExpr {
 }
 
 // StartsWith declares a flow's single starting step. ActorKey names an Actor
-// in the same Story. The optional function accepts Description, Question, and Decision.
+// in the same Story. The optional function accepts Description, Assumption,
+// Question, and Decision.
 func StartsWith(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.Start, key, actorKey, summary, fn)
 }
 
 // Step declares an intermediate business action in a Flow. Its stable key
 // survives summary and order edits. The optional function accepts Description,
-// Question, and Decision; actorKey names an Actor in the same Story.
+// Assumption, Question, and Decision. ActorKey names an Actor in the same Story.
 func Step(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.Action, key, actorKey, summary, fn)
 }
 
 // Outcome declares an observable result in a Flow. A finished flow requires
-// at least one outcome. The optional function accepts Description, Question,
-// and Decision; actorKey names an Actor in the same Story.
+// at least one outcome. The optional function accepts Description, Assumption,
+// Question, and Decision. ActorKey names an Actor in the same Story.
 func Outcome(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.Outcome, key, actorKey, summary, fn)
+}
+
+// Assumption records a behavior default on its owning step. Each declaration
+// keeps its exact text and its place in the step's list.
+func Assumption(text string) {
+	step, ok := eval.Current().(*expr.StepExpr)
+	if !ok {
+		eval.ReportError("invalid use of Assumption: must appear in a Flow step")
+		return
+	}
+	if strings.TrimSpace(text) == "" {
+		eval.ReportError("Assumption text must not be blank")
+		return
+	}
+	if slices.Contains(step.Assumptions, text) {
+		eval.ReportError("duplicate Assumption on this step")
+		return
+	}
+	step.Assumptions = append(step.Assumptions, text)
 }
 
 // Question declares an unresolved legacy question in a Flow or any of its steps.
@@ -86,8 +109,8 @@ func Question(key, prompt string, fn ...func()) *expr.QuestionExpr {
 }
 
 // Option adds a distinct, nonempty suggested choice inside Question or Decision.
-// Inside Decision, an optional nested function declares structural deltas or
-// NoStructuralChange() for zero-latency preview and transition verification.
+// Inside Decision, the nested function can state what the person authorizes
+// with Commitment and declare structural deltas or NoStructuralChange.
 func Option(label string, fn ...func()) *expr.OptionExpr {
 	switch current := eval.Current().(type) {
 	case *expr.QuestionExpr:
@@ -109,6 +132,26 @@ func Option(label string, fn ...func()) *expr.OptionExpr {
 		eval.ReportError("invalid use of Option: must appear in Question or Decision")
 		return nil
 	}
+}
+
+// Commitment states what a person authorizes by choosing this Decision Option.
+// Story preserves the nonblank text exactly so designs can compare the promise
+// across changes to its implementation.
+func Commitment(text string) {
+	option, ok := eval.Current().(*expr.OptionExpr)
+	if !ok {
+		eval.ReportError("invalid use of Commitment: must appear in a Decision Option")
+		return
+	}
+	if strings.TrimSpace(text) == "" {
+		eval.ReportError("Commitment text must not be blank")
+		return
+	}
+	if option.Commitment != "" {
+		eval.ReportError("Commitment may only be declared once per Option")
+		return
+	}
+	option.Commitment = text
 }
 
 // Description adds explanatory text inside Story, Actor, Area, Flow, Branch,

@@ -38,6 +38,8 @@ var _ = Story("Incident Response", func() {
 			InArea("ingestion")
 			Chapter("Triage")
 			Publishes("incident_events", "incident.opened")
+			// 1. Record a default on the step that owns the behavior.
+			Assumption("The incident stays visible until a responder acknowledges it.")
 		})
 		Reaction("propose-rollback", "Commander agent inspects error spans and proposes canary rollback", func() {
 			When("incident-opened")
@@ -46,6 +48,18 @@ var _ = Story("Incident Response", func() {
 			Calls("intake", "read_error_spans")
 			RequiresConfirmation()
 			AsOutcome()
+		})
+
+		// 2. State what choosing each option would authorize.
+		Decision("rollback-approver", "Who may approve a rollback?", func() {
+			Option("Assigned responder", func() {
+				Commitment("Only the assigned responder may approve the rollback.")
+				NoStructuralChange()
+			})
+			Option("Any on-call responder", func() {
+				Commitment("Any on-call responder may approve the rollback.")
+				NoStructuralChange()
+			})
 		})
 
 		Example("canary-regression", "Canary deploy causes 18% 5xx rate", func() {
@@ -76,6 +90,19 @@ var _ = Story("Incident Response", func() {
   a verified answer. *(Legacy `StartsWith`/`Step`/`Outcome`/`Question` helpers
   are retained temporarily while in-repo fixtures migrate and will be removed at
   cutover.)*
+
+### Assumptions and commitments
+
+Use `Assumption` on the step where a behavior default applies, including a step
+inside a branch. Story records the text in declaration order and rejects blank
+text or an exact duplicate on that step. Flow completeness depends on the
+causal structure and open questions.
+
+Use `Commitment` inside a finalized decision option to state what a person would
+authorize. Each option can declare one nonblank commitment, and commitments in
+the same decision must use distinct text. Story preserves the text byte for byte,
+so even a typo fix changes it. Declare implementation details with the option's
+structural deltas.
 
 ## Typed Pulse Streams & Worker Pools (`story/pulse`)
 

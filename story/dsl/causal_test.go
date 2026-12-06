@@ -78,6 +78,8 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 					After("request-refund")
 					InArea("intake")
 					Dispatches("refund_jobs", "issue_refund")
+					Assumption("The request is visible while processing.")
+					Assumption("Support can look up a queued request by its order.")
 				})
 				Reaction("run-refund", "Agent checks SKU policy and issues refund", func() {
 					When("queue-refund")
@@ -95,6 +97,7 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 						After("request-refund")
 						InArea("intake")
 						AsOutcome()
+						Assumption("The decline reason remains visible for one day.")
 					})
 				})
 
@@ -116,6 +119,7 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 					ArchitectView("Dedicated service keeps payment credentials out of order intake.")
 					AddressesFinding("sk-payment-blast-radius")
 					Option("Dedicated refunds service", func() {
+						Commitment("A support supervisor approves before the refund is paid.")
 						Description("Isolates settlement retries.")
 						AddsContainer("refunds", "service")
 						MovesArea("settlements", "refunds")
@@ -124,6 +128,7 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 						AddsConfirmation("run-refund")
 					})
 					Option("Keep settlements inside orders", func() {
+						Commitment("A support specialist may approve the refund. ")
 						ChangesContainer("orders", "Hosts both intake and refund settlement workers")
 						MovesArea("settlements", "orders")
 					})
@@ -145,11 +150,17 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 	flow := story.Flows[0]
 	assert.True(t, flow.Complete(), "structurally complete causal flow stays in finished set while Change Card owns Decision answer state")
 	require.Len(t, flow.DeclaredDecisions(), 1)
+	assert.Equal(t, []string{
+		"The request is visible while processing.",
+		"Support can look up a queued request by its order.",
+	}, flow.Steps[1].Assumptions)
 
 	require.Len(t, flow.Branches, 1)
 	assert.Equal(t, "ineligible-window", flow.Branches[0].Label)
 	require.Len(t, flow.Branches[0].Steps, 1)
-	assert.True(t, flow.Branches[0].Steps[0].ResolvesOutcome())
+	branchStep := flow.Branches[0].Steps[0]
+	assert.True(t, branchStep.ResolvesOutcome())
+	assert.Equal(t, []string{"The decline reason remains visible for one day."}, branchStep.Assumptions)
 
 	require.Len(t, flow.Examples, 2)
 	assert.Equal(t, expr.ExampleDeterministic, flow.Examples[0].Kind)
@@ -163,8 +174,107 @@ func TestAreasBranchesExamplesAndDecisions(t *testing.T) {
 	require.Len(t, dec.Options, 4)
 	assert.Len(t, dec.Options[0].Deltas, 5)
 	assert.False(t, dec.Options[0].Draft)
+	assert.Equal(t, "A support supervisor approves before the refund is paid.", dec.Options[0].Commitment)
+	assert.Equal(t, "A support specialist may approve the refund. ", dec.Options[1].Commitment)
 	assert.True(t, dec.Options[2].NoChange)
+	assert.Empty(t, dec.Options[2].Commitment)
 	assert.True(t, dec.Options[3].Draft)
+}
+
+// TestAnnotationsRejectInvalidDeclarations exercises annotation scope, required
+// text, and uniqueness through ordinary Story evaluation.
+func TestAnnotationsRejectInvalidDeclarations(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		declare func()
+		want    string
+	}{
+		{
+			name:    "assumption outside a step",
+			declare: func() { Assumption("Record this on a step.") },
+			want:    "Assumption: must appear in a Flow step",
+		},
+		{
+			name: "blank assumption",
+			declare: func() {
+				Happens("paid", "Refund paid", func() { Assumption(" \t") })
+			},
+			want: "Assumption text must not be blank",
+		},
+		{
+			name: "same assumption twice on a step",
+			declare: func() {
+				Happens("paid", "Refund paid", func() {
+					Assumption("Send a receipt after payment.")
+					Assumption("Send a receipt after payment.")
+				})
+			},
+			want: "duplicate Assumption on this step",
+		},
+		{
+			name:    "commitment outside an option",
+			declare: func() { Commitment("Support can approve refunds.") },
+			want:    "Commitment: must appear in a Decision Option",
+		},
+		{
+			name: "blank commitment",
+			declare: func() {
+				Decision("approver", "Who can approve refunds?", func() {
+					Option("Support", func() {
+						Commitment(" \t")
+						NoStructuralChange()
+					})
+				})
+			},
+			want: "Commitment text must not be blank",
+		},
+		{
+			name: "commitment on a draft option",
+			declare: func() {
+				Decision("approver", "Who can approve refunds?", func() {
+					option := DraftOption("Support")
+					option.DSLFunc = func() { Commitment("Support can approve refunds.") }
+				})
+			},
+			want: "draft option \"Support\" cannot declare a commitment",
+		},
+		{
+			name: "two commitments on one option",
+			declare: func() {
+				Decision("approver", "Who can approve refunds?", func() {
+					Option("Support", func() {
+						Commitment("Support can approve refunds.")
+						Commitment("A second approval is required.")
+						NoStructuralChange()
+					})
+				})
+			},
+			want: "Commitment may only be declared once per Option",
+		},
+		{
+			name: "two options with the same commitment",
+			declare: func() {
+				Decision("approver", "Who can approve refunds?", func() {
+					for _, label := range []string{"Standard approval", "Separate approval"} {
+						Option(label, func() {
+							Commitment("Support can approve refunds.")
+							NoStructuralChange()
+						})
+					}
+				})
+			},
+			want: "must declare distinct commitment text",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := evaluate(t, func() {
+				Story("Refunds", func() {
+					Flow("refund", "Refund an order", test.declare)
+				})
+			})
+			require.ErrorContains(t, err, test.want)
+		})
+	}
 }
 
 func TestDisconnectedCausalStepsRemainUnfinishedDrafts(t *testing.T) {
