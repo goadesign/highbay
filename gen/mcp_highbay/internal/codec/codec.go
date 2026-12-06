@@ -5268,7 +5268,7 @@ type GetStoryRefreshResultStudioDesignDiagnosticItemTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
-	// Referenced service, edge, decision, or @symbol key.
+	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
@@ -5286,8 +5286,8 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticItemTransport(value *Get
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
 		}
 	}
 	if value.Line != nil {
@@ -5983,7 +5983,7 @@ type GetStudioSnapshotResultStudioDesignDiagnosticItemTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
-	// Referenced service, edge, decision, or @symbol key.
+	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
@@ -6001,8 +6001,8 @@ func ValidateGetStudioSnapshotResultStudioDesignDiagnosticItemTransport(value *G
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
 		}
 	}
 	if value.Line != nil {
@@ -11558,7 +11558,7 @@ type RefreshStoryResultStudioDesignDiagnosticItemTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
-	// Referenced service, edge, decision, or @symbol key.
+	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
@@ -11576,8 +11576,8 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticItemTransport(value *Refres
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
 		}
 	}
 	if value.Line != nil {

@@ -7886,7 +7886,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Referenced service, edge, decision, or @symbol key.",
+		Description: "Referenced element, relationship, service, decision, or @symbol key.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -7992,7 +7992,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Referenced service, edge, decision, or @symbol key.",
+		Description: "Referenced element, relationship, service, decision, or @symbol key.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -13228,7 +13228,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Referenced service, edge, decision, or @symbol key.",
+		Description: "Referenced element, relationship, service, decision, or @symbol key.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
@@ -32564,7 +32564,7 @@ func validateRefreshStoryResultStudioDesignDiagnosticItemTransportJSONValue(path
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Referenced service, edge, decision, or @symbol key.",
+				typed[key], "Referenced element, relationship, service, decision, or @symbol key.",
 			); err != nil {
 				return err
 			}

@@ -197,12 +197,13 @@ var TraceTickItem = Type("TraceTickItem", func() {
 
 // StudioDesignDiagnosticItem reports one structured system design evaluation diagnostic.
 var StudioDesignDiagnosticItem = Type("StudioDesignDiagnosticItem", func() {
-	Description("Structured cross-layer diagnostic emitted by system design evaluation.")
+	Description("Issue found while checking how the system design fits together or what its architecture views describe.")
 	Attribute("code", String, "Diagnostic category.", func() {
 		Enum(
 			"compile_error",
 			"unresolved_key",
 			"missing_c4_edge",
+			"incomplete_c4_notation",
 			"option_mismatch",
 			"missing_doc_anchor",
 			"missing_service_doc",
@@ -211,7 +212,7 @@ var StudioDesignDiagnosticItem = Type("StudioDesignDiagnosticItem", func() {
 	Attribute("file", String, "Repository-relative file path when known.")
 	Attribute("line", Int, "1-based line number when known.", func() { Minimum(1) })
 	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
-	Attribute("target_key", String, "Referenced service, edge, decision, or @symbol key.")
+	Attribute("target_key", String, "Referenced element, relationship, service, decision, or @symbol key.")
 	Attribute("message", String, "Plain-English explanation and fix guidance.", func() { MinLength(1) })
 	Required("code", "message")
 })

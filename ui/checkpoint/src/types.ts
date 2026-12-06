@@ -563,7 +563,7 @@ export interface StudioDecisionOptionItem {
 }
 
 export interface StudioDesignDiagnosticItem {
-  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc";
+  code: "compile_error" | "unresolved_key" | "missing_c4_edge" | "incomplete_c4_notation" | "option_mismatch" | "missing_doc_anchor" | "missing_service_doc";
   file?: string;
   flow_key?: string;
   line?: number;
@@ -4554,6 +4554,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "compile_error",
           "unresolved_key",
           "missing_c4_edge",
+          "incomplete_c4_notation",
           "option_mismatch",
           "missing_doc_anchor",
           "missing_service_doc"

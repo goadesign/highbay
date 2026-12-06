@@ -2959,7 +2959,8 @@ type StudioDecisionOptionItem struct {
 	NoStructuralChange bool
 }
 
-// Structured cross-layer diagnostic emitted by system design evaluation.
+// Issue found while checking how the system design fits together or what its
+// architecture views describe.
 type StudioDesignDiagnosticItem struct {
 	// Diagnostic category.
 	Code string
@@ -2970,7 +2971,7 @@ type StudioDesignDiagnosticItem struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string
-	// Referenced service, edge, decision, or @symbol key.
+	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string
 	// Plain-English explanation and fix guidance.
 	Message string
@@ -10094,7 +10095,7 @@ type jsonStudioDesignDiagnosticItemTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
-	// Referenced service, edge, decision, or @symbol key.
+	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
@@ -10112,8 +10113,8 @@ func validatejsonStudioDesignDiagnosticItemTransport(value *jsonStudioDesignDiag
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+		if !(*value.Code == "compile_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
 		}
 	}
 	if value.Line != nil {
@@ -15840,8 +15841,8 @@ func validateStoryRefreshResultOriginal(value *StoryRefreshResult) (err error) {
 
 // validateStudioDesignDiagnosticItemOriginal checks the original typed value before JSON conversion.
 func validateStudioDesignDiagnosticItemOriginal(value *StudioDesignDiagnosticItem) (err error) {
-	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
+	if !(value.Code == "compile_error" || value.Code == "unresolved_key" || value.Code == "missing_c4_edge" || value.Code == "incomplete_c4_notation" || value.Code == "option_mismatch" || value.Code == "missing_doc_anchor" || value.Code == "missing_service_doc") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"compile_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc"}))
 	}
 	if value.Line != nil {
 		if *value.Line < 1 {
@@ -59465,7 +59466,7 @@ func validateStoryRefreshResultJSONValue3(path string, value any, description st
 		case "target_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Referenced service, edge, decision, or @symbol key.",
+				typed[key], "Referenced element, relationship, service, decision, or @symbol key.",
 			); err != nil {
 				return err
 			}

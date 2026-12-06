@@ -603,3 +603,29 @@ func findAnswerByKey(items []*genhighbay.DecisionAnswerStateItem, key string) *g
 	}
 	return nil
 }
+
+// TestStudioAgreementBlocksIncompleteC4Notation confirms that the existing
+// gate shows the notation finding and accepts the corrected revision.
+func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
+	key := "reference_catalog"
+	message := `"Reference catalog" in Services has no description. Add one sentence saying what it does.`
+	draft := storedRevision{
+		skepticStatus: skepticStatusReviewed,
+		systemEval: &designeval.SystemEvaluation{
+			Outcome:          designeval.OutcomeSucceededWithDiagnostics,
+			ServiceContracts: []*genhighbay.StudioServiceContractItem{{ServiceKey: "catalog"}},
+			Flows:            []*genhighbay.StudioFlowItem{{Key: "find_an_edition", Complete: true}},
+			Diagnostics: []*genhighbay.StudioDesignDiagnosticItem{{
+				Code: "incomplete_c4_notation", TargetKey: &key, Message: message,
+			}},
+		},
+	}
+	_, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
+	assert.ErrorContains(t, err, message)
+
+	draft.systemEval.Outcome = designeval.OutcomeSucceeded
+	draft.systemEval.Diagnostics = nil
+	status, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
+	assert.NoError(t, err)
+	assert.Equal(t, skepticStatusReviewed, status)
+}
