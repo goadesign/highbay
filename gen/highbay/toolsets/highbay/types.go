@@ -2348,7 +2348,7 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string
-		// Referenced service, edge, decision, or @symbol key.
+		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string
 		// Plain-English explanation and fix guidance.
 		Message string

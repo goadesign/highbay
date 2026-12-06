@@ -133,7 +133,9 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 ## 10. Architecture model
 
 - Keep the C4 model in the design as code, with `goa.design/model/dsl` (`Person`, `SoftwareSystem`, `Container`, `Uses`, `Views`). `goa gen` renders it.
-- Each service and external dependency appears in the model with its real connections and technology. Update the model in the same change as the design.
+- Each service and external dependency appears in the model with its real connections and technology.
+- Give readers two views in the Model design. **System context** shows the system, its users, and the outside systems they connect to. **Services** shows one system's services, stores, and streams inside its boundary, alongside the people and outside systems directly connected to them. Update the model in the same change as the design.
+- Before you ask for agreement, resolve the issues in Design check. It requires a description for each element drawn in those views, a technology for each owned service, store or stream drawn in Services, and a label for every relationship drawn in either view. If an owned element's technology is still open, settle it in the design.
 - In a system with `services/`, the model lives in `diagram/`, and `highbay gen` writes `diagram/design.json` from it. Pass each Goa service to exactly one `Container()`. A relationship that calls a service declares `Transport("grpc")`, `Transport("http")` or `Transport("mcp")` and `Calls(...)` naming the operations; Highbay generates the caller's client from it. A relationship to an external system gets an editable `client.go` instead. `Prop("clientPackage", "<name>")` names the client package.
 
 ## 11. Change and rollout

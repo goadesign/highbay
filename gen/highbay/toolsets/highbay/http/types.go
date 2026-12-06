@@ -2765,7 +2765,7 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string `json:"flow_key,omitempty"`
-		// Referenced service, edge, decision, or @symbol key.
+		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string `json:"target_key,omitempty"`
 		// Plain-English explanation and fix guidance.
 		Message *string `json:"message"`

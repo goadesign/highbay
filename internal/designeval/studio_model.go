@@ -15,9 +15,9 @@ import (
 // bindModel resolves exact Goa service names to Model containers before
 // inspecting relationships, so ambiguous or absent owners are diagnosable.
 func (c *studioCompiler) bindModel(raw json.RawMessage) error {
+	var design mdl.Design
 	var nodes []studioNode
 	if len(raw) > 0 {
-		var design mdl.Design
 		if err := json.Unmarshal(raw, &design); err != nil {
 			return fmt.Errorf("decode evaluated Model design: %w", err)
 		}
@@ -36,6 +36,7 @@ func (c *studioCompiler) bindModel(raw json.RawMessage) error {
 			owners[node.service] = append(owners[node.service], node)
 		}
 	}
+	c.checkC4Notation(design.Views, nodes, byID)
 	for _, item := range c.out.ServiceContracts {
 		matches := owners[item.ServiceKey]
 		if len(matches) != 1 {

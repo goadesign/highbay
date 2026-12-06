@@ -47650,6 +47650,7 @@ components:
                         - compile_error
                         - unresolved_key
                         - missing_c4_edge
+                        - incomplete_c4_notation
                         - option_mismatch
                         - missing_doc_anchor
                         - missing_service_doc
@@ -47675,9 +47676,9 @@ components:
                     minLength: 1
                 target_key:
                     type: string
-                    description: Referenced service, edge, decision, or @symbol key.
+                    description: Referenced element, relationship, service, decision, or @symbol key.
                     example: Praesentium magnam et fugiat qui fugit.
-            description: Structured cross-layer diagnostic emitted by system design evaluation.
+            description: Issue found while checking how the system design fits together or what its architecture views describe.
             example:
                 code: missing_service_doc
                 file: Reiciendis molestias vitae qui ipsum omnis dignissimos.

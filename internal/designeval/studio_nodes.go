@@ -12,6 +12,8 @@ type studioNode struct {
 	name string
 	// service names the Goa owner when this is a service-backed container.
 	service string
+	// systemID is the Model system that owns a container.
+	systemID string
 	// description and technology are authored container facts.
 	description, technology string
 	// kind describes a structural container. Visual actors and system groups have no kind.
@@ -34,7 +36,8 @@ func indexModel(model *mdl.Model) []studioNode {
 	var nodes []studioNode
 	for _, actor := range model.People {
 		nodes = append(nodes, studioNode{
-			id: actor.ID, key: modelKey(actor.Key, actor.ID), name: actor.Name, relationships: actor.Relationships,
+			id: actor.ID, key: modelKey(actor.Key, actor.ID), name: actor.Name,
+			description: actor.Description, relationships: actor.Relationships,
 		})
 	}
 	for _, system := range model.Systems {
@@ -54,7 +57,7 @@ func indexModel(model *mdl.Model) []studioNode {
 			}
 			nodes = append(nodes, studioNode{
 				id: container.ID, key: key, name: container.Name,
-				kind: kind, service: container.ServiceName, description: container.Description,
+				kind: kind, service: container.ServiceName, systemID: system.ID, description: container.Description,
 				technology: container.Technology, relationships: container.Relationships,
 			})
 		}
