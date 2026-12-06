@@ -10,6 +10,23 @@ These needs complement the [product direction](PRODUCT_DIRECTION.md). The
   merged files. Teammates need the merged design document to carry what
   review found and verification proved, then a way to hand over an active
   change on its Git branch and eventually to work on a shared project server.
+- **Customize project instructions and standards.** Highbay serves one built-in
+  [Golden Path](REFERENCE.md#mcp-resources) to coding agents. Its design checks,
+  generators, and verification apply rules built into Highbay. Engineering teams
+  need project settings to edit or override Golden Path instruction snippets
+  and adjust other project properties. Those settings need to travel with the
+  repository so each teammate's agents receive the same guidance. Teams using
+  a different set of tools also need Highbay's design checks and generators to
+  support their standards.
+- **Start from an existing codebase.** Highbay can open a checkout and read a
+  compatible design at its current commit. The Architect can inspect local
+  code and propose how it fits into the system.
+  [`highbay init`](REFERENCE.md#highbay-init) creates a starter in a new
+  directory, and `init_project` refuses to initialize an existing Git or Go
+  project in place. Developers need a clear way to start from a teammate's
+  merged Highbay checkout, retain an existing Goa system's layout and contracts
+  while recovering its flows and diagrams for confirmation, or build new Goa
+  services that work with an existing non-Goa system through its interfaces.
 - **Read the project's history.** The project lists Change Cards, and each
   card has its own agreements and verification runs. Engineers need a
   project-wide record that ties decisions and verdicts to the revisions and
