@@ -332,6 +332,7 @@ To try generation and end-to-end verification on the reference platform in this 
 - **[Story flows & test generation](docs/STORY_TEST_DESIGN.md)**: how finished Story flows map to required `eval/` scenarios.
 - **[Incidents example](examples/incidents/README.md)**: complete three-service system (`intake`, `correlator`, `commander`) with HTTP/SSE, gRPC, MCP, Pulse, and Goa-AI.
 - **[Product direction](docs/PRODUCT_DIRECTION.md)**: Highbay's goals, boundaries, and design principles.
+- **[Future needs](docs/FUTURE.md)**: unmet project and design needs.
 
 > **Why "Highbay"?** A high bay is a tall assembly hall where complex systems are integrated and tested end to end before they roll out the door. Highbay gives multi-service software changes the same proving ground before they merge.
 
