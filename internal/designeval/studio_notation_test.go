@@ -44,6 +44,14 @@ func TestStudioC4Notation(t *testing.T) {
 			want: map[string]string{},
 		},
 		{
+			name:  "missing indexed destination uses its identifier",
+			views: `{"containerViews":[{"key":"services","softwareSystemId":"lib","elements":[{"id":"reader"}],"relationships":[{"id":"r-missing"}]}]}`,
+			want: map[string]string{
+				"visiting_reader": `"Visiting reader" in Services has no description. Add one sentence saying what it does.`,
+				"r-missing":       `Relationship Visiting reader to missing-index-id in Services has no label. Add a short phrase saying what happens in that direction.`,
+			},
+		},
+		{
 			name:  "nothing drawn yet",
 			views: `{"dynamicViews":[{"key":"same-title","title":"Services","elements":[{"id":"unshown"}],"relationships":[{"id":"r-undrawn"}]}]}`,
 			want:  map[string]string{},
@@ -79,7 +87,8 @@ const c4NotationDesign = `{
 	"model":{
 		"people":[{"id":"reader","key":"visiting_reader","name":"Visiting reader","description":" \t ", "relationships":[
 			{"id":"r-open","key":"visit","sourceId":"reader","destinationId":"lib","description":"Finds an archival edition"},
-			{"id":"r-request","key":"loan_requested","sourceId":"reader","destinationId":"catalog","description":"  "}
+			{"id":"r-request","key":"loan_requested","sourceId":"reader","destinationId":"catalog","description":"  "},
+			{"id":"r-missing","sourceId":"reader","destinationId":"missing-index-id","description":""}
 		]}],
 		"softwareSystems":[
 			{"id":"lib","key":"library","name":"Library","description":"Makes archived editions available.","relationships":[

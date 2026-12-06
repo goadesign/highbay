@@ -3,6 +3,7 @@
 package designeval
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -63,10 +64,10 @@ func (c *studioCompiler) checkC4Notation(
 		}
 		for _, edge := range node.relationships {
 			if kinds := relationships[edge.ID]; kinds != 0 && strings.TrimSpace(edge.Description) == "" {
-				target := byID[edge.DestinationID]
+				targetName := cmp.Or(byID[edge.DestinationID].name, edge.DestinationID)
 				c.diagnostic("incomplete_c4_notation", modelKey(edge.Key, edge.ID), fmt.Sprintf(
 					"Relationship %s to %s in %s has no label. Add a short phrase saying what happens in that direction.",
-					node.name, target.name, kinds.label(),
+					node.name, targetName, kinds.label(),
 				))
 			}
 		}
