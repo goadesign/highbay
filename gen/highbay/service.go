@@ -1878,8 +1878,24 @@ type InitProjectResult struct {
 	Commit string
 }
 
-// Discovered coding-agent CLI executable on PATH and the configuration
-// switches it supports.
+// A model advertised by an installed coding agent. The catalog is not an
+// account entitlement check.
+type InstalledAgentModel struct {
+	// Exact model ID or alias the client accepts at launch.
+	ID string
+	// Client's model name, or its model ID when the client lists IDs only.
+	DisplayName string
+	// Underlying model ID the client reports for an alias.
+	ResolvedModel *string
+	// Reasoning effort choices reported for this model. Empty when no choices are
+	// known.
+	Efforts []string
+	// Default reasoning effort reported by the client for this model.
+	DefaultEffort *string
+}
+
+// Installed coding-agent executable, supported launch switches, and separately
+// observed model catalog and sign-in state.
 type InstalledAgentOption struct {
 	// Coding-agent client family.
 	Client string
@@ -1887,13 +1903,22 @@ type InstalledAgentOption struct {
 	Program string
 	// Human-readable client name.
 	Title string
-	// Advertised model choices; empty when the client accepts free-form names.
-	Models []string
-	// Advertised reasoning-effort choices.
-	Efforts []string
+	// Model suggestions from the client or Claude Code's built-in alias fallback.
+	Models []*InstalledAgentModel
+	// Reasoning effort choices when the launch request omits its model. Empty when
+	// no choices are known.
+	DefaultEfforts []string
+	// Whether the client returned a catalog, Claude Code uses its built-in
+	// aliases, or a catalog is unavailable.
+	CatalogStatus string
+	// Authentication reported by the client separately from the model list.
+	// Unknown when the client does not report it.
+	SignInStatus string
+	// The installed client's login command for the user to run in their terminal.
+	LoginCommand *string
 	// Whether a model can be selected.
 	ModelSupported bool
-	// Whether reasoning effort can be selected.
+	// Whether the client accepts a reasoning effort switch at launch.
 	ThinkingSupported bool
 	// Whether an unattended permission mode is supported.
 	YoloSupported bool
@@ -7071,6 +7096,58 @@ func validatejsonInitProjectResultTransport(value *jsonInitProjectResultTranspor
 	return err
 }
 
+// jsonInstalledAgentModelTransport stores JSON fields until they have been validated.
+type jsonInstalledAgentModelTransport struct {
+	// Exact model ID or alias the client accepts at launch.
+	ID *string `json:"id"`
+	// Client's model name, or its model ID when the client lists IDs only.
+	DisplayName *string `json:"display_name"`
+	// Underlying model ID the client reports for an alias.
+	ResolvedModel *string `json:"resolved_model,omitempty"`
+	// Reasoning effort choices reported for this model. Empty when no choices are
+	// known.
+	Efforts []string `json:"efforts"`
+	// Default reasoning effort reported by the client for this model.
+	DefaultEffort *string `json:"default_effort,omitempty"`
+}
+
+// validatejsonInstalledAgentModelTransport checks decoded JSON before it becomes a service value.
+func validatejsonInstalledAgentModelTransport(value *jsonInstalledAgentModelTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.DisplayName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("display_name", "body"))
+	}
+	if value.Efforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", "body"))
+	}
+	if value.ID != nil {
+		if utf8.RuneCountInString(*value.ID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *value.ID, utf8.RuneCountInString(*value.ID), 1, true))
+		}
+	}
+	if value.DisplayName != nil {
+		if utf8.RuneCountInString(*value.DisplayName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.display_name", *value.DisplayName, utf8.RuneCountInString(*value.DisplayName), 1, true))
+		}
+	}
+	if value.ResolvedModel != nil {
+		if utf8.RuneCountInString(*value.ResolvedModel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_model", *value.ResolvedModel, utf8.RuneCountInString(*value.ResolvedModel), 1, true))
+		}
+	}
+	if value.DefaultEffort != nil {
+		if utf8.RuneCountInString(*value.DefaultEffort) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.default_effort", *value.DefaultEffort, utf8.RuneCountInString(*value.DefaultEffort), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonInstalledAgentOptionTransport stores JSON fields until they have been validated.
 type jsonInstalledAgentOptionTransport struct {
 	// Coding-agent client family.
@@ -7079,13 +7156,22 @@ type jsonInstalledAgentOptionTransport struct {
 	Program *string `json:"program"`
 	// Human-readable client name.
 	Title *string `json:"title"`
-	// Advertised model choices; empty when the client accepts free-form names.
-	Models []string `json:"models"`
-	// Advertised reasoning-effort choices.
-	Efforts []string `json:"efforts"`
+	// Model suggestions from the client or Claude Code's built-in alias fallback.
+	Models []*jsonInstalledAgentModelTransport `json:"models"`
+	// Reasoning effort choices when the launch request omits its model. Empty when
+	// no choices are known.
+	DefaultEfforts []string `json:"default_efforts"`
+	// Whether the client returned a catalog, Claude Code uses its built-in
+	// aliases, or a catalog is unavailable.
+	CatalogStatus *string `json:"catalog_status"`
+	// Authentication reported by the client separately from the model list.
+	// Unknown when the client does not report it.
+	SignInStatus *string `json:"sign_in_status"`
+	// The installed client's login command for the user to run in their terminal.
+	LoginCommand *string `json:"login_command,omitempty"`
 	// Whether a model can be selected.
 	ModelSupported *bool `json:"model_supported"`
-	// Whether reasoning effort can be selected.
+	// Whether the client accepts a reasoning effort switch at launch.
 	ThinkingSupported *bool `json:"thinking_supported"`
 	// Whether an unattended permission mode is supported.
 	YoloSupported *bool `json:"yolo_supported"`
@@ -7110,8 +7196,14 @@ func validatejsonInstalledAgentOptionTransport(value *jsonInstalledAgentOptionTr
 	if value.Models == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("models", "body"))
 	}
-	if value.Efforts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", "body"))
+	if value.DefaultEfforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("default_efforts", "body"))
+	}
+	if value.CatalogStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog_status", "body"))
+	}
+	if value.SignInStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sign_in_status", "body"))
 	}
 	if value.ModelSupported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_supported", "body"))
@@ -7123,8 +7215,30 @@ func validatejsonInstalledAgentOptionTransport(value *jsonInstalledAgentOptionTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo_supported", "body"))
 	}
 	if value.Client != nil {
-		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "gemini" || *value.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	for _, e := range value.Models {
+		if e != nil {
+			if err2 := validatejsonInstalledAgentModelTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.CatalogStatus != nil {
+		if !(*value.CatalogStatus == "reported" || *value.CatalogStatus == "fallback" || *value.CatalogStatus == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.catalog_status", *value.CatalogStatus, []any{"reported", "fallback", "unavailable"}))
+		}
+	}
+	if value.SignInStatus != nil {
+		if !(*value.SignInStatus == "signed_in" || *value.SignInStatus == "signed_out" || *value.SignInStatus == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sign_in_status", *value.SignInStatus, []any{"signed_in", "signed_out", "unknown"}))
+		}
+	}
+	if value.LoginCommand != nil {
+		if utf8.RuneCountInString(*value.LoginCommand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.login_command", *value.LoginCommand, utf8.RuneCountInString(*value.LoginCommand), 1, true))
 		}
 	}
 	return err
@@ -8603,8 +8717,8 @@ func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if value.Client != nil {
-		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "gemini" || *value.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if value.Program != nil {
@@ -15065,16 +15179,58 @@ func validateInitProjectResultOriginal(value *InitProjectResult) (err error) {
 	return err
 }
 
+// validateInstalledAgentModelOriginal checks the original typed value before JSON conversion.
+func validateInstalledAgentModelOriginal(value *InstalledAgentModel) (err error) {
+	if value.Efforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", "value"))
+	}
+	if utf8.RuneCountInString(value.ID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.id", value.ID, utf8.RuneCountInString(value.ID), 1, true))
+	}
+	if utf8.RuneCountInString(value.DisplayName) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.display_name", value.DisplayName, utf8.RuneCountInString(value.DisplayName), 1, true))
+	}
+	if value.ResolvedModel != nil {
+		if utf8.RuneCountInString(*value.ResolvedModel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.resolved_model", *value.ResolvedModel, utf8.RuneCountInString(*value.ResolvedModel), 1, true))
+		}
+	}
+	if value.DefaultEffort != nil {
+		if utf8.RuneCountInString(*value.DefaultEffort) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.default_effort", *value.DefaultEffort, utf8.RuneCountInString(*value.DefaultEffort), 1, true))
+		}
+	}
+	return err
+}
+
 // validateInstalledAgentOptionOriginal checks the original typed value before JSON conversion.
 func validateInstalledAgentOptionOriginal(value *InstalledAgentOption) (err error) {
 	if value.Models == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("models", "value"))
 	}
-	if value.Efforts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", "value"))
+	if value.DefaultEfforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("default_efforts", "value"))
 	}
-	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "gemini" || value.Client == "opencode") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	for _, e := range value.Models {
+		if e != nil {
+			if err2 := validateInstalledAgentModelOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if !(value.CatalogStatus == "reported" || value.CatalogStatus == "fallback" || value.CatalogStatus == "unavailable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.catalog_status", value.CatalogStatus, []any{"reported", "fallback", "unavailable"}))
+	}
+	if !(value.SignInStatus == "signed_in" || value.SignInStatus == "signed_out" || value.SignInStatus == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.sign_in_status", value.SignInStatus, []any{"signed_in", "signed_out", "unknown"}))
+	}
+	if value.LoginCommand != nil {
+		if utf8.RuneCountInString(*value.LoginCommand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.login_command", *value.LoginCommand, utf8.RuneCountInString(*value.LoginCommand), 1, true))
+		}
 	}
 	return err
 }
@@ -15548,8 +15704,8 @@ func validateReviseChangePayloadOriginal(value *ReviseChangePayload) (err error)
 
 // validateRoleAgentChoiceOriginal checks the original typed value before JSON conversion.
 func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
-	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "gemini" || value.Client == "opencode") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 	}
 	if utf8.RuneCountInString(value.Program) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
@@ -27341,6 +27497,110 @@ func DecodeInitProjectResult(data []byte) (out *InitProjectResult, err error) {
 	return out, nil
 }
 
+// EncodeInstalledAgentModel turns a service value into JSON using the field names in the Goa design.
+func EncodeInstalledAgentModel(in *InstalledAgentModel) ([]byte, error) {
+	if err := checkInstalledAgentModelValue(in); err != nil {
+		return nil, fmt.Errorf("encode InstalledAgentModel JSON: %w", err)
+	}
+	if err := validateInstalledAgentModelOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate InstalledAgentModel value: %w", err)
+	}
+	var body *jsonInstalledAgentModelTransport
+	{
+		body = &jsonInstalledAgentModelTransport{
+			ID:            &in.ID,
+			DisplayName:   &in.DisplayName,
+			ResolvedModel: in.ResolvedModel,
+			DefaultEffort: in.DefaultEffort,
+		}
+		body.Efforts = make([]string, len(in.Efforts))
+		for i, val := range in.Efforts {
+			body.Efforts[i] = val
+		}
+	}
+	if err := validatejsonInstalledAgentModelTransport(body); err != nil {
+		return nil, fmt.Errorf("validate InstalledAgentModel JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode InstalledAgentModel JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateInstalledAgentModelValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateInstalledAgentModelValue(in *InstalledAgentModel) error {
+	if err := checkInstalledAgentModelValue(in); err != nil {
+		return fmt.Errorf("validate InstalledAgentModel value: %w", err)
+	}
+	if err := validateInstalledAgentModelOriginal(in); err != nil {
+		return fmt.Errorf("validate InstalledAgentModel value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "InstalledAgentModel")
+	}
+
+	var body *jsonInstalledAgentModelTransport
+	{
+		body = &jsonInstalledAgentModelTransport{
+			ID:            &in.ID,
+			DisplayName:   &in.DisplayName,
+			ResolvedModel: in.ResolvedModel,
+			DefaultEffort: in.DefaultEffort,
+		}
+		body.Efforts = make([]string, len(in.Efforts))
+		for i, val := range in.Efforts {
+			body.Efforts[i] = val
+		}
+	}
+	if err := validatejsonInstalledAgentModelTransport(body); err != nil {
+		return fmt.Errorf("validate InstalledAgentModel value: %w", err)
+	}
+	return nil
+}
+
+// DecodeInstalledAgentModel checks JSON field names from the Goa design and returns a service value.
+func DecodeInstalledAgentModel(data []byte) (out *InstalledAgentModel, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode InstalledAgentModel JSON: %w", err)
+	}
+	if err := validateInstalledAgentModelJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode InstalledAgentModel JSON: %w", err)
+	}
+	var body *jsonInstalledAgentModelTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode InstalledAgentModel JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode InstalledAgentModel JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode InstalledAgentModel JSON after first value: %w", err)
+	}
+	if err := validatejsonInstalledAgentModelTransport(body); err != nil {
+		return out, fmt.Errorf("validate InstalledAgentModel JSON: %w", err)
+	}
+	{
+		out = &InstalledAgentModel{
+			ID:            *body.ID,
+			DisplayName:   *body.DisplayName,
+			ResolvedModel: body.ResolvedModel,
+			DefaultEffort: body.DefaultEffort,
+		}
+		out.Efforts = make([]string, len(body.Efforts))
+		for i, val := range body.Efforts {
+			out.Efforts[i] = val
+		}
+	}
+	return out, nil
+}
+
 // EncodeInstalledAgentOption turns a service value into JSON using the field names in the Goa design.
 func EncodeInstalledAgentOption(in *InstalledAgentOption) ([]byte, error) {
 	if err := checkInstalledAgentOptionValue(in); err != nil {
@@ -27355,18 +27615,25 @@ func EncodeInstalledAgentOption(in *InstalledAgentOption) ([]byte, error) {
 			Client:            &in.Client,
 			Program:           &in.Program,
 			Title:             &in.Title,
+			CatalogStatus:     &in.CatalogStatus,
+			SignInStatus:      &in.SignInStatus,
+			LoginCommand:      in.LoginCommand,
 			ModelSupported:    &in.ModelSupported,
 			ThinkingSupported: &in.ThinkingSupported,
 			YoloSupported:     &in.YoloSupported,
 			YoloEffect:        in.YoloEffect,
 		}
-		body.Models = make([]string, len(in.Models))
+		body.Models = make([]*jsonInstalledAgentModelTransport, len(in.Models))
 		for i, val := range in.Models {
-			body.Models[i] = val
+			if val == nil {
+				body.Models[i] = nil
+				continue
+			}
+			body.Models[i] = encodeInstalledAgentModelToInstalledAgentModelTransport(val)
 		}
-		body.Efforts = make([]string, len(in.Efforts))
-		for i, val := range in.Efforts {
-			body.Efforts[i] = val
+		body.DefaultEfforts = make([]string, len(in.DefaultEfforts))
+		for i, val := range in.DefaultEfforts {
+			body.DefaultEfforts[i] = val
 		}
 	}
 	if err := validatejsonInstalledAgentOptionTransport(body); err != nil {
@@ -27400,18 +27667,25 @@ func ValidateInstalledAgentOptionValue(in *InstalledAgentOption) error {
 			Client:            &in.Client,
 			Program:           &in.Program,
 			Title:             &in.Title,
+			CatalogStatus:     &in.CatalogStatus,
+			SignInStatus:      &in.SignInStatus,
+			LoginCommand:      in.LoginCommand,
 			ModelSupported:    &in.ModelSupported,
 			ThinkingSupported: &in.ThinkingSupported,
 			YoloSupported:     &in.YoloSupported,
 			YoloEffect:        in.YoloEffect,
 		}
-		body.Models = make([]string, len(in.Models))
+		body.Models = make([]*jsonInstalledAgentModelTransport, len(in.Models))
 		for i, val := range in.Models {
-			body.Models[i] = val
+			if val == nil {
+				body.Models[i] = nil
+				continue
+			}
+			body.Models[i] = encodeInstalledAgentModelToInstalledAgentModelTransport(val)
 		}
-		body.Efforts = make([]string, len(in.Efforts))
-		for i, val := range in.Efforts {
-			body.Efforts[i] = val
+		body.DefaultEfforts = make([]string, len(in.DefaultEfforts))
+		for i, val := range in.DefaultEfforts {
+			body.DefaultEfforts[i] = val
 		}
 	}
 	if err := validatejsonInstalledAgentOptionTransport(body); err != nil {
@@ -27449,18 +27723,25 @@ func DecodeInstalledAgentOption(data []byte) (out *InstalledAgentOption, err err
 			Client:            *body.Client,
 			Program:           *body.Program,
 			Title:             *body.Title,
+			CatalogStatus:     *body.CatalogStatus,
+			SignInStatus:      *body.SignInStatus,
+			LoginCommand:      body.LoginCommand,
 			ModelSupported:    *body.ModelSupported,
 			ThinkingSupported: *body.ThinkingSupported,
 			YoloSupported:     *body.YoloSupported,
 			YoloEffect:        body.YoloEffect,
 		}
-		out.Models = make([]string, len(body.Models))
+		out.Models = make([]*InstalledAgentModel, len(body.Models))
 		for i, val := range body.Models {
-			out.Models[i] = val
+			if val == nil {
+				out.Models[i] = nil
+				continue
+			}
+			out.Models[i] = decodeInstalledAgentModelTransportToInstalledAgentModel(val)
 		}
-		out.Efforts = make([]string, len(body.Efforts))
-		for i, val := range body.Efforts {
-			out.Efforts[i] = val
+		out.DefaultEfforts = make([]string, len(body.DefaultEfforts))
+		for i, val := range body.DefaultEfforts {
+			out.DefaultEfforts[i] = val
 		}
 	}
 	return out, nil
@@ -44285,6 +44566,21 @@ func decodeExampleItemTransportToExampleItem(v *jsonExampleItemTransport) *Examp
 	return res
 }
 
+func decodeInstalledAgentModelTransportToInstalledAgentModel(v *jsonInstalledAgentModelTransport) *InstalledAgentModel {
+	res := &InstalledAgentModel{
+		ID:            *v.ID,
+		DisplayName:   *v.DisplayName,
+		ResolvedModel: v.ResolvedModel,
+		DefaultEffort: v.DefaultEffort,
+	}
+	res.Efforts = make([]string, len(v.Efforts))
+	for i, val := range v.Efforts {
+		res.Efforts[i] = val
+	}
+
+	return res
+}
+
 func decodeLatestVerificationItemTransportToLatestVerificationItem(v *jsonLatestVerificationItemTransport) *LatestVerificationItem {
 	res := &LatestVerificationItem{
 		RunID:         *v.RunID,
@@ -46592,6 +46888,21 @@ func encodeExampleItemToExampleItemTransport(v *ExampleItem) *jsonExampleItemTra
 		InputSummary:     &v.InputSummary,
 		ExpectedOutcome:  &v.ExpectedOutcome,
 		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeInstalledAgentModelToInstalledAgentModelTransport(v *InstalledAgentModel) *jsonInstalledAgentModelTransport {
+	res := &jsonInstalledAgentModelTransport{
+		ID:            &v.ID,
+		DisplayName:   &v.DisplayName,
+		ResolvedModel: v.ResolvedModel,
+		DefaultEffort: v.DefaultEffort,
+	}
+	res.Efforts = make([]string, len(v.Efforts))
+	for i, val := range v.Efforts {
+		res.Efforts[i] = val
 	}
 
 	return res
@@ -56011,6 +56322,98 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 	return nil
 }
 
+// validateInstalledAgentModelJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateInstalledAgentModelJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "default_effort":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Default reasoning effort reported by the client for this model.",
+			); err != nil {
+				return err
+			}
+		case "display_name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Client's model name, or its model ID when the client lists IDs only.",
+			); err != nil {
+				return err
+			}
+		case "efforts":
+			if err := validateInstalledAgentModelJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reasoning effort choices reported for this model. Empty when no choices are known.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact model ID or alias the client accepts at launch.",
+			); err != nil {
+				return err
+			}
+		case "resolved_model":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Underlying model ID the client reports for an alias.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"default_effort",
+				"display_name",
+				"efforts",
+				"id",
+				"resolved_model",
+			})
+		}
+	}
+	return nil
+}
+
+// validateInstalledAgentModelJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateInstalledAgentModelJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateInstalledAgentOptionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateInstalledAgentOptionJSONValue(path string, value any, description string) error {
 	field := path
@@ -56031,6 +56434,13 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "catalog_status":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the client returned a catalog, Claude Code uses its built-in aliases, or a catalog is unavailable.",
+			); err != nil {
+				return err
+			}
 		case "client":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -56038,10 +56448,17 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
-		case "efforts":
+		case "default_efforts":
 			if err := validateInstalledAgentOptionJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Advertised reasoning-effort choices.",
+				typed[key], "Reasoning effort choices when the launch request omits its model. Empty when no choices are known.",
+			); err != nil {
+				return err
+			}
+		case "login_command":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The installed client's login command for the user to run in their terminal.",
 			); err != nil {
 				return err
 			}
@@ -56055,7 +56472,7 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 		case "models":
 			if err := validateInstalledAgentOptionJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Advertised model choices; empty when the client accepts free-form names.",
+				typed[key], "Model suggestions from the client or Claude Code's built-in alias fallback.",
 			); err != nil {
 				return err
 			}
@@ -56066,10 +56483,17 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "sign_in_status":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authentication reported by the client separately from the model list. Unknown when the client does not report it.",
+			); err != nil {
+				return err
+			}
 		case "thinking_supported":
 			if err := validateAgentPolicyItemJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether reasoning effort can be selected.",
+				typed[key], "Whether the client accepts a reasoning effort switch at launch.",
 			); err != nil {
 				return err
 			}
@@ -56096,11 +56520,14 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"catalog_status",
 				"client",
-				"efforts",
+				"default_efforts",
+				"login_command",
 				"model_supported",
 				"models",
 				"program",
+				"sign_in_status",
 				"thinking_supported",
 				"title",
 				"yolo_effect",
@@ -56149,7 +56576,10 @@ func validateInstalledAgentOptionJSONValue3(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateInstalledAgentModelJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69111,6 +69541,56 @@ func checkInitProjectResultInitProjectResultValue(in *InitProjectResult, field s
 	return nil
 }
 
+// checkInstalledAgentModelValue checks text and cycles before conversion.
+func checkInstalledAgentModelValue(in *InstalledAgentModel) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkInstalledAgentModelInstalledAgentModelValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkInstalledAgentModelInstalledAgentModelValue checks one generated value on the active path.
+func checkInstalledAgentModelInstalledAgentModelValue(in *InstalledAgentModel, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "id", false))
+		}
+		if !utf8.ValidString(string(in.DisplayName)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "display_name", false))
+		}
+		if in.ResolvedModel != nil {
+			if !utf8.ValidString(string(*in.ResolvedModel)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "resolved_model", false))
+			}
+		}
+		for index1, item1 := range in.Efforts {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "efforts", false), strconv.Itoa(index1), true))
+			}
+		}
+		if in.DefaultEffort != nil {
+			if !utf8.ValidString(string(*in.DefaultEffort)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "default_effort", false))
+			}
+		}
+	}
+	return nil
+}
+
 // checkInstalledAgentOptionValue checks text and cycles before conversion.
 func checkInstalledAgentOptionValue(in *InstalledAgentOption) error {
 	if in == nil {
@@ -69146,15 +69626,26 @@ func checkInstalledAgentOptionInstalledAgentOptionValue(in *InstalledAgentOption
 		for index1, item1 := range in.Models {
 			_ = index1
 			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "models", false), strconv.Itoa(index1), true))
+			if err := checkInstalledAgentModelInstalledAgentModelValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "models", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
 			}
 		}
-		for index1, item1 := range in.Efforts {
+		for index1, item1 := range in.DefaultEfforts {
 			_ = index1
 			_ = item1
 			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "efforts", false), strconv.Itoa(index1), true))
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "default_efforts", false), strconv.Itoa(index1), true))
+			}
+		}
+		if !utf8.ValidString(string(in.CatalogStatus)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "catalog_status", false))
+		}
+		if !utf8.ValidString(string(in.SignInStatus)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "sign_in_status", false))
+		}
+		if in.LoginCommand != nil {
+			if !utf8.ValidString(string(*in.LoginCommand)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "login_command", false))
 			}
 		}
 		if in.YoloEffect != nil {

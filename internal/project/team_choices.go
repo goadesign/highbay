@@ -23,6 +23,21 @@ type (
 	}
 )
 
+// AntigravityModelSetsEffort reports whether the model ID specifies its own
+// reasoning effort. Launch admits either this suffix or a separate effort flag.
+func AntigravityModelSetsEffort(model string) bool {
+	separator := strings.LastIndexByte(model, '-')
+	if separator < 0 {
+		return false
+	}
+	switch model[separator+1:] {
+	case "low", "medium", "high", "xhigh", "max":
+		return true
+	default:
+		return false
+	}
+}
+
 // ListAgentOptions asks the installed clients for their current options on
 // demand. Team snapshot reads never invoke discovery.
 func (s *Server) ListAgentOptions(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
@@ -41,6 +56,22 @@ func (s *Server) ListAgentOptions(ctx context.Context) ([]*genhighbay.InstalledA
 		return []*genhighbay.InstalledAgentOption{}, nil
 	}
 	return options, nil
+}
+
+// ListInstalledAgentClients reads only the client families needed to judge
+// whether independent roles can use different coding agents.
+func (s *Server) ListInstalledAgentClients(ctx context.Context) ([]string, error) {
+	options, err := s.installedAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	clients := make([]string, 0, len(options))
+	for _, option := range options {
+		if !slices.Contains(clients, option.Client) {
+			clients = append(clients, option.Client)
+		}
+	}
+	return clients, nil
 }
 
 // DismissNotice remembers one known advisory for this project. A repeated
@@ -80,7 +111,7 @@ func (s *Server) resolveChoices(
 	if len(roster) == 0 && len(requested) == 0 {
 		return nil, nil
 	}
-	options, err := s.ListAgentOptions(ctx)
+	options, err := s.installedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -160,25 +191,31 @@ func cloneChoiceOption(value *string) *string {
 	return &copy
 }
 
-// installedChoice verifies trusted inventory membership and supported option
-// flags. Model IDs may be supplied by the user even when absent from a
-// client's discovery list. The installed client resolves access at launch.
+// installedAgents reads only launch facts. Model and account probes belong to
+// the picker and do not run during admission or independent review.
+func (s *Server) installedAgents(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+	installed := s.team.dependencies.InstalledAgents
+	if installed == nil {
+		return nil, genhighbay.MakeTeamUnavailable(errors.New("coding agent discovery is unavailable"))
+	}
+	options, err := installed(ctx)
+	if err != nil {
+		return nil, genhighbay.MakeTeamUnavailable(errors.New("could not read installed coding agents"))
+	}
+	return options, nil
+}
+
+// installedChoice checks the executable and its launch switches. The client
+// resolves the selected model and reasoning effort during launch.
 func installedChoice(choice *genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption) bool {
-	if choice.Client == "antigravity" && choice.Model != nil && choice.Thinking != nil {
-		// The command line Highbay builds passes Antigravity's effort
-		// separately, so a model that already ends in an effort is refused.
-		model := *choice.Model
-		if separator := strings.LastIndexByte(model, '-'); separator >= 0 {
-			switch model[separator+1:] {
-			case "low", "medium", "high", "xhigh", "max":
-				return false
-			}
-		}
+	if choice.Client == "antigravity" && choice.Model != nil && choice.Thinking != nil &&
+		AntigravityModelSetsEffort(*choice.Model) {
+		return false
 	}
 	for _, option := range options {
 		if choice.Client == option.Client && choice.Program == option.Program {
 			return (choice.Model == nil || option.ModelSupported) &&
-				(choice.Thinking == nil || option.ThinkingSupported && slices.Contains(option.Efforts, *choice.Thinking)) &&
+				(choice.Thinking == nil || option.ThinkingSupported) &&
 				(!choice.Yolo || option.YoloSupported)
 		}
 	}
@@ -250,7 +287,7 @@ func validateTeamPreferences(record Record) error {
 // persisted record before matching a real installed program.
 func validChoice(choice roleChoice) bool {
 	switch choice.Client {
-	case "claude", "codex", "antigravity", "cursor", "gemini", "opencode":
+	case "claude", "codex", "antigravity", "cursor", "opencode":
 	default:
 		return false
 	}

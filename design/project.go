@@ -139,7 +139,7 @@ var _ = Service("project", func() {
 		Description("Attach the invoking coding agent session as this project's guide. When the invoking session runs inside a live herdr-core (hc) terminal in the project folder, Highbay labels that terminal for team supervision and Chorus turn-boundary wakes; external IDE sessions register without a managed terminal.")
 		Payload(func() {
 			Attribute("hc_terminal_id", String, "Invoking local herdr-core terminal identity when present in the environment.", func() { MinLength(1) })
-			Attribute("client", String, "Invoking coding-agent client.", func() { Enum("claude", "codex", "antigravity", "cursor", "gemini", "opencode") })
+			Attribute("client", String, "Invoking coding-agent client.", func() { Enum("claude", "codex", "antigravity", "cursor", "opencode") })
 			Attribute("ancestor_pids", ArrayOf(Int, func() { Minimum(1) }), "Invoking process and ancestor OS process IDs.", func() { MaxLength(64) })
 		})
 		Result(func() {

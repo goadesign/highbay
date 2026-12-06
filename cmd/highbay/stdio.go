@@ -147,7 +147,7 @@ var (
 	errStdioServerStopped = errors.New("this project's Highbay server is not running; ask the user to run highbay in the project folder, or to reopen Highbay from their project coding agent (/highbay), then call the tool again")
 	// stdioClientNames maps a word in the MCP clientInfo name to the client
 	// attach_guide accepts.
-	stdioClientNames = []string{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}
+	stdioClientNames = []string{"claude", "codex", "antigravity", "cursor", "opencode"}
 )
 
 // runStdio serves MCP on in and out for the coding agent that started

@@ -17,7 +17,7 @@ export function proposeGuideChoice(
   if (saved !== undefined && roleChoiceError(saved, options) === null) {
     return { ...saved };
   }
-  const preferred: RoleAgentChoice["client"][] = ["claude", "codex", "antigravity", "cursor", "gemini", "opencode"];
+  const preferred: RoleAgentChoice["client"][] = ["claude", "codex", "antigravity", "cursor", "opencode"];
   for (const client of preferred) {
     const match = options.find((candidate) => candidate.client === client);
     if (match !== undefined) {
@@ -98,9 +98,22 @@ export function choicesForRoles(
   return selected;
 }
 
-// roleChoiceError explains a local readiness failure without rewriting input.
-// Discovery models are suggestions; supported effort values and capability flags
-// constrain choices. The server remains the authority when agents are started.
+// modelEffortSettings reads the selected model's effort choices. Omitting a
+// model uses the client's default choices. A custom model offers client default.
+export function modelEffortSettings(
+  choice: RoleAgentChoice,
+  option: InstalledAgentOption,
+): { efforts: readonly string[]; defaultEffort: string | undefined } {
+  const id = choice.model ?? (option.client === "claude" ? "default" : undefined);
+  const model = option.models.find((model) => model.id === id);
+  return {
+    efforts: choice.model === undefined ? option.default_efforts : model?.efforts ?? [],
+    defaultEffort: model?.default_effort,
+  };
+}
+
+// roleChoiceError checks the selected client's switches and the selected
+// model's advertised efforts without changing the draft.
 export function roleChoiceError(
   choice: RoleAgentChoice,
   options: readonly InstalledAgentOption[],
@@ -121,11 +134,15 @@ export function roleChoiceError(
   if (choice.model !== undefined && !option.model_supported) {
     return "Use the client default model or choose an agent that supports model selection.";
   }
-  if (choice.thinking !== undefined && (!option.thinking_supported || !option.efforts.includes(choice.thinking))) {
+  const { efforts } = modelEffortSettings(choice, option);
+  if (
+    choice.thinking !== undefined &&
+    (!option.thinking_supported || (efforts.length > 0 && !efforts.includes(choice.thinking)))
+  ) {
     return "Use the client default effort setting or choose an available reasoning effort.";
   }
   if (choice.yolo && !option.yolo_supported) {
-    return "This client has no separate Highbay YOLO switch. Use configured permissions.";
+    return "This client has no separate permission-prompt switch. Use configured permissions.";
   }
   // Chorus interprets these exact Antigravity suffixes as an effort selection.
   if (

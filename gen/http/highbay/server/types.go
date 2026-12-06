@@ -7336,18 +7336,43 @@ type InstalledAgentOptionResponseBody struct {
 	Program string `form:"program" json:"program" xml:"program"`
 	// Human-readable client name.
 	Title string `form:"title" json:"title" xml:"title"`
-	// Advertised model choices; empty when the client accepts free-form names.
-	Models []string `form:"models" json:"models" xml:"models"`
-	// Advertised reasoning-effort choices.
-	Efforts []string `form:"efforts" json:"efforts" xml:"efforts"`
+	// Model suggestions from the client or Claude Code's built-in alias fallback.
+	Models []*InstalledAgentModelResponseBody `form:"models" json:"models" xml:"models"`
+	// Reasoning effort choices when the launch request omits its model. Empty when
+	// no choices are known.
+	DefaultEfforts []string `form:"default_efforts" json:"default_efforts" xml:"default_efforts"`
+	// Whether the client returned a catalog, Claude Code uses its built-in
+	// aliases, or a catalog is unavailable.
+	CatalogStatus string `form:"catalog_status" json:"catalog_status" xml:"catalog_status"`
+	// Authentication reported by the client separately from the model list.
+	// Unknown when the client does not report it.
+	SignInStatus string `form:"sign_in_status" json:"sign_in_status" xml:"sign_in_status"`
+	// The installed client's login command for the user to run in their terminal.
+	LoginCommand *string `form:"login_command,omitempty" json:"login_command,omitempty" xml:"login_command,omitempty"`
 	// Whether a model can be selected.
 	ModelSupported bool `form:"model_supported" json:"model_supported" xml:"model_supported"`
-	// Whether reasoning effort can be selected.
+	// Whether the client accepts a reasoning effort switch at launch.
 	ThinkingSupported bool `form:"thinking_supported" json:"thinking_supported" xml:"thinking_supported"`
 	// Whether an unattended permission mode is supported.
 	YoloSupported bool `form:"yolo_supported" json:"yolo_supported" xml:"yolo_supported"`
 	// What this client's unattended permission mode permits.
 	YoloEffect *string `form:"yolo_effect,omitempty" json:"yolo_effect,omitempty" xml:"yolo_effect,omitempty"`
+}
+
+// InstalledAgentModelResponseBody is used to define fields on response body
+// types.
+type InstalledAgentModelResponseBody struct {
+	// Exact model ID or alias the client accepts at launch.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Client's model name, or its model ID when the client lists IDs only.
+	DisplayName string `form:"display_name" json:"display_name" xml:"display_name"`
+	// Underlying model ID the client reports for an alias.
+	ResolvedModel *string `form:"resolved_model,omitempty" json:"resolved_model,omitempty" xml:"resolved_model,omitempty"`
+	// Reasoning effort choices reported for this model. Empty when no choices are
+	// known.
+	Efforts []string `form:"efforts" json:"efforts" xml:"efforts"`
+	// Default reasoning effort reported by the client for this model.
+	DefaultEffort *string `form:"default_effort,omitempty" json:"default_effort,omitempty" xml:"default_effort,omitempty"`
 }
 
 // ChangeListItemResponseBody is used to define fields on response body types.
@@ -20623,8 +20648,8 @@ func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err e
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "gemini" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if body.Program != nil {
@@ -20648,8 +20673,8 @@ func validateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody, path s
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", path))
 	}
 	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "gemini" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if body.Program != nil {

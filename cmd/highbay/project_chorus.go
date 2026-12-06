@@ -73,12 +73,12 @@ func parseChorusOriginHost(rawURL string) (string, error) {
 // global client setup), so users never have to run `chorus up` themselves.
 // The team calls it when it first needs Chorus and again after a failed call.
 func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, error) {
-	raw, err := c.run(ctx, c.chorusEnv, c.chorus, "status", "-json")
+	raw, err := c.run(ctx, c.chorusEnv, "", c.chorus, "status", "-json")
 	if err != nil {
-		if _, upErr := c.run(ctx, c.chorusUpEnv(), c.chorus, "up"); upErr != nil {
+		if _, upErr := c.run(ctx, c.chorusUpEnv(), "", c.chorus, "up"); upErr != nil {
 			return nil, errors.New("Chorus managed address is unavailable")
 		}
-		raw, err = c.run(ctx, c.chorusEnv, c.chorus, "status", "-json")
+		raw, err = c.run(ctx, c.chorusEnv, "", c.chorus, "status", "-json")
 		if err != nil {
 			return nil, errors.New("Chorus managed address is unavailable")
 		}

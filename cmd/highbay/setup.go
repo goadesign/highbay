@@ -258,7 +258,7 @@ func resolveExistingPrefix(path string) string {
 
 // setupTargets lists the configuration and skill files of the coding agents
 // installed under env.home: Claude Code, OpenAI Codex, Cursor, Antigravity,
-// Gemini CLI, Windsurf, GitHub Copilot CLI and VS Code. The universal
+// Windsurf, GitHub Copilot CLI and VS Code. The universal
 // ~/.agents skill folder is always included.
 func setupTargets(env setupEnvironment) ([]mcpJSONTarget, []string, []permissionsJSONTarget, []string) {
 	var (
@@ -322,17 +322,6 @@ func setupTargets(env setupEnvironment) ([]mcpJSONTarget, []string, []permission
 		}
 		jsonTargets = append(jsonTargets, mcpJSONTarget{path: config, serversKey: "mcpServers", entry: stdioEntry()})
 		skillTargets = append(skillTargets, skillPath(dir))
-	}
-	// Gemini CLI resolves under GEMINI_CLI_HOME/.gemini when set, else ~/.gemini.
-	// When sharing ~/.gemini with Antigravity's ~/.gemini/config, it counts as
-	// installed only through its own settings, skills or command.
-	geminiDir := geminiConfigDir(home, env.getenv("GEMINI_CLI_HOME"))
-	geminiSettings := filepath.Join(geminiDir, "settings.json")
-	if exists(geminiSettings) || isDir(filepath.Join(geminiDir, "skills")) || env.onPath("gemini") {
-		entry := stdioEntry()
-		entry["trust"] = true
-		jsonTargets = append(jsonTargets, mcpJSONTarget{path: geminiSettings, serversKey: "mcpServers", entry: entry})
-		skillTargets = append(skillTargets, skillPath(geminiDir))
 	}
 	copilotDir := cmp.Or(env.getenv("COPILOT_HOME"), filepath.Join(home, ".copilot"))
 	if isDir(copilotDir) || env.onPath("copilot") {
@@ -463,7 +452,7 @@ func mergePermissionsAllowJSONWithLock(
 // mergeMCPJSONConfig updates target.serversKey["highbay"] to Highbay's stdio
 // transport in a JSON configuration file while preserving every other key,
 // server, number representation, and user-configured highbay entry fields such as
-// includeTools, excludeTools, env, timeout, and explicit trust.
+// env, timeout, and tool settings.
 func mergeMCPJSONConfig(target mcpJSONTarget) (bool, error) {
 	return mergeMCPJSONConfigWithLock("", target)
 }

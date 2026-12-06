@@ -10288,14 +10288,39 @@ func unmarshalInstalledAgentOptionResponseBodyToHighbayInstalledAgentOption(v *I
 		Client:            *v.Client,
 		Program:           *v.Program,
 		Title:             *v.Title,
+		CatalogStatus:     *v.CatalogStatus,
+		SignInStatus:      *v.SignInStatus,
+		LoginCommand:      v.LoginCommand,
 		ModelSupported:    *v.ModelSupported,
 		ThinkingSupported: *v.ThinkingSupported,
 		YoloSupported:     *v.YoloSupported,
 		YoloEffect:        v.YoloEffect,
 	}
-	res.Models = make([]string, len(v.Models))
+	res.Models = make([]*highbay.InstalledAgentModel, len(v.Models))
 	for i, val := range v.Models {
-		res.Models[i] = val
+		if val == nil {
+			res.Models[i] = nil
+			continue
+		}
+		res.Models[i] = unmarshalInstalledAgentModelResponseBodyToHighbayInstalledAgentModel(val)
+	}
+	res.DefaultEfforts = make([]string, len(v.DefaultEfforts))
+	for i, val := range v.DefaultEfforts {
+		res.DefaultEfforts[i] = val
+	}
+
+	return res
+}
+
+// unmarshalInstalledAgentModelResponseBodyToHighbayInstalledAgentModel builds
+// a value of type *highbay.InstalledAgentModel from a value of type
+// *InstalledAgentModelResponseBody.
+func unmarshalInstalledAgentModelResponseBodyToHighbayInstalledAgentModel(v *InstalledAgentModelResponseBody) *highbay.InstalledAgentModel {
+	res := &highbay.InstalledAgentModel{
+		ID:            *v.ID,
+		DisplayName:   *v.DisplayName,
+		ResolvedModel: v.ResolvedModel,
+		DefaultEffort: v.DefaultEffort,
 	}
 	res.Efforts = make([]string, len(v.Efforts))
 	for i, val := range v.Efforts {

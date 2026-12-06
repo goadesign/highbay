@@ -266,14 +266,24 @@ func (f *teamServiceFixture) ListAgentOptions(ctx context.Context) ([]*genhighba
 	return fixtureAgentOptions(), nil
 }
 
+// ListInstalledAgentClients provides family names for the review workflow.
+func (f *teamServiceFixture) ListInstalledAgentClients(context.Context) ([]string, error) {
+	return []string{"codex", "claude"}, nil
+}
+
 // fixtureAgentOptions provides deterministic metadata; no executable is launched.
 func fixtureAgentOptions() []*genhighbay.InstalledAgentOption {
+	login := "claude auth login"
 	return []*genhighbay.InstalledAgentOption{
-		{Client: "codex", Program: "/fixture/codex", Title: "Codex", Models: []string{"codex-default"},
-			Efforts: []string{"low", "high"}, ModelSupported: true, ThinkingSupported: true,
+		{Client: "codex", Program: "/fixture/codex", Title: "Codex", CatalogStatus: "reported", SignInStatus: "unknown",
+			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
+			ModelSupported: true, ThinkingSupported: true,
 			YoloSupported: true},
-		{Client: "claude", Program: "/fixture/claude", Title: "Claude Code", Models: []string{"claude-default"},
-			Efforts: []string{"low", "high"}, ModelSupported: true, ThinkingSupported: true,
+		{Client: "claude", Program: "/fixture/claude", Title: "Claude Code", CatalogStatus: "reported", SignInStatus: "signed_out",
+			LoginCommand:   &login,
+			DefaultEfforts: []string{"low", "high"},
+			Models:         []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
+			ModelSupported: true, ThinkingSupported: true,
 			YoloSupported: true},
 	}
 }
@@ -403,7 +413,18 @@ func TestTeamAgentOptionsReturnsBuildRoles(t *testing.T) {
 			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 			require.NoError(t, genclient.ValidateListTeamAgentOptionsResponseBody(&result))
 			assert.Equal(t, want, result.BuildRoles)
-			assert.Len(t, result.Agents, 2)
+			require.Len(t, result.Agents, 2)
+			assert.NotNil(t, result.Agents[0].Models)
+			assert.Empty(t, result.Agents[0].Models)
+			claude := result.Agents[1]
+			assert.Equal(t, "reported", *claude.CatalogStatus)
+			assert.Equal(t, "signed_out", *claude.SignInStatus)
+			assert.Equal(t, []string{"low", "high"}, claude.DefaultEfforts)
+			require.NotNil(t, claude.LoginCommand)
+			assert.Equal(t, "claude auth login", *claude.LoginCommand)
+			require.Len(t, claude.Models, 1)
+			assert.Equal(t, "default", *claude.Models[0].ID)
+			assert.Equal(t, []string{"low", "high"}, claude.Models[0].Efforts)
 		})
 	}
 }

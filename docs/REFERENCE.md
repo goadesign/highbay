@@ -210,7 +210,7 @@ the displayed release. The page waits for the restarted server and offers
 Registers the installed executable as the global `highbay` MCP server with
 `args: ["stdio"]`, and installs `/highbay` in client and shared skill folders.
 MCP registration targets are Claude Code, Codex, Cursor, Antigravity,
-Gemini CLI, Windsurf and GitHub Copilot CLI. On macOS and Linux, setup also
+Windsurf, and GitHub Copilot CLI. On macOS and Linux, setup also
 registers MCP in VS Code's user settings when that folder exists; it writes
 no VS Code-specific skill file. Setup also writes the shared
 `~/.agents/skills/highbay/SKILL.md`. It detects client settings folders or
@@ -3406,13 +3406,26 @@ choices for the next request.
 
 ### `list_team_agent_options`
 
-`GET /team/agent-options` discovers installed agent executables and their
-options. `build_roles` is `["builder"]` when verification settings name
-the tests, or `["builder", "test_writer"]` otherwise. Each entry in
-`agents` includes `client`, `program`, `title`, `models`, `efforts`,
+`GET /team/agent-options` reports installed executables and supported launch
+options for Claude Code, Codex, Antigravity, Cursor, and OpenCode.
+`build_roles` is `["builder"]` when verification settings name the tests,
+or `["builder", "test_writer"]` otherwise.
+
+Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
-`yolo_effect`. A client that supports free-form model names can return an
-empty model list.
+`yolo_effect`. Each model in `models` includes an `id`, `display_name`, and
+its own `efforts` list. A model can also report a `resolved_model` for an
+alias or a `default_effort`. The picker shows a listed model's efforts when
+the user selects it, or `default_efforts` when they leave the model blank.
+A custom model ID offers the client's default effort. With Antigravity,
+an ID ending in an effort such as `-high` already sets that effort.
+
+`catalog_status` is `reported` when the client returns its catalog (which
+may be empty), `fallback` when Highbay offers Claude Code's built-in
+aliases, or `unavailable` when the catalog could not be read.
+`sign_in_status` reports `signed_in`, `signed_out`, or `unknown` independently
+of the catalog. An optional `login_command` gives the user the command to run
+in their terminal. The client resolves model access and effort at launch.
 
 ### `dismiss_team_notice`
 

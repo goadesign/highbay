@@ -213,12 +213,23 @@ export interface ExchangeBrowserLinkRequestBody {
   link: string;
 }
 
-export interface InstalledAgentOption {
-  client: "claude" | "codex" | "antigravity" | "cursor" | "gemini" | "opencode";
+export interface InstalledAgentModel {
+  default_effort?: string;
+  display_name: string;
   efforts: string[];
+  id: string;
+  resolved_model?: string;
+}
+
+export interface InstalledAgentOption {
+  catalog_status: "reported" | "fallback" | "unavailable";
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  default_efforts: string[];
+  login_command?: string;
   model_supported: boolean;
-  models: string[];
+  models: InstalledAgentModel[];
   program: string;
+  sign_in_status: "signed_in" | "signed_out" | "unknown";
   thinking_supported: boolean;
   title: string;
   yolo_effect?: string;
@@ -357,7 +368,7 @@ export interface ReviseAnswersContext {
 }
 
 export interface RoleAgentChoice {
-  client: "claude" | "codex" | "antigravity" | "cursor" | "gemini" | "opencode";
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   model?: string;
   program: string;
   thinking?: string;
@@ -2657,29 +2668,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "InstalledAgentOption": {
+  "InstalledAgentModel": {
     "type": "object",
     "required": [
-      "client",
-      "program",
-      "title",
-      "models",
-      "efforts",
-      "model_supported",
-      "thinking_supported",
-      "yolo_supported"
+      "id",
+      "display_name",
+      "efforts"
     ],
     "properties": {
-      "client": {
-        "type": "string",
-        "enum": [
-          "claude",
-          "codex",
-          "antigravity",
-          "cursor",
-          "gemini",
-          "opencode"
-        ]
+      "default_effort": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
       },
       "efforts": {
         "type": "array",
@@ -2687,17 +2688,76 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
+      "id": {
+        "type": "string"
+      },
+      "resolved_model": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "InstalledAgentOption": {
+    "type": "object",
+    "required": [
+      "client",
+      "program",
+      "title",
+      "models",
+      "default_efforts",
+      "catalog_status",
+      "sign_in_status",
+      "model_supported",
+      "thinking_supported",
+      "yolo_supported"
+    ],
+    "properties": {
+      "catalog_status": {
+        "type": "string",
+        "enum": [
+          "reported",
+          "fallback",
+          "unavailable"
+        ]
+      },
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "default_efforts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "login_command": {
+        "type": "string"
+      },
       "model_supported": {
         "type": "boolean"
       },
       "models": {
         "type": "array",
         "items": {
-          "type": "string"
+          "$ref": "#/$defs/InstalledAgentModel"
         }
       },
       "program": {
         "type": "string"
+      },
+      "sign_in_status": {
+        "type": "string",
+        "enum": [
+          "signed_in",
+          "signed_out",
+          "unknown"
+        ]
       },
       "thinking_supported": {
         "type": "boolean"
@@ -3428,7 +3488,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "codex",
           "antigravity",
           "cursor",
-          "gemini",
           "opencode"
         ]
       },

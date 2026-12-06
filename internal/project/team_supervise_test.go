@@ -242,7 +242,7 @@ func TestSuperviseNotifiesArchitectOfSkepticNotes(t *testing.T) {
 func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, fakes := teamServer(t)
-		server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		server.team.dependencies.InstalledAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 			return []*genhighbay.InstalledAgentOption{
 				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
 			}, nil

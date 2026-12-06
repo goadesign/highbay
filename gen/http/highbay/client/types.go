@@ -7336,18 +7336,43 @@ type InstalledAgentOptionResponseBody struct {
 	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
 	// Human-readable client name.
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
-	// Advertised model choices; empty when the client accepts free-form names.
-	Models []string `form:"models,omitempty" json:"models,omitempty" xml:"models,omitempty"`
-	// Advertised reasoning-effort choices.
-	Efforts []string `form:"efforts,omitempty" json:"efforts,omitempty" xml:"efforts,omitempty"`
+	// Model suggestions from the client or Claude Code's built-in alias fallback.
+	Models []*InstalledAgentModelResponseBody `form:"models,omitempty" json:"models,omitempty" xml:"models,omitempty"`
+	// Reasoning effort choices when the launch request omits its model. Empty when
+	// no choices are known.
+	DefaultEfforts []string `form:"default_efforts,omitempty" json:"default_efforts,omitempty" xml:"default_efforts,omitempty"`
+	// Whether the client returned a catalog, Claude Code uses its built-in
+	// aliases, or a catalog is unavailable.
+	CatalogStatus *string `form:"catalog_status,omitempty" json:"catalog_status,omitempty" xml:"catalog_status,omitempty"`
+	// Authentication reported by the client separately from the model list.
+	// Unknown when the client does not report it.
+	SignInStatus *string `form:"sign_in_status,omitempty" json:"sign_in_status,omitempty" xml:"sign_in_status,omitempty"`
+	// The installed client's login command for the user to run in their terminal.
+	LoginCommand *string `form:"login_command,omitempty" json:"login_command,omitempty" xml:"login_command,omitempty"`
 	// Whether a model can be selected.
 	ModelSupported *bool `form:"model_supported,omitempty" json:"model_supported,omitempty" xml:"model_supported,omitempty"`
-	// Whether reasoning effort can be selected.
+	// Whether the client accepts a reasoning effort switch at launch.
 	ThinkingSupported *bool `form:"thinking_supported,omitempty" json:"thinking_supported,omitempty" xml:"thinking_supported,omitempty"`
 	// Whether an unattended permission mode is supported.
 	YoloSupported *bool `form:"yolo_supported,omitempty" json:"yolo_supported,omitempty" xml:"yolo_supported,omitempty"`
 	// What this client's unattended permission mode permits.
 	YoloEffect *string `form:"yolo_effect,omitempty" json:"yolo_effect,omitempty" xml:"yolo_effect,omitempty"`
+}
+
+// InstalledAgentModelResponseBody is used to define fields on response body
+// types.
+type InstalledAgentModelResponseBody struct {
+	// Exact model ID or alias the client accepts at launch.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Client's model name, or its model ID when the client lists IDs only.
+	DisplayName *string `form:"display_name,omitempty" json:"display_name,omitempty" xml:"display_name,omitempty"`
+	// Underlying model ID the client reports for an alias.
+	ResolvedModel *string `form:"resolved_model,omitempty" json:"resolved_model,omitempty" xml:"resolved_model,omitempty"`
+	// Reasoning effort choices reported for this model. Empty when no choices are
+	// known.
+	Efforts []string `form:"efforts,omitempty" json:"efforts,omitempty" xml:"efforts,omitempty"`
+	// Default reasoning effort reported by the client for this model.
+	DefaultEffort *string `form:"default_effort,omitempty" json:"default_effort,omitempty" xml:"default_effort,omitempty"`
 }
 
 // ChangeListItemResponseBody is used to define fields on response body types.
@@ -29630,8 +29655,8 @@ func ValidateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody) (err
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "gemini" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if body.Program != nil {
@@ -29655,8 +29680,8 @@ func validateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody, path
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", path))
 	}
 	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "gemini" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if body.Program != nil {
@@ -29935,8 +29960,14 @@ func ValidateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	if body.Models == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("models", "body"))
 	}
-	if body.Efforts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", "body"))
+	if body.DefaultEfforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("default_efforts", "body"))
+	}
+	if body.CatalogStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog_status", "body"))
+	}
+	if body.SignInStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sign_in_status", "body"))
 	}
 	if body.ModelSupported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_supported", "body"))
@@ -29948,8 +29979,30 @@ func ValidateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo_supported", "body"))
 	}
 	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "gemini" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	for _, e := range body.Models {
+		if e != nil {
+			if err2 := validateInstalledAgentModelResponseBody(e, "body.models[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.CatalogStatus != nil {
+		if !(*body.CatalogStatus == "reported" || *body.CatalogStatus == "fallback" || *body.CatalogStatus == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.catalog_status", *body.CatalogStatus, []any{"reported", "fallback", "unavailable"}))
+		}
+	}
+	if body.SignInStatus != nil {
+		if !(*body.SignInStatus == "signed_in" || *body.SignInStatus == "signed_out" || *body.SignInStatus == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sign_in_status", *body.SignInStatus, []any{"signed_in", "signed_out", "unknown"}))
+		}
+	}
+	if body.LoginCommand != nil {
+		if utf8.RuneCountInString(*body.LoginCommand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.login_command", *body.LoginCommand, utf8.RuneCountInString(*body.LoginCommand), 1, true))
 		}
 	}
 	return
@@ -29970,8 +30023,14 @@ func validateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	if body.Models == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("models", path))
 	}
-	if body.Efforts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", path))
+	if body.DefaultEfforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("default_efforts", path))
+	}
+	if body.CatalogStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog_status", path))
+	}
+	if body.SignInStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sign_in_status", path))
 	}
 	if body.ModelSupported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_supported", path))
@@ -29983,8 +30042,100 @@ func validateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo_supported", path))
 	}
 	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "gemini" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	for _, e := range body.Models {
+		if e != nil {
+			if err2 := validateInstalledAgentModelResponseBody(e, path+".models[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.CatalogStatus != nil {
+		if !(*body.CatalogStatus == "reported" || *body.CatalogStatus == "fallback" || *body.CatalogStatus == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".catalog_status", *body.CatalogStatus, []any{"reported", "fallback", "unavailable"}))
+		}
+	}
+	if body.SignInStatus != nil {
+		if !(*body.SignInStatus == "signed_in" || *body.SignInStatus == "signed_out" || *body.SignInStatus == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".sign_in_status", *body.SignInStatus, []any{"signed_in", "signed_out", "unknown"}))
+		}
+	}
+	if body.LoginCommand != nil {
+		if utf8.RuneCountInString(*body.LoginCommand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".login_command", *body.LoginCommand, utf8.RuneCountInString(*body.LoginCommand), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateInstalledAgentModelResponseBody runs the validations defined on
+// InstalledAgentModel
+func ValidateInstalledAgentModelResponseBody(body *InstalledAgentModelResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.DisplayName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("display_name", "body"))
+	}
+	if body.Efforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", "body"))
+	}
+	if body.ID != nil {
+		if utf8.RuneCountInString(*body.ID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *body.ID, utf8.RuneCountInString(*body.ID), 1, true))
+		}
+	}
+	if body.DisplayName != nil {
+		if utf8.RuneCountInString(*body.DisplayName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.display_name", *body.DisplayName, utf8.RuneCountInString(*body.DisplayName), 1, true))
+		}
+	}
+	if body.ResolvedModel != nil {
+		if utf8.RuneCountInString(*body.ResolvedModel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.resolved_model", *body.ResolvedModel, utf8.RuneCountInString(*body.ResolvedModel), 1, true))
+		}
+	}
+	if body.DefaultEffort != nil {
+		if utf8.RuneCountInString(*body.DefaultEffort) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.default_effort", *body.DefaultEffort, utf8.RuneCountInString(*body.DefaultEffort), 1, true))
+		}
+	}
+	return
+}
+
+// validateInstalledAgentModelResponseBody checks InstalledAgentModel and
+// reports errors using the path supplied by its caller
+func validateInstalledAgentModelResponseBody(body *InstalledAgentModelResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.DisplayName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("display_name", path))
+	}
+	if body.Efforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("efforts", path))
+	}
+	if body.ID != nil {
+		if utf8.RuneCountInString(*body.ID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".id", *body.ID, utf8.RuneCountInString(*body.ID), 1, true))
+		}
+	}
+	if body.DisplayName != nil {
+		if utf8.RuneCountInString(*body.DisplayName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".display_name", *body.DisplayName, utf8.RuneCountInString(*body.DisplayName), 1, true))
+		}
+	}
+	if body.ResolvedModel != nil {
+		if utf8.RuneCountInString(*body.ResolvedModel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".resolved_model", *body.ResolvedModel, utf8.RuneCountInString(*body.ResolvedModel), 1, true))
+		}
+	}
+	if body.DefaultEffort != nil {
+		if utf8.RuneCountInString(*body.DefaultEffort) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".default_effort", *body.DefaultEffort, utf8.RuneCountInString(*body.DefaultEffort), 1, true))
 		}
 	}
 	return
@@ -33916,8 +34067,8 @@ func validateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody, path str
 // ValidateRoleAgentChoiceRequestBody runs the validations defined on
 // RoleAgentChoice
 func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err error) {
-	if !(body.Client == "claude" || body.Client == "codex" || body.Client == "antigravity" || body.Client == "cursor" || body.Client == "gemini" || body.Client == "opencode") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+	if !(body.Client == "claude" || body.Client == "codex" || body.Client == "antigravity" || body.Client == "cursor" || body.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 	}
 	if utf8.RuneCountInString(body.Program) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", body.Program, utf8.RuneCountInString(body.Program), 1, true))
@@ -33928,8 +34079,8 @@ func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err e
 // validateRoleAgentChoiceRequestBody checks RoleAgentChoice and reports errors
 // using the path supplied by its caller
 func validateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody, path string) (err error) {
-	if !(body.Client == "claude" || body.Client == "codex" || body.Client == "antigravity" || body.Client == "cursor" || body.Client == "gemini" || body.Client == "opencode") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", body.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+	if !(body.Client == "claude" || body.Client == "codex" || body.Client == "antigravity" || body.Client == "cursor" || body.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 	}
 	if utf8.RuneCountInString(body.Program) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", body.Program, utf8.RuneCountInString(body.Program), 1, true))

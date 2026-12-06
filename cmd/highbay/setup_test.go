@@ -50,7 +50,7 @@ func readTestJSON(t *testing.T, path string) map[string]any {
 func TestSetupRegistersEveryDetectedClientOnce(t *testing.T) {
 	home := t.TempDir()
 	for _, dir := range []string{
-		".claude", ".codex", ".cursor", ".gemini/config", ".gemini/skills", ".codeium/windsurf", ".copilot",
+		".claude", ".codex", ".cursor", ".gemini/config", ".codeium/windsurf", ".copilot",
 		"Library/Application Support/Code/User",
 	} {
 		require.NoError(t, os.MkdirAll(filepath.Join(home, dir), 0o755))
@@ -64,7 +64,6 @@ func TestSetupRegistersEveryDetectedClientOnce(t *testing.T) {
 	require.NoError(t, setupGlobal(testSetupEnvironment(home), &out))
 
 	stdio := map[string]any{"command": testExecutable, "args": []any{"stdio"}}
-	geminiStdio := map[string]any{"command": testExecutable, "args": []any{"stdio"}, "trust": true}
 	jsonConfigs := []struct {
 		path, serversKey string
 		want             map[string]any
@@ -72,7 +71,6 @@ func TestSetupRegistersEveryDetectedClientOnce(t *testing.T) {
 		{".claude.json", "mcpServers", stdio},
 		{".cursor/mcp.json", "mcpServers", stdio},
 		{".gemini/config/mcp_config.json", "mcpServers", stdio},
-		{".gemini/settings.json", "mcpServers", geminiStdio},
 		{".codeium/windsurf/mcp_config.json", "mcpServers", stdio},
 		{".copilot/mcp-config.json", "mcpServers", map[string]any{"type": "local", "command": testExecutable, "args": []any{"stdio"}, "tools": []any{"*"}}},
 		{"Library/Application Support/Code/User/mcp.json", "servers", map[string]any{"type": "stdio", "command": testExecutable, "args": []any{"stdio"}}},
@@ -88,7 +86,7 @@ func TestSetupRegistersEveryDetectedClientOnce(t *testing.T) {
 	codex, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
 	require.NoError(t, err)
 	assert.Equal(t, "[mcp_servers.highbay]\ncommand = \"/opt/highbay/bin/highbay\"\nargs = [\"stdio\"]\ndefault_tools_approval_mode = \"approve\"\nenv_vars = [\"HC_TERMINAL_ID\"]\n", string(codex))
-	for _, dir := range []string{".agents", ".claude", ".codex", ".cursor", ".gemini/config", ".gemini", ".codeium/windsurf", ".copilot"} {
+	for _, dir := range []string{".agents", ".claude", ".codex", ".cursor", ".gemini/config", ".codeium/windsurf", ".copilot"} {
 		skill, err := os.ReadFile(filepath.Join(home, dir, "skills", "highbay", "SKILL.md"))
 		require.NoError(t, err, dir)
 		assert.Equal(t, skills.HighbaySkillMD, skill, dir)
@@ -106,7 +104,7 @@ func TestSetupRegistersEveryDetectedClientOnce(t *testing.T) {
 	out.Reset()
 	require.NoError(t, setupGlobal(testSetupEnvironment(home), &out))
 	assert.Equal(t, before, snapshotTree(t, home))
-	assert.Equal(t, 8, strings.Count(out.String(), "is already registered in"), out.String())
+	assert.Equal(t, 7, strings.Count(out.String(), "is already registered in"), out.String())
 	assert.Contains(t, out.String(), "Highbay tool permissions are already configured in "+filepath.Join(home, ".claude", "settings.json"))
 	assert.NotContains(t, out.String(), "Installed")
 }
@@ -137,17 +135,15 @@ func TestSetupDetectsClientsByEnvironmentAndPath(t *testing.T) {
 	home := t.TempDir()
 	claudeDir := filepath.Join(t.TempDir(), "claude")
 	codexDir := filepath.Join(t.TempDir(), "codex")
-	geminiHome := filepath.Join(t.TempDir(), "gemini-home")
 	env := testSetupEnvironment(home)
 	env.goos = "linux"
 	env.getenv = func(name string) string {
 		return map[string]string{
 			"CLAUDE_CONFIG_DIR": claudeDir,
 			"CODEX_HOME":        codexDir,
-			"GEMINI_CLI_HOME":   geminiHome,
 		}[name]
 	}
-	env.onPath = func(name string) bool { return name == "claude" || name == "codex" || name == "gemini" }
+	env.onPath = func(name string) bool { return name == "claude" || name == "codex" || name == "copilot" }
 
 	jsonTargets, tomlTargets, permTargets, skillTargets := setupTargets(env)
 	var paths []string
@@ -156,7 +152,7 @@ func TestSetupDetectsClientsByEnvironmentAndPath(t *testing.T) {
 	}
 	assert.Equal(t, []string{
 		filepath.Join(claudeDir, ".claude.json"),
-		filepath.Join(geminiHome, ".gemini", "settings.json"),
+		filepath.Join(home, ".copilot", "mcp-config.json"),
 	}, paths)
 	assert.Equal(t, []string{filepath.Join(codexDir, "config.toml")}, tomlTargets)
 	require.Len(t, permTargets, 1)
@@ -165,10 +161,10 @@ func TestSetupDetectsClientsByEnvironmentAndPath(t *testing.T) {
 		filepath.Join(home, ".agents", "skills", "highbay", "SKILL.md"),
 		filepath.Join(claudeDir, "skills", "highbay", "SKILL.md"),
 		filepath.Join(codexDir, "skills", "highbay", "SKILL.md"),
-		filepath.Join(geminiHome, ".gemini", "skills", "highbay", "SKILL.md"),
+		filepath.Join(home, ".copilot", "skills", "highbay", "SKILL.md"),
 	}, skillTargets)
 
-	// Antigravity's ~/.gemini/config alone does not make Gemini CLI a target.
+	// Antigravity registers into its own settings folder.
 	require.NoError(t, os.MkdirAll(filepath.Join(home, ".gemini", "config"), 0o755))
 	jsonTargets, _, _, _ = setupTargets(testSetupEnvironment(home))
 	require.Len(t, jsonTargets, 1)
@@ -486,10 +482,10 @@ func TestSetupPermissionsAllowJSON(t *testing.T) {
 		}
 	})
 
-	t.Run("gemini settings preserves explicit trust false and tool filter arrays across repeat setup", func(t *testing.T) {
+	t.Run("cursor MCP registration preserves other settings and servers", func(t *testing.T) {
 		home := t.TempDir()
-		path := filepath.Join(home, ".gemini", "settings.json")
-		writeTestFile(t, path, `{"mcpServers":{"highbay":{"command":"/old/highbay","args":["stdio"],"trust":false,"includeTools":["list_changes","get_change"],"excludeTools":["open_views"],"timeout":15000},"other":{"command":"npx"}}}`)
+		path := filepath.Join(home, ".cursor", "mcp.json")
+		writeTestFile(t, path, `{"mcpServers":{"highbay":{"command":"/old/highbay","args":["stdio"],"env":{"KEY":"value"}},"other":{"command":"npx"}}}`)
 
 		var out bytes.Buffer
 		require.NoError(t, setupGlobal(testSetupEnvironment(home), &out))
@@ -497,12 +493,9 @@ func TestSetupPermissionsAllowJSON(t *testing.T) {
 
 		servers := readTestJSON(t, path)["mcpServers"].(map[string]any)
 		assert.Equal(t, map[string]any{
-			"command":      testExecutable,
-			"args":         []any{"stdio"},
-			"trust":        false,
-			"includeTools": []any{"list_changes", "get_change"},
-			"excludeTools": []any{"open_views"},
-			"timeout":      float64(15000),
+			"command": testExecutable,
+			"args":    []any{"stdio"},
+			"env":     map[string]any{"KEY": "value"},
 		}, servers["highbay"])
 		assert.Equal(t, map[string]any{"command": "npx"}, servers["other"])
 

@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -371,21 +370,6 @@ func isStrictAncestorPath(ancestor, target string) bool {
 	return err == nil && rel != "." && filepath.IsLocal(rel)
 }
 
-// geminiConfigDir resolves Gemini CLI's configuration directory beneath
-// GEMINI_CLI_HOME when set, or beneath home otherwise.
-func geminiConfigDir(home, geminiCLIHome string) string {
-	return filepath.Join(cmp.Or(geminiCLIHome, home), ".gemini")
-}
-
-// geminiTrustedFoldersPath resolves Gemini CLI's trusted-folders file, honoring
-// GEMINI_CLI_TRUSTED_FOLDERS_PATH before falling back to GEMINI_CLI_HOME/.gemini.
-func geminiTrustedFoldersPath(home string, getenv func(string) string) string {
-	if custom := getenv("GEMINI_CLI_TRUSTED_FOLDERS_PATH"); custom != "" {
-		return custom
-	}
-	return filepath.Join(geminiConfigDir(home, getenv("GEMINI_CLI_HOME")), "trustedFolders.json")
-}
-
 // cursorWorkspaceSlug converts an absolute path into Cursor's per-workspace
 // folder name by stripping leading slashes and replacing '/', '\', and '.' with '-'.
 func cursorWorkspaceSlug(folder string) string {
@@ -535,29 +519,6 @@ func globMatch(pattern, value string) bool {
 	return true
 }
 
-// geminiExcludeMatches matches Gemini CLI's literal excludeTools membership check,
-// returning the exact matching entry without glob or server-prefix expansion.
-func geminiExcludeMatches(excluded []string, tool string) (string, bool) {
-	for _, entry := range excluded {
-		if entry == tool {
-			return entry, true
-		}
-	}
-	return "", false
-}
-
-// geminiIncludeMatches matches Gemini CLI's includeTools check, which accepts
-// an exact tool name or a parenthesized specialization `tool(...)`.
-func geminiIncludeMatches(included []string, tool string) bool {
-	prefix := tool + "("
-	for _, entry := range included {
-		if entry == tool || strings.HasPrefix(entry, prefix) {
-			return true
-		}
-	}
-	return false
-}
-
 // extractStringsAndShapeErr extracts string elements from a JSON array field while
 // reporting whether raw was a valid string-only JSON array.
 func extractStringsAndShapeErr(path, field string, raw any) ([]string, bool, error) {
@@ -643,24 +604,6 @@ func checkCursorWorkspaceMarker(home, resolvedMarker string) error {
 		}
 	}
 	return nil
-}
-
-// geminiFolderAlreadyTrusted reports whether folder is already trusted by an
-// exact "TRUST_FOLDER"/"TRUST_PARENT" entry or a strict ancestor's "TRUST_PARENT".
-func geminiFolderAlreadyTrusted(root map[string]any, folder string) bool {
-	if existing, _ := root[folder].(string); existing == "TRUST_FOLDER" || existing == "TRUST_PARENT" {
-		return true
-	}
-	for key, raw := range root {
-		state, ok := raw.(string)
-		if !ok || !filepath.IsAbs(key) {
-			continue
-		}
-		if state == "TRUST_PARENT" && isStrictAncestorPath(key, folder) {
-			return true
-		}
-	}
-	return false
 }
 
 // mergeCursorTrustedWorkspaces creates ~/.cursor/projects/<slug>/.workspace-trusted

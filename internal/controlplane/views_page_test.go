@@ -423,6 +423,57 @@ page.close();
 `)
 }
 
+// TestViewsPageAgentPickerUsesModelEfforts checks the displayed choices for
+// Claude Code's default and explicit models and keeps drafts on refresh.
+func TestViewsPageAgentPickerUsesModelEfforts(t *testing.T) {
+	ps := startPageServer(t, pageControlPlane(t, Options{}))
+	runPageScript(t, ps, nil, `
+const claude = {
+  client: "claude", program: "/bin/claude", title: "Claude Code",
+  catalog_status: "reported", sign_in_status: "unknown",
+  model_supported: true, thinking_supported: true, yolo_supported: false,
+  default_efforts: ["low", "high"],
+  models: [
+    { id: "default", display_name: "Default", efforts: ["low", "high"] },
+    { id: "opus", display_name: "Opus", efforts: ["high", "max"], default_effort: "high" },
+  ],
+};
+async function queueAgentReply(agent) {
+  await control(origin, "reply", {
+    key: "GET /team/agent-options",
+    status: 200,
+    body: { build_roles: ["builder", "test_writer"], agents: [agent] },
+  });
+}
+await queueAgentReply(claude);
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$("#highbay-more-menu"), "the workspace menu did not open");
+page.$("#highbay-more-menu").open = true;
+page.$("#highbay-open-agent-settings").click();
+
+const model = () => page.$("#highbay-modal-guide-model");
+const effort = () => page.$("#highbay-modal-guide-thinking");
+const values = () => Array.from(effort()?.options ?? [], (option) => option.value).join(",");
+await until(() => values() === ",low,high", "the default model did not offer low and high");
+expect(model()?.value === "", "selecting Claude Code should leave its default model implicit");
+effort().value = "low";
+effort().dispatchEvent(new page.win.Event("change", { bubbles: true }));
+page.type(model(), "my-model");
+await until(() => values() === "" && effort().value === "", "a custom model should only offer client default effort");
+page.type(model(), "opus");
+await until(() => values() === ",high,max", "Opus should offer high and max");
+expect(effort().options[0].textContent === "Client default (high)", "the reported default effort is missing");
+effort().value = "max";
+effort().dispatchEvent(new page.win.Event("change", { bubbles: true }));
+
+await queueAgentReply({ ...claude, catalog_status: "unavailable", models: [] });
+page.$("#highbay-agent-settings-refresh").click();
+await until(() => values() === ",max", "a refreshed unavailable catalog should only keep the draft effort");
+expect(model().value === "opus" && effort().value === "max", "a catalog refresh changed the draft");
+page.close();
+`)
+}
+
 // TestViewsPagePreservesScopedComposerAndNewRequestDrafts verifies that:
 //  1. Completing an in-flight Architect send from change A never clears unsent
 //     composer text typed on change B while A's request was in flight.
@@ -740,7 +791,7 @@ await control(origin, "reply", {
   body: {
     build_roles: ["builder", "test_writer"],
     agents: [
-      { client: "codex", program: "/bin/codex", title: "Codex", models: [], efforts: [], model_supported: false, thinking_supported: false, yolo_supported: true },
+      { client: "codex", program: "/bin/codex", title: "Codex", models: [], default_efforts: [], catalog_status: "unavailable", sign_in_status: "unknown", model_supported: false, thinking_supported: false, yolo_supported: true },
     ],
   },
 });

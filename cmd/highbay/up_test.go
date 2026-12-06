@@ -222,7 +222,7 @@ func upTestEnvironment(t *testing.T) string {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	for _, name := range []string{
-		"CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME", "COPILOT_HOME", "HERDR_APP_HOME", "XDG_CONFIG_HOME",
+		"CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "HERDR_APP_HOME", "XDG_CONFIG_HOME",
 		"HIGHBAY_NO_START", "HIGHBAY_NO_SETUP", "HIGHBAY_NO_DEPS", "HIGHBAY_NPM_LAUNCHER",
 		"HIGHBAY_COMPANION_BIN_DIR",
 	} {
