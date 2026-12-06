@@ -101,8 +101,7 @@ func TestBuildTeamOutcomeUsesTypedConditions(t *testing.T) {
 // the server again before the retry.
 func TestBuildTeamOutcomeGivesEachCauseItsStep(t *testing.T) {
 	t.Parallel()
-	const generic = "The project team could not be prepared. Choose Start the agents on the views page " +
-		"to start the team agents for this saved build."
+	const generic = "The project team could not be prepared. Retry starting the agents for this saved build."
 	for _, tc := range []struct {
 		name, cause string
 		// repair is text the step must contain; an unknown cause and an
@@ -133,7 +132,7 @@ func TestBuildTeamOutcomeGivesEachCauseItsStep(t *testing.T) {
 				assert.Contains(t, step, tc.repair)
 				assert.NotContains(t, step, "The project team could not be prepared.")
 			}
-			assert.True(t, strings.HasSuffix(step, "the team agents for this saved build."), step)
+			assert.True(t, strings.HasSuffix(step, "agents for this saved build."), step)
 			if tc.cause != "stopping" {
 				assert.NotContains(t, strings.ToLower(step), "run highbay")
 			}

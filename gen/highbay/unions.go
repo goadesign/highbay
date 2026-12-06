@@ -1579,20 +1579,16 @@ func (u *Connection) UnmarshalJSON(data []byte) error {
 // Context holds exactly one of its branch values.
 type Context struct {
 	kind                ContextKind
-	newChange           *NewChangeContext
 	refineChange        *RefineChangeContext
 	reviseAnswers       *ReviseAnswersContext
 	architectureElement *ArchitectureElementContext
 	storyFlow           *StoryFlowContext
-	studioKey           *StudioKeyContext
 }
 
 // ContextKind records which Context branch is selected.
 type ContextKind string
 
 const (
-	// ContextKindNewChange identifies the new_change branch.
-	ContextKindNewChange ContextKind = "new_change"
 	// ContextKindRefineChange identifies the refine_change branch.
 	ContextKindRefineChange ContextKind = "refine_change"
 	// ContextKindReviseAnswers identifies the revise_answers branch.
@@ -1601,37 +1597,11 @@ const (
 	ContextKindArchitectureElement ContextKind = "architecture_element"
 	// ContextKindStoryFlow identifies the story_flow branch.
 	ContextKindStoryFlow ContextKind = "story_flow"
-	// ContextKindStudioKey identifies the studio_key branch.
-	ContextKindStudioKey ContextKind = "studio_key"
 )
 
 // Kind returns the selected branch.
 func (u Context) Kind() ContextKind {
 	return u.kind
-}
-
-// NewContextNewChange constructs Context with the new_change branch set.
-func NewContextNewChange(v *NewChangeContext) Context {
-	return Context{
-		kind:      ContextKindNewChange,
-		newChange: v,
-	}
-}
-
-// AsNewChange returns the value when the new_change branch is selected.
-func (u Context) AsNewChange() (_ *NewChangeContext, ok bool) {
-	if u.kind != ContextKindNewChange {
-		return
-	}
-	return u.newChange, true
-}
-
-// SetNewChange selects the new_change branch and stores v.
-func (u *Context) SetNewChange(v *NewChangeContext) {
-	*u = Context{
-		kind:      ContextKindNewChange,
-		newChange: v,
-	}
 }
 
 // NewContextRefineChange constructs Context with the refine_change branch set.
@@ -1730,30 +1700,6 @@ func (u *Context) SetStoryFlow(v *StoryFlowContext) {
 	}
 }
 
-// NewContextStudioKey constructs Context with the studio_key branch set.
-func NewContextStudioKey(v *StudioKeyContext) Context {
-	return Context{
-		kind:      ContextKindStudioKey,
-		studioKey: v,
-	}
-}
-
-// AsStudioKey returns the value when the studio_key branch is selected.
-func (u Context) AsStudioKey() (_ *StudioKeyContext, ok bool) {
-	if u.kind != ContextKindStudioKey {
-		return
-	}
-	return u.studioKey, true
-}
-
-// SetStudioKey selects the studio_key branch and stores v.
-func (u *Context) SetStudioKey(v *StudioKeyContext) {
-	*u = Context{
-		kind:      ContextKindStudioKey,
-		studioKey: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u Context) Validate() error {
 	_, err := u.Value()
@@ -1766,18 +1712,11 @@ func (u Context) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(ContextKindNewChange),
 			string(ContextKindRefineChange),
 			string(ContextKindReviseAnswers),
 			string(ContextKindArchitectureElement),
 			string(ContextKindStoryFlow),
-			string(ContextKindStudioKey),
 		})
-	case ContextKindNewChange:
-		if u.newChange == nil {
-			return nil, goa.MissingFieldError("value", "Context")
-		}
-		return u.newChange, nil
 	case ContextKindRefineChange:
 		if u.refineChange == nil {
 			return nil, goa.MissingFieldError("value", "Context")
@@ -1798,19 +1737,12 @@ func (u Context) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "Context")
 		}
 		return u.storyFlow, nil
-	case ContextKindStudioKey:
-		if u.studioKey == nil {
-			return nil, goa.MissingFieldError("value", "Context")
-		}
-		return u.studioKey, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(ContextKindNewChange),
 			string(ContextKindRefineChange),
 			string(ContextKindReviseAnswers),
 			string(ContextKindArchitectureElement),
 			string(ContextKindStoryFlow),
-			string(ContextKindStudioKey),
 		})
 	}
 }
@@ -1846,12 +1778,6 @@ func (u *Context) UnmarshalJSON(data []byte) error {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(ContextKindNewChange):
-		var v *NewChangeContext
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetNewChange(v)
 	case string(ContextKindRefineChange):
 		var v *RefineChangeContext
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -1876,23 +1802,15 @@ func (u *Context) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
-	case string(ContextKindStudioKey):
-		var v *StudioKeyContext
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetStudioKey(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "Context")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(ContextKindNewChange),
 			string(ContextKindRefineChange),
 			string(ContextKindReviseAnswers),
 			string(ContextKindArchitectureElement),
 			string(ContextKindStoryFlow),
-			string(ContextKindStudioKey),
 		})
 	}
 	return nil
@@ -2989,6 +2907,164 @@ func (u *StoryContext) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Submission holds exactly one of its branch values.
+type Submission struct {
+	kind        SubmissionKind
+	saved       *SubmittedBrief
+	unsubmitted *UnsubmittedBrief
+}
+
+// SubmissionKind records which Submission branch is selected.
+type SubmissionKind string
+
+const (
+	// SubmissionKindSaved identifies the saved branch.
+	SubmissionKindSaved SubmissionKind = "saved"
+	// SubmissionKindUnsubmitted identifies the unsubmitted branch.
+	SubmissionKindUnsubmitted SubmissionKind = "unsubmitted"
+)
+
+// Kind returns the selected branch.
+func (u Submission) Kind() SubmissionKind {
+	return u.kind
+}
+
+// NewSubmissionSaved constructs Submission with the saved branch set.
+func NewSubmissionSaved(v *SubmittedBrief) Submission {
+	return Submission{
+		kind:  SubmissionKindSaved,
+		saved: v,
+	}
+}
+
+// AsSaved returns the value when the saved branch is selected.
+func (u Submission) AsSaved() (_ *SubmittedBrief, ok bool) {
+	if u.kind != SubmissionKindSaved {
+		return
+	}
+	return u.saved, true
+}
+
+// SetSaved selects the saved branch and stores v.
+func (u *Submission) SetSaved(v *SubmittedBrief) {
+	*u = Submission{
+		kind:  SubmissionKindSaved,
+		saved: v,
+	}
+}
+
+// NewSubmissionUnsubmitted constructs Submission with the unsubmitted branch set.
+func NewSubmissionUnsubmitted(v *UnsubmittedBrief) Submission {
+	return Submission{
+		kind:        SubmissionKindUnsubmitted,
+		unsubmitted: v,
+	}
+}
+
+// AsUnsubmitted returns the value when the unsubmitted branch is selected.
+func (u Submission) AsUnsubmitted() (_ *UnsubmittedBrief, ok bool) {
+	if u.kind != SubmissionKindUnsubmitted {
+		return
+	}
+	return u.unsubmitted, true
+}
+
+// SetUnsubmitted selects the unsubmitted branch and stores v.
+func (u *Submission) SetUnsubmitted(v *UnsubmittedBrief) {
+	*u = Submission{
+		kind:        SubmissionKindUnsubmitted,
+		unsubmitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u Submission) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u Submission) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(SubmissionKindSaved),
+			string(SubmissionKindUnsubmitted),
+		})
+	case SubmissionKindSaved:
+		if u.saved == nil {
+			return nil, goa.MissingFieldError("value", "Submission")
+		}
+		return u.saved, nil
+	case SubmissionKindUnsubmitted:
+		if u.unsubmitted == nil {
+			return nil, goa.MissingFieldError("value", "Submission")
+		}
+		return u.unsubmitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(SubmissionKindSaved),
+			string(SubmissionKindUnsubmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u Submission) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *Submission) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "Submission")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(SubmissionKindSaved):
+		var v *SubmittedBrief
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSaved(v)
+	case string(SubmissionKindUnsubmitted):
+		var v *UnsubmittedBrief
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnsubmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "Submission")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(SubmissionKindSaved),
+			string(SubmissionKindUnsubmitted),
+		})
+	}
+	return nil
+}
+
 // Team holds exactly one of its branch values.
 type Team struct {
 	kind        TeamKind
@@ -3876,6 +3952,246 @@ func (u *Tests) UnmarshalJSON(data []byte) error {
 			string(TestsKindNeedsChanges),
 			string(TestsKindAccepted),
 			string(TestsKindCouldNotRun),
+		})
+	}
+	return nil
+}
+
+// WorkspaceRequest holds exactly one of its branch values.
+type WorkspaceRequest struct {
+	kind     WorkspaceRequestKind
+	proposal *WorkspaceProposal
+	question *WorkspaceQuestion
+	agent    *WorkspaceAgentRequest
+	verdict  *WorkspaceVerdict
+}
+
+// WorkspaceRequestKind records which WorkspaceRequest branch is selected.
+type WorkspaceRequestKind string
+
+const (
+	// WorkspaceRequestKindProposal identifies the proposal branch.
+	WorkspaceRequestKindProposal WorkspaceRequestKind = "proposal"
+	// WorkspaceRequestKindQuestion identifies the question branch.
+	WorkspaceRequestKindQuestion WorkspaceRequestKind = "question"
+	// WorkspaceRequestKindAgent identifies the agent branch.
+	WorkspaceRequestKindAgent WorkspaceRequestKind = "agent"
+	// WorkspaceRequestKindVerdict identifies the verdict branch.
+	WorkspaceRequestKindVerdict WorkspaceRequestKind = "verdict"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceRequest) Kind() WorkspaceRequestKind {
+	return u.kind
+}
+
+// NewWorkspaceRequestProposal constructs WorkspaceRequest with the proposal branch set.
+func NewWorkspaceRequestProposal(v *WorkspaceProposal) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:     WorkspaceRequestKindProposal,
+		proposal: v,
+	}
+}
+
+// AsProposal returns the value when the proposal branch is selected.
+func (u WorkspaceRequest) AsProposal() (_ *WorkspaceProposal, ok bool) {
+	if u.kind != WorkspaceRequestKindProposal {
+		return
+	}
+	return u.proposal, true
+}
+
+// SetProposal selects the proposal branch and stores v.
+func (u *WorkspaceRequest) SetProposal(v *WorkspaceProposal) {
+	*u = WorkspaceRequest{
+		kind:     WorkspaceRequestKindProposal,
+		proposal: v,
+	}
+}
+
+// NewWorkspaceRequestQuestion constructs WorkspaceRequest with the question branch set.
+func NewWorkspaceRequestQuestion(v *WorkspaceQuestion) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:     WorkspaceRequestKindQuestion,
+		question: v,
+	}
+}
+
+// AsQuestion returns the value when the question branch is selected.
+func (u WorkspaceRequest) AsQuestion() (_ *WorkspaceQuestion, ok bool) {
+	if u.kind != WorkspaceRequestKindQuestion {
+		return
+	}
+	return u.question, true
+}
+
+// SetQuestion selects the question branch and stores v.
+func (u *WorkspaceRequest) SetQuestion(v *WorkspaceQuestion) {
+	*u = WorkspaceRequest{
+		kind:     WorkspaceRequestKindQuestion,
+		question: v,
+	}
+}
+
+// NewWorkspaceRequestAgent constructs WorkspaceRequest with the agent branch set.
+func NewWorkspaceRequestAgent(v *WorkspaceAgentRequest) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:  WorkspaceRequestKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u WorkspaceRequest) AsAgent() (_ *WorkspaceAgentRequest, ok bool) {
+	if u.kind != WorkspaceRequestKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *WorkspaceRequest) SetAgent(v *WorkspaceAgentRequest) {
+	*u = WorkspaceRequest{
+		kind:  WorkspaceRequestKindAgent,
+		agent: v,
+	}
+}
+
+// NewWorkspaceRequestVerdict constructs WorkspaceRequest with the verdict branch set.
+func NewWorkspaceRequestVerdict(v *WorkspaceVerdict) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:    WorkspaceRequestKindVerdict,
+		verdict: v,
+	}
+}
+
+// AsVerdict returns the value when the verdict branch is selected.
+func (u WorkspaceRequest) AsVerdict() (_ *WorkspaceVerdict, ok bool) {
+	if u.kind != WorkspaceRequestKindVerdict {
+		return
+	}
+	return u.verdict, true
+}
+
+// SetVerdict selects the verdict branch and stores v.
+func (u *WorkspaceRequest) SetVerdict(v *WorkspaceVerdict) {
+	*u = WorkspaceRequest{
+		kind:    WorkspaceRequestKindVerdict,
+		verdict: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceRequest) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceRequest) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceRequestKindProposal),
+			string(WorkspaceRequestKindQuestion),
+			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindVerdict),
+		})
+	case WorkspaceRequestKindProposal:
+		if u.proposal == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.proposal, nil
+	case WorkspaceRequestKindQuestion:
+		if u.question == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.question, nil
+	case WorkspaceRequestKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.agent, nil
+	case WorkspaceRequestKindVerdict:
+		if u.verdict == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.verdict, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceRequestKindProposal),
+			string(WorkspaceRequestKindQuestion),
+			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindVerdict),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceRequest) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceRequest")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceRequestKindProposal):
+		var v *WorkspaceProposal
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProposal(v)
+	case string(WorkspaceRequestKindQuestion):
+		var v *WorkspaceQuestion
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQuestion(v)
+	case string(WorkspaceRequestKindAgent):
+		var v *WorkspaceAgentRequest
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(WorkspaceRequestKindVerdict):
+		var v *WorkspaceVerdict
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerdict(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceRequest")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceRequestKindProposal),
+			string(WorkspaceRequestKindQuestion),
+			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindVerdict),
 		})
 	}
 	return nil

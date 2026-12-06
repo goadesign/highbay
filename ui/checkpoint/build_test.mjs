@@ -2,21 +2,20 @@
 // server contract and authored schemas for additional composition cases.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
-import { generateTypesModule, verifyVendoredModelViewer } from "./build.mjs";
+import { generateTypesModule } from "./build.mjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../../gen/http/openapi3.json");
 const refusal = {
-  name: "previous_change_open",
-  message: "Merge or drop the open build before building another change.",
+  name: "replay_conflict",
+  message: "The submission key already saved different input.",
   change_id: "refunds",
-  build: { started_at: "2026-11-14T08:00:00Z" },
+  brief: { submitted_at: "2026-11-14T08:00:00Z" },
 };
 const standardError = {
   name: "conflict", id: "test-conflict", message: "The request was refused.",
@@ -27,16 +26,16 @@ const standardError = {
 // The real server contract is exercised separately without these substitutions.
 function consumer(extraTyped = false) {
   const openApi = JSON.parse(fs.readFileSync(openApiPath, "utf8"));
-  openApi.components.schemas.OpenBuildRefusal = {
+  openApi.components.schemas.BriefRefusal = {
     type: "object",
     properties: {
       name: { type: "string" }, message: { type: "string" }, change_id: { type: "string" },
-      build: {
-        type: "object", properties: { started_at: { type: "string", format: "date-time" } },
-        required: ["started_at"],
+      brief: {
+        type: "object", properties: { submitted_at: { type: "string", format: "date-time" } },
+        required: ["submitted_at"],
       },
     },
-    required: ["name", "message", "change_id", "build"],
+    required: ["name", "message", "change_id", "brief"],
   };
   openApi.components.schemas.OtherRefusal = {
     type: "object",
@@ -45,28 +44,21 @@ function consumer(extraTyped = false) {
     },
     required: ["name", "message", "path"],
   };
-  let start;
-  let build;
+  let submit;
   for (const methods of Object.values(openApi.paths)) {
     for (const operation of Object.values(methods)) {
-      if (operation.operationId === "highbay#start_build") start = operation;
-      if (operation.operationId === "highbay#get_build") build = operation;
+      if (operation.operationId === "highbay#submit_brief") submit = operation;
     }
   }
-  assert.ok(start && build, "the page's build operations must be declared");
-  const typed = { $ref: "#/components/schemas/OpenBuildRefusal" };
-  start.responses["409"] = {
+  assert.ok(submit, "the brief operation must be declared");
+  const typed = { $ref: "#/components/schemas/BriefRefusal" };
+  submit.responses["409"] = {
     description: "Typed and standard failures share this status.",
     content: {
       "application/json": {
         schema: { anyOf: [typed, { $ref: `#/components/schemas/${extraTyped ? "OtherRefusal" : "Error"}` }] },
       },
     },
-  };
-  // C1 introduces drop_build. Keep this generator unit fixture usable before
-  // and after its real Goa contract is generated.
-  openApi.paths["/changes/{change_id}/build/drop"] = {
-    post: { ...build, operationId: "highbay#drop_build" },
   };
   return generatedConsumer(openApi);
 }
@@ -83,44 +75,44 @@ function generatedConsumer(openApi) {
   return module.exports;
 }
 
-test("declared typed failures preserve the exact build identity", () => {
+test("declared typed failures preserve the change identity and submission time", () => {
   const generated = consumer();
   const body = structuredClone(refusal);
   const before = structuredClone(body);
-  assert.equal(generated.ROUTES.start_build.decodeFailure(409, body), true);
-  assert.equal(generated.isOpenBuildRefusal(body), true);
+  assert.equal(generated.ROUTES.submit_brief.decodeFailure(409, body), true);
+  assert.equal(generated.isBriefRefusal(body), true);
   assert.deepEqual(body, before);
-  assert.equal(generated.ROUTES.start_build.decodeFailure(422, refusal), false);
-  assert.equal(generated.ROUTES.get_build.decodeFailure(409, refusal), false);
+  assert.equal(generated.ROUTES.submit_brief.decodeFailure(422, refusal), false);
+  assert.equal(generated.ROUTES.read_submitted_brief.decodeFailure(409, refusal), false);
 });
 
-test("malformed typed bodies never become usable build refusals", () => {
+test("malformed typed bodies never become usable brief refusals", () => {
   const generated = consumer();
   const malformed = [
-    { ...refusal, build: undefined },
-    { ...refusal, build: { started_at: "yesterday" } },
+    { ...refusal, brief: undefined },
+    { ...refusal, brief: { submitted_at: "yesterday" } },
     { ...refusal, change_id: 5 },
     { ...refusal, extra: true },
   ];
   for (const body of malformed) {
-    assert.equal(generated.ROUTES.start_build.decodeFailure(409, body), false);
+    assert.equal(generated.ROUTES.submit_brief.decodeFailure(409, body), false);
   }
 });
 
 test("same-media anyOf retains distinct typed failure bodies", () => {
   const generated = consumer(true);
   const other = { name: "design_conflict", message: "Correct the file.", path: "design/types.go" };
-  assert.equal(generated.ROUTES.start_build.decodeFailure(409, refusal), true);
-  assert.equal(generated.ROUTES.start_build.decodeFailure(409, other), true);
-  assert.equal(generated.ROUTES.start_build.decodeFailure(409, { ...other, path: undefined }), false);
+  assert.equal(generated.ROUTES.submit_brief.decodeFailure(409, refusal), true);
+  assert.equal(generated.ROUTES.submit_brief.decodeFailure(409, other), true);
+  assert.equal(generated.ROUTES.submit_brief.decodeFailure(409, { ...other, path: undefined }), false);
 });
 
 test("standard faults and session errors retain their existing fallback", () => {
   const generated = consumer();
   for (const status of [409, 401, 500]) {
-    assert.equal(generated.ROUTES.start_build.decodeFailure(status, standardError), true);
+    assert.equal(generated.ROUTES.submit_brief.decodeFailure(status, standardError), true);
   }
-  assert.equal(generated.ROUTES.start_build.decodeFailure(500, { message: "unvalidated" }), false);
+  assert.equal(generated.ROUTES.submit_brief.decodeFailure(500, { message: "unvalidated" }), false);
 });
 
 test("dismissed notices are an array of enum values in types and results", () => {
@@ -131,13 +123,14 @@ test("dismissed notices are an array of enum values in types and results", () =>
   const source = generateTypesModule(openApi);
   assert.ok(source.includes(`dismissed_notices: ${expectedArrayType};`), "the array must contain the entire union");
 
-  const { decode } = generatedConsumer(openApi).ROUTES.get_team;
+  const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
+  const overview = { version: "version", designing: [], building: [], merged: [], waiting: [], unreadable: [], build_paused: false };
   const snapshot = { team: "team", channel: "#team", roles: [], saved_choices: {}, chorus_status: "connected" };
-  assert.equal(decode({ ...snapshot, dismissed_notices: [] }), true);
-  assert.equal(decode({ ...snapshot, dismissed_notices: choices }), true);
-  assert.equal(decode({ ...snapshot, dismissed_notices: choices[0] }), false);
-  assert.equal(decode({ ...snapshot, dismissed_notices: ["unknown_notice"] }), false);
-  assert.equal(decode(snapshot), false);
+  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: [] } }), true);
+  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices } }), true);
+  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices[0] } }), false);
+  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: ["unknown_notice"] } }), false);
+  assert.equal(decode({ ...overview, team: snapshot }), false);
 });
 
 test("websocket terminal route encodes upgrade parameters and validates server frames", () => {
@@ -157,67 +150,17 @@ test("websocket terminal route encodes upgrade parameters and validates server f
   assert.equal(ws.decodeFrame({ server_frame: { kind: "resize", cols: 5, rows: 36 } }), false);
 });
 
-for (const [operation, name] of [["start_build", "previous_change_open"], ["drop_build", "build_changed"]]) {
-  test(`the unmodified server contract retains ${operation}'s typed build refusal`, () => {
-    const generated = generatedConsumer(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
-    const body = {
-      name,
-      message: "The request names another build; use this build's exact identity.",
-      change_id: "refunds",
-      build: {
-        request_revision: "agreed-revision",
-        started_at: "2026-11-14T08:00:00Z",
-        in_force: true,
-        builder: { read: false },
-        test_writer: { tests: { state: "assigned" }, read: false, report: 0 },
-        required_test_count: 1,
-        answers: [], examples: [], coverage_statements: [],
-        required_tests: [
-          { story: "Refunds", flow_key: "refund_accepted", scenario: "refund_accepted", hook: "RefundAccepted" },
-        ],
-        taking: { state: "building" },
-      },
-    };
-    const before = structuredClone(body);
-    assert.equal(generated.ROUTES[operation].decodeFailure(409, body), true);
-    assert.equal(generated.isOpenBuildRefusal(body), true);
-    assert.deepEqual(body, before);
-    assert.equal(generated.ROUTES[operation].decodeFailure(422, body), false);
-    assert.equal(generated.ROUTES.get_build.decodeFailure(409, body), false);
-    const malformed = structuredClone(body);
-    delete malformed.build.request_revision;
-    assert.equal(generated.ROUTES[operation].decodeFailure(409, malformed), false);
-    const missingTaking = structuredClone(body);
-    delete missingTaking.build.taking;
-    assert.equal(generated.ROUTES[operation].decodeFailure(409, missingTaking), false);
-    const missingRequiredTests = structuredClone(body);
-    delete missingRequiredTests.build.required_tests;
-    assert.equal(generated.ROUTES[operation].decodeFailure(409, missingRequiredTests), false);
-    assert.equal(generated.ROUTES[operation].decodeFailure(409, { ...body, build: undefined }), false);
-  });
-}
-
-test("the vendored model viewer is checked against its manifest and go.mod", () => {
-  const vendored = path.join(dirname, "src/vendor/model-viewer");
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "model-viewer-"));
-  try {
-    for (const file of ["model-viewer.js", "LICENSE.elk.txt", "manifest.json"]) {
-      fs.copyFileSync(path.join(vendored, file), path.join(directory, file));
-    }
-    const goMod = path.resolve(dirname, "../../go.mod");
-    // The copy as vendored passes.
-    verifyVendoredModelViewer(directory, goMod);
-
-    // A manifest for another model version does not.
-    const manifestPath = path.join(directory, "manifest.json");
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, modelVersion: "v0.0.0" }));
-    assert.throws(() => verifyVendoredModelViewer(directory, goMod), /does not match go\.mod/);
-
-    // Without a manifest nothing ties the copy to a version: that fails too.
-    fs.rmSync(manifestPath);
-    assert.throws(() => verifyVendoredModelViewer(directory, goMod), /missing .*manifest\.json/);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+test("the recovery contract validates the saved brief or unsubmitted branch", () => {
+  const generated = generatedConsumer(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
+  const { decode, encode } = generated.ROUTES.recover_brief_submission;
+  const brief = {
+    change_id: "change-1", brief: "Track parcels.", attachments: [],
+    submitted_at: "2026-11-14T08:00:00Z",
+  };
+  assert.equal(decode({ submission: { type: "unsubmitted", value: {} } }), true);
+  assert.equal(decode({ submission: { type: "saved", value: brief } }), true);
+  assert.equal(decode({ submission: { type: "saved", value: {} } }), false);
+  assert.equal(decode({ submission: { type: "unsubmitted", value: brief } }), false);
+  const key = "d48872dd-28fa-4ac1-bc20-c66786e16d3d";
+  assert.equal(encode({ submission_key: key }).path, "/changes/brief-submissions/" + key);
 });

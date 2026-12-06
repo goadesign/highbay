@@ -129,11 +129,14 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"set_build_queue": {CallerUser}, "set_build_paused": {CallerUser},
 		"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 		"review_verification": {CallerUser},
-		"propose_change":      {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
+		"submit_brief":        {CallerUser}, "recover_brief_submission": {CallerUser},
+		"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
+		"begin_change": {CallerGuide}, "get_brief": {CallerGuide},
+		"propose_change": {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder},
 		"stop_live_target": {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 		"get_change": designReads, "preview_architecture": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "read_check_output": common, "get_story_refresh": designReads,
-		"list_changes": designReads, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
+		"list_changes": designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},
 		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
@@ -144,13 +147,12 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
 		"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},
 		"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
-		"report_tests_finished":   {CallerTestWriter},
-		"get_studio_snapshot":     designReads,
-		"answer_decision":         {CallerUser},
-		"dismiss_skeptic_finding": {CallerUser},
-		"submit_design_review":    {CallerSkeptic},
-		"save_diagram_layout":     {CallerUser},
-		"write_baseline_layout":   {CallerUser},
+		"report_tests_finished": {CallerTestWriter},
+		"get_studio_snapshot":   designReads,
+		"answer_decision":       {CallerUser},
+		"submit_design_review":  {CallerSkeptic},
+		"save_diagram_layout":   {CallerUser},
+		"write_baseline_layout": {CallerUser},
 	}
 	assert.Len(t, expected, len(genhighbay.MethodNames))
 	for _, name := range genhighbay.MethodNames {

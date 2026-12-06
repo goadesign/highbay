@@ -22,7 +22,7 @@ import (
 
 // mergeSubmittedSkepticFindings merges newly submitted Skeptic findings onto
 // existing findings, validating target_key against beforeTargets when available,
-// preserving dismissed_reason and stable finding_NN IDs when (target_key, title)
+// preserving stable finding_NN IDs when (target_key, title)
 // matches an earlier finding, skipping out-of-order replays from older
 // revisions, and computing stale_target on A -> B carry-forward.
 func mergeSubmittedSkepticFindings(
@@ -127,7 +127,7 @@ func appendSkepticFollowupNotices(
 ) ([]AssignmentGeneration, error) {
 	for _, finding := range findings {
 		if finding == nil || finding.Status != "needs_decision" || finding.StaleTarget ||
-			strings.TrimSpace(derefStr(finding.DismissedReason)) != "" || finding.AddressedByDecisionKey != nil {
+			finding.AddressedByDecisionKey != nil {
 			continue
 		}
 		generation, err := assignmentGeneration(struct{ Change, Revision, Finding string }{
@@ -644,10 +644,6 @@ func cloneSingleSkepticFinding(in *genhighbay.SkepticFindingItem) *genhighbay.Sk
 	if in.AddressedByDecisionKey != nil {
 		s := *in.AddressedByDecisionKey
 		cp.AddressedByDecisionKey = &s
-	}
-	if in.DismissedReason != nil {
-		s := *in.DismissedReason
-		cp.DismissedReason = &s
 	}
 	return &cp
 }

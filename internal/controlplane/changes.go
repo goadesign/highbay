@@ -23,6 +23,18 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// projectChanges holds the card, build, and team facts used by both project reads.
+type projectChanges struct {
+	list             *genhighbay.ChangeList
+	records          []storedChangeCard
+	held             *genhighbay.StartedBuild
+	heldID           string
+	team             *genhighbay.TeamSnapshot
+	unreadableCards  []unreadableChangeFile
+	unreadableBriefs []unreadableChangeFile
+	unknown          []*genhighbay.UnreadableWorkspaceChange
+}
+
 const (
 	// defaultChangesWait bounds one wait_for_changes call when nothing changes.
 	// It stays below the project server's five-second ordered-shutdown grace,
@@ -86,10 +98,11 @@ func (c *ControlPlane) WaitForChanges(
 	ticker := time.NewTicker(poll)
 	defer ticker.Stop()
 	for {
-		list, err := c.changeList(ctx, span, principal.ID)
+		state, err := c.readProjectChanges(ctx, span, principal.ID)
 		if err != nil {
 			return nil, err
 		}
+		list := state.list
 		if list.Version != p.Since {
 			span.SetAttributes(attribute.Bool("highbay.changed", true))
 			return &genhighbay.ChangeListVersion{Version: list.Version}, nil
@@ -112,17 +125,37 @@ func (c *ControlPlane) WaitForChanges(
 	}
 }
 
-// changeList reads owner's cards and canonical get_build renderings under one
+// changeList preserves the agent-facing list's refusal to return a partial result.
+func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner string) (*genhighbay.ChangeList, error) {
+	state, err := c.readProjectChanges(ctx, span, owner)
+	if err != nil {
+		return nil, err
+	}
+	if len(state.unreadableCards) > 0 {
+		span.RecordError(state.unreadableCards[0].err)
+		span.SetStatus(codes.Error, "read change cards")
+		return nil, errors.New("list changes: saved change cards could not be read")
+	}
+	if len(state.unreadableBriefs) > 0 {
+		span.RecordError(state.unreadableBriefs[0].err)
+		span.SetStatus(codes.Error, "read submitted briefs")
+		return nil, errors.New("list changes: saved briefs could not be read")
+	}
+	return state.list, nil
+}
+
+// readProjectChanges reads the owner's cards and canonical get_build renderings in one
 // read lock, deriving each newest run's input match from the same build rendering
 // and keeping only build digests for the version. It reads the newest verification
 // runs in one pass before taking the lock, since separate processes write them.
 // The version also covers approval availability, the owner's team and Story
 // evaluation, and the live target.
-// An unreadable record fails the list: span keeps the cause and the returned
-// error names only the kind of record. A promotion target that cannot be
-// resolved keeps the list working with approvals unavailable, as approve_merge
-// refuses them; span records the cause.
-func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner string) (*genhighbay.ChangeList, error) {
+// A card or pending brief that cannot be read stays in the version and outside the readable
+// list. An unavailable promotion target leaves approvals unavailable, and the
+// span records the cause.
+func (c *ControlPlane) readProjectChanges(
+	ctx context.Context, span trace.Span, owner string,
+) (*projectChanges, error) {
 	// Held for the whole read: an initialization cannot take the workspace
 	// between this read's look at its phase and its reads of the workspace.
 	c.initGate.RLock()
@@ -138,12 +171,19 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		}
 	}
 	c.mu.RLock()
-	records, err := c.cards.all()
+	records, unreadable, err := c.cards.scan()
 	if err != nil {
 		c.mu.RUnlock()
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read change cards")
 		return nil, errors.New("list changes: saved change cards could not be read")
+	}
+	briefs, err := c.cards.readUnevaluatedBriefs(owner, records, unreadable)
+	if err != nil {
+		c.mu.RUnlock()
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read submitted briefs")
+		return nil, errors.New("list changes: saved briefs could not be read")
 	}
 	saved, found, err := c.cards.loadOpenBuild()
 	var (
@@ -173,6 +213,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 	})
 	buildVersions := make([]string, 0, len(records))
 	studioVersions := make([]string, 0, len(records))
+	var held *genhighbay.StartedBuild
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeListItem, 0, len(records))
 	for _, record := range records {
@@ -198,6 +239,7 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		}
 		studioVersions = append(studioVersions, studioVer)
 		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
+			held = started
 			if kind := started.Taking.Kind(); kind != genhighbay.BuildTakingKindMerged && kind != genhighbay.BuildTakingKindDropped {
 				openBuild = &genhighbay.OpenBuildSummary{
 					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
@@ -306,24 +348,47 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		span.SetStatus(codes.Error, "read baseline layout")
 		return nil, errors.New("list changes: saved diagram layout could not be read")
 	}
+	designing := make([]*genhighbay.DesigningChange, 0, len(briefs.pending))
+	for _, brief := range briefs.pending {
+		designing = append(designing, &genhighbay.DesigningChange{
+			ChangeID: brief.ChangeID, Summary: briefSummary(brief.Brief),
+			SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
+		})
+	}
+	unknown := make([]*genhighbay.UnreadableWorkspaceChange, 0, len(unreadable)+len(briefs.unreadable))
+	var unreadableNames []string
+	if owner == c.team.Owner {
+		for _, problem := range append(unreadable, briefs.unreadable...) {
+			unreadableNames = append(unreadableNames, problem.name)
+			row := &genhighbay.UnreadableWorkspaceChange{}
+			if brief := briefs.cardBriefs[problem.name]; brief.ChangeID != "" {
+				summary := briefSummary(brief.Brief)
+				row.ChangeID, row.Summary = &brief.ChangeID, &summary
+			}
+			unknown = append(unknown, row)
+		}
+	}
 	raw, err := json.Marshal(struct {
-		Changes           []*genhighbay.ChangeListItem  `json:"changes"`
-		Builds            []string                      `json:"builds"`
-		Studio            []string                      `json:"studio,omitempty"`
-		BaselineLayout    string                        `json:"baseline_layout,omitempty"`
-		ApprovalAvailable bool                          `json:"approval_available"`
-		Team              *genhighbay.TeamSnapshot      `json:"team"`
-		Conversation      *genhighbay.TeamConversation  `json:"conversation"`
-		StoryEvaluation   storyEvaluationVersion        `json:"story_evaluation"`
-		LiveTarget        liveTargetVersion             `json:"live_target"`
-		Initializing      *string                       `json:"initializing,omitempty"`
-		DraftState        *string                       `json:"draft_state,omitempty"`
-		TargetBranch      *string                       `json:"target_branch,omitempty"`
-		BuildQueue        []*genhighbay.QueuedBuildItem `json:"build_queue"`
-		BuildPaused       bool                          `json:"build_paused"`
-		OpenBuild         *genhighbay.OpenBuildSummary  `json:"open_build,omitempty"`
-	}{items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
-		buildQueue, queue.Paused, openBuild})
+		Designing         []*genhighbay.DesigningChange           `json:"designing"`
+		Changes           []*genhighbay.ChangeListItem            `json:"changes"`
+		Builds            []string                                `json:"builds"`
+		Studio            []string                                `json:"studio,omitempty"`
+		BaselineLayout    string                                  `json:"baseline_layout,omitempty"`
+		ApprovalAvailable bool                                    `json:"approval_available"`
+		Team              *genhighbay.TeamSnapshot                `json:"team"`
+		Conversation      *genhighbay.TeamConversation            `json:"conversation"`
+		StoryEvaluation   storyEvaluationVersion                  `json:"story_evaluation"`
+		LiveTarget        liveTargetVersion                       `json:"live_target"`
+		Initializing      *string                                 `json:"initializing,omitempty"`
+		DraftState        *string                                 `json:"draft_state,omitempty"`
+		TargetBranch      *string                                 `json:"target_branch,omitempty"`
+		BuildQueue        []*genhighbay.QueuedBuildItem           `json:"build_queue"`
+		BuildPaused       bool                                    `json:"build_paused"`
+		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
+		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
+		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
+	}{designing, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+		buildQueue, queue.Paused, openBuild, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -331,8 +396,9 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
-	return &genhighbay.ChangeList{
+	list := &genhighbay.ChangeList{
 		Changes:           items,
+		Designing:         designing,
 		Version:           hex.EncodeToString(sum[:]),
 		ApprovalAvailable: approvalAvailable,
 		InitializingPhase: initializing,
@@ -341,7 +407,21 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 		BuildQueue:        buildQueue,
 		BuildPaused:       queue.Paused,
 		OpenBuild:         openBuild,
+	}
+	return &projectChanges{
+		list: list, records: records, held: held, heldID: saved.ChangeID,
+		team: team, unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
+}
+
+// briefSummary takes the first line of a saved brief for lists without changing the brief.
+func briefSummary(brief string) string {
+	summary, _, _ := strings.Cut(strings.TrimSpace(brief), "\n")
+	runes := []rune(summary)
+	if len(runes) > 120 {
+		return strings.TrimRight(string(runes[:120]), " \t") + "…"
+	}
+	return summary
 }
 
 // firstChangeDraftState reports the control plane's own progress toward a

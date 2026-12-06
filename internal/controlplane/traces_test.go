@@ -369,7 +369,7 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 		assert.NoError(t, tp.Shutdown(context.Background()))
 	})
 	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "test-user", Kind: CallerUser})
-	seed, err := cp.ProposeChange(ctx, &genhighbay.ProposeChangePayload{
+	seed, err := proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{
 		ChangeID: "existing", Prompt: "private-feature-request", Analysis: refundAnalysis("private-analysis-summary"),
 	})
 	require.NoError(t, err)
@@ -394,7 +394,7 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 
 	// The existing card-store fault fixture makes only the final save fail.
 	require.NoError(t, os.Mkdir(filepath.Join(cp.cards.dir, stagingFile), 0o700))
-	_, err = cp.ProposeChange(ctx, &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{
 		ChangeID: "save-fault", Prompt: "private-feature-request", Analysis: refundAnalysis("private-analysis-summary"),
 	})
 	require.Error(t, err)
@@ -857,7 +857,13 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		}
 		called = append(called, operation)
 		before := savedProjectFiles(t, cp.cards.dir, workspace)
-		status, body := httpCall(t, srv.URL, "user", http.MethodGet, param.ReplaceAllString(route.Pattern, "chg")+"?since=unread", "")
+		path := param.ReplaceAllStringFunc(route.Pattern, func(name string) string {
+			if name == "{submission_key}" {
+				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
+			}
+			return "chg"
+		})
+		status, body := httpCall(t, srv.URL, "user", http.MethodGet, path+"?since=unread", "")
 		assert.NotEqual(t, http.StatusBadRequest, status, "%s did not run: %s", operation, body)
 		assert.NotEqual(t, http.StatusForbidden, status, "%s refused the user: %s", operation, body)
 		assert.Equal(t, before, savedProjectFiles(t, cp.cards.dir, workspace), "the user's %s changed a saved file", operation)

@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/scaffold"
@@ -56,6 +57,17 @@ func trustedSuiteCall(t *testing.T, ctx context.Context, client *genmcphighbay.C
 	require.True(t, ok, "%s must complete in this call", name)
 	require.False(t, complete.IsError != nil && *complete.IsError, "%s: %s", name, toolErrorText(complete.Content))
 	return complete.StructuredContent
+}
+
+// beginJourneyChange asks the authenticated Architect tool for the change
+// identity the rest of a journey uses.
+func beginJourneyChange(t *testing.T, ctx context.Context, client *genmcphighbay.Client, words string) string {
+	t.Helper()
+	raw, err := genhighbaytools.MarshalBeginChangePayload(&genhighbaytools.BeginChangePayload{Brief: words})
+	require.NoError(t, err)
+	brief, err := genhighbay.DecodeBegunChange(trustedSuiteCall(t, ctx, client, "begin_change", raw))
+	require.NoError(t, err)
+	return brief.ChangeID
 }
 
 // trustedSuiteRefresh selects an actual succeeded draft evaluation through
@@ -140,7 +152,7 @@ func writeStarterVerification(t *testing.T, workspace, dir, modulePath, suiteCom
 // starts, and that runsDir holds no run of changeID for owner. The Story
 // refresh waits within journeyStepWait, which outlasts the server's own limit
 // on a Story evaluation; each later call waits within journeyQuickWait.
-func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client, runsDir, owner, changeID, candidateCommit string) {
+func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client, runsDir, owner, candidateCommit string) {
 	t.Helper()
 	draft, err := genhighbay.DecodeDraftUpdateResult(trustedSuiteCall(
 		t, stepContext(t, journeyQuickWait), client, "update_draft", []byte(`{}`)))
@@ -153,6 +165,7 @@ func assertVerifyRefusedWithoutBuild(t *testing.T, client *genmcphighbay.Client,
 	updated := strings.Replace(string(body), old, "The helper states the price in dollars: $1.25.", 1)
 	require.NoError(t, os.WriteFile(path, []byte(updated), 0o600))
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), client)
+	changeID := beginJourneyChange(t, stepContext(t, journeyQuickWait), client, "Keep answering price questions.")
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: changeID, Prompt: "Keep answering price questions.", StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{

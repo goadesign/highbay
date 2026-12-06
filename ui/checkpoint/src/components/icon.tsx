@@ -1,0 +1,23 @@
+// Workspace controls use a closed set of plain, decorative icons.
+import React from "react";
+
+const paths = {
+  more: "M4 12h.01M12 12h.01M20 12h.01",
+  copy: "M8 8h12v12H8zM4 16V4h12",
+  check: "m5 12 4 4L19 6",
+  chevron: "m9 6 6 6-6 6",
+  warn: "m12 3 9 17H3L12 3Zm0 6v4m0 3h.01",
+  pause: "M9 5v14M15 5v14",
+  close: "m6 6 12 12M18 6 6 18",
+  arrow: "M4 12h15m-6-6 6 6-6 6",
+} as const;
+
+// Icon supplies a shape while the surrounding control supplies its name.
+export function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg className={"icon i-" + name} aria-hidden="true" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[name]} />
+    </svg>
+  );
+}

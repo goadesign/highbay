@@ -186,11 +186,9 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 	if strings.TrimSpace(p.Text) == "" && len(p.Attachments) == 0 {
 		return genhighbay.MakeUnprocessable(errors.New("Write a message or attach a file before sending."))
 	}
-	_, isNew := p.Context.AsNewChange()
 	_, isRefine := p.Context.AsRefineChange()
 	_, isAnswers := p.Context.AsReviseAnswers()
-	_, isStudioKey := p.Context.AsStudioKey()
-	if (isNew || isRefine || isAnswers || isStudioKey) && p.To != "guide" {
+	if (isRefine || isAnswers) && p.To != "guide" {
 		return genhighbay.MakeUnprocessable(errors.New("Send change authoring messages to the Architect."))
 	}
 	if p.ServiceKey != nil {
@@ -273,9 +271,6 @@ func messageText(
 // context. answers are the recorded answers of a revise_answers context.
 func messageContext(context genhighbay.Context, answers []controlplane.RequestedAnswer) string {
 	var text strings.Builder
-	if _, ok := context.AsNewChange(); ok {
-		text.WriteString("\n\n**New Change Card requested:** Prepare a separate change in the draft and save it as a new Change Card with propose_change (do not call revise_change on an existing Change Card).")
-	}
 	if refine, ok := context.AsRefineChange(); ok {
 		text.WriteString("\n\n**Revise this Change Card** (change `" + refine.ChangeID +
 			"`, latest request revision `" + refine.RequestRevision + "`): Update the draft for this request and submit a revised Change Card with revise_change.")
@@ -296,18 +291,6 @@ func messageContext(context genhighbay.Context, answers []controlplane.Requested
 		}
 		if flow.ChangeID != nil {
 			text.WriteString(", change `" + *flow.ChangeID + "`")
-		}
-	}
-	if studioKey, ok := context.AsStudioKey(); ok {
-		text.WriteString("\n\n**Studio target:** " + studioKey.TargetKind + " `" + studioKey.TargetKey + "`")
-		if studioKey.Gesture != nil {
-			text.WriteString(", gesture `" + *studioKey.Gesture + "`")
-		}
-		if studioKey.ChangeID != nil {
-			text.WriteString(", change `" + *studioKey.ChangeID + "`")
-		}
-		if studioKey.RequestRevision != nil {
-			text.WriteString(", request revision `" + *studioKey.RequestRevision + "`")
 		}
 	}
 	return text.String()

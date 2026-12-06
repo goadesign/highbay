@@ -157,9 +157,10 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	phaseStart := time.Now()
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), client)
 	t.Logf("refresh: %s", time.Since(phaseStart))
+	const words = "Summarize correlation evidence concisely before asking for rollback confirmation."
+	changeID := beginJourneyChange(t, stepContext(t, journeyQuickWait), client, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID:         "incidents-commander-wording",
-		Prompt:           "Summarize correlation evidence concisely before asking for rollback confirmation.",
+		ChangeID: changeID, Prompt: words,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Keep canary rollback confirmation rules unchanged while tightening Incident Commander summaries.",

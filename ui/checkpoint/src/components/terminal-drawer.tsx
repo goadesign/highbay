@@ -9,51 +9,22 @@ import React, { useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import {
-  ChangeListItem,
+  WorkspaceChange,
   TeamRoleState,
-  TeamSnapshot,
   TerminalClientFrame,
   WEBSOCKET_ROUTES,
 } from "../types";
 import {
-  ROLE_ORDER,
   ROLE_TITLES,
-  StudioRole,
+  AgentRole,
   describeRoleChip,
-  isStudioRoleRelevant,
 } from "./role-labels";
-import { Alert, Button } from "./shadcn";
+import { Button } from "./shadcn";
 
 // TerminalTicketOutcome returns a single-use WebSocket ticket or refusal message.
 export type TerminalTicketOutcome =
   | { ok: true; ticket: string }
   | { ok: false; message: string };
-
-// TerminalDrawerSize controls preset docked height inside the stage column.
-export type TerminalDrawerSize = "default" | "expanded";
-
-// TerminalDrawerProps supplies team state, active role selection, and view sizing.
-export interface TerminalDrawerProps {
-  open: boolean;
-  activeRole: StudioRole;
-  autoFocus: boolean;
-  size: TerminalDrawerSize;
-  customHeight: number | null;
-  hasOpenBuild: boolean;
-  teamSnapshot: TeamSnapshot | null;
-  changes: readonly ChangeListItem[];
-  disabled: boolean;
-  restartingRole: StudioRole | null;
-  restartSeqByRole: Readonly<Record<StudioRole, number>>;
-  actionError: string | null;
-  onSelectRole: (role: StudioRole) => void;
-  onConsumeAutoFocus: () => void;
-  onCreateTicket: (role: StudioRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
-  onChangeSize: (next: TerminalDrawerSize) => void;
-  onChangeCustomHeight: (next: number | null) => void;
-  onRestart: (role: StudioRole) => void;
-  onClose: () => void;
-}
 
 type ConnectionStatus = "connecting" | "connected" | "closed" | "error";
 
@@ -62,51 +33,12 @@ interface ClosedDetails {
   exitCode?: number;
 }
 
-interface DragOrigin {
-  startY: number;
-  startHeight: number;
-}
-
-const MIN_TERMINAL_HEIGHT_PX = 160;
-const RESIZE_KEY_STEP_PX = 32;
-
 function clampCols(cols: number): number {
   return Math.max(20, Math.min(500, Math.trunc(cols)));
 }
 
 function clampRows(rows: number): number {
   return Math.max(5, Math.min(250, Math.trunc(rows)));
-}
-
-function readViewportHeight(): number {
-  if (typeof window === "undefined" || !Number.isFinite(window.innerHeight) || window.innerHeight <= 0) {
-    return 820;
-  }
-  return window.innerHeight;
-}
-
-function readBelowSplitWidth(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(max-width: 1279px)").matches;
-}
-
-function maxTerminalHeightPx(viewportHeight: number): number {
-  return Math.max(260, Math.min(720, Math.round(viewportHeight * 0.72), viewportHeight - 180));
-}
-
-function clampTerminalHeightPx(height: number, viewportHeight: number): number {
-  return Math.max(
-    MIN_TERMINAL_HEIGHT_PX,
-    Math.min(maxTerminalHeightPx(viewportHeight), Math.round(height))
-  );
-}
-
-function defaultPresetHeightPx(size: TerminalDrawerSize, viewportHeight: number): number {
-  return size === "expanded"
-    ? Math.max(360, Math.min(520, Math.round(viewportHeight * 0.56)))
-    : Math.max(220, Math.min(310, Math.round(viewportHeight * 0.34)));
 }
 
 function currentTerminalTheme() {
@@ -162,24 +94,10 @@ function describeClosedReason(reason: string): string {
   }
 }
 
-function describeChoiceBadge(roleState: TeamRoleState | undefined): string | null {
-  const choice = roleState?.choice;
-  if (choice === undefined) {
-    return null;
-  }
-  if (choice.model !== undefined && choice.model.trim() !== "") {
-    return choice.model.trim();
-  }
-  if (choice.client.trim() !== "") {
-    return choice.client.trim();
-  }
-  return null;
-}
-
 interface TerminalPaneProps {
-  role: StudioRole;
+  role: AgentRole;
   roleState: TeamRoleState | undefined;
-  changes: readonly ChangeListItem[];
+  changes: readonly WorkspaceChange[];
   autoFocus: boolean;
   restartSeq: number;
   disabled: boolean;
@@ -187,14 +105,14 @@ interface TerminalPaneProps {
   showPaneLabel: boolean;
   labelledByTab: boolean;
   onConsumeAutoFocus: () => void;
-  onCreateTicket: (role: StudioRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
-  onRestart: (role: StudioRole) => void;
+  onCreateTicket: (role: AgentRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
+  onRestart: (role: AgentRole) => void;
   onFocusEscape: () => void;
 }
 
 // TerminalPane attaches one interactive xterm.js session with FitAddon, bottom
 // tailing, scrollback detection, and a "Jump to live output" overlay pill.
-function TerminalPane({
+export function TerminalPane({
   role,
   roleState,
   changes,
@@ -363,7 +281,7 @@ function TerminalPane({
         const activeEl = document.activeElement;
         const userTypingOutside =
           activeEl instanceof HTMLElement &&
-          activeEl.closest("#highbay-terminal-drawer") === null &&
+          activeEl.closest(".workspace-terminal") === null &&
           (activeEl instanceof HTMLInputElement ||
             activeEl instanceof HTMLTextAreaElement ||
             activeEl instanceof HTMLSelectElement ||
@@ -412,6 +330,7 @@ function TerminalPane({
       const rows = clampRows(term?.rows ?? 32);
       const encoded = WEBSOCKET_ROUTES.attach_role_terminal.encode({
         role,
+        service_key: roleState?.service_key,
         ticket: ticketOutcome.ticket,
         cols,
         rows,
@@ -685,349 +604,6 @@ function TerminalPane({
           >
             ↓ Jump to live output
           </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-// TerminalDrawer renders the docked multi-agent terminal bar, drag sash, and panes.
-export function TerminalDrawer(props: TerminalDrawerProps) {
-  const {
-    open,
-    activeRole,
-    autoFocus,
-    size,
-    customHeight,
-    hasOpenBuild,
-    teamSnapshot,
-    changes,
-    disabled,
-    restartingRole,
-    restartSeqByRole,
-    actionError,
-    onSelectRole,
-    onConsumeAutoFocus,
-    onCreateTicket,
-    onChangeSize,
-    onChangeCustomHeight,
-    onRestart,
-    onClose,
-  } = props;
-
-  const drawerRef = useRef<HTMLDivElement | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const onChangeCustomHeightRef = useRef(onChangeCustomHeight);
-  onChangeCustomHeightRef.current = onChangeCustomHeight;
-
-  const [splitView, setSplitView] = useState(false);
-  const [dragOrigin, setDragOrigin] = useState<DragOrigin | null>(null);
-  const [viewportHeight, setViewportHeight] = useState<number>(() => readViewportHeight());
-  const [belowSplitWidth, setBelowSplitWidth] = useState<boolean>(() => readBelowSplitWidth());
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-    const handleWindowResize = () => {
-      setViewportHeight(readViewportHeight());
-      setBelowSplitWidth(readBelowSplitWidth());
-    };
-    window.addEventListener("resize", handleWindowResize);
-    let mql: MediaQueryList | null = null;
-    const handleMediaChange = (event: MediaQueryListEvent) => {
-      setBelowSplitWidth(event.matches);
-    };
-    if (typeof window.matchMedia === "function") {
-      mql = window.matchMedia("(max-width: 1279px)");
-      mql.addEventListener("change", handleMediaChange);
-    }
-    return () => {
-      window.removeEventListener("resize", handleWindowResize);
-      mql?.removeEventListener("change", handleMediaChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (dragOrigin === null) {
-      return;
-    }
-    const handleMove = (event: PointerEvent) => {
-      const nextHeight = clampTerminalHeightPx(
-        dragOrigin.startHeight + (dragOrigin.startY - event.clientY),
-        readViewportHeight()
-      );
-      onChangeCustomHeightRef.current(nextHeight);
-    };
-    const handleEnd = () => {
-      setDragOrigin(null);
-    };
-    window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleEnd);
-    window.addEventListener("pointercancel", handleEnd);
-    return () => {
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleEnd);
-      window.removeEventListener("pointercancel", handleEnd);
-    };
-  }, [dragOrigin]);
-
-  if (!open) {
-    return null;
-  }
-
-  const rolesByKey = new Map((teamSnapshot?.roles ?? []).map((r) => [r.role, r]));
-  const visibleRoles = ROLE_ORDER.filter((role) =>
-    isStudioRoleRelevant(describeRoleChip(rolesByKey.get(role), role, changes), hasOpenBuild)
-  );
-  const terminalRoles = visibleRoles.filter((r) => rolesByKey.get(r)?.has_terminal);
-  const canSplit = !belowSplitWidth && terminalRoles.length >= 2;
-  const secondaryRole: StudioRole | null =
-    splitView && canSplit
-      ? terminalRoles.find((r) => {
-          if (r === activeRole) {
-            return false;
-          }
-          const st = rolesByKey.get(r)?.state;
-          return st === "working" || st === "starting" || st === "needs_you";
-        }) ??
-        terminalRoles.find((r) => r !== activeRole) ??
-        null
-      : null;
-
-  const activeState = rolesByKey.get(activeRole);
-  const maxHeight = maxTerminalHeightPx(viewportHeight);
-  const expandedPreset = Math.min(maxHeight, defaultPresetHeightPx("expanded", viewportHeight));
-  const defaultPreset = Math.min(maxHeight, defaultPresetHeightPx("default", viewportHeight));
-  const effectiveHeight =
-    customHeight !== null
-      ? clampTerminalHeightPx(customHeight, viewportHeight)
-      : size === "expanded"
-      ? expandedPreset
-      : defaultPreset;
-  const isExpanded = effectiveHeight >= expandedPreset;
-
-  const togglePresetSize = () => {
-    onChangeCustomHeight(null);
-    onChangeSize(isExpanded ? "default" : "expanded");
-  };
-
-  return (
-    <div
-      ref={drawerRef}
-      id="highbay-terminal-drawer"
-      className={
-        "highbay-terminal-drawer" + (dragOrigin !== null ? " highbay-terminal-drawer-dragging" : "")
-      }
-      role="region"
-      tabIndex={-1}
-      aria-label="Live agent terminal"
-      aria-describedby="highbay-terminal-escape-hint"
-      data-role={activeRole}
-      data-size={customHeight !== null ? "custom" : size}
-      style={customHeight !== null ? { blockSize: `${effectiveHeight}px` } : undefined}
-      onKeyDown={(event) => {
-        if (
-          event.key === "Escape" &&
-          !event.defaultPrevented &&
-          !(event.target instanceof HTMLElement && event.target.closest(".highbay-terminal-host") !== null)
-        ) {
-          event.preventDefault();
-          onClose();
-        }
-      }}
-    >
-      <div
-        id="highbay-terminal-resize"
-        className="highbay-terminal-resize highbay-hide-narrow"
-        role="separator"
-        aria-controls="highbay-terminal-drawer"
-        aria-orientation="horizontal"
-        aria-label="Resize terminal height"
-        aria-valuemin={MIN_TERMINAL_HEIGHT_PX}
-        aria-valuemax={maxHeight}
-        aria-valuenow={effectiveHeight}
-        tabIndex={0}
-        onPointerDown={(event) => {
-          if (event.button !== 0) {
-            return;
-          }
-          event.preventDefault();
-          const measured = drawerRef.current?.getBoundingClientRect().height ?? effectiveHeight;
-          setDragOrigin({
-            startY: event.clientY,
-            startHeight: measured > 0 ? measured : effectiveHeight,
-          });
-        }}
-        onDoubleClick={() => {
-          togglePresetSize();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            onChangeCustomHeight(clampTerminalHeightPx(effectiveHeight + RESIZE_KEY_STEP_PX, viewportHeight));
-          } else if (event.key === "ArrowDown") {
-            event.preventDefault();
-            onChangeCustomHeight(clampTerminalHeightPx(effectiveHeight - RESIZE_KEY_STEP_PX, viewportHeight));
-          } else if (event.key === "Home") {
-            event.preventDefault();
-            onChangeCustomHeight(maxHeight);
-          } else if (event.key === "End") {
-            event.preventDefault();
-            onChangeCustomHeight(MIN_TERMINAL_HEIGHT_PX);
-          }
-        }}
-      />
-
-      <div className="highbay-terminal-toolbar">
-        <div
-          className="highbay-terminal-tabs"
-          role="tablist"
-          aria-label="Agent terminals"
-          onKeyDown={(event) => {
-            const idx = visibleRoles.indexOf(activeRole);
-            if (idx < 0 || visibleRoles.length <= 1) {
-              return;
-            }
-            let nextIdx = -1;
-            if (event.key === "ArrowRight") {
-              nextIdx = (idx + 1) % visibleRoles.length;
-            } else if (event.key === "ArrowLeft") {
-              nextIdx = (idx - 1 + visibleRoles.length) % visibleRoles.length;
-            } else if (event.key === "Home") {
-              nextIdx = 0;
-            } else if (event.key === "End") {
-              nextIdx = visibleRoles.length - 1;
-            }
-            if (nextIdx < 0) {
-              return;
-            }
-            event.preventDefault();
-            const next = visibleRoles[nextIdx];
-            onSelectRole(next);
-            document.getElementById("highbay-terminal-tab-" + next)?.focus();
-          }}
-        >
-          {visibleRoles.map((role) => {
-            const roleState = rolesByKey.get(role);
-            const chip = describeRoleChip(roleState, role, changes);
-            const selected = activeRole === role;
-            const splitPaired = secondaryRole === role;
-            const choiceBadge = selected ? describeChoiceBadge(roleState) : null;
-            return (
-              <button
-                key={role}
-                id={"highbay-terminal-tab-" + role}
-                type="button"
-                role="tab"
-                className="highbay-terminal-tab"
-                aria-selected={selected}
-                aria-controls={selected ? "highbay-terminal-panel-" + role : undefined}
-                data-split-visible={splitPaired ? "true" : undefined}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => onSelectRole(role)}
-              >
-                <span className={"highbay-role-dot highbay-role-dot-" + chip.tone} aria-hidden="true" />
-                <span>{chip.title}</span>
-                {chip.isActive || chip.needsAttention ? (
-                  <span
-                    className={
-                      "highbay-terminal-tab-step" +
-                      (chip.needsAttention ? " highbay-terminal-tab-step-attention" : "")
-                    }
-                  >
-                    {chip.statusLabel}
-                  </span>
-                ) : choiceBadge !== null ? (
-                  <span className="highbay-terminal-tab-meta">{choiceBadge}</span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="highbay-terminal-actions">
-          {canSplit ? (
-            <Button
-              id="highbay-terminal-split"
-              variant="ghost"
-              className="highbay-hide-below-split"
-              aria-pressed={splitView}
-              onClick={() => setSplitView((prev) => !prev)}
-            >
-              {splitView ? "Single" : "Split"}
-            </Button>
-          ) : null}
-
-          <Button
-            id="highbay-terminal-expand"
-            variant="ghost"
-            className="highbay-hide-narrow"
-            aria-pressed={isExpanded}
-            onClick={togglePresetSize}
-          >
-            {isExpanded ? "Compact" : "Expand"}
-          </Button>
-
-          <Button
-            ref={closeBtnRef}
-            id="highbay-terminal-close"
-            variant="ghost"
-            onClick={onClose}
-          >
-            Close
-          </Button>
-        </div>
-      </div>
-
-      <span id="highbay-terminal-escape-hint" className="highbay-visually-hidden">
-        Type directly in the terminal. Press Ctrl+Shift+Escape to leave terminal keyboard capture.
-      </span>
-
-      {actionError !== null ? (
-        <Alert id="highbay-terminal-action-error" variant="destructive" role="alert">
-          {actionError}
-        </Alert>
-      ) : null}
-
-      <div
-        className={
-          "highbay-terminal-panes" + (secondaryRole !== null ? " highbay-terminal-panes-split" : "")
-        }
-      >
-        <TerminalPane
-          key={activeRole}
-          role={activeRole}
-          roleState={activeState}
-          changes={changes}
-          autoFocus={autoFocus}
-          restartSeq={restartSeqByRole[activeRole]}
-          disabled={disabled}
-          restarting={restartingRole === activeRole}
-          showPaneLabel={secondaryRole !== null}
-          labelledByTab={true}
-          onConsumeAutoFocus={onConsumeAutoFocus}
-          onCreateTicket={onCreateTicket}
-          onRestart={onRestart}
-          onFocusEscape={() => closeBtnRef.current?.focus()}
-        />
-        {secondaryRole !== null ? (
-          <TerminalPane
-            key={secondaryRole}
-            role={secondaryRole}
-            roleState={rolesByKey.get(secondaryRole)}
-            changes={changes}
-            autoFocus={false}
-            restartSeq={restartSeqByRole[secondaryRole]}
-            disabled={disabled}
-            restarting={restartingRole === secondaryRole}
-            showPaneLabel={true}
-            labelledByTab={false}
-            onConsumeAutoFocus={onConsumeAutoFocus}
-            onCreateTicket={onCreateTicket}
-            onRestart={onRestart}
-            onFocusEscape={() => closeBtnRef.current?.focus()}
-          />
         ) : null}
       </div>
     </div>

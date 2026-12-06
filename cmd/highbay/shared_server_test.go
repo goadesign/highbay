@@ -176,12 +176,13 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Len(t, rawResources, 1)
 	// User decisions and management hand-over stay HTTP-only, including the
 	// new installed-client discovery, notice preference and merge operations.
-	httpOnly := []string{"wait_for_changes", "start_build", "drop_build", "get_model_connection",
+	httpOnly := []string{"get_workspace", "wait_for_changes", "start_build", "drop_build", "get_model_connection",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge", "set_build_queue", "set_build_paused",
 		"get_team_conversation", "send_team_message", "restart_team_role",
 		"create_terminal_ticket", "attach_role_terminal",
-		"answer_decision", "dismiss_skeptic_finding", "save_diagram_layout", "write_baseline_layout"}
+		"answer_decision", "save_diagram_layout", "write_baseline_layout",
+		"submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect"}
 	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly))
 	for _, operation := range httpOnly {
 		assert.False(t, toolNames[operation], "%s stays HTTP-only", operation)
@@ -192,8 +193,12 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Equal(t, "text/markdown", gpContents["mimeType"])
 	assert.Contains(t, gpContents["text"], "# Golden Path\n")
 
+	vipBrief, err := genhighbay.DecodeBegunChange(s1.callTool("6-begin", "begin_change", map[string]any{
+		"brief": "VIP customers get instant store credit up to $150.",
+	}))
+	require.NoError(t, err)
 	proposedRaw := s1.callTool("6", "propose_change", map[string]any{
-		"change_id": "vip-refunds",
+		"change_id": vipBrief.ChangeID,
 		"prompt":    "VIP customers get instant store credit up to $150.",
 		"analysis": map[string]any{
 			"summary": "Give VIP customers instant store credit up to $150.",
@@ -216,7 +221,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	require.Len(t, proposed.Ambiguities, 1)
 
 	confirmedRaw := s1.callTool("7", "confirm_intent", map[string]any{
-		"change_id":        "vip-refunds",
+		"change_id":        vipBrief.ChangeID,
 		"request_revision": proposed.RequestRevision,
 		"answers": map[string]string{
 			proposed.Ambiguities[0].ID: "Include tax and shipping",
@@ -237,7 +242,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	})
 	assert.NotNil(t, discovery["capabilities"])
 
-	reopenedRaw := s2.callTool("12", "get_change", map[string]any{"change_id": "vip-refunds"})
+	reopenedRaw := s2.callTool("12", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
 	reopened, err := genhighbay.DecodeChangeCardResult(reopenedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, confirmed.RequestRevision, reopened.RequestRevision)
@@ -246,7 +251,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 
 	priorID := reopened.Examples[0].ID
 	revisedRaw := s2.callTool("13", "revise_change", map[string]any{
-		"change_id":        "vip-refunds",
+		"change_id":        vipBrief.ChangeID,
 		"request_revision": reopened.RequestRevision,
 		"prompt":           "VIP customers get instant store credit up to $200 including tax and shipping.",
 		"revision_note":    "Include tax and shipping in the credit limit.",
@@ -271,7 +276,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	require.NotNil(t, revised.ProposedRevision, "the revision waits beside the agreed one")
 
 	reconfirmedRaw := s2.callTool("14", "confirm_intent", map[string]any{
-		"change_id":        "vip-refunds",
+		"change_id":        vipBrief.ChangeID,
 		"request_revision": revised.ProposedRevision.RequestRevision,
 		"answers":          map[string]string{},
 		"examples":         marshalConfirmationExamples(revised.ProposedRevision.Examples),
@@ -294,8 +299,8 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	s2.closeAndWait()
 
 	s3 := startSharedServerSession(t, "alice@example.com")
-	errText := s3.callToolError("20", "get_change", map[string]any{"change_id": "vip-refunds"})
-	assert.Contains(t, errText, `principal "alice@example.com" is not the owner of change_id "vip-refunds"`)
+	errText := s3.callToolError("20", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
+	assert.Contains(t, errText, fmt.Sprintf(`principal "alice@example.com" is not the owner of change_id %q`, vipBrief.ChangeID))
 
 	aliceTracesRaw := s3.callTool("21", "list_traces", map[string]any{})
 	aliceTraces, err := genhighbay.DecodeTraceList(aliceTracesRaw)
@@ -305,8 +310,12 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		assert.NotEqual(t, "highbay.controlplane.revise_change", sp.Name, "alice must not see the operator's revise_change trace")
 	}
 
+	aliceBrief, err := genhighbay.DecodeBegunChange(s3.callTool("22-begin", "begin_change", map[string]any{
+		"brief": "Add receipt export.",
+	}))
+	require.NoError(t, err)
 	aliceCardRaw := s3.callTool("22", "propose_change", map[string]any{
-		"change_id": "alice-only",
+		"change_id": aliceBrief.ChangeID,
 		"prompt":    "Add receipt export.",
 		"analysis": map[string]any{
 			"summary":     "Export receipts as JSON.",
@@ -333,10 +342,10 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	s3.closeAndWait()
 
 	s4 := startSharedServerSession(t, "")
-	errText = s4.callToolError("30", "get_change", map[string]any{"change_id": "alice-only"})
-	assert.Contains(t, errText, `is not the owner of change_id "alice-only"`)
+	errText = s4.callToolError("30", "get_change", map[string]any{"change_id": aliceBrief.ChangeID})
+	assert.Contains(t, errText, fmt.Sprintf(`is not the owner of change_id %q`, aliceBrief.ChangeID))
 
-	stillOwnedRaw := s4.callTool("31", "get_change", map[string]any{"change_id": "vip-refunds"})
+	stillOwnedRaw := s4.callTool("31", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
 	stillOwned, err := genhighbay.DecodeChangeCardResult(stillOwnedRaw)
 	require.NoError(t, err)
 	assert.Equal(t, reconfirmed.RequestRevision, stillOwned.RequestRevision)

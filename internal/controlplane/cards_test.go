@@ -76,7 +76,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	// consumer fixture retains an actual draft snapshot without running Go.
 	saved := loadMetadataRecord(t, restarted, confirmed.ChangeID)
 	opID := seedStoryRefreshForTest(t, restarted, "alice@example.com", storyRefreshStateSucceeded, saved.stories, "")
-	_, err = restarted.ProposeChange(alice, &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, restarted, alice, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg", Prompt: "Again.", Analysis: analysis, StoryRefreshOpID: &opID,
 	})
 	assert.ErrorContains(t, err, "already exists")
@@ -301,7 +301,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		cp, hold, dir := open(t, "highbay.controlplane.propose_change")
 		hold.armed.Store(true)
 		done := hold.run(t, func() error {
-			_, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
+			_, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
 				ChangeID: "late", Prompt: "Refunds up to $50 are instant.", Analysis: refundAnalysis("Refunds up to $50 are instant."),
 			})
 			return err
@@ -413,7 +413,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	assert.Nil(t, got.Approval)
 	require.NotNil(t, got.UnverifiedApproval)
 	assert.Equal(t, &expectedApproval, got.UnverifiedApproval.Approval)
-	assert.Contains(t, got.UnverifiedApproval.Reason, "Check again in Verification evidence")
+	assert.Contains(t, got.UnverifiedApproval.Reason, "read the approval again")
 	assert.Contains(t, got.UnverifiedApproval.Reason, "highbay promotion remove")
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
@@ -666,7 +666,7 @@ func TestStagingDoesNotFollowLinks(t *testing.T) {
 func TestChangeIDsMustBeValidUTF8(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
-	_, err := cp.ProposeChange(WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}),
+	_, err := proposeWithBriefFixture(t, cp, WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}),
 		&genhighbay.ProposeChangePayload{ChangeID: "chg\xff", Prompt: "Refunds up to $50 are instant.", Analysis: refundAnalysis("Refunds up to $50 are instant.")})
 	assertServiceError(t, err, "unprocessable")
 	assert.ErrorContains(t, err, `["change_id"]: invalid UTF-8`)
@@ -679,7 +679,7 @@ func TestPrincipalIDsMustBeValidUTF8(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	bad := WithPrincipal(context.Background(), Principal{ID: "alice\xff", CallerID: "alice\xff", Kind: CallerUser})
-	_, err := cp.ProposeChange(bad, &genhighbay.ProposeChangePayload{ChangeID: "chg", Prompt: "Refunds up to $50 are instant.", Analysis: refundAnalysis("Refunds up to $50 are instant.")})
+	_, err := proposeWithBriefFixture(t, cp, bad, &genhighbay.ProposeChangePayload{ChangeID: "chg", Prompt: "Refunds up to $50 are instant.", Analysis: refundAnalysis("Refunds up to $50 are instant.")})
 	assert.ErrorContains(t, err, "authenticated principal is required")
 	_, err = cp.GetChange(bad, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	assert.ErrorContains(t, err, "authenticated principal is required")

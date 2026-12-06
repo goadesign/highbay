@@ -1,0 +1,181 @@
+// This file derives the project owner's browser workspace from saved project state.
+package controlplane
+
+import (
+	"context"
+	"fmt"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// GetWorkspace returns the team's state, saved changes, and current requests
+// for the project owner. A card or pending brief that failed to load has a
+// warning, whose identity is available only from a readable matching brief.
+func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	if _, err := c.ownedTeam(ctx); err != nil {
+		return nil, err
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_workspace")
+	defer span.End()
+	state, err := c.readProjectChanges(ctx, span, c.team.Owner)
+	if err != nil {
+		return nil, err
+	}
+	if count := len(state.unknown); count > 0 {
+		span.SetAttributes(attribute.Int("highbay.unreadable_change_count", count))
+		span.RecordError(fmt.Errorf("could not read %d saved changes", count))
+		span.SetStatus(codes.Error, "read saved changes")
+	}
+	return workspaceOverview(state), nil
+}
+
+// workspaceOverview groups saved changes by their current stage. The open build
+// and queued changes come before other agreed changes that could be built.
+func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
+	list := state.list
+	overview := &genhighbay.WorkspaceOverview{
+		Version: list.Version, Team: state.team, Unreadable: state.unknown,
+		Designing: []*genhighbay.WorkspaceChange{}, Building: []*genhighbay.WorkspaceChange{},
+		Merged: []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceWaitingItem{},
+		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase, BuildPaused: list.BuildPaused,
+	}
+	for _, brief := range list.Designing {
+		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
+		if brief.ArchitectReadAt != nil {
+			row.State = "reading"
+		}
+		overview.Designing = append(overview.Designing, row)
+	}
+
+	var active *genhighbay.WorkspaceChange
+	queued := make(map[string]*genhighbay.WorkspaceChange, len(list.BuildQueue))
+	for _, entry := range list.BuildQueue {
+		queued[entry.ChangeID] = nil
+	}
+	var agreed []*genhighbay.WorkspaceChange
+	for _, record := range state.records {
+		card := record.card
+		row := &genhighbay.WorkspaceChange{ChangeID: card.ChangeID, Summary: card.Summary}
+		if proposed := record.latest(); proposed.card.Status == StatusNeedsConfirmation {
+			appendProposalRequests(overview, proposed, record.answers)
+		}
+		switch {
+		case list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID:
+			active = row
+			addWorkspaceBuild(overview, row, list.OpenBuild, state.held)
+		case state.held != nil && state.held.Taking.Kind() == genhighbay.BuildTakingKindMerged &&
+			state.heldID == card.ChangeID:
+			row.State = "merged"
+			overview.Merged = append(overview.Merged, row)
+		case card.Status == StatusNeedsConfirmation:
+			row.State = "proposal"
+			overview.Designing = append(overview.Designing, row)
+		default:
+			if _, waiting := queued[row.ChangeID]; waiting {
+				row.State = "queued"
+				queued[row.ChangeID] = row
+				continue
+			}
+			row.State = "agreed"
+			agreed = append(agreed, row)
+		}
+	}
+	if active != nil {
+		overview.Building = append(overview.Building, active)
+	}
+	for _, entry := range list.BuildQueue {
+		if row := queued[entry.ChangeID]; row != nil {
+			overview.Building = append(overview.Building, row)
+		}
+	}
+	overview.Building = append(overview.Building, agreed...)
+	for _, role := range overview.Team.Roles {
+		var summary string
+		switch role.Attention {
+		case "auth":
+			summary = "Sign-in requested"
+		case "permission":
+			summary = "Permission requested"
+		case "question":
+			summary = "Question for you"
+		default:
+			continue
+		}
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+			Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
+				Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey, Kind: role.Attention, Summary: summary,
+			}),
+		})
+	}
+	return overview
+}
+
+// addWorkspaceBuild reports a verdict only for the open build's own agreed revision.
+func addWorkspaceBuild(
+	overview *genhighbay.WorkspaceOverview, row *genhighbay.WorkspaceChange,
+	open *genhighbay.OpenBuildSummary, held *genhighbay.StartedBuild,
+) {
+	row.State = "building"
+	build := &genhighbay.WorkspaceOpenBuild{
+		ChangeID: open.ChangeID, RequestRevision: open.RequestRevision, StartedAt: open.StartedAt,
+	}
+	if total := len(held.Slices); total > 0 {
+		checked := 0
+		for _, slice := range held.Slices {
+			if slice.State == "checked" {
+				checked++
+			}
+		}
+		build.CheckedSlices, build.TotalSlices = &checked, &total
+	}
+	overview.OpenBuild = build
+	if passed, ok := held.Taking.AsPassed(); ok && held.InForce {
+		row.State = "verified"
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
+				ChangeID: open.ChangeID, Summary: row.Summary, RequestRevision: open.RequestRevision,
+				StartedAt: open.StartedAt, RunID: passed.RunID,
+			}),
+		})
+	}
+}
+
+// appendProposalRequests reports an exact saved proposal and its unanswered
+// questions. An answer that already belongs to the Architect's next revision
+// is no longer a request to the user.
+func appendProposalRequests(overview *genhighbay.WorkspaceOverview, revision storedRevision, draft *answerDraft) {
+	card := revision.card
+	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+		Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
+			ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
+		}),
+	})
+	question := func(key, prompt string) {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
+				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
+				DecisionKey: key, Prompt: prompt,
+			}),
+		})
+	}
+	decisions, answers, _ := decisionsForAgreement(revision)
+	for _, decision := range decisions {
+		answer := answers[decision.Key]
+		if answer == nil || (!isDecisionResolvedForAgreement(answer, answers) &&
+			(answer.Status == decisionStatusOptionsUpdated || answer.Status == decisionStatusSuperseded)) {
+			question(decision.Key, decision.Prompt)
+		}
+	}
+	accepted, pending := draft.views(card.Ambiguities)
+	for _, ambiguity := range card.Ambiguities {
+		if _, answered := accepted[ambiguity.ID]; answered {
+			continue
+		}
+		if _, waiting := pending[ambiguity.ID]; !waiting {
+			question(ambiguity.ID, ambiguity.Question)
+		}
+	}
+}

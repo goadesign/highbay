@@ -38,6 +38,22 @@ func ApproveMergeResultCodec() tools.JSONCodec[*ApproveMergeResult] {
 	}
 }
 
+// BeginChangePayloadCodec returns a fresh codec for *BeginChangePayload.
+func BeginChangePayloadCodec() tools.JSONCodec[*BeginChangePayload] {
+	return tools.JSONCodec[*BeginChangePayload]{
+		ToJSON:   MarshalBeginChangePayload,
+		FromJSON: UnmarshalBeginChangePayload,
+	}
+}
+
+// BeginChangeResultCodec returns a fresh codec for *BeginChangeResult.
+func BeginChangeResultCodec() tools.JSONCodec[*BeginChangeResult] {
+	return tools.JSONCodec[*BeginChangeResult]{
+		ToJSON:   MarshalBeginChangeResult,
+		FromJSON: UnmarshalBeginChangeResult,
+	}
+}
+
 // CheckProjectPayloadCodec returns a fresh codec for *CheckProjectPayload.
 func CheckProjectPayloadCodec() tools.JSONCodec[*CheckProjectPayload] {
 	return tools.JSONCodec[*CheckProjectPayload]{
@@ -147,6 +163,22 @@ func GenerateCodeResultCodec() tools.JSONCodec[*GenerateCodeResult] {
 	return tools.JSONCodec[*GenerateCodeResult]{
 		ToJSON:   MarshalGenerateCodeResult,
 		FromJSON: UnmarshalGenerateCodeResult,
+	}
+}
+
+// GetBriefPayloadCodec returns a fresh codec for *GetBriefPayload.
+func GetBriefPayloadCodec() tools.JSONCodec[*GetBriefPayload] {
+	return tools.JSONCodec[*GetBriefPayload]{
+		ToJSON:   MarshalGetBriefPayload,
+		FromJSON: UnmarshalGetBriefPayload,
+	}
+}
+
+// GetBriefResultCodec returns a fresh codec for *GetBriefResult.
+func GetBriefResultCodec() tools.JSONCodec[*GetBriefResult] {
+	return tools.JSONCodec[*GetBriefResult]{
+		ToJSON:   MarshalGetBriefResult,
+		FromJSON: UnmarshalGetBriefResult,
 	}
 }
 
@@ -657,6 +689,32 @@ var (
 			return UnmarshalApproveMergeResult(data)
 		},
 	}
+	// beginChangePayloadCodec provides an untyped codec for *BeginChangePayload.
+	beginChangePayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*BeginChangePayload); ok {
+				return MarshalBeginChangePayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *BeginChangePayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalBeginChangePayload(data)
+		},
+	}
+	// beginChangeResultCodec provides an untyped codec for *BeginChangeResult.
+	beginChangeResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*BeginChangeResult); ok {
+				return MarshalBeginChangeResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *BeginChangeResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalBeginChangeResult(data)
+		},
+	}
 	// checkProjectPayloadCodec provides an untyped codec for *CheckProjectPayload.
 	checkProjectPayloadCodec = tools.JSONCodec[any]{
 		ToJSON: func(v any) ([]byte, error) {
@@ -837,6 +895,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalGenerateCodeResult(data)
+		},
+	}
+	// getBriefPayloadCodec provides an untyped codec for *GetBriefPayload.
+	getBriefPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetBriefPayload); ok {
+				return MarshalGetBriefPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetBriefPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetBriefPayload(data)
+		},
+	}
+	// getBriefResultCodec provides an untyped codec for *GetBriefResult.
+	getBriefResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetBriefResult); ok {
+				return MarshalGetBriefResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetBriefResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetBriefResult(data)
 		},
 	}
 	// getBuildPayloadCodec provides an untyped codec for *GetBuildPayload.
@@ -2012,11 +2096,6 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -2606,11 +2685,6 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -2644,6 +2718,27 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("changed_design_files"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
+	},
+}
+var beginChangePayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("brief")},
+		JSONType:    "string",
+		Description: "The person's exact words asking for a new change in this session.",
+	},
+}
+var beginChangeResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The saved change the Architect can now design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Server-issued identity to name in propose_change.",
 	},
 }
 var checkProjectPayloadFields = []tools.FieldMetadata{
@@ -3146,11 +3241,6 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -3738,11 +3828,6 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -4162,11 +4247,6 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -4756,11 +4836,6 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -4970,6 +5045,52 @@ var generateCodeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("warnings"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Publication warnings that do not prevent using the generated mocks.",
+	},
+}
+var getBriefPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.",
+	},
+}
+var getBriefResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The submitted words and files for one change, available only to its Architect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Server-issued identity to name in propose_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("brief")},
+		JSONType:    "string",
+		Description: "The person's submitted words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attachments")},
+		JSONType:    "array",
+		Description: "The local files submitted with the brief, in attachment order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attachments"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The local files submitted with the brief, in attachment order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attachments"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Original file name supplied by the person.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attachments"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Absolute path to the saved file.",
 	},
 }
 var getBuildPayloadFields = []tools.FieldMetadata{
@@ -6669,11 +6790,6 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -7261,11 +7377,6 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -8638,11 +8749,6 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -10673,9 +10779,39 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "When the Change Card was last saved. It is not part of request_revision.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing")},
+		JSONType:    "array",
+		Description: "Saved briefs without a Change Card, most recently submitted first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved briefs without a Change Card, most recently submitted first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "The change to open, or to name in get_brief before making its first proposal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "An excerpt of the submitted brief for choosing a change from the list.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("submitted_at")},
+		JSONType:    "string",
+		Description: "When Highbay first committed the brief.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("architect_read_at")},
+		JSONType:    "string",
+		Description: "When the Architect first opened the brief. Absent until that read succeeds.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
 		JSONType:    "string",
-		Description: "Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
+		Description: "Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval_available")},
@@ -11835,12 +11971,12 @@ var previewArchitectureResultFields = []tools.FieldMetadata{
 var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The user's feature request and the caller's analysis of it, saved as a new Checkpoint 1 Change Card.",
+		Description: "The analysis for the first Change Card on a submitted brief.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Unique change identifier.",
+		Description: "Server-issued identifier of the submitted brief this proposal addresses.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("prompt")},
@@ -12302,11 +12438,6 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -12896,11 +13027,6 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -15915,11 +16041,6 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -16509,11 +16630,6 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
@@ -16717,11 +16833,6 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("dismissed_reason")},
-		JSONType:    "string",
-		Description: "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -17742,6 +17853,40 @@ func enrichApproveMergeResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichBeginChangePayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(beginChangePayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichBeginChangeResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(beginChangeResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichCheckProjectResultValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -17941,6 +18086,40 @@ func enrichGenerateCodeResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(generateCodeResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichGetBriefPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(getBriefPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichGetBriefResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(getBriefResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -18841,6 +19020,68 @@ func invalidApproveMergeResultFieldTypeError(err error) error {
 		nil,
 	)
 }
+func invalidBeginChangePayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "BeginChangePayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(beginChangePayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidBeginChangeResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "BeginChangeResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(beginChangeResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
 func invalidCheckProjectPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -19255,6 +19496,68 @@ func invalidGenerateCodeResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(generateCodeResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetBriefPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetBriefPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getBriefPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetBriefResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetBriefResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getBriefResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -21386,6 +21689,86 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 	return out, nil
 }
 
+// MarshalBeginChangePayload serializes *BeginChangePayload into JSON.
+func MarshalBeginChangePayload(v *BeginChangePayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("beginChangePayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.BeginChangePayloadTransport
+	out = &toolhttp.BeginChangePayloadTransport{
+		Brief: &in.Brief,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalBeginChangePayload deserializes JSON into *BeginChangePayload.
+func UnmarshalBeginChangePayload(data []byte) (*BeginChangePayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("beginChangePayload JSON is empty")
+	}
+	var tv toolhttp.BeginChangePayloadTransport
+	if err := validateBeginChangePayloadJSON(data); err != nil {
+		return nil, invalidBeginChangePayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidBeginChangePayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateBeginChangePayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichBeginChangePayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *BeginChangePayload
+	out = &BeginChangePayload{
+		Brief: *in.Brief,
+	}
+	return out, nil
+}
+
+// MarshalBeginChangeResult serializes *BeginChangeResult into JSON.
+func MarshalBeginChangeResult(v *BeginChangeResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("beginChangeResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.BeginChangeResultTransport
+	out = &toolhttp.BeginChangeResultTransport{
+		ChangeID: &in.ChangeID,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalBeginChangeResult deserializes JSON into *BeginChangeResult.
+func UnmarshalBeginChangeResult(data []byte) (*BeginChangeResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("beginChangeResult JSON is empty")
+	}
+	var tv toolhttp.BeginChangeResultTransport
+	if err := validateBeginChangeResultJSON(data); err != nil {
+		return nil, invalidBeginChangeResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidBeginChangeResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateBeginChangeResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichBeginChangeResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *BeginChangeResult
+	out = &BeginChangeResult{
+		ChangeID: *in.ChangeID,
+	}
+	return out, nil
+}
+
 // MarshalCheckProjectPayload serializes *CheckProjectPayload into JSON.
 func MarshalCheckProjectPayload(v *CheckProjectPayload) ([]byte, error) {
 	if v == nil {
@@ -22363,6 +22746,104 @@ func UnmarshalGenerateCodeResult(data []byte) (*GenerateCodeResult, error) {
 	out.Warnings = make([]string, len(in.Warnings))
 	for i, val := range in.Warnings {
 		out.Warnings[i] = val
+	}
+	return out, nil
+}
+
+// MarshalGetBriefPayload serializes *GetBriefPayload into JSON.
+func MarshalGetBriefPayload(v *GetBriefPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getBriefPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetBriefPayloadTransport
+	out = &toolhttp.GetBriefPayloadTransport{
+		ChangeID: &in.ChangeID,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalGetBriefPayload deserializes JSON into *GetBriefPayload.
+func UnmarshalGetBriefPayload(data []byte) (*GetBriefPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("getBriefPayload JSON is empty")
+	}
+	var tv toolhttp.GetBriefPayloadTransport
+	if err := validateGetBriefPayloadJSON(data); err != nil {
+		return nil, invalidGetBriefPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetBriefPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateGetBriefPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichGetBriefPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *GetBriefPayload
+	out = &GetBriefPayload{
+		ChangeID: *in.ChangeID,
+	}
+	return out, nil
+}
+
+// MarshalGetBriefResult serializes *GetBriefResult into JSON.
+func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getBriefResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetBriefResultTransport
+	out = &toolhttp.GetBriefResultTransport{
+		ChangeID: &in.ChangeID,
+		Brief:    &in.Brief,
+	}
+	out.Attachments = make([]*toolhttp.ArchitectBriefFileTransport, len(in.Attachments))
+	for i, val := range in.Attachments {
+		if val == nil {
+			out.Attachments[i] = nil
+			continue
+		}
+		out.Attachments[i] = encodeArchitectBriefFileToArchitectBriefFileTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalGetBriefResult deserializes JSON into *GetBriefResult.
+func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("getBriefResult JSON is empty")
+	}
+	var tv toolhttp.GetBriefResultTransport
+	if err := validateGetBriefResultJSON(data); err != nil {
+		return nil, invalidGetBriefResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetBriefResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateGetBriefResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichGetBriefResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *GetBriefResult
+	out = &GetBriefResult{
+		ChangeID: *in.ChangeID,
+		Brief:    *in.Brief,
+	}
+	out.Attachments = make([]*ArchitectBriefFile, len(in.Attachments))
+	for i, val := range in.Attachments {
+		if val == nil {
+			out.Attachments[i] = nil
+			continue
+		}
+		out.Attachments[i] = decodeArchitectBriefFileTransportToArchitectBriefFile(val)
 	}
 	return out, nil
 }
@@ -24085,6 +24566,14 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		}
 		out.Changes[i] = encodeChangeListItemToChangeListItemTransport(val)
 	}
+	out.Designing = make([]*toolhttp.DesigningChangeTransport, len(in.Designing))
+	for i, val := range in.Designing {
+		if val == nil {
+			out.Designing[i] = nil
+			continue
+		}
+		out.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
+	}
 	out.BuildQueue = make([]*toolhttp.QueuedBuildItemTransport, len(in.BuildQueue))
 	for i, val := range in.BuildQueue {
 		if val == nil {
@@ -24134,6 +24623,14 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 			continue
 		}
 		out.Changes[i] = decodeChangeListItemTransportToChangeListItem(val)
+	}
+	out.Designing = make([]*DesigningChange, len(in.Designing))
+	for i, val := range in.Designing {
+		if val == nil {
+			out.Designing[i] = nil
+			continue
+		}
+		out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
 	}
 	out.BuildQueue = make([]*QueuedBuildItem, len(in.BuildQueue))
 	for i, val := range in.BuildQueue {
@@ -26921,6 +27418,46 @@ func validateListChangesResultJSON(data []byte) error {
 	return validateListChangesResultJSONValue("", root, "")
 }
 
+// validateBeginChangePayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateBeginChangePayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateBeginChangePayloadJSONValue("", root, "")
+}
+
+// validateBeginChangeResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateBeginChangeResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateBeginChangeResultJSONValue("", root, "")
+}
+
+// validateGetBriefPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetBriefPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetBriefPayloadJSONValue("", root, "")
+}
+
+// validateGetBriefResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetBriefResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetBriefResultJSONValue("", root, "")
+}
+
 // validateGetBuildResultJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateGetBuildResultJSON(data []byte) error {
@@ -27253,7 +27790,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Unique change identifier.",
+				typed[key], "Server-issued identifier of the submitted brief this proposal addresses.",
 			); err != nil {
 				return err
 			}
@@ -28351,13 +28888,6 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
-		case "dismissed_reason":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.",
-			); err != nil {
-				return err
-			}
 		case "id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -28410,7 +28940,6 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"addressed_by_decision_key",
-				"dismissed_reason",
 				"id",
 				"reviewed_revision",
 				"skeptic_view",
@@ -32834,6 +33363,13 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "designing":
+			if err := validateListChangesResultRootDesigningJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved briefs without a Change Card, most recently submitted first.",
+			); err != nil {
+				return err
+			}
 		case "draft_state":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -32865,7 +33401,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value for change detection. It changes whenever the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
+				typed[key], "Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
 			); err != nil {
 				return err
 			}
@@ -32875,6 +33411,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 				"build_paused",
 				"build_queue",
 				"changes",
+				"designing",
 				"draft_state",
 				"initializing_phase",
 				"open_build",
@@ -33122,6 +33659,90 @@ func validateListChangesResultLatestVerificationItemTransportJSONValue(path stri
 	return nil
 }
 
+// validateListChangesResultRootDesigningJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultRootDesigningJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateListChangesResultDesigningChangeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultDesigningChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultDesigningChangeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "architect_read_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the Architect first opened the brief. Absent until that read succeeds.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The change to open, or to name in get_brief before making its first proposal.",
+			); err != nil {
+				return err
+			}
+		case "submitted_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay first committed the brief.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "An excerpt of the submitted brief for choosing a change from the list.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"architect_read_at",
+				"change_id",
+				"submitted_at",
+				"summary",
+			})
+		}
+	}
+	return nil
+}
+
 // validateListChangesResultOpenBuildSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateListChangesResultOpenBuildSummaryTransportJSONValue(path string, value any, description string) error {
 	field := path
@@ -33168,6 +33789,234 @@ func validateListChangesResultOpenBuildSummaryTransportJSONValue(path string, va
 				"change_id",
 				"request_revision",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangePayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "brief":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's exact words asking for a new change in this session.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"brief",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-issued identity to name in propose_change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attachments":
+			if err := validateGetBriefResultRootAttachmentsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The local files submitted with the brief, in attachment order.",
+			); err != nil {
+				return err
+			}
+		case "brief":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's submitted words.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-issued identity to name in propose_change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attachments",
+				"brief",
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRootAttachmentsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRootAttachmentsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBriefResultArchitectBriefFileTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultArchitectBriefFileTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultArchitectBriefFileTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Original file name supplied by the person.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Absolute path to the saved file.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"name",
+				"path",
 			})
 		}
 	}
@@ -38632,7 +39481,6 @@ func decodeSkepticFindingItemTransportToSkepticFindingItem(v *toolhttp.SkepticFi
 		SkepticView:            *v.SkepticView,
 		ReviewedRevision:       *v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            *v.StaleTarget,
 	}
 
@@ -38896,7 +39744,6 @@ func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -39055,6 +39902,22 @@ func encodeDesignSnapshotToDesignSnapshotTransport(v *DesignSnapshot) *toolhttp.
 		tk := key
 		tv := val
 		res.Files[tk] = tv
+	}
+
+	return res
+}
+func decodeArchitectBriefFileTransportToArchitectBriefFile(v *toolhttp.ArchitectBriefFileTransport) *ArchitectBriefFile {
+	res := &ArchitectBriefFile{
+		Name: *v.Name,
+		Path: *v.Path,
+	}
+
+	return res
+}
+func encodeArchitectBriefFileToArchitectBriefFileTransport(v *ArchitectBriefFile) *toolhttp.ArchitectBriefFileTransport {
+	res := &toolhttp.ArchitectBriefFileTransport{
+		Name: &v.Name,
+		Path: &v.Path,
 	}
 
 	return res
@@ -41312,6 +42175,16 @@ func decodeLatestVerificationItemTransportToLatestVerificationItem(v *toolhttp.L
 
 	return res
 }
+func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChangeTransport) *DesigningChange {
+	res := &DesigningChange{
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		SubmittedAt:     *v.SubmittedAt,
+		ArchitectReadAt: v.ArchitectReadAt,
+	}
+
+	return res
+}
 func decodeQueuedBuildItemTransportToQueuedBuildItem(v *toolhttp.QueuedBuildItemTransport) *QueuedBuildItem {
 	res := &QueuedBuildItem{
 		ChangeID:        *v.ChangeID,
@@ -41350,6 +42223,16 @@ func encodeLatestVerificationItemToLatestVerificationItemTransport(v *LatestVeri
 		RunID:         &v.RunID,
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
+	}
+
+	return res
+}
+func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *toolhttp.DesigningChangeTransport {
+	res := &toolhttp.DesigningChangeTransport{
+		ChangeID:        &v.ChangeID,
+		Summary:         &v.Summary,
+		SubmittedAt:     &v.SubmittedAt,
+		ArchitectReadAt: v.ArchitectReadAt,
 	}
 
 	return res

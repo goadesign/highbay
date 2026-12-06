@@ -620,7 +620,7 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 		}
 		err = json.Unmarshal([]byte(*highbaySendTeamMessageBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"story_flow\",\n         \"value\": {\n            \"change_id\": \"Velit distinctio reiciendis tempora voluptatum ratione.\",\n            \"flow_key\": \"Ea qui voluptatibus.\",\n            \"story\": \"ob\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 		}
 		if !(body.To == "team" || body.To == "guide" || body.To == "skeptic" || body.To == "builder" || body.To == "test_writer") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.to", body.To, []any{"team", "guide", "skeptic", "builder", "test_writer"}))
@@ -659,13 +659,6 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 				err = goa.MergeErrors(err, err2)
 			} else {
 				switch string(body.Context.Kind()) {
-				case "new_change":
-					actual, _ := body.Context.AsNewChange()
-					if actual != nil {
-						if err2 := validateNewChangeContextRequestBody(actual, "body.context.value"); err2 != nil {
-							err = goa.MergeErrors(err, err2)
-						}
-					}
 				case "refine_change":
 					actual, _ := body.Context.AsRefineChange()
 					if actual != nil {
@@ -691,13 +684,6 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 					actual, _ := body.Context.AsStoryFlow()
 					if actual != nil {
 						if err2 := validateStoryFlowContextRequestBody(actual, "body.context.value"); err2 != nil {
-							err = goa.MergeErrors(err, err2)
-						}
-					}
-				case "studio_key":
-					actual, _ := body.Context.AsStudioKey()
-					if actual != nil {
-						if err2 := validateStudioKeyContextRequestBody(actual, "body.context.value"); err2 != nil {
 							err = goa.MergeErrors(err, err2)
 						}
 					}
@@ -730,15 +716,6 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 	}
 	if body.Context != nil {
 		switch string(body.Context.Kind()) {
-		case "new_change":
-			actual, _ := body.Context.AsNewChange()
-			var obj *highbay.NewChangeContext
-			if actual != nil {
-				obj = marshalNewChangeContextRequestBodyToHighbayNewChangeContext(actual)
-			}
-			u := v.Context
-			u.SetNewChange((*highbay.NewChangeContext)(obj))
-			v.Context = u
 		case "refine_change":
 			actual, _ := body.Context.AsRefineChange()
 			var obj *highbay.RefineChangeContext
@@ -774,15 +751,6 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 			}
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowContext)(obj))
-			v.Context = u
-		case "studio_key":
-			actual, _ := body.Context.AsStudioKey()
-			var obj *highbay.StudioKeyContext
-			if actual != nil {
-				obj = marshalStudioKeyContextRequestBodyToHighbayStudioKeyContext(actual)
-			}
-			u := v.Context
-			u.SetStudioKey((*highbay.StudioKeyContext)(obj))
 			v.Context = u
 		}
 	}
@@ -1160,6 +1128,173 @@ func BuildWaitForChangesPayload(highbayWaitForChangesSince *string) (*highbay.Wa
 	}
 	v := &highbay.WaitForChangesPayload{}
 	v.Since = since
+
+	return v, nil
+}
+
+// BuildSubmitBriefPayload builds the payload for the highbay submit_brief
+// endpoint from CLI flags.
+func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBriefPayload, error) {
+	var err error
+	var body SubmitBriefRequestBody
+	{
+		if highbaySubmitBriefBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbaySubmitBriefBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+		}
+		if body.Attachments == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submission_key", body.SubmissionKey, goa.FormatUUID))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if len(body.Attachments) > 5 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.attachments", body.Attachments, len(body.Attachments), 5, false))
+		}
+		for _, e := range body.Attachments {
+			if e != nil {
+				if err2 := validateTeamMessageAttachmentRequestBody(e, "body.attachments[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SubmitBriefPayload{
+		SubmissionKey: body.SubmissionKey,
+		Brief:         body.Brief,
+	}
+	if body.Attachments != nil {
+		v.Attachments = make([]*highbay.TeamMessageAttachment, len(body.Attachments))
+		for i, val := range body.Attachments {
+			if val == nil {
+				v.Attachments[i] = nil
+				continue
+			}
+			v.Attachments[i] = marshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(val)
+		}
+	} else {
+		v.Attachments = []*highbay.TeamMessageAttachment{}
+	}
+
+	return v, nil
+}
+
+// BuildRecoverBriefSubmissionPayload builds the payload for the highbay
+// recover_brief_submission endpoint from CLI flags.
+func BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKey *string) (*highbay.RecoverBriefSubmissionPayload, error) {
+	var err error
+	var submissionKey string
+	{
+		if highbayRecoverBriefSubmissionSubmissionKey == nil {
+			return nil, fmt.Errorf("missing required flag --submission-key")
+		}
+		submissionKey = *highbayRecoverBriefSubmissionSubmissionKey
+		err = goa.MergeErrors(err, goa.ValidateFormat("submission_key", submissionKey, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RecoverBriefSubmissionPayload{}
+	v.SubmissionKey = submissionKey
+
+	return v, nil
+}
+
+// BuildReadSubmittedBriefPayload builds the payload for the highbay
+// read_submitted_brief endpoint from CLI flags.
+func BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeID *string) (*highbay.ReadSubmittedBriefPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayReadSubmittedBriefChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayReadSubmittedBriefChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ReadSubmittedBriefPayload{}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildSendBriefToArchitectPayload builds the payload for the highbay
+// send_brief_to_architect endpoint from CLI flags.
+func BuildSendBriefToArchitectPayload(highbaySendBriefToArchitectChangeID *string) (*highbay.SendBriefToArchitectPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbaySendBriefToArchitectChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbaySendBriefToArchitectChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SendBriefToArchitectPayload{}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildBeginChangePayload builds the payload for the highbay begin_change
+// endpoint from CLI flags.
+func BuildBeginChangePayload(highbayBeginChangeBody *string) (*highbay.BeginChangePayload, error) {
+	var err error
+	var body BeginChangeRequestBody
+	{
+		if highbayBeginChangeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayBeginChangeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brief\": \"𐿰\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.BeginChangePayload{
+		Brief: body.Brief,
+	}
+
+	return v, nil
+}
+
+// BuildGetBriefPayload builds the payload for the highbay get_brief endpoint
+// from CLI flags.
+func BuildGetBriefPayload(highbayGetBriefChangeID *string) (*highbay.GetBriefPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetBriefChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetBriefChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetBriefPayload{}
+	v.ChangeID = changeID
 
 	return v, nil
 }
@@ -1613,54 +1748,6 @@ func BuildAnswerDecisionPayload(highbayAnswerDecisionBody *string, highbayAnswer
 		DecisionKey:     body.DecisionKey,
 		SeenRevision:    body.SeenRevision,
 		Answer:          body.Answer,
-	}
-	v.ChangeID = changeID
-
-	return v, nil
-}
-
-// BuildDismissSkepticFindingPayload builds the payload for the highbay
-// dismiss_skeptic_finding endpoint from CLI flags.
-func BuildDismissSkepticFindingPayload(highbayDismissSkepticFindingBody *string, highbayDismissSkepticFindingChangeID *string) (*highbay.DismissSkepticFindingPayload, error) {
-	var err error
-	var body DismissSkepticFindingRequestBody
-	{
-		if highbayDismissSkepticFindingBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayDismissSkepticFindingBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"finding_id\": \"e\",\n      \"reason\": \"pjl\",\n      \"request_revision\": \"57aac3c78b2a84bda6d8f8dbdb40022df4c59cb90301c25050a95eeab7bfa0bc\"\n   }'")
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
-		if utf8.RuneCountInString(body.FindingID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", body.FindingID, utf8.RuneCountInString(body.FindingID), 1, true))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(body.Reason) > 600 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", body.Reason, utf8.RuneCountInString(body.Reason), 600, false))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	var changeID string
-	{
-		if highbayDismissSkepticFindingChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --change-id")
-		}
-		changeID = *highbayDismissSkepticFindingChangeID
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.DismissSkepticFindingPayload{
-		RequestRevision: body.RequestRevision,
-		FindingID:       body.FindingID,
-		Reason:          body.Reason,
 	}
 	v.ChangeID = changeID
 

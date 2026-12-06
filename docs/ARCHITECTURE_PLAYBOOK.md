@@ -113,7 +113,7 @@ A Golden Path system is built with these tools:
 - **Highbay's Story module** (`github.com/goadesign/highbay/story`) — Declares the Story with `story/dsl` (Areas, flows, examples and Decisions) and typed Pulse streams and worker pools with `story/pulse`. It depends only on Goa, so a Story can be written before any service exists. Its [README](../story/README.md) lists every declaration.
 - **[Pulse](https://github.com/goadesign/pulse)** — Provides Redis-backed event streams (`pulse/streaming` with fan-out `Readers` and competing consumer-group `Sinks`), consistent-hash background job queues and worker pools (`pulse/pool` with automatic dead-worker failover and rebalancing), and atomic Lua-replicated state maps (`pulse/rmap` `rmap.Join` for feature flags and distributed rate limits). In a system, services use the stream and pool clients Highbay generates from the C4 model, and only generated wiring imports Pulse.
 - **[Clue](https://github.com/goadesign/clue)** — Configures OpenTelemetry trace and metric exporters (`clue.ConfigureOpenTelemetry`), stream trace propagation (`clue/interceptors`), dependency readiness probes (`clue/health`), and internal runtime diagnostics (`clue/debug`), while Goa-AI emits `gen_ai.*` model spans. Each generated service command mounts `/livez` and `/readyz`.
-- **[Model](https://github.com/goadesign/model)** — Declares the C4 architecture model (`SoftwareSystem`, `Container`, `Uses`, `Views`) in `diagram/`. Highbay writes the evaluated model to `diagram/design.json`, and the Studio draws it.
+- **[Model](https://github.com/goadesign/model)** — Declares the C4 architecture model (`SoftwareSystem`, `Container`, `Uses`, `Views`) in `diagram/`. Highbay writes the evaluated model to `diagram/design.json`.
 
 The four design parts feed one evaluation and one generation:
 
@@ -123,7 +123,7 @@ flowchart LR
   model["C4 model<br/>diagram/"] --> eval
   contracts["Contracts<br/>design/, services/*/design/,<br/>design/events.go"] --> eval
   doc["Design doc<br/>docs/design/"] --> eval
-  eval["Design evaluator<br/>outcome and diagnostics"] --> studio["Studio views<br/>Flows, System (C4), Design Doc"]
+  eval["Design evaluator<br/>outcome and diagnostics"] --> snapshot["Evaluated design<br/>get_studio_snapshot"]
   contracts --> gen["Generation"]
   model --> gen
   gen --> out["gen/, clients, service commands,<br/>import inventory, diagram/design.json"]
@@ -144,42 +144,46 @@ The team of coding agents that builds it runs on two more:
 
 `highbay up` checks dependencies and registers the `highbay stdio` MCP connection
 and `/highbay` (`$highbay`) skill with installed coding agents. Running
-`highbay` opens the browser workspace, the **Studio**, at `/views`. The first
-message to the Architect starts one when needed. The first Highbay call in an
-existing coding session can also start the server and register that session as
-the Architect.
+`highbay` opens the browser workspace at `/views`. The project server
+wakes the Architect after the control plane accepts a brief. A coding
+session can also start the server and attach as the Architect on its
+first Highbay call.
 
 The project's team has four roles. Each name below is followed by the role's
 name on the wire, which tool policies and records use:
 
 - **The Architect** (`guide`) is the agent the user talks to. Working in its `.highbay-draft` copy inside the project folder (never in the project folder itself), it writes the four design parts, evaluates the draft with `refresh_story`, and proposes and revises Change Cards. It declares each open choice as a **Decision** on a flow or step, with options that state their structural changes.
-- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation reports no diagnostic that blocks agreement and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design with `get_studio_snapshot`, and records its findings with `submit_design_review`. The Studio calls these findings **review notes**. Its instructions and tool permissions make it read-only; like every agent, it runs as the user and is not sandboxed.
+- **The Skeptic** (`skeptic`) is an independent, read-only reviewer. Highbay starts it when the Architect proposes or revises a change whose evaluation reports no diagnostic that blocks agreement and, when the Story has flows, at least one finished flow. It prefers a different coding-agent family from the Architect's, works in a private folder outside the project, reads the evaluated design with `get_studio_snapshot`, and records its review notes with `submit_design_review`. Its instructions and tool permissions make it read-only. Like every agent, it runs with the user's operating system permissions.
 - **The Builders** (`builder`) write the hand-written code of the services a build changes. Each Builder works on one service at a time, a **slice**, on the branch `highbay/build-<n>-<service_key>`. A build has 0 to 4 Builders.
 - **The Tester** (`test_writer`) writes one scenario test per finished flow in the `eval/` module, in its own working copy.
 
-Each change is saved as a Change Card: the record of the request, the design source it agrees to, the evaluated system, the user's answers to its Decisions, and the Skeptic's review notes. Its `request_revision` identifies one exact saved revision. Only the user answers Decisions (`answer_decision`), dismisses review notes (`dismiss_skeptic_finding`), agrees to a change (`confirm_intent`, which queues its build), orders, pauses or stops builds, and approves and merges a result (`approve_and_merge`, or `merge_change` to retry a blocked merge). One table, `operationRoles` in [`operation_policy.go`](../internal/controlplane/operation_policy.go), says which caller may call each operation; HTTP, MCP and the tool list each caller sees all follow it.
+The control plane saves the person's submitted words and files as a brief
+under the project's card-store lock. It issues a change ID at that point.
+The first Architect proposal creates a Change Card with the same
+identity. Its `request_revision` identifies one exact version of the
+evaluated design and its agreement inputs.
 
 | Owner | Source | What it owns |
 | --- | --- | --- |
 | The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, lazy stdio role binding, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
 | The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
-| The control plane | `internal/controlplane` | Change Cards, the Agreement gate, the build queue, builds and assignments, the report checker, the verification plan, merging, the live target and operation diagnostics |
+| The control plane | `internal/controlplane` | Briefs and Change Cards, the Agreement gate, the build queue, builds and assignments, the report checker, the verification plan, merging, the live target and operation diagnostics |
 | The design evaluator | `internal/designeval`, `internal/designeval/designdoc` | Evaluating the four design parts together, naming the tests a Story requires, and generating a system's code and its evaluation suite |
 | The import guard | `internal/importguard` | Which packages each service's code may import, checked against the generated `gen/highbay_imports.json` |
 | Design drafts and publication | `internal/designversion`, `internal/genpublish` | Reading a draft's authored design files and their versions; replacing a module's generated files safely |
 | The build working copies | `internal/testwriter` | The `.highbay-build`, `.highbay-build-1` to `.highbay-build-4` and `.highbay-tests` folders, the numbered `highbay/base-<n>-g<k>`, `highbay/build-<n>`, `highbay/build-<n>-<service_key>` and `highbay/tests-<n>` branches, slice path ownership, the required tests, the check of a report and the commit of accepted tests |
 | Verification runs | `internal/verifyrun`, `internal/verify`, `verify/suite` | One folder per verification run (its run directory), the processes that build, run and report it, and the Redis and Temporal servers a run shares among its scenarios |
-| The Studio page | `ui/checkpoint/src/studio-page/`, `ui/checkpoint/src/studio/` | What the browser reads for the selected change or for the repository's design, and the requests the user's actions send |
+| The browser workspace | `ui/checkpoint/src/` | Session recovery, draft inputs, project navigation, brief presentation, Project channel, and terminal access. |
 | Herdr Core | outside Highbay | Terminal process lifetime, input, and output |
 | Chorus | outside Highbay | Project messages, agent presence, and guarded wakes for registered terminals |
 
-Inside the control plane and the evaluator, these files own the Studio's design and build steps:
+These files own the design and build steps in the control plane and evaluator.
 
 | Concern | Source |
 | --- | --- |
 | Evaluating a system: its four parts, outcome and diagnostics | [`designeval/system_contract.go`](../internal/designeval/system_contract.go) (`EvaluateSystem`, `AffectedServices`), [`designeval/studio_compile.go`](../internal/designeval/studio_compile.go), [`designeval/designdoc/doc.go`](../internal/designeval/designdoc/doc.go) |
-| The Agreement gate and the Studio snapshot | [`studio_agreement.go`](../internal/controlplane/studio_agreement.go), [`studio_snapshot.go`](../internal/controlplane/studio_snapshot.go) |
+| The Agreement gate and evaluated design reads | [`studio_agreement.go`](../internal/controlplane/studio_agreement.go), [`studio_snapshot.go`](../internal/controlplane/studio_snapshot.go) |
 | The Skeptic: start, review notes carried across revisions, model family | [`studio_skeptic.go`](../internal/controlplane/studio_skeptic.go) |
 | Starting a build and its first base commit | [`studio_build.go`](../internal/controlplane/studio_build.go) |
 | Builder slots and slice assignments | [`studio_slices.go`](../internal/controlplane/studio_slices.go) |
@@ -377,12 +381,12 @@ and a plain-English fix:
 | `missing_doc_anchor` | A `@kind:target` anchor in `docs/design/` names nothing the design declares. |
 | `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. |
 
-The Studio reads the evaluation through `get_studio_snapshot`, which also
-returns `agreement`: whether the revision is ready for Agreement, and why not.
+The Architect and Skeptic read the design evaluation through
+`get_studio_snapshot`. Its `agreement` field gives the readiness and blockers.
 The Agreement gate in
 [`studio_agreement.go`](../internal/controlplane/studio_agreement.go) computes
-that answer, and `confirm_intent` applies the same gate. For a new Studio
-change, `propose_change` also evaluates, once, the design committed at the
+that answer, and `confirm_intent` applies the same gate. For a new change to
+a system design, `propose_change` also evaluates the design committed at the
 project commit the draft started from; the gate compares the revision with
 that baseline. Each blocker has a kind:
 
@@ -468,8 +472,7 @@ The server's agent record maps each role to its folder and credential file. The 
 ### Studio builds
 
 A Studio build starts from a Change Card whose evaluated system declares at
-least one service. `start_build`, called by the build queue or by the user
-from the Studio:
+least one service. The build queue or the user calls `start_build`.
 
 1. takes every Builder slot's copy turn and the Tester's working-copy turn without waiting; while another start, an assignment read, one of the Builder's tools or a report check holds one, the start is refused with `working_copy_busy` and nothing is saved;
 2. checks the agreed revision, open-build replacement (`previous_change_open` and `unfinished_build_open` with `replaces`), `drafted_before_drop`, `design_changed_outside`, that the Story's required tests have distinct names, the test layout and the Git identity, and numbers a new build; a Studio start always takes a new number, and building the open build's own change again keeps that build's base;
@@ -557,24 +560,59 @@ manual merge. This prevents content handling during a server merge from
 selecting those commands. Unused filter definitions, external configuration
 includes, trusted filesystem hooks and signing keep their existing behavior.
 
-The Studio page keeps one waiting read (`wait_for_changes`) open. Its answer is a version of the change list that changes whenever a card, a change's latest verification run, a build as `get_build` shows it, the team, its conversation, the Story evaluation or the live target changes, and the page then reads again. The page requests builds, messages, and terminal actions when the user acts.
+The browser reads `get_workspace` for the saved changes, the team's state,
+and the requests shown in **Needs you**. The control plane reads them from
+the same sources as `list_changes`. Unreadable cards are reported alongside
+readable work in the workspace. Agents using `list_changes` receive an
+error if a card cannot be read.
 
-### The Studio page
+The browser keeps one `wait_for_changes` open. The version advances when
+any of the saved work changes, a card can no longer be read or is repaired,
+or the build, team, channel, Story evaluation, or live target changes.
+The browser then refreshes the overview and the selected change.
+It reads the channel conversation when the user opens it and requests
+terminal access only when the user selects an agent.
 
-The page's entry point, `ui/checkpoint/src/app.tsx`, signs the page in, follows
-the server's changes, owns the conversation, the terminal drawer and the
-menus, and mounts the Studio.
-`ui/checkpoint/src/studio-page/` reads what the Studio shows for the
-selection: the Studio snapshot and, for a Change Card, the card, its build, its
-verification runs, the review of its passed run, the Tester's findings, the
-live target and the model. It turns each user action into the request the
-generated route expects. `ui/checkpoint/src/studio/` draws the Studio bar, the
-**Flows**, **System (C4)** and **Design Doc** views, **Split**, the Team rail
-and the drawers, and decides the one primary action from what the server
-returned. The Studio sends a diagram layout the user saves with
-`save_diagram_layout`, kept on the Change Card or, for the repository's
-design, in a saved baseline that `write_baseline_layout` writes to
-`diagram/layout.json`.
+<a id="the-studio-page"></a>
+
+### The browser workspace
+
+The person can submit a brief from a browser session. The control plane
+saves the exact words and the attachment files in one directory publication
+under the Change Card store's lock. A browser-generated submission UUID
+names one exact input for the project owner. Replaying the same input
+returns the saved brief without a second wake. A separate Architect tool
+uses the authenticated coding session and the user's words to recover an
+unproposed brief from that session.
+
+After the brief is committed, the project server can notify an attached
+Architect or start a managed one and post a notice. The notice names the
+change and carries no file bytes. The control plane records an Architect
+read when that role opens the brief through `get_brief`. The browser reads
+saved state separately and can request another wake for the same brief.
+
+```mermaid
+sequenceDiagram
+    participant User as Browser
+    participant Cards as Control plane
+    participant Project as Project server
+    participant Architect
+    User->>Cards: Submit words, files, and draft UUID
+    Cards->>Cards: Save the brief and files under one change ID
+    Cards->>Project: Request a wake for the change
+    Project->>Architect: Notify the Architect when reachable
+    Cards-->>User: Return the saved brief
+    Architect->>Cards: Open the brief
+    Cards-->>Architect: Return the exact words and file paths
+    Architect->>Cards: Save the first proposal for the same change
+```
+
+The browser entry point signs in with a one-use link and polls for saved
+changes while visible. Its transport uses the Goa-generated routes and
+result validators. The browser stores the submission UUID with unsent
+words so a reload after a lost reply can recover the saved brief. The
+server owns all saved briefs, read times, accepted proposals, and
+revision state. See [the workspace contract](REFERENCE.md#views-page).
 
 <a id="the-test-writers-working-copy-and-the-report-checker"></a>
 

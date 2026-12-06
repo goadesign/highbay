@@ -19,7 +19,6 @@ const (
 	studioJourneyModule = "example.com/ticketrouting"
 	// Generated service and evaluation programs use these public runner APIs.
 	studioJourneyRuntime = testmodule.StudioHighbayVersion
-	studioJourneyID      = "route-tickets"
 )
 
 // studioJourneyServices lists the HTTP path in request order.

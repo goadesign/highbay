@@ -128,6 +128,7 @@ func TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace(t *tes
 			alice := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: controlplane.CallerUser})
 
 			var first workspaceServeConfig
+			var changeID string
 			for i, st := range tc.starts {
 				t.Chdir(filepath.Join(root, st.chdir))
 				if st.project != "" {
@@ -144,15 +145,19 @@ func TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace(t *tes
 				require.NoError(t, err, st)
 				if i == 0 {
 					first = ws
-					_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: "chg-1", Prompt: "Refunds up to $50 are instant.", Analysis: confirmedAnalysis()})
+					guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
+					brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Refunds up to $50 are instant."})
+					require.NoError(t, err)
+					changeID = brief.ChangeID
+					_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: "Refunds up to $50 are instant.", Analysis: confirmedAnalysis()})
 					require.NoError(t, err)
 				} else {
 					assert.Equal(t, first.workspaceDir, ws.workspaceDir, st)
 					assert.Equal(t, first.cardsDir, ws.cardsDir, st)
 					assert.Equal(t, first.runsDir, ws.runsDir, st)
-					card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-1"})
+					card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})
 					require.NoError(t, err, st)
-					assert.Equal(t, "chg-1", card.ChangeID)
+					assert.Equal(t, changeID, card.ChangeID)
 				}
 				require.NoError(t, cp.Close())
 			}

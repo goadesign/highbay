@@ -115,6 +115,25 @@ func ValidateApproveMergeResultTransport(body *ApproveMergeResultTransport) (err
 	return
 }
 
+// ValidateBeginChangePayloadTransport runs the validations defined on BeginChangePayloadTransport.
+func ValidateBeginChangePayloadTransport(body *BeginChangePayloadTransport) (err error) {
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if body.Brief != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateBeginChangeResultTransport runs the validations defined on BeginChangeResultTransport.
+func ValidateBeginChangeResultTransport(body *BeginChangeResultTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return
+}
+
 // ValidateCheckProjectResultTransport runs the validations defined on CheckProjectResultTransport.
 func ValidateCheckProjectResultTransport(body *CheckProjectResultTransport) (err error) {
 	if body.OpID == nil {
@@ -456,6 +475,40 @@ func ValidateGenerateCodeResultTransport(body *GenerateCodeResultTransport) (err
 	}
 	if body.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
+	}
+	return
+}
+
+// ValidateGetBriefPayloadTransport runs the validations defined on GetBriefPayloadTransport.
+func ValidateGetBriefPayloadTransport(body *GetBriefPayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateGetBriefResultTransport runs the validations defined on GetBriefResultTransport.
+func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if body.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	for _, e := range body.Attachments {
+		if e != nil {
+			if err2 := ValidateArchitectBriefFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }
@@ -1176,6 +1229,9 @@ func ValidateListChangesResultTransport(body *ListChangesResultTransport) (err e
 	if body.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
 	}
+	if body.Designing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
+	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
@@ -1191,6 +1247,13 @@ func ValidateListChangesResultTransport(body *ListChangesResultTransport) (err e
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := ValidateChangeListItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Designing {
+		if e != nil {
+			if err2 := ValidateDesigningChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -2223,6 +2286,17 @@ func ValidateApprovalItemTransport(body *ApprovalItemTransport) (err error) {
 	return
 }
 
+// ValidateArchitectBriefFileTransport runs the validations defined on ArchitectBriefFileTransport.
+func ValidateArchitectBriefFileTransport(body *ArchitectBriefFileTransport) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return
+}
+
 // ValidateBuildDroppedTransport runs the validations defined on BuildDroppedTransport.
 func ValidateBuildDroppedTransport(body *BuildDroppedTransport) (err error) {
 	if body.KeptBranches == nil {
@@ -2772,6 +2846,26 @@ func ValidateDecisionAnswerStateItemTransport(body *DecisionAnswerStateItemTrans
 func ValidateDesignSnapshotTransport(body *DesignSnapshotTransport) (err error) {
 	if body.Files == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	return
+}
+
+// ValidateDesigningChangeTransport runs the validations defined on DesigningChangeTransport.
+func ValidateDesigningChangeTransport(body *DesigningChangeTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.SubmittedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
+	}
+	if body.SubmittedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submitted_at", *body.SubmittedAt, goa.FormatDateTime))
+	}
+	if body.ArchitectReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *body.ArchitectReadAt, goa.FormatDateTime))
 	}
 	return
 }

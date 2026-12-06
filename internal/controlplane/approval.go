@@ -320,7 +320,7 @@ func (c *ControlPlane) checkApprovalReport(
 		if errors.Is(err, verify.ErrStaleReport) {
 			if target != nil && !maps.Equal(expectedArtifacts, report.Binding.Artifacts) {
 				return approvalChecks{}, genhighbay.MakeUnprocessable(fmt.Errorf(
-					"%w: publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings",
+					"%w: find the built binaries in the verification result. Publish them in the release folder named by the promotion settings, in a folder named after the commit, or remove the promotion settings",
 					err,
 				))
 			}
@@ -625,7 +625,7 @@ func (c *ControlPlane) currentCardWithPromotion(
 		unverified.UnverifiedApproval = &genhighbay.UnverifiedApprovalItem{
 			Approval: &a,
 			Reason: fmt.Sprintf(
-				"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and press Check again in Verification evidence; or remove the promotion settings with highbay promotion remove and restart Highbay; or press Approve & Merge on a newly verified run.",
+				"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and read the approval again. You can also remove the promotion settings with highbay promotion remove and restart Highbay, or approve a newly verified run.",
 				a.CandidateCommit,
 			),
 		}

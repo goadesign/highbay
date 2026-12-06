@@ -43,7 +43,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	evalV1 := baseStudioSystemEval()
 	op1 := seedStudioRefreshOp(t, cp, studioOwner, "11111111111111111111111111111111", "design-v1", evalV1)
 
-	card1, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	card1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-incidents",
 		Prompt:           "Build 3-service incident response studio",
 		StoryRefreshOpID: &op1,
@@ -262,7 +262,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalA := baseStudioSystemEval()
 	evalA.Decisions = evalA.Decisions[:1]
 	opA := seedStudioRefreshOp(t, cp, studioOwner, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "design-a", evalA)
-	cardA, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardA, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-skeptic",
 		Prompt:           "Correlate incident alerts",
 		StoryRefreshOpID: &opA,
@@ -343,14 +343,25 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	})
 	require.ErrorContains(t, err, `Skeptic finding "finding_01"`)
 
-	afterDismiss, err := cp.DismissSkepticFinding(userCtx, &genhighbay.DismissSkepticFindingPayload{
+	findingID := revRes.Findings[0].ID
+	evalB.Decisions = append(evalB.Decisions, &genhighbay.StudioDecisionItem{
+		Key: "alert_retry_window", FlowKey: "auto_triage_and_rollback",
+		Prompt: "How long should repeated alerts be ignored?", AddressesFindingID: &findingID,
+		Options: []*genhighbay.StudioDecisionOptionItem{{Label: "15 minutes", NoStructuralChange: true}},
+	})
+	opLinked := seedStudioRefreshOp(t, cp, studioOwner, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc", "design-linked", evalB)
+	cardB, err = cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        cardB.ChangeID,
 		RequestRevision: cardB.RequestRevision,
-		FindingID:       "finding_01",
-		Reason:          "Webhook provider deduplicates by delivery_id within 15 minutes",
+		Prompt:          cardB.Prompt, RevisionNote: "Link the review finding to a Decision.",
+		StoryRefreshOpID: &opLinked, Analysis: studioCP1RevisionAnalysis(cardB.Examples),
 	})
 	require.NoError(t, err)
-	require.NotNil(t, afterDismiss.SkepticFindings[0].DismissedReason)
+	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+		ChangeID: cardB.ChangeID, RequestRevision: cardB.RequestRevision, SeenRevision: cardB.RequestRevision,
+		DecisionKey: "alert_retry_window", Answer: "15 minutes",
+	})
+	require.NoError(t, err)
 
 	agreed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        cardB.ChangeID,
@@ -363,7 +374,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NotNil(t, agreed.SkepticStatus)
 	assert.Equal(t, "waived_while_running", *agreed.SkepticStatus)
 
-	// Confirmed card in force rejects AnswerDecision and DismissSkepticFinding with conflict!
+	// A confirmed card refuses another Decision answer on that revision.
 	var svcErr *goa.ServiceError
 	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
 		ChangeID:        agreed.ChangeID,
@@ -371,15 +382,6 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		DecisionKey:     "keep_sse_timeline",
 		SeenRevision:    agreed.RequestRevision,
 		Answer:          "Stream timeline over HTTP SSE",
-	})
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "conflict", svcErr.GoaErrorName())
-
-	_, err = cp.DismissSkepticFinding(userCtx, &genhighbay.DismissSkepticFindingPayload{
-		ChangeID:        agreed.ChangeID,
-		RequestRevision: agreed.RequestRevision,
-		FindingID:       "finding_01",
-		Reason:          "Another reason",
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
@@ -429,7 +431,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalC := baseStudioSystemEval()
 	evalC.Decisions = nil
 	opC := seedStudioRefreshOp(t, cp, studioOwner, "cccccccccccccccccccccccccccccccc", "design-c", evalC)
-	cardC, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardC, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-same-family",
 		Prompt:           "Check same model family review label",
 		StoryRefreshOpID: &opC,
@@ -451,7 +453,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	team.mu.Unlock()
 
 	opD := seedStudioRefreshOp(t, cp, studioOwner, "dddddddddddddddddddddddddddddddd", "design-d", evalC)
-	cardD, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardD, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-did-not-run",
 		Prompt:           "Allow agreement with warning when Skeptic cannot start",
 		StoryRefreshOpID: &opD,
@@ -476,7 +478,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalR1 := baseStudioSystemEval()
 	evalR1.Decisions = nil
 	opR1 := seedStudioRefreshOp(t, cp, studioOwner, "11111111111111111111111111111112", "order-a", evalR1)
-	cardR1, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardR1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-replay-order",
 		Prompt:           "Verify out-of-order Skeptic replay safety",
 		StoryRefreshOpID: &opR1,
@@ -554,7 +556,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalColl1.Decisions = nil
 	evalColl1.Flows[0].Key = "intake"
 	opColl1 := seedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444445", "coll-1", evalColl1)
-	cardColl1, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardColl1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-target-collision",
 		Prompt:           "Verify Flow and Service bare-key fingerprint accumulation",
 		StoryRefreshOpID: &opColl1,
@@ -609,7 +611,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		HTTP: "fp-http-v1",
 	}
 	opEdge1 := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666668", "edge-http", evalEdge1)
-	cardEdge1, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardEdge1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-edge-transport",
 		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
 		StoryRefreshOpID: &opEdge1,
@@ -693,12 +695,11 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	})
 	guide := asCaller(studioOwner, CallerGuide)
 	skeptic := asCaller(studioOwner, CallerSkeptic)
-	user := asCaller(studioOwner, CallerUser)
 	design := baseStudioSystemEval()
 	op := seedStudioRefreshOp(
 		t, cp, studioOwner, "11111111111111111111111111111101", "handoff-a", design,
 	)
-	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-review-handoff",
 		Prompt:           "Receive incident alerts",
 		StoryRefreshOpID: &op,
@@ -754,17 +755,6 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, owed.Unread, replayed.Unread, "an exact replay has no new notice")
 
-	_, err = cp.DismissSkepticFinding(user, &genhighbay.DismissSkepticFindingPayload{
-		ChangeID:        card.ChangeID,
-		RequestRevision: card.RequestRevision,
-		FindingID:       reviewed.Findings[1].ID,
-		Reason:          "The queue discards superseded requests.",
-	})
-	require.NoError(t, err)
-	remaining, err := cp.assignmentGenerations(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, owed.Unread[:1], remaining.Unread)
-
 	copyOp := seedStudioRefreshOp(
 		t, cp, studioOwner, "11111111111111111111111111111102", "handoff-b", design,
 	)
@@ -779,7 +769,7 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	require.NoError(t, err)
 	copied, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, remaining.Unread, copied.Unread, "copy edits carry the same review note")
+	assert.Equal(t, owed.Unread, copied.Unread, "copy edits carry the same review notes")
 
 	linkedDesign := baseStudioSystemEval()
 	linkedID := reviewed.Findings[0].ID
@@ -808,15 +798,22 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	done, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.False(t, done.SkepticHasWork, "linking a Decision does not restart review")
-	assert.Empty(t, done.Unread, "the user now owns the Decision")
+	require.Len(t, done.Unread, 1, "only the unlinked finding still needs the Architect")
+	assert.Contains(t, owed.Unread, done.Unread[0], "the retained finding keeps its notice")
+	require.Len(t, linked.SkepticFindings, 3)
+	assert.Equal(t, "duplicate_alert_window", derefStr(linked.SkepticFindings[0].AddressedByDecisionKey))
+	assert.Nil(t, linked.SkepticFindings[1].AddressedByDecisionKey)
 
-	// A later review repeating the same notes keeps their links and dismissals.
+	// A later review repeating the same notes keeps the Decision link.
 	review.ReviewedRevision = linked.RequestRevision
-	_, err = cp.SubmitDesignReview(skeptic, review)
+	reviewedAgain, err := cp.SubmitDesignReview(skeptic, review)
 	require.NoError(t, err)
+	require.Len(t, reviewedAgain.Findings, 3)
+	assert.Equal(t, "duplicate_alert_window", derefStr(reviewedAgain.Findings[0].AddressedByDecisionKey))
 	repeated, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, repeated.Unread)
+	require.Len(t, repeated.Unread, 1, "a fresh review still hands off only the unlinked finding")
+	assert.NotEqual(t, done.Unread[0].Generation, repeated.Unread[0].Generation)
 
 	// A structural revision needs its own review. An earlier result cannot
 	// hand off work for the current draft while that review is pending.
@@ -862,9 +859,12 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	assert.True(t, current.Findings[0].StaleTarget)
 	afterCurrent, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
-	require.Len(t, afterCurrent.Unread, 1, "only the current, unlinked note needs an Architect handoff")
-	assert.Equal(t, "guide", afterCurrent.Unread[0].Role)
-	assert.Equal(t, NoticeSkepticFollowup, afterCurrent.Unread[0].NoticeKind)
+	require.Len(t, afterCurrent.Unread, 2, "the prior unlinked note and the new late note still need the Architect")
+	assert.Contains(t, afterCurrent.Unread, repeated.Unread[0])
+	for _, notice := range afterCurrent.Unread {
+		assert.Equal(t, "guide", notice.Role)
+		assert.Equal(t, NoticeSkepticFollowup, notice.NoticeKind)
+	}
 }
 
 // TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics verifies that:
@@ -923,7 +923,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.Len(t, refreshRes.Diagnostics, 1)
 	assert.Equal(t, "unresolved_key", refreshRes.Diagnostics[0].Code)
 
-	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-unfinished-exempt-skeptic",
 		Prompt:           "Add incident triage with unfinished secondary escalation sketch",
 		StoryRefreshOpID: &opID,
@@ -1010,7 +1010,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	// Unread generation for B without mutating A's generation, and reviewing B
 	// leaves A's exact generation intact.
 	opIDB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999996", "second-card-b", evalDraft)
-	cardB, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardB, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-second-skeptic-card",
 		Prompt:           "Add parallel notification routing card",
 		StoryRefreshOpID: &opIDB,
@@ -1049,7 +1049,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	}
 	evalIncomplete.Outcome = designeval.OutcomeSucceededWithDiagnostics
 	opIDC1 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999995", "incomplete-card-c1", evalIncomplete)
-	cardC, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardC, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-incomplete-then-complete",
 		Prompt:           "Draft card missing service specification initially",
 		StoryRefreshOpID: &opIDC1,
@@ -1113,7 +1113,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	// skeptic_status="pending" and revision_targets populated normalizes model-visible
 	// status to did_not_run and rejects SubmitDesignReview.
 	opLegacy := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999993", "legacy-saved-incomplete", evalIncomplete)
-	legacyCard, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	legacyCard, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-legacy-saved-pending",
 		Prompt:           "Simulate pre-fix saved incomplete card",
 		StoryRefreshOpID: &opLegacy,
@@ -1151,7 +1151,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	// Confirmed card A + pre-fix saved incomplete proposal B -> docs-only ReviseChange C:
 	// late submission of B must be rejected while valid late submission of A still succeeds.
 	opPropA := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999990", "prop-confirmed-a", evalCompleteC)
-	propCardA, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	propCardA, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-legacy-saved-proposal",
 		Prompt:           "Verify saved incomplete proposal target cleanup",
 		StoryRefreshOpID: &opPropA,
@@ -1239,7 +1239,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Team: &TeamBinding{Owner: studioOwner, Service: teamFail},
 	})
 	opDNR1 := seedStudioRefreshOp(t, cpDidNotRun, studioOwner, "99999999999999999999999999999992", "dnr-v1", evalCompleteC)
-	cardDNR1, err := cpDidNotRun.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	cardDNR1, err := proposeWithBriefFixture(t, cpDidNotRun, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-complete-did-not-run-copy",
 		Prompt:           "Preserve did_not_run across copy-only revisions",
 		StoryRefreshOpID: &opDNR1,

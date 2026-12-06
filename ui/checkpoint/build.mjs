@@ -1,7 +1,7 @@
 // build.mjs derives ui/checkpoint/src/types.ts from the Goa-generated HTTP
 // contract (gen/http/openapi3.json): the request types, route table and
 // result types and validators for the operations available to the views page.
-// It then compiles the views page (React + shadcn/ui + vendored ModelViewer) into
+// It then compiles the views page (React, shadcn/ui and xterm) into
 // internal/controlplane/checkpoint.html, which the Highbay server serves at
 // /views, and writes the SHA-256 digest of the page's one inline script to
 // internal/controlplane/views_page_script_gen.go for the page's security
@@ -12,7 +12,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
-import { verifyStudioFixtures } from "./studio_fixtures.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -22,8 +21,6 @@ const typesTsPath = path.join(__dirname, "src/types.ts");
 const checkpointHtmlPath = path.join(repoRoot, "internal/controlplane/checkpoint.html");
 const scriptHashPath = path.join(repoRoot, "internal/controlplane/views_page_script_gen.go");
 const openApiPath = path.join(repoRoot, "gen/http/openapi3.json");
-const goModPath = path.join(repoRoot, "go.mod");
-const vendorViewerDir = path.join(__dirname, "src/vendor/model-viewer");
 
 // PAGE_OPERATIONS lists, by OpenAPI operationId (service#method), every HTTP
 // operation the views page can send. Only these get a generated request type,
@@ -33,40 +30,18 @@ const PAGE_OPERATIONS = [
   "project#get_browser_session",
   "project#get_update_status",
   "project#apply_update",
-  "highbay#list_changes",
+  "highbay#get_workspace",
   "highbay#wait_for_changes",
+  "highbay#submit_brief",
+  "highbay#recover_brief_submission",
+  "highbay#read_submitted_brief",
+  "highbay#send_brief_to_architect",
   "highbay#get_change",
-  "highbay#get_story_refresh",
-  "highbay#set_build_queue",
-  "highbay#set_build_paused",
-  "highbay#start_build",
-  "highbay#drop_build",
-  "highbay#get_build",
-  "highbay#get_test_findings",
-  "highbay#get_team",
   "highbay#get_team_conversation",
   "highbay#send_team_message",
-  "highbay#start_team_agents",
   "highbay#restart_team_role",
   "highbay#create_terminal_ticket",
-  "highbay#list_team_agent_options",
-  "highbay#dismiss_team_notice",
-  "highbay#confirm_intent",
-  "highbay#decline_revision",
-  "highbay#merge_change",
-  "highbay#approve_and_merge",
-  "highbay#list_verifications",
-  "highbay#review_verification",
   "highbay#list_traces",
-  "highbay#get_live_target",
-  "highbay#stop_live_target",
-  "highbay#get_model_connection",
-  "highbay#configure_model",
-  "highbay#get_studio_snapshot",
-  "highbay#answer_decision",
-  "highbay#dismiss_skeptic_finding",
-  "highbay#save_diagram_layout",
-  "highbay#write_baseline_layout",
 ];
 
 // WEBSOCKET_OPERATIONS lists every bidirectional WebSocket upgrade operation
@@ -166,8 +141,8 @@ function compactSchema(node, at, refs) {
     out[bound] = node[bound];
   }
   if (node.format !== undefined) {
-    if (node.type === "string" && node.format === "date-time") {
-      out.format = "date-time";
+    if (node.type === "string" && (node.format === "date-time" || node.format === "uuid")) {
+      out.format = node.format;
     } else if (node.type === "string" && node.format === "binary") {
       // Goa emits format: "binary" for dsl.Bytes, serialized as base64 strings in JSON frames.
     } else if (
@@ -210,6 +185,9 @@ function compactSchema(node, at, refs) {
       typeof node.additionalProperties === "boolean"
         ? node.additionalProperties
         : compactSchema(node.additionalProperties, `${at}.additionalProperties`, refs);
+  } else if (out.type === "object" && out.anyOf === undefined) {
+    // Goa leaves properties absent for an empty result variant.
+    out.additionalProperties = false;
   }
   if (out.$ref === undefined && out.type === undefined && out.anyOf === undefined) {
     throw new Error(`Schema without type, $ref or anyOf at ${at}`);
@@ -249,6 +227,7 @@ function tsType(node) {
       if (node.additionalProperties && typeof node.additionalProperties === "object") {
         return `Record<string, ${tsType(node.additionalProperties)}>`;
       }
+      if (node.additionalProperties === false) return "Record<string, never>";
       return "Record<string, unknown>";
     default:
       throw new Error(`Cannot render schema ${JSON.stringify(node)}`);
@@ -633,7 +612,7 @@ interface JSONSchemaNode {
   maximum?: number;
   $ref?: string;
   enum?: string[];
-  format?: "date-time";
+  format?: "date-time" | "uuid";
   anyOf?: JSONSchemaNode[];
   required?: string[];
   additionalProperties?: boolean | JSONSchemaNode;
@@ -653,6 +632,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = ${JSON.stringify(
 const dateTimeSchema = z.string().datetime({ offset: true }).regex(
   /T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/
 );
+const uuidSchema = z.uuid();
 
 // isPlainObject reports whether v is a non-null, non-array JavaScript object.
 export function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -677,6 +657,9 @@ function matchesSchema(value: unknown, schema: JSONSchemaNode): boolean {
       schema.format === "date-time" &&
       (!dateTimeSchema.safeParse(value).success || !Number.isFinite(Date.parse(value)))
     ) {
+      return false;
+    }
+    if (schema.format === "uuid" && !uuidSchema.safeParse(value).success) {
       return false;
     }
     return !Array.isArray(schema.enum) || schema.enum.includes(value);
@@ -743,68 +726,20 @@ export function is${name}(value: unknown): value is ${name} {
 `;
 }
 
-// verifyVendoredModelViewer checks the model viewer vendored in
-// ui/checkpoint/src/vendor/model-viewer: its manifest.json must be there and
-// match go.mod's goa.design/model version and the SHA-256 of model-viewer.js,
-// and LICENSE.elk.txt must accompany it with the EPL-2.0 text. viewerDir and
-// goMod name the folder and the go.mod to check; tests point them elsewhere.
-export function verifyVendoredModelViewer(viewerDir = vendorViewerDir, goMod = goModPath) {
-  const manifestPath = path.join(viewerDir, "manifest.json");
-  if (!fs.existsSync(manifestPath)) {
-    // Without its manifest nothing ties the vendored viewer to the model
-    // version in go.mod: the check would pass on any copy.
-    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/manifest.json");
-  }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const viewerJsPath = path.join(viewerDir, "model-viewer.js");
-  const licensePath = path.join(viewerDir, "LICENSE.elk.txt");
-  if (!fs.existsSync(viewerJsPath)) {
-    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/model-viewer.js");
-  }
-  if (!fs.existsSync(licensePath)) {
-    throw new Error("missing ui/checkpoint/src/vendor/model-viewer/LICENSE.elk.txt");
-  }
-  const licenseText = fs.readFileSync(licensePath, "utf8");
-  if (!licenseText.includes("Eclipse Public License")) {
-    throw new Error("LICENSE.elk.txt does not contain Eclipse Public License attribution");
-  }
-  const actualSha = crypto
-    .createHash("sha256")
-    .update(fs.readFileSync(viewerJsPath))
-    .digest("hex");
-  if (manifest.sha256 !== actualSha) {
-    throw new Error(
-      `model-viewer.js sha256 (${actualSha}) does not match manifest.json (${manifest.sha256})`
-    );
-  }
-  if (fs.existsSync(goMod)) {
-    const goModText = fs.readFileSync(goMod, "utf8");
-    const modelMatch = goModText.match(/^\s*goa\.design\/model\s+(\S+)/m);
-    const manifestVersion = manifest.modelVersion;
-    if (modelMatch && manifestVersion !== modelMatch[1]) {
-      throw new Error(
-        `model-viewer manifest.json modelVersion (${manifestVersion}) does not match go.mod goa.design/model (${modelMatch[1]})`
-      );
-    }
-  }
-}
-
 async function buildArtifacts() {
-  verifyVendoredModelViewer();
   const generatedTypesTs = generateTypesModule(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
   if (!checkOnly) {
     fs.writeFileSync(typesTsPath, generatedTypesTs, "utf8");
   }
-  await verifyStudioFixtures({ goModPath, typesTsPath, fixturesDir: path.join(__dirname, "src/fixtures") });
 
   const xtermCssPath = path.join(__dirname, "node_modules/@xterm/xterm/css/xterm.css");
   const xtermCss = fs.existsSync(xtermCssPath) ? fs.readFileSync(xtermCssPath, "utf8").trim() + "\n" : "";
-  // The page carries the shell's styles and the Studio's.
+  // The page embeds the workspace and terminal styles.
   const stylesCss = (
     xtermCss +
     fs.readFileSync(path.join(__dirname, "src/styles.css"), "utf8") +
     "\n" +
-    fs.readFileSync(path.join(__dirname, "src/studio/studio.css"), "utf8")
+    fs.readFileSync(path.join(__dirname, "src/workspace.css"), "utf8")
   ).trim();
 
   const appBundle = await esbuild.build({
@@ -814,6 +749,8 @@ async function buildArtifacts() {
     platform: "browser",
     format: "iife",
     target: ["es2020"],
+    // Keep library style strings on one physical line in the embedded script.
+    supported: { "template-literal": false },
     minify: true,
     legalComments: "inline",
     define: {
@@ -865,7 +802,6 @@ ${stylesCss}
     <p id="highbay-checkpoint-status" class="highbay-visually-hidden" role="status" aria-live="polite">Opening Highbay...</p>
     <div id="highbay-checkpoint-notices"></div>
     <div id="highbay-checkpoint-view" data-stage="starting" tabindex="-1"></div>
-    <section id="highbay-terminal-region" aria-label="Role terminal" hidden></section>
   </div>
   <script>${scriptText}</script>
 </body>

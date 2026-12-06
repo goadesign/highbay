@@ -132,6 +132,7 @@ func EncodeProposeChangeRequest(encoder func(*http.Request) goahttp.Encoder) fun
 // highbay propose_change endpoint. restoreBody controls whether the response
 // body should be restored after having been read.
 // DecodeProposeChangeResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "drafted_before_drop" (type *goa.ServiceError): http.StatusConflict
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -173,6 +174,20 @@ func DecodeProposeChangeResponse(decoder func(*http.Response) goahttp.Decoder, r
 			}
 			res := NewProposeChangeChangeCardResultOK(&body)
 			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ProposeChangeNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_change", err)
+			}
+			err = ValidateProposeChangeNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_change", err)
+			}
+			return nil, NewProposeChangeNotFound(&body)
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {
@@ -5746,6 +5761,87 @@ func DecodeApproveAndMergeResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
+// BuildGetWorkspaceRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "get_workspace" endpoint
+func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetWorkspaceHighbayPath()}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_workspace", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGetWorkspaceResponse returns a decoder for responses returned by the
+// highbay get_workspace endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeGetWorkspaceResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetWorkspaceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_workspace", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_workspace", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetWorkspaceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_workspace", err)
+			}
+			err = ValidateGetWorkspaceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_workspace", err)
+			}
+			res := NewGetWorkspaceWorkspaceOverviewOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body GetWorkspaceForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_workspace", err)
+			}
+			err = ValidateGetWorkspaceForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_workspace", err)
+			}
+			return nil, NewGetWorkspaceForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_workspace", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_workspace", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListChangesRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "list_changes" endpoint
 func (c *Client) BuildListChangesRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -5919,6 +6015,652 @@ func DecodeWaitForChangesResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrDecodingError("highbay", "wait_for_changes", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "wait_for_changes", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildSubmitBriefRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "submit_brief" endpoint
+func (c *Client) BuildSubmitBriefRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SubmitBriefHighbayPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "submit_brief", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSubmitBriefRequest returns an encoder for requests sent to the highbay
+// submit_brief server.
+func EncodeSubmitBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.SubmitBriefPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "submit_brief", "*highbay.SubmitBriefPayload", v)
+		}
+		body := NewSubmitBriefRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "submit_brief", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSubmitBriefResponse returns a decoder for responses returned by the
+// highbay submit_brief endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeSubmitBriefResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeSubmitBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_brief", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "submit_brief", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body SubmitBriefResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_brief", err)
+			}
+			err = ValidateSubmitBriefResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_brief", err)
+			}
+			res := NewSubmitBriefSubmittedBriefCreated(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body SubmitBriefConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_brief", err)
+			}
+			err = ValidateSubmitBriefConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_brief", err)
+			}
+			return nil, NewSubmitBriefConflict(&body)
+		case http.StatusForbidden:
+			var (
+				body SubmitBriefForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_brief", err)
+			}
+			err = ValidateSubmitBriefForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_brief", err)
+			}
+			return nil, NewSubmitBriefForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_brief", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "submit_brief", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildRecoverBriefSubmissionRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "recover_brief_submission"
+// endpoint
+func (c *Client) BuildRecoverBriefSubmissionRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		submissionKey string
+	)
+	{
+		p, ok := v.(*highbay.RecoverBriefSubmissionPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "recover_brief_submission", "*highbay.RecoverBriefSubmissionPayload", v)
+		}
+		submissionKey = p.SubmissionKey
+	}
+
+	rawPath := fmt.Sprintf("/changes/brief-submissions/%v", url.PathEscape(fmt.Sprint(submissionKey)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RecoverBriefSubmissionHighbayPath(submissionKey), RawPath: rawPath}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "recover_brief_submission", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeRecoverBriefSubmissionResponse returns a decoder for responses
+// returned by the highbay recover_brief_submission endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeRecoverBriefSubmissionResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRecoverBriefSubmissionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "recover_brief_submission", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "recover_brief_submission", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RecoverBriefSubmissionResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "recover_brief_submission", err)
+			}
+			err = ValidateRecoverBriefSubmissionResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "recover_brief_submission", err)
+			}
+			res := NewRecoverBriefSubmissionBriefSubmissionLookupOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body RecoverBriefSubmissionForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "recover_brief_submission", err)
+			}
+			err = ValidateRecoverBriefSubmissionForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "recover_brief_submission", err)
+			}
+			return nil, NewRecoverBriefSubmissionForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "recover_brief_submission", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "recover_brief_submission", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildReadSubmittedBriefRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "read_submitted_brief"
+// endpoint
+func (c *Client) BuildReadSubmittedBriefRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ReadSubmittedBriefPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "read_submitted_brief", "*highbay.ReadSubmittedBriefPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/briefs/%v", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReadSubmittedBriefHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "read_submitted_brief", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeReadSubmittedBriefResponse returns a decoder for responses returned by
+// the highbay read_submitted_brief endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeReadSubmittedBriefResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeReadSubmittedBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ReadSubmittedBriefResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err)
+			}
+			err = ValidateReadSubmittedBriefResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "read_submitted_brief", err)
+			}
+			res := NewReadSubmittedBriefSubmittedBriefOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ReadSubmittedBriefNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err)
+			}
+			err = ValidateReadSubmittedBriefNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "read_submitted_brief", err)
+			}
+			return nil, NewReadSubmittedBriefNotFound(&body)
+		case http.StatusForbidden:
+			var (
+				body ReadSubmittedBriefForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err)
+			}
+			err = ValidateReadSubmittedBriefForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "read_submitted_brief", err)
+			}
+			return nil, NewReadSubmittedBriefForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "read_submitted_brief", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildSendBriefToArchitectRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "send_brief_to_architect"
+// endpoint
+func (c *Client) BuildSendBriefToArchitectRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.SendBriefToArchitectPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "send_brief_to_architect", "*highbay.SendBriefToArchitectPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/briefs/%v/send", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SendBriefToArchitectHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "send_brief_to_architect", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeSendBriefToArchitectResponse returns a decoder for responses returned
+// by the highbay send_brief_to_architect endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeSendBriefToArchitectResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeSendBriefToArchitectResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusNotFound:
+			var (
+				body SendBriefToArchitectNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err)
+			}
+			err = ValidateSendBriefToArchitectNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_brief_to_architect", err)
+			}
+			return nil, NewSendBriefToArchitectNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body SendBriefToArchitectTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err)
+			}
+			err = ValidateSendBriefToArchitectTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_brief_to_architect", err)
+			}
+			return nil, NewSendBriefToArchitectTeamUnavailable(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body SendBriefToArchitectUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err)
+			}
+			err = ValidateSendBriefToArchitectUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_brief_to_architect", err)
+			}
+			return nil, NewSendBriefToArchitectUnprocessable(&body)
+		case http.StatusForbidden:
+			var (
+				body SendBriefToArchitectForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err)
+			}
+			err = ValidateSendBriefToArchitectForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "send_brief_to_architect", err)
+			}
+			return nil, NewSendBriefToArchitectForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "send_brief_to_architect", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "send_brief_to_architect", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildBeginChangeRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "begin_change" endpoint
+func (c *Client) BuildBeginChangeRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: BeginChangeHighbayPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "begin_change", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeBeginChangeRequest returns an encoder for requests sent to the highbay
+// begin_change server.
+func EncodeBeginChangeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.BeginChangePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "begin_change", "*highbay.BeginChangePayload", v)
+		}
+		body := NewBeginChangeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "begin_change", err)
+		}
+		return nil
+	}
+}
+
+// DecodeBeginChangeResponse returns a decoder for responses returned by the
+// highbay begin_change endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeBeginChangeResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeBeginChangeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "begin_change", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "begin_change", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body BeginChangeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "begin_change", err)
+			}
+			err = ValidateBeginChangeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "begin_change", err)
+			}
+			res := NewBeginChangeBegunChangeCreated(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body BeginChangeForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "begin_change", err)
+			}
+			err = ValidateBeginChangeForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "begin_change", err)
+			}
+			return nil, NewBeginChangeForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "begin_change", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "begin_change", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetBriefRequest instantiates a HTTP request object with method and path
+// set to call the "highbay" service "get_brief" endpoint
+func (c *Client) BuildGetBriefRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.GetBriefPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_brief", "*highbay.GetBriefPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/briefs/%v/open", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBriefHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_brief", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGetBriefResponse returns a decoder for responses returned by the
+// highbay get_brief endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+// DecodeGetBriefResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_brief", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetBriefResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			res := NewGetBriefArchitectBriefOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetBriefNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			return nil, NewGetBriefNotFound(&body)
+		case http.StatusForbidden:
+			var (
+				body GetBriefForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			return nil, NewGetBriefForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_brief", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -8256,161 +8998,6 @@ func DecodeAnswerDecisionResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
-// BuildDismissSkepticFindingRequest instantiates a HTTP request object with
-// method and path set to call the "highbay" service "dismiss_skeptic_finding"
-// endpoint
-func (c *Client) BuildDismissSkepticFindingRequest(ctx context.Context, v any) (*http.Request, error) {
-	var (
-		changeID string
-	)
-	{
-		p, ok := v.(*highbay.DismissSkepticFindingPayload)
-		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "dismiss_skeptic_finding", "*highbay.DismissSkepticFindingPayload", v)
-		}
-		changeID = p.ChangeID
-	}
-
-	rawPath := fmt.Sprintf("/changes/%v/skeptic-findings/dismiss", url.PathEscape(fmt.Sprint(changeID)))
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DismissSkepticFindingHighbayPath(changeID), RawPath: rawPath}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "dismiss_skeptic_finding", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeDismissSkepticFindingRequest returns an encoder for requests sent to
-// the highbay dismiss_skeptic_finding server.
-func EncodeDismissSkepticFindingRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.DismissSkepticFindingPayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "dismiss_skeptic_finding", "*highbay.DismissSkepticFindingPayload", v)
-		}
-		body := NewDismissSkepticFindingRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "dismiss_skeptic_finding", err)
-		}
-		return nil
-	}
-}
-
-// DecodeDismissSkepticFindingResponse returns a decoder for responses returned
-// by the highbay dismiss_skeptic_finding endpoint. restoreBody controls
-// whether the response body should be restored after having been read.
-// DecodeDismissSkepticFindingResponse may return the following errors:
-//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "conflict" (type *goa.ServiceError): http.StatusConflict
-//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeDismissSkepticFindingResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body DismissSkepticFindingResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			err = ValidateDismissSkepticFindingResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_skeptic_finding", err)
-			}
-			res := NewDismissSkepticFindingChangeCardResultOK(&body)
-			return res, nil
-		case http.StatusNotFound:
-			var (
-				body DismissSkepticFindingNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			err = ValidateDismissSkepticFindingNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_skeptic_finding", err)
-			}
-			return nil, NewDismissSkepticFindingNotFound(&body)
-		case http.StatusConflict:
-			var (
-				body DismissSkepticFindingConflictResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			err = ValidateDismissSkepticFindingConflictResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_skeptic_finding", err)
-			}
-			return nil, NewDismissSkepticFindingConflict(&body)
-		case http.StatusUnprocessableEntity:
-			var (
-				body DismissSkepticFindingUnprocessableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			err = ValidateDismissSkepticFindingUnprocessableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_skeptic_finding", err)
-			}
-			return nil, NewDismissSkepticFindingUnprocessable(&body)
-		case http.StatusForbidden:
-			var (
-				body DismissSkepticFindingForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			err = ValidateDismissSkepticFindingForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_skeptic_finding", err)
-			}
-			return nil, NewDismissSkepticFindingForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_skeptic_finding", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "dismiss_skeptic_finding", resp.StatusCode, string(body))
-		}
-	}
-}
-
 // BuildSubmitDesignReviewRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "submit_design_review"
 // endpoint
@@ -9097,7 +9684,6 @@ func unmarshalSkepticFindingItemResponseBodyToHighbaySkepticFindingItem(v *Skept
 		SkepticView:            *v.SkepticView,
 		ReviewedRevision:       *v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            *v.StaleTarget,
 	}
 
@@ -9988,17 +10574,6 @@ func marshalHighbayTeamMessageAttachmentToTeamMessageAttachmentRequestBody(v *hi
 	return res
 }
 
-// marshalHighbayNewChangeContextToNewChangeContextRequestBody builds a value
-// of type *NewChangeContextRequestBody from a value of type
-// *highbay.NewChangeContext.
-func marshalHighbayNewChangeContextToNewChangeContextRequestBody(v *highbay.NewChangeContext) *NewChangeContextRequestBody {
-	res := &NewChangeContextRequestBody{
-		Scope: v.Scope,
-	}
-
-	return res
-}
-
 // marshalHighbayRefineChangeContextToRefineChangeContextRequestBody builds a
 // value of type *RefineChangeContextRequestBody from a value of type
 // *highbay.RefineChangeContext.
@@ -10057,21 +10632,6 @@ func marshalHighbayStoryFlowContextToStoryFlowContextRequestBody(v *highbay.Stor
 	return res
 }
 
-// marshalHighbayStudioKeyContextToStudioKeyContextRequestBody builds a value
-// of type *StudioKeyContextRequestBody from a value of type
-// *highbay.StudioKeyContext.
-func marshalHighbayStudioKeyContextToStudioKeyContextRequestBody(v *highbay.StudioKeyContext) *StudioKeyContextRequestBody {
-	res := &StudioKeyContextRequestBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-		TargetKind:      v.TargetKind,
-		TargetKey:       v.TargetKey,
-		Gesture:         v.Gesture,
-	}
-
-	return res
-}
-
 // marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice builds a value of
 // type *highbay.RoleAgentChoice from a value of type
 // *RoleAgentChoiceRequestBody.
@@ -10095,17 +10655,6 @@ func marshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(v *Te
 		Name:      v.Name,
 		MediaType: v.MediaType,
 		Data:      v.Data,
-	}
-
-	return res
-}
-
-// marshalNewChangeContextRequestBodyToHighbayNewChangeContext builds a value
-// of type *highbay.NewChangeContext from a value of type
-// *NewChangeContextRequestBody.
-func marshalNewChangeContextRequestBodyToHighbayNewChangeContext(v *NewChangeContextRequestBody) *highbay.NewChangeContext {
-	res := &highbay.NewChangeContext{
-		Scope: v.Scope,
 	}
 
 	return res
@@ -10164,21 +10713,6 @@ func marshalStoryFlowContextRequestBodyToHighbayStoryFlowContext(v *StoryFlowCon
 		ChangeID: v.ChangeID,
 		Story:    v.Story,
 		FlowKey:  v.FlowKey,
-	}
-
-	return res
-}
-
-// marshalStudioKeyContextRequestBodyToHighbayStudioKeyContext builds a value
-// of type *highbay.StudioKeyContext from a value of type
-// *StudioKeyContextRequestBody.
-func marshalStudioKeyContextRequestBodyToHighbayStudioKeyContext(v *StudioKeyContextRequestBody) *highbay.StudioKeyContext {
-	res := &highbay.StudioKeyContext{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-		TargetKind:      v.TargetKind,
-		TargetKey:       v.TargetKey,
-		Gesture:         v.Gesture,
 	}
 
 	return res
@@ -10330,6 +10864,184 @@ func unmarshalInstalledAgentModelResponseBodyToHighbayInstalledAgentModel(v *Ins
 	return res
 }
 
+// unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot builds a value of
+// type *highbay.TeamSnapshot from a value of type *TeamSnapshotResponseBody.
+func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotResponseBody) *highbay.TeamSnapshot {
+	res := &highbay.TeamSnapshot{
+		Team:         *v.Team,
+		Channel:      *v.Channel,
+		ChorusStatus: *v.ChorusStatus,
+	}
+	res.Roles = make([]*highbay.TeamRoleState, len(v.Roles))
+	for i, val := range v.Roles {
+		if val == nil {
+			res.Roles[i] = nil
+			continue
+		}
+		res.Roles[i] = unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(val)
+	}
+	res.SavedChoices = make(map[string]*highbay.RoleAgentChoice, len(v.SavedChoices))
+	for key, val := range v.SavedChoices {
+		tk := key
+		if val == nil {
+			res.SavedChoices[tk] = nil
+			continue
+		}
+		res.SavedChoices[tk] = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(val)
+	}
+	res.DismissedNotices = make([]string, len(v.DismissedNotices))
+	for i, val := range v.DismissedNotices {
+		res.DismissedNotices[i] = val
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange builds a value
+// of type *highbay.WorkspaceChange from a value of type
+// *WorkspaceChangeResponseBody.
+func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceChangeResponseBody) *highbay.WorkspaceChange {
+	res := &highbay.WorkspaceChange{
+		ChangeID: *v.ChangeID,
+		Summary:  *v.Summary,
+		State:    *v.State,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceWaitingItemResponseBodyToHighbayWorkspaceWaitingItem
+// builds a value of type *highbay.WorkspaceWaitingItem from a value of type
+// *WorkspaceWaitingItemResponseBody.
+func unmarshalWorkspaceWaitingItemResponseBodyToHighbayWorkspaceWaitingItem(v *WorkspaceWaitingItemResponseBody) *highbay.WorkspaceWaitingItem {
+	res := &highbay.WorkspaceWaitingItem{}
+	switch string(v.Request.Kind()) {
+	case "proposal":
+		actual, _ := v.Request.AsProposal()
+		var obj *highbay.WorkspaceProposal
+		if actual != nil {
+			obj = unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(actual)
+		}
+		u := res.Request
+		u.SetProposal((*highbay.WorkspaceProposal)(obj))
+		res.Request = u
+	case "question":
+		actual, _ := v.Request.AsQuestion()
+		var obj *highbay.WorkspaceQuestion
+		if actual != nil {
+			obj = unmarshalWorkspaceQuestionResponseBodyToHighbayWorkspaceQuestion(actual)
+		}
+		u := res.Request
+		u.SetQuestion((*highbay.WorkspaceQuestion)(obj))
+		res.Request = u
+	case "agent":
+		actual, _ := v.Request.AsAgent()
+		var obj *highbay.WorkspaceAgentRequest
+		if actual != nil {
+			obj = unmarshalWorkspaceAgentRequestResponseBodyToHighbayWorkspaceAgentRequest(actual)
+		}
+		u := res.Request
+		u.SetAgent((*highbay.WorkspaceAgentRequest)(obj))
+		res.Request = u
+	case "verdict":
+		actual, _ := v.Request.AsVerdict()
+		var obj *highbay.WorkspaceVerdict
+		if actual != nil {
+			obj = unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict(actual)
+		}
+		u := res.Request
+		u.SetVerdict((*highbay.WorkspaceVerdict)(obj))
+		res.Request = u
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal builds a
+// value of type *highbay.WorkspaceProposal from a value of type
+// *WorkspaceProposalResponseBody.
+func unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(v *WorkspaceProposalResponseBody) *highbay.WorkspaceProposal {
+	res := &highbay.WorkspaceProposal{
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceQuestionResponseBodyToHighbayWorkspaceQuestion builds a
+// value of type *highbay.WorkspaceQuestion from a value of type
+// *WorkspaceQuestionResponseBody.
+func unmarshalWorkspaceQuestionResponseBodyToHighbayWorkspaceQuestion(v *WorkspaceQuestionResponseBody) *highbay.WorkspaceQuestion {
+	res := &highbay.WorkspaceQuestion{
+		DecisionKey:     *v.DecisionKey,
+		Prompt:          *v.Prompt,
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceAgentRequestResponseBodyToHighbayWorkspaceAgentRequest
+// builds a value of type *highbay.WorkspaceAgentRequest from a value of type
+// *WorkspaceAgentRequestResponseBody.
+func unmarshalWorkspaceAgentRequestResponseBodyToHighbayWorkspaceAgentRequest(v *WorkspaceAgentRequestResponseBody) *highbay.WorkspaceAgentRequest {
+	res := &highbay.WorkspaceAgentRequest{
+		Role:       *v.Role,
+		Handle:     *v.Handle,
+		ServiceKey: v.ServiceKey,
+		Kind:       *v.Kind,
+		Summary:    *v.Summary,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict builds a
+// value of type *highbay.WorkspaceVerdict from a value of type
+// *WorkspaceVerdictResponseBody.
+func unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict(v *WorkspaceVerdictResponseBody) *highbay.WorkspaceVerdict {
+	res := &highbay.WorkspaceVerdict{
+		StartedAt:       *v.StartedAt,
+		RunID:           *v.RunID,
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange
+// builds a value of type *highbay.UnreadableWorkspaceChange from a value of
+// type *UnreadableWorkspaceChangeResponseBody.
+func unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(v *UnreadableWorkspaceChangeResponseBody) *highbay.UnreadableWorkspaceChange {
+	res := &highbay.UnreadableWorkspaceChange{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceOpenBuildResponseBodyToHighbayWorkspaceOpenBuild builds a
+// value of type *highbay.WorkspaceOpenBuild from a value of type
+// *WorkspaceOpenBuildResponseBody.
+func unmarshalWorkspaceOpenBuildResponseBodyToHighbayWorkspaceOpenBuild(v *WorkspaceOpenBuildResponseBody) *highbay.WorkspaceOpenBuild {
+	res := &highbay.WorkspaceOpenBuild{
+		CheckedSlices:   v.CheckedSlices,
+		TotalSlices:     v.TotalSlices,
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		StartedAt:       *v.StartedAt,
+	}
+
+	return res
+}
+
 // unmarshalChangeListItemResponseBodyToHighbayChangeListItem builds a value of
 // type *highbay.ChangeListItem from a value of type
 // *ChangeListItemResponseBody.
@@ -10362,6 +11074,20 @@ func unmarshalLatestVerificationItemResponseBodyToHighbayLatestVerificationItem(
 	return res
 }
 
+// unmarshalDesigningChangeResponseBodyToHighbayDesigningChange builds a value
+// of type *highbay.DesigningChange from a value of type
+// *DesigningChangeResponseBody.
+func unmarshalDesigningChangeResponseBodyToHighbayDesigningChange(v *DesigningChangeResponseBody) *highbay.DesigningChange {
+	res := &highbay.DesigningChange{
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		SubmittedAt:     *v.SubmittedAt,
+		ArchitectReadAt: v.ArchitectReadAt,
+	}
+
+	return res
+}
+
 // unmarshalQueuedBuildItemResponseBodyToHighbayQueuedBuildItem builds a value
 // of type *highbay.QueuedBuildItem from a value of type
 // *QueuedBuildItemResponseBody.
@@ -10383,6 +11109,62 @@ func unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(v *OpenBuild
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		StartedAt:       *v.StartedAt,
+	}
+
+	return res
+}
+
+// unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo builds
+// a value of type *highbay.BriefAttachmentInfo from a value of type
+// *BriefAttachmentInfoResponseBody.
+func unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo(v *BriefAttachmentInfoResponseBody) *highbay.BriefAttachmentInfo {
+	res := &highbay.BriefAttachmentInfo{
+		Name:      *v.Name,
+		MediaType: *v.MediaType,
+		SizeBytes: *v.SizeBytes,
+	}
+
+	return res
+}
+
+// unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief builds a value of
+// type *highbay.SubmittedBrief from a value of type
+// *SubmittedBriefResponseBody.
+func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBriefResponseBody) *highbay.SubmittedBrief {
+	res := &highbay.SubmittedBrief{
+		ChangeID:        *v.ChangeID,
+		Brief:           *v.Brief,
+		SubmittedAt:     *v.SubmittedAt,
+		ArchitectReadAt: v.ArchitectReadAt,
+	}
+	res.Attachments = make([]*highbay.BriefAttachmentInfo, len(v.Attachments))
+	for i, val := range v.Attachments {
+		if val == nil {
+			res.Attachments[i] = nil
+			continue
+		}
+		res.Attachments[i] = unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo(val)
+	}
+
+	return res
+}
+
+// unmarshalUnsubmittedBriefResponseBodyToHighbayUnsubmittedBrief builds a
+// value of type *highbay.UnsubmittedBrief from a value of type
+// *UnsubmittedBriefResponseBody.
+func unmarshalUnsubmittedBriefResponseBodyToHighbayUnsubmittedBrief(v *UnsubmittedBriefResponseBody) *highbay.UnsubmittedBrief {
+	res := &highbay.UnsubmittedBrief{}
+
+	return res
+}
+
+// unmarshalArchitectBriefFileResponseBodyToHighbayArchitectBriefFile builds a
+// value of type *highbay.ArchitectBriefFile from a value of type
+// *ArchitectBriefFileResponseBody.
+func unmarshalArchitectBriefFileResponseBodyToHighbayArchitectBriefFile(v *ArchitectBriefFileResponseBody) *highbay.ArchitectBriefFile {
+	res := &highbay.ArchitectBriefFile{
+		Name: *v.Name,
+		Path: *v.Path,
 	}
 
 	return res

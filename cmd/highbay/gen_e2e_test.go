@@ -236,7 +236,7 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	}), &genhighbay.SetBuildPausedPayload{Paused: true})
 	require.NoError(t, err)
 	phaseStart = time.Now()
-	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", "unbuilt", candidateCommit)
+	assertVerifyRefusedWithoutBuild(t, client, opts.RunsDir, "operator@example.com", candidateCommit)
 	t.Logf("initial refresh and refused verification: %s", time.Since(phaseStart))
 
 	// Restart the same server to prove its adopted workspace survives.

@@ -1,83 +1,90 @@
-// Package components explains how to open the views page with a session and
-// what to do when the session ends.
+// The workspace explains how to open a fresh session and keeps unsent inputs accessible.
+import React, { useRef, useState } from "react";
+import { Icon } from "./icon";
+import { Button } from "./shadcn";
 
-import React from "react";
-import { Alert, Card } from "./shadcn";
+// SignedOutReason says why the project could not open a browser session.
+export type SignedOutReason = "no-link" | "link-used" | "link-failed";
 
-// SessionRecovery explains the two ways to open or restore a project session:
-// running `highbay` in the project folder or invoking `/highbay` in a coding agent.
-function SessionRecovery() {
+// SignedOutView gives the person the same routes to reopen the project from any browser.
+export function SignedOutView({ reason, message }: { reason: SignedOutReason; message: string }) {
+  const heading = reason === "link-used" ? "This sign-in link was already used."
+    : reason === "link-failed" ? "Highbay could not open this link." : "Open this project in Highbay";
   return (
     <>
-      <p>
-        In your project folder, run <code>highbay</code> to open this workspace in your browser, or run{" "}
-        <code>/highbay</code> (<code>$highbay</code> in Codex) inside your coding agent.
-      </p>
-      <details className="highbay-details">
-        <summary>Print a one-use link without opening a browser automatically</summary>
-        <p>
-          In the project folder, run <code>highbay --print-link</code> and open the printed link within two minutes.
-        </p>
-      </details>
+      <header className="workspace-bar">
+        <div className="workspace-where"><span className="workspace-mark" aria-hidden="true">H</span><strong>Highbay</strong></div>
+      </header>
+      <main className="workspace-main recovery-entry">
+        <section id="highbay-signed-out" className="recovery-card recovery-stack" aria-labelledby="highbay-signed-out-title">
+          <h1 id="highbay-signed-out-title">{heading}</h1>
+          {reason === "link-used" ? (
+            <p id="highbay-link-used" className="recovery-notice" role="alert">
+              The link was already used or expired. A Highbay link opens a browser session once.
+              If this project is already open in this browser, reopen <code>/views</code>.
+            </p>
+          ) : null}
+          {reason === "link-failed" ? (
+            <p id="highbay-link-failed" className="recovery-notice recovery-error" role="alert">{message}</p>
+          ) : null}
+          <p>In your project folder, run <code>highbay</code>, or run <code>/highbay</code> (<code>$highbay</code> in Codex) in your coding agent.</p>
+          <p>To copy a link, run <code>highbay --print-link</code> and open it within two minutes.</p>
+          <p className="highbay-muted">Reloading this page or opening another tab in this browser keeps your session active while the project server is running.</p>
+        </section>
+      </main>
     </>
   );
 }
 
-// SignedOutReason says why the page has no session.
-export type SignedOutReason = "no-link" | "link-used" | "link-failed";
+// SessionEndedNotice keeps words and file names available when the project rejects its session.
+export function SessionEndedNotice({ unsavedLines, fileNames }: { unsavedLines: string[]; fileNames: string[] }) {
+  const selection = useRef<HTMLPreElement>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const words = unsavedLines.join("\n\n");
 
-// SignedOutView names the routes that open a fresh views session. It never
-// offers a way to type or paste a credential.
-export function SignedOutView({ reason, message }: { reason: SignedOutReason; message: string }) {
-  return (
-    <Card id="highbay-signed-out" className="highbay-card" aria-labelledby="highbay-signed-out-title">
-      <h2 id="highbay-signed-out-title">
-        {reason === "link-used"
-          ? "This link was already used"
-          : reason === "link-failed"
-          ? "Highbay could not open this page"
-          : "Open this project’s views"}
-      </h2>
-      {reason === "link-used" ? (
-        <Alert id="highbay-link-used" variant="warning" role="alert">
-          This link was already used or has expired, so it cannot open a session. Each link opens a
-          browser session once. If you already opened this project in this browser, open{" "}
-          <code>/views</code> without the <code>#link=</code> fragment.
-        </Alert>
-      ) : null}
-      {reason === "link-failed" ? (
-        <Alert id="highbay-link-failed" variant="destructive" role="alert">
-          {message}
-        </Alert>
-      ) : null}
-      <SessionRecovery />
-      <p className="highbay-muted">
-        Once signed in, reloading this page or opening another tab in the same browser keeps your
-        session active while the project server is running.
-      </p>
-    </Card>
-  );
-}
+  async function copyWords() {
+    try {
+      await navigator.clipboard.writeText(words);
+      setCopyStatus("Copied.");
+    } catch {
+      const element = selection.current;
+      const selected = window.getSelection();
+      if (element === null || selected === null) {
+        setCopyStatus("Select and copy the unsent text.");
+        return;
+      }
+      element.focus();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      selected.removeAllRanges();
+      selected.addRange(range);
+      setCopyStatus("Text selected. Copy it with your keyboard.");
+    }
+  }
 
-// SessionEndedNotice keeps the user's unsaved edits in view and copyable after
-// the server stopped accepting the page's session, for example after a
-// restart.
-export function SessionEndedNotice({ unsavedLines }: { unsavedLines: string[] }) {
   return (
-    <Alert id="highbay-session-ended" variant="warning" role="alert">
-      <strong>This page’s Highbay session has ended. </strong>
-      The Highbay server no longer accepts it, for example because the project server restarted.
-      <SessionRecovery />
-      {unsavedLines.length > 0 ? (
-        <>
-          <p>
-            Your unsaved edits are still in the form below. Copy them before you open a new session:
-          </p>
-          <pre id="highbay-session-ended-edits" tabIndex={0}>
-            {unsavedLines.join("\n")}
-          </pre>
-        </>
+    <div id="highbay-session-ended">
+      <div className="recovery-banner recovery-stack" role="alert">
+        <strong>This Highbay session has ended.</strong>
+        <p>Open a fresh session with <code>highbay</code>, <code>/highbay</code> (<code>$highbay</code> in Codex), or <code>highbay --print-link</code>.</p>
+      </div>
+      {words !== "" || fileNames.length > 0 ? (
+        <section className="recovery-card recovery-stack recovery-draft" aria-labelledby="recovery-draft-title">
+          <h2 id="recovery-draft-title">Unsent text</h2>
+          {words === "" ? null : <pre id="highbay-session-ended-edits" tabIndex={0} ref={selection}>{words}</pre>}
+          {fileNames.length === 0 ? null : (
+            <ul className="brief-files">
+              {fileNames.map((name, index) => <li key={`${index}-${name}`}>Unsent attachment · {name}</li>)}
+            </ul>
+          )}
+          {words === "" ? null : (
+            <div className="workspace-actions">
+              <Button variant="secondary" onClick={() => void copyWords()}><Icon name="copy" /> Copy unsent text</Button>
+              <span role="status">{copyStatus}</span>
+            </div>
+          )}
+        </section>
       ) : null}
-    </Alert>
+    </div>
   );
 }

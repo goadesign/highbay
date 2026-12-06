@@ -103,6 +103,16 @@ type (
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItem
 	}
+	// BeginChangePayload defines the JSON payload for the highbay.begin_change tool.
+	BeginChangePayload = struct {
+		// The person's exact words asking for a new change in this session.
+		Brief string
+	}
+	// BeginChangeResult defines the JSON result for the highbay.begin_change tool.
+	BeginChangeResult = struct {
+		// Server-issued identity to name in propose_change.
+		ChangeID string
+	}
 	// CheckProjectPayload defines the JSON payload for the highbay.check_project tool.
 	CheckProjectPayload = struct {
 	}
@@ -389,6 +399,21 @@ type (
 		FilesWritten []string
 		// Publication warnings that do not prevent using the generated mocks.
 		Warnings []string
+	}
+	// GetBriefPayload defines the JSON payload for the highbay.get_brief tool.
+	GetBriefPayload = struct {
+		// Server-issued change identifier from begin_change, list_changes, or a notice
+		// in the project channel.
+		ChangeID string
+	}
+	// GetBriefResult defines the JSON result for the highbay.get_brief tool.
+	GetBriefResult = struct {
+		// Server-issued identity to name in propose_change.
+		ChangeID string
+		// The person's submitted words.
+		Brief string
+		// The local files submitted with the brief, in attachment order.
+		Attachments []*ArchitectBriefFile
 	}
 	// GetBuildPayload defines the JSON payload for the highbay.get_build tool.
 	GetBuildPayload = struct {
@@ -810,10 +835,13 @@ type (
 	ListChangesResult = struct {
 		// Saved Change Cards, most recently saved first.
 		Changes []*ChangeListItem
-		// Opaque value for change detection. It changes whenever the listed cards, a
-		// card's get_build view (including the builder's branch head_commit and latest
-		// check), approval_available, initializing_phase, the owner's Story
-		// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+		// Saved briefs without a Change Card, most recently submitted first.
+		Designing []*DesigningChange
+		// Opaque value for change detection. It changes whenever a brief is saved or
+		// first opened by the Architect, the listed cards, a card's get_build view
+		// (including the builder's branch head_commit and latest check),
+		// approval_available, initializing_phase, the owner's Story evaluation,
+		// get_team, get_team_conversation, get_live_target, target_branch,
 		// build_queue, build_paused or open_build changes; list_changes items carry no
 		// build or branch fields, so read get_build for those facts. Compare it only
 		// for equality.
@@ -946,7 +974,7 @@ type (
 	}
 	// ProposeChangePayload defines the JSON payload for the highbay.propose_change tool.
 	ProposeChangePayload = struct {
-		// Unique change identifier.
+		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID string
 		// The user's feature request in their terms, without adding capabilities,
 		// devices, or environment assumptions the user did not state.
@@ -1497,6 +1525,13 @@ type (
 		// or written_tests with their commit and a notice.
 		TestSource ApprovalTestSource
 	}
+	// ArchitectBriefFile is a nested type used by the generated JSON contract.
+	ArchitectBriefFile = struct {
+		// Original file name supplied by the person.
+		Name string
+		// Absolute path to the saved file.
+		Path string
+	}
 	// BuildBuilding is a nested type used by the generated JSON contract.
 	BuildBuilding = struct {
 	}
@@ -1831,6 +1866,17 @@ type (
 		// go.mod.
 		Files map[string]string
 	}
+	// DesigningChange is a nested type used by the generated JSON contract.
+	DesigningChange = struct {
+		// The change to open, or to name in get_brief before making its first proposal.
+		ChangeID string
+		// An excerpt of the submitted brief for choosing a change from the list.
+		Summary string
+		// When Highbay first committed the brief.
+		SubmittedAt string
+		// When the Architect first opened the brief. Absent until that read succeeds.
+		ArchitectReadAt *string
+	}
 	// DraftCorrection is a nested type used by the generated JSON contract.
 	DraftCorrection = struct {
 		// Path relative to the folder that folder names, such as design/types.go,
@@ -2120,8 +2166,6 @@ type (
 		ReviewedRevision string
 		// Decision key whose AddressesFinding(id) links to this finding, when present.
 		AddressedByDecisionKey *string
-		// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-		DismissedReason *string
 		// True when carry-forward detected that target_key was modified or removed
 		// after reviewed_revision.
 		StaleTarget bool

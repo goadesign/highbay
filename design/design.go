@@ -47,8 +47,8 @@ var ExampleItem = Type("ExampleItem", func() {
 
 // ProposeChangePayload is the input to the CP1 propose_change tool.
 var ProposeChangePayload = Type("ProposeChangePayload", func() {
-	Description("The user's feature request and the caller's analysis of it, saved as a new Checkpoint 1 Change Card.")
-	Attribute("change_id", String, "Unique change identifier.")
+	Description("The analysis for the first Change Card on a submitted brief.")
+	Attribute("change_id", String, "Server-issued identifier of the submitted brief this proposal addresses.")
 	Attribute("prompt", String, "The user's feature request in their terms, without adding capabilities, devices, or environment assumptions the user did not state.")
 	Attribute("story_refresh_op_id", String, "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.")
 	Attribute("analysis", CP1Analysis, "Your analysis of prompt against the target's current design.")
@@ -786,16 +786,18 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("propose_change", func() {
-		Description("Save a new Checkpoint 1 Change Card from a feature request and the caller's analysis of it. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.")
+		Description("Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.")
 		Payload(ProposeChangePayload)
 		Result(ChangeCardResult)
-		Error("conflict", ErrorResult, "A Change Card with this change_id already exists; use revise_change or a new change_id.")
+		Error("not_found", ErrorResult, "There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.")
+		Error("conflict", ErrorResult, "A Change Card with this change_id already exists; use revise_change.")
 		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.")
 		Error("drafted_before_drop", ErrorResult, "A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.")
-		Tool("propose_change", "Propose a feature change as a Checkpoint 1 Change Card for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and raise open capability or scope questions as a Decision in design/stories/ on a system design (sending analysis.ambiguities: []) or in analysis.ambiguities in a project without a system design. Write every Change Card field in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
+		Tool("propose_change", "Save the first proposal on the server-issued change_id of a saved brief for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and raise open capability or scope questions as a Decision in design/stories/ on a system design (sending analysis.ambiguities: []) or in analysis.ambiguities in a project without a system design. Write every Change Card field in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
 		HTTP(func() {
 			POST("/changes/propose")
 			Response(StatusOK)
+			Response("not_found", StatusNotFound)
 			Response("drafted_before_drop", StatusConflict)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
@@ -1180,6 +1182,7 @@ var _ = Service("highbay", func() {
 	teamMethods()
 	agentWorkflowMethods()
 	changeListMethods()
+	briefMethods()
 	buildMethods()
 	buildQueueMethods()
 	verificationReviewMethod()

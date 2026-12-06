@@ -209,6 +209,11 @@ func ApproveAndMergeHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/approve-and-merge", changeID)
 }
 
+// GetWorkspaceHighbayPath returns the URL path to the highbay service get_workspace HTTP endpoint.
+func GetWorkspaceHighbayPath() string {
+	return "/workspace/overview"
+}
+
 // ListChangesHighbayPath returns the URL path to the highbay service list_changes HTTP endpoint.
 func ListChangesHighbayPath() string {
 	return "/changes"
@@ -217,6 +222,36 @@ func ListChangesHighbayPath() string {
 // WaitForChangesHighbayPath returns the URL path to the highbay service wait_for_changes HTTP endpoint.
 func WaitForChangesHighbayPath() string {
 	return "/change-updates"
+}
+
+// SubmitBriefHighbayPath returns the URL path to the highbay service submit_brief HTTP endpoint.
+func SubmitBriefHighbayPath() string {
+	return "/changes/briefs"
+}
+
+// RecoverBriefSubmissionHighbayPath returns the URL path to the highbay service recover_brief_submission HTTP endpoint.
+func RecoverBriefSubmissionHighbayPath(submissionKey string) string {
+	return fmt.Sprintf("/changes/brief-submissions/%v", submissionKey)
+}
+
+// ReadSubmittedBriefHighbayPath returns the URL path to the highbay service read_submitted_brief HTTP endpoint.
+func ReadSubmittedBriefHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/briefs/%v", changeID)
+}
+
+// SendBriefToArchitectHighbayPath returns the URL path to the highbay service send_brief_to_architect HTTP endpoint.
+func SendBriefToArchitectHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/briefs/%v/send", changeID)
+}
+
+// BeginChangeHighbayPath returns the URL path to the highbay service begin_change HTTP endpoint.
+func BeginChangeHighbayPath() string {
+	return "/changes/begin"
+}
+
+// GetBriefHighbayPath returns the URL path to the highbay service get_brief HTTP endpoint.
+func GetBriefHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/briefs/%v/open", changeID)
 }
 
 // StartBuildHighbayPath returns the URL path to the highbay service start_build HTTP endpoint.
@@ -297,11 +332,6 @@ func GetStudioSnapshotHighbayPath() string {
 // AnswerDecisionHighbayPath returns the URL path to the highbay service answer_decision HTTP endpoint.
 func AnswerDecisionHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/decisions/answer", changeID)
-}
-
-// DismissSkepticFindingHighbayPath returns the URL path to the highbay service dismiss_skeptic_finding HTTP endpoint.
-func DismissSkepticFindingHighbayPath(changeID string) string {
-	return fmt.Sprintf("/changes/%v/skeptic-findings/dismiss", changeID)
 }
 
 // SubmitDesignReviewHighbayPath returns the URL path to the highbay service submit_design_review HTTP endpoint.

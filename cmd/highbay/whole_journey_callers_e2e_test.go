@@ -182,7 +182,7 @@ func (j *wholeJourney) approvePayload(t *testing.T) *genhighbay.ApproveMergePayl
 	completed, ok := j.passed.State.AsCompleted()
 	require.True(t, ok, "only a finished run is approved")
 	return &genhighbay.ApproveMergePayload{
-		ChangeID:        journeyChangeID,
+		ChangeID:        j.changeID,
 		RequestRevision: j.confirmed,
 		CandidateCommit: j.passed.CandidateCommit,
 		ReportDigest:    completed.Report.ReportDigest,
@@ -199,7 +199,7 @@ func (j *wholeJourney) passRun(
 ) *genhighbay.VerificationStatusResult {
 	t.Helper()
 	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(t, ctx, j.builder, "verify_change",
-		journeyVerifyArgs(t, journeyChangeID, j.confirmed, commit)))
+		journeyVerifyArgs(t, j.changeID, j.confirmed, commit)))
 	require.NoError(t, err)
 	require.NotEmpty(t, run.RunID)
 	// configureProjectWorkspace keeps the project's runs in its state folder.
@@ -262,7 +262,7 @@ func (j *wholeJourney) passedTaking() genhighbay.BuildTaking {
 // 1 as passedTaking describes it.
 func (j *wholeJourney) assertPassedTaking(t *testing.T, ctx context.Context) {
 	t.Helper()
-	for who, build := range j.buildReads(t, ctx, journeyChangeID) {
+	for who, build := range j.buildReads(t, ctx, j.changeID) {
 		assert.Equal(t, j.passedTaking(), build.Taking,
 			"the %s reads the passed run's commits to merge and their branches", who)
 	}

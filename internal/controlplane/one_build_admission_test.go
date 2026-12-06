@@ -187,7 +187,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			unavailable, ok := started.Team.AsUnavailable()
 			require.True(t, ok, "expected BuildTeamUnavailable outcome")
 			assert.Contains(t, string(unavailable.Step), tc.wantSubstr)
-			assert.Contains(t, string(unavailable.Step), "Start the agents on the views page to start the team agents for this saved build")
+			assert.Contains(t, string(unavailable.Step), "retry starting the agents for this saved build")
 			assert.NotContains(t, string(unavailable.Step), "The project team could not be prepared.")
 			_, encodeErr := genhighbay.EncodeStartBuildResult(started)
 			require.NoError(t, encodeErr, "BuildStartStep must satisfy 1..512 UTF-8 schema bounds")
@@ -195,14 +195,14 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			_, teamErr := cp.StartTeamAgents(user, &genhighbay.StartTeamAgentsPayload{})
 			assertRefused(t, teamErr, "unprocessable")
 			assert.ErrorContains(t, teamErr, tc.wantSubstr)
-			assert.ErrorContains(t, teamErr, "then choose Start the agents again.")
+			assert.ErrorContains(t, teamErr, "then retry starting the agents.")
 
 			_, sendErr := cp.SendTeamMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Add a refund receipt."})
 			assertRefused(t, sendErr, "unprocessable")
 			assert.ErrorContains(t, sendErr, tc.wantSubstr)
 			if assert.Error(t, sendErr) {
 				assert.True(t, strings.HasSuffix(sendErr.Error(), "then send your message again."), sendErr.Error())
-				assert.NotContains(t, sendErr.Error(), "Start the agents")
+				assert.NotContains(t, sendErr.Error(), "retry starting the agents")
 			}
 
 			restartErr := cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder"})

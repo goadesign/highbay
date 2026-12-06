@@ -975,6 +975,13 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.Prompt) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and prompt are required"))
 	}
+	_, found, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change; call begin_change for a new request in this session"))
+	}
 	var snapshot refreshedSnapshot
 	if p.StoryRefreshOpID != nil {
 		var err error
@@ -1065,7 +1072,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	if exists {
 		unlockLocks()
-		span.SetAttributes(attribute.String("highbay.public_summary", "Change Card ID already exists (this request did not overwrite the existing Change Card); call get_change or choose a new change_id."))
+		span.SetAttributes(attribute.String("highbay.public_summary", "This brief already has a Change Card. Read it with get_change and update it with revise_change."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
 	if snapshot.madeFrom != nil {

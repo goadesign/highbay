@@ -21,7 +21,7 @@ names the code that owns each step.
 | Flow | One causal path through a Story: what triggers it, what happens, and how the system reacts, ending in an outcome. For example, a paging alert opens an incident, an agent proposes a rollback, and an on-call engineer confirms it. |
 | Finished flow | A flow that has exactly one start and an outcome on its trunk, an outcome in every branch, every step reachable from its trigger, and no open `Question` (see [What a Story is](#what-a-story-is)). Any other flow is unfinished: a draft. |
 | Example | A concrete case declared on a flow: its input, values at chosen steps, the expected outcome, and whether code or a model judges it. |
-| Decision | An open choice pinned to a flow or a step, with options that declare the structural changes they make. The user answers it in the Studio, bound to the revision they saw. |
+| Decision | An open choice on a flow or step, with options that declare the structural changes they make. Highbay records the user's answer against the revision they saw. |
 | Change Card | The saved record of one requested change: the request, its design source, the evaluated system, the user's answers to its Decisions and the Skeptic's review notes. |
 | `request_revision` | The identifier of one exact saved revision of a Change Card, including its Story. |
 | Agreed revision | The revision of a Change Card the user agreed to. A revision the Architect proposes later waits beside it until the user adopts or declines it. |
@@ -371,13 +371,12 @@ neither is refused with `no_test_layout`.
 
 ### What a build start does
 
-The user agrees to a change in the Studio (**Agree & Build**, which calls
-`confirm_intent`). `confirm_intent` accepts the revision only when the
+The user agrees to a change with `confirm_intent`, which accepts a revision when the
 server's [Agreement gate](ARCHITECTURE_PLAYBOOK.md#the-design-evaluator)
-reports no blocker, or only a running Skeptic review the user chose to skip
-(**Agree without review**), and the change then joins the build queue. The queue starts the
-first queued change with `start_build` when no open build holds the queue and
-the user has not paused it (**Resume builds** resumes a paused queue). The
+reports no blocker or a running Skeptic review the user chose to waive.
+The change then joins the build queue. The queue calls `start_build` for the
+first queued change when no open build holds the queue and the user has
+left the queue running. The
 start:
 
 1. **Takes the turn of every working copy**, without waiting (see
@@ -561,8 +560,8 @@ Tester's turn.
 The Tester calls `report_tests_finished` with the change, the
 build's revision and `coverage_statements`: its stated links from declared
 scenarios to agreed question and example IDs, including the `example_ids` of
-the required tests, with an explanation per scenario. An empty list is valid:
-it states no coverage, and the Studio shows no coverage for that report. The
+the required tests, with an explanation per scenario. An empty list records
+no coverage statements. The
 owner validates supplied requirement
 references before changing the report; the checker validates scenario
 references against the listing it already produced. These statements do not
@@ -746,8 +745,7 @@ The server starts the run in its own run directory and returns at once. Each
 run records where its tests came from, as `test_source`: `evaluator` for the
 stored settings' suite, or `written_tests` with the tests commit and the
 notice "These tests were written by a separate agent on this machine and are
-not isolated from the builder." The Studio shows that notice with the run's
-evidence. A test program the Tester wrote runs with only `PATH`, a private
+not isolated from the builder." A test program the Tester wrote runs with only `PATH`, a private
 `TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR` (the account's folder of pinned tools),
 and no model key; it and the service programs it starts run as
 ordinary processes with the user's file and network access. A run keeps its
@@ -798,7 +796,7 @@ address and prompts, and a prompt draft names its service with
 
 ## Approval
 
-The user approves a passed run in the Studio. Approval requires, as
+The user calls `approve_merge` for a passed run. Approval requires, as
 verification does, the change's open build, not dropped and of the agreed
 revision, every slice checked, and the run's candidate equal to the build's
 current assembled commit; a candidate that a repair or a base advance
@@ -834,16 +832,15 @@ A run counts for the build when it passed for the build's revision and the
 server accepted it at or after the build's start.
 
 **Merging.** The assembled commit and the accepted tests are not on the
-branch checked out in the project folder until the user merges them. While
-the build is `passed`, the Studio offers **Approve & Merge…**, which calls
-`approve_and_merge`: it saves the approval as `approve_merge` does, then
-merges the assembled commit and, for written tests, the tests commit into the
-local branch the Studio showed (`target_branch`). Once the approval is saved,
+branch checked out in the project folder until the user merges them.
+`approve_and_merge` saves the approval as `approve_merge` does, then merges
+the assembled commit and, for written tests, the tests commit into
+`target_branch`. Once the approval is saved,
 the merge runs on the server even if the browser disconnects. The merge
 requires clean tracked files, checks the branch again before each Git write,
 protects untracked files, and restores the branch when a step fails. When the
-merge is refused, the approval stays saved and the Studio offers **Merge…**,
-which retries with `merge_change`. With stored verification settings the
+merge is refused, the approval stays saved. Retry with `merge_change`.
+With stored verification settings the
 tests are the evaluator's and are not merged. A user may also merge by hand:
 the build reads `merged` once the branch holds the assembled commit and, for
 the Tester's tests, the same run's tests commit: each as an ancestor, or
@@ -855,9 +852,8 @@ drops the build and builds the change again. The reference gives the contracts
 of [`approve_and_merge`](REFERENCE.md#approve_and_merge) and
 [`merge_change`](REFERENCE.md#merge_change).
 
-**Dropping.** The user stops the open build in the Studio (**Stop build…**,
-then **Stop the build**), which calls `drop_build` with the build the page
-showed. Drop writes one record and changes no working copy, branch, draft or
+**Dropping.** The user calls `drop_build` with the open build's change ID
+and start time. Drop writes one record and changes no working copy, branch, draft or
 file of the user's: the build's commits stay on its branches, and
 `kept_branches` lists the build's branches, including its base commits and
 slice branches, that hold a commit made after the build's base. From then on

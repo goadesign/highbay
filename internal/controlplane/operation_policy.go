@@ -48,6 +48,9 @@ var operationRoles = map[string][]CallerKind{
 	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
+	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
+	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
+	"begin_change": {CallerGuide}, "get_brief": {CallerGuide},
 	"propose_change": {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
 	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
@@ -64,6 +67,7 @@ var operationRoles = map[string][]CallerKind{
 	"read_check_output":    {CallerUser, CallerGuide, CallerBuilder},
 	"golden_path":          {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
 	"list_changes":         {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_workspace":        {CallerUser},
 	"wait_for_changes":     {CallerUser},
 	"get_team":             {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
@@ -83,9 +87,9 @@ var operationRoles = map[string][]CallerKind{
 	"report_tests_finished": {CallerTestWriter},
 	"decline_revision":      {CallerUser},
 	"get_studio_snapshot":   {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"answer_decision":       {CallerUser}, "dismiss_skeptic_finding": {CallerUser},
-	"submit_design_review": {CallerSkeptic},
-	"save_diagram_layout":  {CallerUser}, "write_baseline_layout": {CallerUser},
+	"answer_decision":       {CallerUser},
+	"submit_design_review":  {CallerSkeptic},
+	"save_diagram_layout":   {CallerUser}, "write_baseline_layout": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -134,6 +138,12 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 		return authorizeOperation(name, next, recorder, begin)
 	}
 	e.GoldenPath = wrap("golden_path", e.GoldenPath)
+	e.SubmitBrief = wrap("submit_brief", e.SubmitBrief)
+	e.RecoverBriefSubmission = wrap("recover_brief_submission", e.RecoverBriefSubmission)
+	e.ReadSubmittedBrief = wrap("read_submitted_brief", e.ReadSubmittedBrief)
+	e.SendBriefToArchitect = wrap("send_brief_to_architect", e.SendBriefToArchitect)
+	e.BeginChange = wrap("begin_change", e.BeginChange)
+	e.GetBrief = wrap("get_brief", e.GetBrief)
 	e.ProposeChange = wrap("propose_change", e.ProposeChange)
 	e.ReviseChange = wrap("revise_change", e.ReviseChange)
 	e.ConfirmIntent = wrap("confirm_intent", e.ConfirmIntent)
@@ -161,6 +171,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.RefreshStory = wrap("refresh_story", e.RefreshStory)
 	e.GetStoryRefresh = wrap("get_story_refresh", e.GetStoryRefresh)
 	e.ListChanges = wrap("list_changes", e.ListChanges)
+	e.GetWorkspace = wrap("get_workspace", e.GetWorkspace)
 	e.WaitForChanges = wrap("wait_for_changes", e.WaitForChanges)
 	e.GetTeam = wrap("get_team", e.GetTeam)
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
@@ -191,7 +202,6 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
 	e.AnswerDecision = wrap("answer_decision", e.AnswerDecision)
-	e.DismissSkepticFinding = wrap("dismiss_skeptic_finding", e.DismissSkepticFinding)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)
 	e.WriteBaselineLayout = wrap("write_baseline_layout", e.WriteBaselineLayout)

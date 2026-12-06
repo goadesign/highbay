@@ -25,6 +25,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 		switch call.Name {
 		case genhighbay.ApproveMerge:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "approve_merge", genhighbay.SpecApproveMerge())
+		case genhighbay.BeginChange:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "begin_change", genhighbay.SpecBeginChange())
 		case genhighbay.CheckProject:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "check_project", genhighbay.SpecCheckProject())
 		case genhighbay.ConfigureModel:
@@ -39,6 +41,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "draft_override", genhighbay.SpecDraftOverride())
 		case genhighbay.GenerateCode:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "generate_code", genhighbay.SpecGenerateCode())
+		case genhighbay.GetBrief:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "get_brief", genhighbay.SpecGetBrief())
 		case genhighbay.GetBuild:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_build", genhighbay.SpecGetBuild())
 		case genhighbay.GetBuilderAssignment:

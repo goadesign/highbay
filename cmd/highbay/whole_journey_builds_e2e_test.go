@@ -27,8 +27,6 @@ type (
 	// journeyProposal is one change as the guide drafts and proposes it: the
 	// finished flow it adds to its draft's Story and the analysis it sends.
 	journeyProposal struct {
-		// change is the Change Card's identifier.
-		change string
 		// after is the Story text the guide adds flow right after; flow is the
 		// finished flow's declaration.
 		after, flow string
@@ -56,12 +54,6 @@ type (
 )
 
 const (
-	// journeyMuffinChangeID is the second change, agreed while build 1 is open
-	// and built as build 2, which the user drops.
-	journeyMuffinChangeID = "add-muffin-price"
-	// journeyBagelChangeID is the third change, drafted after the drop and
-	// built as build 3.
-	journeyBagelChangeID = "add-bagel-price"
 	// journeyMuffinFlow is the finished flow the guide adds for the second
 	// change, after the scone's.
 	journeyMuffinFlow = `	Flow("prices-muffin", "Price a muffin", func() {
@@ -122,7 +114,7 @@ const (
 // journey's three changes, each one more priced item with its finished flow.
 var (
 	journeySconeProposal = journeyProposal{
-		change: journeyChangeID, after: journeyCookieFlow, flow: journeySconeFlow,
+		after: journeyCookieFlow, flow: journeySconeFlow,
 		flows:  []string{"prices-cookie", "prices-scone"},
 		prompt: "Sell scones for $2.75 and let the helper answer their price.",
 		summary: "The shop sells scones at $2.75, and the helper answers a scone's price " +
@@ -132,7 +124,7 @@ var (
 		preserved: "Tea costs $3.50 and a cookie $1.25.",
 	}
 	journeyMuffinProposal = journeyProposal{
-		change: journeyMuffinChangeID, after: journeySconeFlow, flow: journeyMuffinFlow,
+		after: journeySconeFlow, flow: journeyMuffinFlow,
 		flows:  []string{"prices-cookie", "prices-scone", "prices-muffin"},
 		prompt: "Sell muffins for $3.00 and let the helper answer their price.",
 		summary: "The shop sells muffins at $3.00, and the helper answers a muffin's price " +
@@ -142,7 +134,7 @@ var (
 		preserved: "A cookie costs $1.25 and a scone $2.75.",
 	}
 	journeyBagelProposal = journeyProposal{
-		change: journeyBagelChangeID, after: journeySconeFlow, flow: journeyBagelFlow,
+		after: journeySconeFlow, flow: journeyBagelFlow,
 		flows:  []string{"prices-cookie", "prices-scone", "prices-bagel"},
 		prompt: "Sell bagels for $2.25 and let the helper answer their price.",
 		summary: "The shop sells bagels at $2.25, and the helper answers a bagel's price " +
@@ -164,8 +156,8 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	ctx := stepContext(t, journeyQuickWait)
 	work := j.builderWork(t, ctx)
 	require.Len(t, work, 1, "a pass with tests no longer selected leaves the builder its assignment")
-	assert.Equal(t, journeyChangeID, work[0].ChangeID)
-	later, ok := j.readBuilderAssignment(t, ctx, journeyChangeID).WrittenTests.AsAccepted()
+	assert.Equal(t, j.changeID, work[0].ChangeID)
+	later, ok := j.readBuilderAssignment(t, ctx, j.changeID).WrittenTests.AsAccepted()
 	require.True(t, ok, "the builder's assignment names accepted tests")
 	require.NotEqual(t, j.testsCommit, later.Commit, "the assignment names the later tests")
 	assert.Equal(t, later.Commit, j.testsBranch(t, 1))
@@ -174,7 +166,7 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	run := j.passRun(t, stepContext(t, journeyOwnerWait), earlier.CandidateCommit, later.Commit)
 	assert.NotEqual(t, earlier.RunID, run.RunID, "verifying again starts a new run")
 	ctx = stepContext(t, journeyQuickWait)
-	for who, latest := range j.latestVerifications(t, ctx, journeyChangeID) {
+	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
 		assert.Equal(t, &genhighbay.LatestVerificationItem{RunID: run.RunID, State: "passed", InputsCurrent: true},
 			latest, "the %s sees the new run passed, for the tests selected now", who)
 	}
@@ -195,24 +187,24 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 	// The user holds the queue so the start below is the only one tried.
 	_, err := j.user.SetBuildPaused(stepContext(t, journeyQuickWait), &genhighbay.SetBuildPausedPayload{Paused: true})
 	require.NoError(t, err)
-	_, j.muffin = j.agreeChange(t, journeyMuffinProposal)
+	j.muffinID, _, j.muffin = j.agreeChange(t, journeyMuffinProposal)
 	list, err := j.user.ListChanges(stepContext(t, journeyQuickWait))
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.QueuedBuildItem{{ChangeID: journeyMuffinChangeID, RequestRevision: j.muffin}}, list.BuildQueue,
+	assert.Equal(t, []*genhighbay.QueuedBuildItem{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, list.BuildQueue,
 		"agreeing queues the second change behind build 1")
 	require.NotNil(t, list.OpenBuild, "build 1 holds the queue")
-	assert.Equal(t, journeyChangeID, list.OpenBuild.ChangeID)
+	assert.Equal(t, j.changeID, list.OpenBuild.ChangeID)
 	// The call is a build start whatever it answers, so it waits as one does.
 	_, err = j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
-		ChangeID: journeyMuffinChangeID, RequestRevision: j.muffin,
+		ChangeID: j.muffinID, RequestRevision: j.muffin,
 	})
 	var refused *genhighbay.OpenBuildRefusal
 	require.ErrorAs(t, err, &refused, "another change's build is refused while build 1 is open")
 	assert.Equal(t, "previous_change_open", refused.Name)
 	assert.Equal(t, fmt.Sprintf(
 		"Change %s still has an open build. Merge a passed run or drop that build before building %s.",
-		journeyChangeID, journeyMuffinChangeID), refused.Message)
-	assert.Equal(t, journeyChangeID, refused.ChangeID, "the refusal names the open build's change")
+		j.changeID, j.muffinID), refused.Message)
+	assert.Equal(t, j.changeID, refused.ChangeID, "the refusal names the open build's change")
 	require.NotNil(t, refused.Build)
 	assert.Equal(t, j.startedAt, refused.Build.StartedAt, "the refusal names build 1, which Drop would take")
 	assert.Equal(t, j.confirmed, refused.Build.RequestRevision)
@@ -220,10 +212,10 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 		"the refusal gives the passed run's commits to merge and their branches")
 
 	ctx := stepContext(t, journeyQuickWait)
-	second, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: journeyMuffinChangeID})
+	second, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.muffinID})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuildKindNotStarted, second.Build.Kind(), "a refused start saves no build")
-	for who, build := range j.buildReads(t, ctx, journeyChangeID) {
+	for who, build := range j.buildReads(t, ctx, j.changeID) {
 		assert.Equal(t, j.startedAt, build.StartedAt, "the %s still reads build 1 as the user started it", who)
 		assert.Equal(t, j.passedTaking(), build.Taking, "the %s", who)
 	}
@@ -234,7 +226,7 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 // both workers see the build as merged.
 func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	page, err := j.user.GetBuild(stepContext(t, journeyQuickWait),
-		&genhighbay.GetBuildPayload{ChangeID: journeyChangeID})
+		&genhighbay.GetBuildPayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	started, ok := page.Build.AsStarted()
 	require.True(t, ok)
@@ -246,7 +238,7 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	completed, ok := j.passed.State.AsCompleted()
 	require.True(t, ok)
 	_, err = j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
-		ChangeID: journeyChangeID, RequestRevision: j.confirmed, CandidateCommit: passed.CandidateCommit,
+		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: passed.CandidateCommit,
 		ReportDigest: completed.Report.ReportDigest, TargetBranch: target,
 	})
 	require.NoError(t, err)
@@ -261,7 +253,7 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 		"the merge brings the agreed design into the project folder")
 
 	ctx := stepContext(t, journeyQuickWait)
-	for who, build := range j.buildReads(t, ctx, journeyChangeID) {
+	for who, build := range j.buildReads(t, ctx, j.changeID) {
 		assert.Equal(t, genhighbay.NewBuildTakingMerged(&genhighbay.BuildMerged{}), build.Taking,
 			"the %s reads the build merged from the user's own git", who)
 		assert.Equal(t, j.startedAt, build.StartedAt)
@@ -290,8 +282,8 @@ func (j *wholeJourney) buildSecondChange(t *testing.T) {
 
 	builderTip := journeyBranchTip(t, j.dir, testwriter.SliceBranch(1, "shop"))
 	testsTip := j.testsBranch(t, 1)
-	j.startNextBuild(t, journeyMuffinChangeID, j.muffin, len(journeyMuffinProposal.flows))
-	j.joinBuild(t, journeyMuffinChangeID, j.muffin, 2, []string{"prices_cookie", "prices_scone", "prices_muffin"})
+	j.startNextBuild(t, j.muffinID, j.muffin, len(journeyMuffinProposal.flows))
+	j.joinBuild(t, j.muffinID, j.muffin, 2, []string{"prices_cookie", "prices_scone", "prices_muffin"})
 	assert.Equal(t, builderTip, journeyBranchTip(t, j.dir, testwriter.SliceBranch(1, "shop")),
 		"joining build 2 commits nothing on build 1's builder branch")
 	assert.Equal(t, testsTip, j.testsBranch(t, 1), "joining build 2 commits nothing on build 1's tests branch")
@@ -328,16 +320,16 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	require.Equal(t, left, journeyCopyState(t, j.builderFolder))
 
 	page, err := j.user.GetBuild(stepContext(t, journeyQuickWait),
-		&genhighbay.GetBuildPayload{ChangeID: journeyMuffinChangeID})
+		&genhighbay.GetBuildPayload{ChangeID: j.muffinID})
 	require.NoError(t, err)
 	shown, ok := page.Build.AsStarted()
 	require.True(t, ok)
 	dropped, err := j.user.DropBuild(stepContext(t, journeyQuickWait), &genhighbay.DropBuildPayload{
-		ChangeID: journeyMuffinChangeID, StartedAt: shown.StartedAt,
+		ChangeID: j.muffinID, StartedAt: shown.StartedAt,
 	})
 	require.NoError(t, err)
 	ctx := stepContext(t, journeyQuickWait)
-	assert.Equal(t, journeyMuffinChangeID, dropped.ChangeID)
+	assert.Equal(t, j.muffinID, dropped.ChangeID)
 	assert.True(t, dropped.DraftedBeforeDrop, "the dropped change's revision was drafted before the drop")
 	build, ok := dropped.Build.AsStarted()
 	require.True(t, ok)
@@ -348,7 +340,7 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	assert.Equal(t, kept, build.Taking, "the Studio base, slice and tests refs remain available")
 	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(2, 0)), j.testsBranch(t, 2),
 		"the Test Writer left no additional commit on its branch")
-	for who, read := range j.buildReads(t, ctx, journeyMuffinChangeID) {
+	for who, read := range j.buildReads(t, ctx, j.muffinID) {
 		assert.Equal(t, kept, read.Taking, "the %s reads the build dropped", who)
 	}
 	assert.Equal(t, left, journeyCopyState(t, j.builderFolder),
@@ -358,7 +350,7 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 
 	// The call is a generation whatever it answers, so it waits as one does.
 	refused := journeyRefusal(t, stepContext(t, journeyGenerateWait), j.builder, "generate_code", []byte(`{}`))
-	assert.Contains(t, refused, fmt.Sprintf(journeyDroppedText, journeyMuffinChangeID))
+	assert.Contains(t, refused, fmt.Sprintf(journeyDroppedText, j.muffinID))
 	assert.Equal(t, left, journeyCopyState(t, j.builderFolder), "a refused generation writes nothing")
 	ctx = stepContext(t, journeyQuickWait)
 	assert.Empty(t, j.builderWork(t, ctx), "a dropped build leaves the builder no work")
@@ -368,7 +360,7 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	assert.Equal(t, j.draftFolder, refresh.DraftFolder)
 	assert.Contains(t, refresh.Message, fmt.Sprintf(
 		" Highbay made this draft again from the project folder when the user dropped change %s; "+
-			"edits made before then are gone.", journeyMuffinChangeID))
+			"edits made before then are gone.", j.muffinID))
 	require.Len(t, refresh.Stories, 1)
 	keys := make([]string, 0, len(refresh.Stories[0].Flows))
 	for _, flow := range refresh.Stories[0].Flows {
@@ -392,13 +384,13 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 // neither leftover file nor the dropped change's flow, and the leftover
 // commit is not in its history.
 func (j *wholeJourney) buildThirdChange(t *testing.T) {
-	_, j.bagel = j.agreeChange(t, journeyBagelProposal)
-	j.startNextBuild(t, journeyBagelChangeID, j.bagel, len(journeyBagelProposal.flows))
-	j.joinBuild(t, journeyBagelChangeID, j.bagel, 3, []string{"prices_cookie", "prices_scone", "prices_bagel"})
+	j.bagelID, _, j.bagel = j.agreeChange(t, journeyBagelProposal)
+	j.startNextBuild(t, j.bagelID, j.bagel, len(journeyBagelProposal.flows))
+	j.joinBuild(t, j.bagelID, j.bagel, 3, []string{"prices_cookie", "prices_scone", "prices_bagel"})
 
 	leftover := journeyBranchTip(t, j.dir, testwriter.SliceBranch(2, "shop"))
 	require.NotEqual(t, j.leftBehind, leftover, "the builder's read commits the leftovers on build 2's branch")
-	assert.Equal(t, "Left uncommitted when change "+journeyBagelChangeID+" started\n",
+	assert.Equal(t, "Left uncommitted when change "+j.bagelID+" started\n",
 		runTestGit(t, j.dir, "log", "-1", "--format=%s", leftover))
 	assert.Equal(t, j.leftBehind, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", leftover+"^")),
 		"the leftover commit follows the builder's own commit for the dropped change")
@@ -436,7 +428,7 @@ func (j *wholeJourney) buildThirdChange(t *testing.T) {
 // user confirm the proposal on the page. It returns the change's revisions
 // before and after the confirmation; the confirmed one is its agreed
 // revision, the one a build is for.
-func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (proposedRevision, agreed string) {
+func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, proposedRevision, agreed string) {
 	t.Helper()
 	replaceOnce(t, filepath.Join(j.draftFolder, journeyStoryPath), p.after, p.after+p.flow)
 	spec := filepath.Join(j.draftFolder, "docs/design/shop.md")
@@ -450,8 +442,9 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (proposedRev
 		assert.True(t, refresh.Stories[0].Flows[i].Complete, "a flow with a start and an outcome is finished")
 	}
 
+	changeID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, p.prompt)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID:         p.change,
+		ChangeID:         changeID,
 		Prompt:           p.prompt,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
@@ -476,7 +469,7 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (proposedRev
 	assert.Equal(t, refresh.Stories, proposed.Stories, "the card adopts the evaluated Story")
 
 	confirmed, err := j.user.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{
-		ChangeID: p.change, RequestRevision: proposed.RequestRevision,
+		ChangeID: changeID, RequestRevision: proposed.RequestRevision,
 		Answers: map[string]string{}, Examples: proposed.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
@@ -488,7 +481,7 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (proposedRev
 		assert.Equal(t, j.state.Record.Owner, *confirmed.ConfirmedBy,
 			"the page session acts for the project's owner")
 	}
-	return proposed.RequestRevision, confirmed.RequestRevision
+	return changeID, proposed.RequestRevision, confirmed.RequestRevision
 }
 
 // startNextBuild has the build queue start change at revision once the

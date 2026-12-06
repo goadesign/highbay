@@ -139,54 +139,39 @@ func computeStudioAgreementReadiness(
 	skepticStatus string,
 ) *genhighbay.StudioAgreementReadiness {
 	blockers := []*genhighbay.StudioAgreementBlockerItem{}
-	var unfinishedFlows map[string]bool
-	if base.systemEval != nil {
-		unfinishedFlows = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
-	}
-
-	answersByKey := make(map[string]*genhighbay.DecisionAnswerStateItem, len(base.decisionAnswers))
-	for _, ans := range base.decisionAnswers {
-		if ans != nil {
-			answersByKey[ans.DecisionKey] = ans
-		}
-	}
+	decisions, answersByKey, unfinishedFlows := decisionsForAgreement(base)
 
 	// 1. User decisions on finished Flows.
-	if base.systemEval != nil {
-		for _, dec := range base.systemEval.Decisions {
-			if dec == nil || (dec.FlowKey != "" && unfinishedFlows[dec.FlowKey]) {
-				continue
-			}
-			decKey := dec.Key
-			ans := answersByKey[decKey]
-			if ans == nil {
-				blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
-					Kind:      "decision",
-					TargetKey: &decKey,
-					Message:   fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt),
-				})
-				continue
-			}
-			if isDecisionResolvedForAgreement(ans, answersByKey) {
-				continue
-			}
-			var msg string
-			switch ans.Status {
-			case decisionStatusSuperseded:
-				msg = fmt.Sprintf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
-			case decisionStatusOptionsUpdated:
-				msg = fmt.Sprintf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
-			case decisionStatusDraft:
-				msg = fmt.Sprintf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
-			default:
-				msg = fmt.Sprintf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
-			}
+	for _, dec := range decisions {
+		decKey := dec.Key
+		ans := answersByKey[decKey]
+		if ans == nil {
 			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
 				Kind:      "decision",
 				TargetKey: &decKey,
-				Message:   msg,
+				Message:   fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt),
 			})
+			continue
 		}
+		if isDecisionResolvedForAgreement(ans, answersByKey) {
+			continue
+		}
+		var msg string
+		switch ans.Status {
+		case decisionStatusSuperseded:
+			msg = fmt.Sprintf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
+		case decisionStatusOptionsUpdated:
+			msg = fmt.Sprintf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
+		case decisionStatusDraft:
+			msg = fmt.Sprintf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
+		default:
+			msg = fmt.Sprintf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
+		}
+		blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+			Kind:      "decision",
+			TargetKey: &decKey,
+			Message:   msg,
+		})
 	}
 
 	// 2. Landed non-stale Skeptic needs_decision review notes (never waived by waive_skeptic).
@@ -198,9 +183,6 @@ func computeStudioAgreementReadiness(
 		if f == nil || f.Status != "needs_decision" || f.StaleTarget {
 			continue
 		}
-		if f.DismissedReason != nil && strings.TrimSpace(*f.DismissedReason) != "" {
-			continue
-		}
 		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
 			continue
 		}
@@ -209,7 +191,7 @@ func computeStudioAgreementReadiness(
 			Kind:      "review_note",
 			TargetKey: &fid,
 			Message: fmt.Sprintf(
-				"Skeptic finding %q (%s) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)",
+				"Skeptic finding %q (%s) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.",
 				f.ID, f.Title,
 			),
 		})
@@ -374,6 +356,30 @@ func isDecisionResolvedForAgreement(
 		}
 	}
 	return false
+}
+
+// decisionsForAgreement returns the decisions outside unfinished flows and the
+// saved answers used to resolve them, including answers superseded by another key.
+func decisionsForAgreement(
+	base storedRevision,
+) ([]*genhighbay.StudioDecisionItem, map[string]*genhighbay.DecisionAnswerStateItem, map[string]bool) {
+	answers := make(map[string]*genhighbay.DecisionAnswerStateItem, len(base.decisionAnswers))
+	for _, answer := range base.decisionAnswers {
+		if answer != nil {
+			answers[answer.DecisionKey] = answer
+		}
+	}
+	var decisions []*genhighbay.StudioDecisionItem
+	var unfinished map[string]bool
+	if base.systemEval != nil {
+		unfinished = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
+		for _, decision := range base.systemEval.Decisions {
+			if decision != nil && !unfinished[decision.FlowKey] {
+				decisions = append(decisions, decision)
+			}
+		}
+	}
+	return decisions, answers, unfinished
 }
 
 // uniqueUnfinishedFlowKeys returns the set of Flow keys that appear once in

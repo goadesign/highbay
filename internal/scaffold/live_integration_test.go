@@ -84,11 +84,11 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 
 	gatewayAddr := serveEchoGateway(t)
 	for _, tc := range []struct {
-		name, changeID string
-		live           bool
+		name string
+		live bool
 	}{
-		{name: "draft_commit_and_verify", changeID: "starter-live-prompt", live: true},
-		{name: "verify_without_live", changeID: "starter-skip-cp3"},
+		{name: "draft_commit_and_verify", live: true},
+		{name: "verify_without_live"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "shop")
@@ -134,7 +134,7 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			// to start the sole Builder's assignment.
 			_, err = cp.SetBuildPaused(user, &genhighbay.SetBuildPausedPayload{Paused: true})
 			require.NoError(t, err)
-			card := confirmCard(t, cp, guide, user, tc.changeID)
+			card := confirmCard(t, cp, guide, user)
 			const text = "You answer questions about item prices. [drafted]"
 			if tc.live {
 				// Stored-evaluator live targets need neither a build nor
@@ -205,7 +205,7 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 // confirmCard evaluates the guide's real draft, proposes that exact snapshot
 // with a fixed analysis, and has the user confirm its current revision.
 func confirmCard(
-	t *testing.T, cp *controlplane.ControlPlane, guide, user context.Context, changeID string,
+	t *testing.T, cp *controlplane.ControlPlane, guide, user context.Context,
 ) *genhighbay.ChangeCardResult {
 	t.Helper()
 	draft, err := cp.UpdateDraft(guide)
@@ -235,8 +235,10 @@ func confirmCard(
 	require.Equal(t, "succeeded", refresh.State, "Story evaluation failed: %v", refresh.Diagnostic)
 	require.NotNil(t, refresh.OpID)
 	require.Equal(t, opID, *refresh.OpID)
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Answer price questions in a friendlier tone."})
+	require.NoError(t, err)
 	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: changeID, StoryRefreshOpID: &opID,
+		ChangeID: brief.ChangeID, StoryRefreshOpID: &opID,
 		Prompt: "Answer price questions in a friendlier tone.",
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     "Answer price questions in a friendlier tone.",
@@ -250,7 +252,7 @@ func confirmCard(
 	})
 	require.NoError(t, err)
 	card, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: changeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
+		ChangeID: brief.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 	})
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)

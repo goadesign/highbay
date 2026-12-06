@@ -197,8 +197,11 @@ var _ = Service("shop", func() {
 		// Adoption must retain the evaluated draft, even when the project folder
 		// changes after the selected refresh has completed.
 		require.NoError(t, os.WriteFile(filepath.Join(shopDir, "design", "design.go"), []byte("package design\n// later project edit\n"), 0o644))
+		guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
+		brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add coupon validation"})
+		require.NoError(t, err)
 		_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
-			ChangeID:         "chg-shop-with-external-eval",
+			ChangeID:         brief.ChangeID,
 			Prompt:           "Add coupon validation",
 			StoryRefreshOpID: refresh.OpID,
 			Analysis: &genhighbay.CP1Analysis{
@@ -215,7 +218,7 @@ var _ = Service("shop", func() {
 		})
 		require.NoError(t, err)
 		// The saved card records the evaluated draft selected by op_id.
-		sum := sha256.Sum256([]byte("chg-shop-with-external-eval"))
+		sum := sha256.Sum256([]byte(brief.ChangeID))
 		raw, err := os.ReadFile(filepath.Join(opts.CardsDir, hex.EncodeToString(sum[:])+".json"))
 		require.NoError(t, err)
 		var saved struct {

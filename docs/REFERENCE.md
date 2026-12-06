@@ -12,8 +12,8 @@ an operation, who may call it, what it returns and how it refuses.
 
 | Term | Meaning |
 | :--- | :--- |
-| **The user** | The person who describes the goal to the Architect. Only the user answers Decisions, agrees to a change, starts a build, approves a result and requests a merge, in the Studio. |
-| **The Studio** | The page the server serves to the user's browser at `/views`: the Studio bar, the **Flows**, **System (C4)** and **Design Doc** views, the Team rail and its drawers. See [Views page](#views-page). |
+| **The user** | The project owner who submits a brief to the Architect. The user's credential can answer Decisions, confirm changes, start builds, and approve and merge results. |
+| **Browser workspace** | The page at `/views` where the user submits a brief, returns to saved work, checks what needs attention, and talks to the agents. See [Views page](#views-page). |
 | **The server** | The project's Highbay server: one per project folder, started by the Architect's first Highbay call or by `highbay`. It keeps the Change Cards, builds, verification runs and approvals, and it serves the operations below over HTTP and MCP. |
 | **Herdr Core** | The local terminal runtime. Highbay uses `hc` to run the agents and displays their terminals in the browser. |
 | **Chorus** | The local service that carries messages between you and the agents. `chorus watch` waits for the agent's next message. |
@@ -24,14 +24,14 @@ an operation, who may call it, what it returns and how it refuses.
 | **System** | One repository that holds one or more services, each under `services/<svc>/`. A system with one service is still a system. |
 | **Story** | A description, in the system's Go design, of what the system does, written with the [Story language](../story/README.md). |
 | **Area** | A group of business rules inside one service. A Story declares it with `Area` and places it in a service with `InContainer`. |
-| **Flow** | One causal path through a Story. It starts with one `Trigger` (shown as **Trigger** in the Studio), continues with `Happens` steps (**What happens**) and `Reaction` steps (**Reaction**), linked by `After` and `When`, and may declare `Branch`es. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every `Branch` non-empty with its own outcome, and every step reachable from the trigger through `After` and `When`. Each finished flow requires one test. Declared Decisions do not make a flow unfinished. |
+| **Flow** | One causal path through a Story. It starts with one `Trigger` and continues with `Happens` and `Reaction` steps linked by `After` and `When`. It can declare branches. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every branch has steps and an outcome, and every step is reachable from the trigger. Each finished flow requires one test. It can still have open Decisions. |
 | **Example** | A concrete case declared on a flow with `Example`: its `Input`, optional `StepValue`s, the `Expect`ed outcome and its `Kind` (`deterministic` or `model_judged`). |
-| **Decision** | An open choice pinned to a flow or a step with `Decision`. Each option declares the structural change it makes (such as `AddsContainer` or `AddsCall`) or `NoStructuralChange()`. The user answers it in the Studio, bound to the revision they saw ([`answer_decision`](#answer_decision)). |
+| **Decision** | An open choice declared on a flow or step. Each option declares the structural change it makes, such as `AddsContainer` or `AddsCall`, or declares `NoStructuralChange()`. [`answer_decision`](#answer_decision) binds the user's answer to the revision they saw. |
 | **Review note** | A finding the Skeptic submitted (`skeptic_findings`). A `needs_decision` note blocks agreement until a Decision that addresses it is settled or the user dismisses it with a reason; a note whose target changed since the review no longer blocks. |
 | **Change Card** | The saved record of one change: the request, the Architect's summary, examples, preserved behaviors, the design and Story it was made from, the user's Decision answers, review notes and any approval. |
 | **`request_revision`** | The SHA-256 hex digest of a Change Card's content, including its design source and Story. Previews, builds, verification runs and approvals name the revision they are for, so editing the agreed answers or examples, or adopting another revision, leaves them attached to the earlier revision. |
 | **Agreed revision** | The confirmed revision of a change, the one *in force* (`in_force: true` on builds and assignments). It stays in force while the Architect's proposed revision waits beside it. |
-| **Proposed revision** | A revision the Architect saved beside an agreed change. The user adopts or declines it in the Studio. |
+| **Proposed revision** | A revision the Architect saved beside an agreed change. The user may adopt or decline it. |
 | **Design evaluation** | Highbay's evaluation of the design's four parts together: the Goa, Goa-AI and Pulse contracts, the C4 model in `diagram/`, the Story flows, and the design doc in `docs/design/`. Its outcome is `succeeded`, `succeeded_with_diagnostics` or `failed`; see [Design evaluation](#design-evaluation). |
 | **Build** | The user's decision to build one agreed revision as the project's one open build (numbered `n`, with `taking` state `building`, `passed`, `merged` or `dropped`). It saves that revision's Story, design and confirmed examples, commits the **base commit**, gives each affected service a slice, and gives the Builders and the Tester their assignments. |
 | **Base commit** | `highbay/base-<n>-g<k>`: the agreed design plus the code Highbay generates from it, for build `n` at generation `k`. A build starts at generation `g0`; a dependency update that every slice shares commits the next generation. |
@@ -266,7 +266,7 @@ to Architect access.
 ### `highbay` and `highbay stop`
 
 Run `highbay` in a project folder to start or attach to its server and open a
-fresh Studio session. It prints the folder and server address after opening the
+fresh browser session. It prints the folder and server address after opening the
 browser. The first start also prints
 `Started a Highbay project for this folder. Moving or renaming this folder starts a new project.`
 The first message to the Architect starts one when needed. See [team operations](#team-supervision).
@@ -281,7 +281,7 @@ in the current shell ([`hand_over_model_settings`](#hand_over_model_settings)).
 It prints one line with the settings' names, for example
 
 ```text
-Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent: ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6; change it on the views page. highbay stop makes the project server forget them.
+Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent: ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.
 ```
 
 A shell without a key sends nothing and keeps what an earlier `highbay` handed
@@ -592,14 +592,10 @@ stored, each approval also checks the release binaries the user published:
 
 Approval hashes those binaries again in `<release_dir>/<candidate_commit>/`,
 through one folder handle. A missing, non-regular or escaping file, or one
-that differs from the binary the run verified, prevents approval; the
-refusal names no folder path and ends with the step "publish the binaries
-the run built, whose folder the run's Verification evidence shows, into the
-release folder that the promotion settings name, in a folder named after the
-commit, or remove the promotion settings". The Studio's **Verification evidence**
-shows the selected run's folder of built binaries under `Binaries`. Without
-promotion settings, an approval
-records no release binaries. A stored file the server cannot accept, such
+that differs from the binary the run verified, prevents approval. Read the
+selected run's folder with [`get_verification`](#get_verification) and
+publish those binaries under the candidate commit in the release folder.
+Without promotion settings, an approval records no release binaries. A stored file the server cannot accept, such
 as one with any other field (`suite_id`), stops the server while it starts;
 the shown error ends by naming
 `highbay promotion show` to see the settings, `highbay promotion set <file>` to
@@ -624,8 +620,8 @@ for the [Incidents example](../examples/incidents/README.md).
 It needs no server, no Change Card and no model key. Interrupt and termination
 signals cancel it; it removes its temporary folders before exiting, or names
 one it could not remove. It does not report a system's Areas, Decisions or
-[design evaluation](#design-evaluation) diagnostics; the Studio and
-[`get_studio_snapshot`](#get_studio_snapshot) show them.
+[design evaluation](#design-evaluation) diagnostics.
+[`get_studio_snapshot`](#get_studio_snapshot) returns those details.
 
 - `-dir <path>`: the module's root, holding `go.mod`, `go.sum` and `design/`
   (default `.`).
@@ -816,8 +812,7 @@ To verify your merged branch in a separate run against the tests of a build
 (even if your branch also holds later edits to `eval/`), check out the merged
 branch and run the command above from its repository root, with
 `-candidate-commit "$(git rev-parse --verify HEAD)"` and, as `-suite-commit`,
-the build's tests commit, which **Verification evidence** shows under `What
-was verified` (`Tests`). When the project uses stored
+the build's accepted tests commit from [`get_build`](#get_build). When the project uses stored
 verification settings instead of written tests, run `highbay verification
 show` to fill in the candidate and evaluator flags (including one `-binary`
 flag per candidate binary).
@@ -951,7 +946,7 @@ carries a credential, and the credential fixes the caller's kind:
 
 | Caller | Credential | What it is trusted with |
 | --- | --- | --- |
-| The user | A browser session from the Studio | Answering Decisions and dismissing review notes, agreeing changes, building, approving, diagram layouts, the live target's model, and the team's conversation, agent startup, and terminals |
+| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the team's conversation, agent startup, and terminals |
 | The Architect (`guide`) | Its agent credential | Writing the design and proposing and revising changes, and creating the project |
 | The Skeptic (`skeptic`) | Its agent credential | Reading the evaluated design and submitting review notes |
 | A Builder (`builder`) | Its agent credential | Code, checks, live targets and prompt drafts, and asking for verification |
@@ -967,15 +962,21 @@ all act for that owner.
 | Operation | User | Architect (`guide`) | Skeptic | Builder | Tester (`test_writer`) | Management | Offered as |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | --- |
 | [`list_changes`](#list_changes) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
+| [`get_workspace`](#get_workspace) | ✓ | | | | | | HTTP |
 | [`wait_for_changes`](#wait_for_changes) | ✓ | | | | | | HTTP |
 | [`get_change`](#get_change) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
+| [`submit_brief`](#submit_brief) | ✓ |  | | | | | HTTP |
+| [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
+| [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
+| [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
+| [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
+| [`get_brief`](#get_brief) |  | ✓ | | | | | MCP tool and HTTP |
 | [`propose_change`](#propose_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`revise_change`](#revise_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
 | [`decline_revision`](#decline_revision) | ✓ | | | | | | MCP tool and HTTP |
 | [`get_studio_snapshot`](#get_studio_snapshot) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`answer_decision`](#answer_decision) | ✓ | | | | | | HTTP |
-| [`dismiss_skeptic_finding`](#dismiss_skeptic_finding) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
 | [`write_baseline_layout`](#write_baseline_layout) | ✓ | | | | | | HTTP |
@@ -1042,7 +1043,7 @@ The user's browser session sends HTTP only, so the user-only MCP tools
 (`confirm_intent`, `decline_revision`, `configure_model`, `review_verification`,
 `approve_merge`)
 appear in no agent's tool list. `highbay` and `highbay stop` call the management
-operations. The Studio exchanges its single-use link with
+operations. The browser workspace exchanges its single-use link with
 `POST /project/browser-session` (`exchange_browser_link`). The response
 contains `session`, `project_name`, the server's `version` and `ui_build`, the
 digest of the page the server serves. The browser stores the session in
@@ -1066,7 +1067,7 @@ installs that release (through Homebrew or a SHA-256-verified release
 archive), refreshes the companions and global MCP registrations, and
 restarts the server in place, keeping the browser session and the model
 settings it holds. It returns `status` (`restarting`, or `up_to_date` when
-the server already runs that version) and `version`. The Studio's **Update &
+the server already runs that version) and `version`. The workspace's **Update &
 Restart** and [`highbay update`](#highbay-update) use them.
 
 | Refusal | When |
@@ -1095,9 +1096,8 @@ applied the text. Refusals take these shapes:
 | A named domain refusal, listed with each operation | The status the route declares, such as `404` `not_found`, `409` `conflict` or `422` `unprocessable` | A tool error result with the same message |
 | An unexpected failure | `500`, with `fault: true` | A JSON-RPC error when the server marks the failure as a fault; otherwise a tool error result |
 
-The messages in the first two rows are those of the operations agents and the
-Studio call. The management operations answer the same statuses with
-messages of their own.
+The first two rows describe the application routes. The management routes
+use the same statuses with their own messages.
 
 An HTTP error body is Goa's error result:
 
@@ -1122,16 +1122,62 @@ its named refusals. The types and every field's description are in
 
 ### Changes
 
+#### `submit_brief`
+
+`POST /changes/briefs`, the browser user. Input is a UUID `submission_key`,
+nonblank `brief`, and an `attachments` array with up to five files. Highbay
+commits the brief and files before trying to wake the Architect. It returns
+the change ID, original words, file metadata, and submission time. A replay
+with the same UUID and input returns the original brief. Different words
+or files with that UUID return `conflict`.
+
+#### `recover_brief_submission`
+
+`GET /changes/brief-submissions/{submission_key}`, the browser user. Returns
+`saved` with the accepted brief, or `unsubmitted` for a key that has no
+accepted brief for that owner.
+
+#### `read_submitted_brief`
+
+`GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief
+and any recorded Architect read time. This read does not mark the brief as
+opened. Returns `not_found` if the caller has no such brief.
+
+#### `send_brief_to_architect`
+
+`POST /changes/briefs/{change_id}/send`, the browser user. Wakes the Architect
+for the saved change. Repeat this operation when the first notice could not
+reach the Architect. Each attempt can post a notice for the same brief and
+leaves the saved words and files intact. If the project channel or required
+agent is unavailable, the response identifies the cause.
+
+#### `begin_change`
+
+`POST /changes/begin` or MCP tool `begin_change`, the Architect. Save the
+user's words when they request a new change in a coding session. Returns a
+server-issued `change_id`. The same words in the same authenticated session
+reuse that ID while the brief has no proposal.
+
+#### `get_brief`
+
+`POST /changes/briefs/{change_id}/open` or MCP tool `get_brief`, the Architect.
+Opens the saved words and local paths of the attached files. The first
+successful read records when the Architect opened the brief. A missing or
+unowned brief returns `not_found`.
+
 #### `list_changes`
 
 `GET /changes`. **Input:** none. **Output:** `ChangeList` (`changes`,
-`version`, `approval_available`, `initializing_phase?`, `draft_state?`,
+`designing`, `version`, `approval_available`, `initializing_phase?`, `draft_state?`,
 `target_branch?`, `build_queue`, `build_paused`, `open_build?`).
 
 Lists the project's Change Cards, most recently saved first (ties by
-`change_id`). While [`init_project`](#init_project) is actively creating a
+`change_id`). `designing` holds saved briefs whose Change Cards have not
+been proposed yet. Each entry gives the change ID, an excerpt of its
+brief, the submission time, and the Architect's first read time when
+Highbay has observed that read. While [`init_project`](#init_project) is actively creating a
 starter project, `initializing_phase` reports the current setup phase so an open
-Studio can display live progress on its first-goal screen, and the read skips
+workspace can display live setup progress, and the read skips
 workspace promotion and Story-evaluation checks so it answers without waiting
 for `init_project` to release the workspace; `initializing_phase` is omitted
 otherwise. While `changes` is empty and `initializing_phase` is omitted,
@@ -1178,14 +1224,31 @@ The latest run stays readable as history whatever `inputs_current` says. The
 fact compares the revision and the tests only: it says nothing about working
 files, a deployment or an approval.
 
+#### `get_workspace`
+
+`GET /workspace/overview` for the browser session of the project owner.
+Returns `version`, `team`, the changes in `designing`, `building`, and
+`merged`, and the requests for the owner in `waiting`. The open build
+identifies its exact revision and start time and gives checked and total service
+slice counts when it has slices. The workspace shows setup progress and the
+checked-out target branch when available.
+
+Each request identifies a saved proposal, an unanswered question in that
+proposal, an agent waiting for input, or a passed verification of the open
+build's agreed revision. If a card or pending brief cannot be read, the
+response includes a warning in `unreadable` alongside readable changes and
+requests. The warning identifies the change when a readable matching brief
+proves it belongs to the project owner.
+
 #### `wait_for_changes`
 
 `GET /change-updates?since=<version>`. **Output:** `ChangeListVersion`
 (`version`).
 
-The Studio's waiting read. It answers as soon as the change list's
-`version` differs from `since`, or after a few seconds with the same version.
-It is traced but never saved in the diagnostics history.
+The workspace passes the version from [`get_workspace`](#get_workspace).
+The wait answers when the version differs from `since`, including when a card
+becomes unreadable or can be read again. After a few seconds with no changes,
+it returns the same version. The wait is traced outside the diagnostics history.
 
 #### `get_change`
 
@@ -1211,10 +1274,10 @@ revision:
 
 | Field | Meaning |
 | --- | --- |
-| `skeptic_status` | `pending` (a complete Studio revision owes review), `running` (the Skeptic was started), `reviewed`, `same_model_family` (reviewed, but the Skeptic and the Architect run the same agent family), `waived_while_running` (the user agreed without waiting for the review), or `did_not_run` (the Skeptic could not be started, the Studio draft is still incomplete, or no review applies, as for a card saved before the Studio). |
+| `skeptic_status` | `pending` (a complete system design awaits review), `running` (the Skeptic started), `reviewed`, `same_model_family` (reviewed by the same agent family as the Architect), `waived_while_running` (the user agreed before the review finished), or `did_not_run` (the Skeptic could not start, the draft is incomplete, or no review applies). |
 | `skeptic_findings` | The review notes, as [`submit_design_review`](#submit_design_review) records them, carried forward across revisions. |
 
-The Studio reads a card's full design through
+The Architect and the Skeptic read a card's full design through
 [`get_studio_snapshot`](#get_studio_snapshot).
 
 The change's latest revision, the proposed revision when one waits and
@@ -1242,13 +1305,9 @@ A build started after a merge or drop is a new numbered build on a new
 approval stays hidden.
 When the tests still match and promotion settings are stored but the
 release binaries cannot be read, `unverified_approval` carries the saved
-approval and this `reason`: "Saved approval for candidate
-commit <commit> could not be verified because the release binaries could not
-be read. Publish the binaries the run built into the release folder that the
-promotion settings name, in a folder named after the commit, and press Check
-again in Verification evidence; or remove the promotion settings with highbay
-promotion remove and restart Highbay; or press Approve & Merge on a newly
-verified run." The read records why on its `controlplane.check_approval` span: the
+approval and the reason. Publish the binaries from the original run to the
+commit's release folder and read the approval again. The read records why on
+its `controlplane.check_approval` span through the
 event `approval.hidden_tests_changed` when the tests changed, and the error
 when the release binaries cannot be read.
 
@@ -1258,7 +1317,9 @@ when the release binaries cannot be read.
 `story_refresh_op_id?`, `analysis`. **Output:** `ChangeCardResult`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
-user. Highbay runs no model to propose or revise, so these operations need no
+user. Use a saved brief's `change_id` from [`begin_change`](#begin_change) or
+[`get_brief`](#get_brief). The operation returns `not_found` when the owner
+has no saved brief with that ID. Highbay runs no model to propose or revise, so these operations need no
 model key. The Architect reads [`highbay://golden-path`](#mcp-resources), drafts only
 in the `.highbay-draft` folder [`refresh_story`](#refresh_story) returns, and
 sends `analysis`:
@@ -1266,7 +1327,7 @@ sends `analysis`:
 | Field | Content |
 | --- | --- |
 | `summary` | What changes for the user in one or two short sentences, up to 280 characters. |
-| `ambiguities` | Card-level questions, each a one-sentence `question` with at least two distinct one-line `options`, an optional `explanation` (at most 600 characters) and an optional `draft_option` (the exact string in `options` that the evaluated draft already implements). For a system design, the Architect defines [Decisions](#studio-decisions) at the flow or step each choice affects and sends `[]`. While a card question remains, the Studio does not let the user agree: the status line says `N questions to turn into decisions`, a notice above the design lists them after `N questions to turn into decisions.` with **Ask the Architect to turn them into decisions**, which sends the Architect the questions about the change ([`send_team_message`](#send_team_message)), and the primary button's reason reads `The change still has N questions to turn into decisions. Ask the Architect, from the notice above the design or in the conversation, to turn them into decisions you can answer here.` |
+| `ambiguities` | Card-level questions, each with a one-sentence `question`, at least two distinct one-line `options`, an optional `explanation` of up to 600 characters, and an optional `draft_option` naming the exact option the draft implements. For a system design, the Architect declares [Decisions](#studio-decisions) on the affected flows or steps and sends `[]`. |
 | `examples` | Concrete card-level examples (`scenario`, `input_summary`, `expected_outcome`, and `verification_kind`: `deterministic` or `model_judged`). A card whose evaluated design is a system's (see [Design evaluation](#design-evaluation)) may pass `[]` when its examples live on Story flows (`required_tests[].example_ids`); any other card needs at least one (`examples: at least one example is required`). `verification_kind` is a saved label for people and the Tester. Verification runs the scenarios of the selected suite, the tests Highbay accepted for the build or, with stored [verification settings](#highbay-verification-and-highbay-promotion), the operator's evaluator; the label does not select how or whether one runs. |
 | `preserved_behaviors` | The behaviors the change must keep, possibly none. |
 
@@ -1311,8 +1372,8 @@ in full: every requirement that still applies, with additions, changes and
 removals applied, so a dropped or replaced requirement no longer appears. It is
 never only the difference. `revision_note` says what this revision changes and why,
 for example "Legal requires pre-approval before a listing goes live". The card
-and a proposed revision return the note as `revision_note`, and the Studio
-shows it as `The Architect's note`; confirming or adopting the revision keeps it. A
+and a proposed revision return the note as `revision_note`. Confirming or
+adopting the revision keeps it. A
 card made by `propose_change`, and a revision saved before notes were recorded,
 has none. The note is saved with the revision but is not part of its
 `request_revision`, which covers `prompt` and the rest of the card's content:
@@ -1399,9 +1460,7 @@ Decision answers:
 `answers`, `examples`, `waive_skeptic?` (default `false`). **Output:**
 `ChangeCardResult`.
 
-The user's **Agree & Build**, **Agree without review** and **Adopt it** in the
-Studio. It
-confirms a waiting card, refines an agreed card, or adopts the proposed
+Confirms a waiting card, refines an agreed card, or adopts the proposed
 revision named by `request_revision`. `answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
 card has none). `examples` requires at least one entry unless the card's
@@ -1435,13 +1494,12 @@ the first blocker's message otherwise. The gate applies to every
 `confirm_intent` on such a revision, whatever the caller saw.
 [`get_studio_snapshot`](#get_studio_snapshot) reports the same verdict on a
 proposal as `agreement`: `state` (`ready`, `skeptic_running` or `blocked`)
-and the `blockers`, in the order `confirm_intent` checks them; the Studio
-shows what the server reports there. The blockers:
+and the `blockers` in the order `confirm_intent` checks them.
 
 | Blocker `kind` | When | Message starts |
 | --- | --- | --- |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
-| `review_note` | A `needs_decision` review note whose target did not change since the review is neither dismissed nor addressed by a settled Decision. | `Skeptic finding "<id>" (<title>) requires resolution: answer its linked Decision or dismiss it with a reason before confirming Agreement (Agree without review never waives landed findings)` |
+| `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
 | `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
@@ -1455,8 +1513,8 @@ waiting card; refining an agreed card has none. When confirming a waiting card
 or adopting a proposal, any card, a system's or not, is also refused while
 the Architect's latest `refresh_story` for it is running or failed.
 
-`waive_skeptic: true` is the Studio's **Agree without review**. It waives only
-a review that is still `pending` or `running`, and records `skeptic_status:
+`waive_skeptic: true` waives a review that is still `pending` or `running`
+and records `skeptic_status:
 waived_while_running`. Review notes that have already landed are never waived.
 When another blocker remains, the call is refused with that blocker's
 message; when the review already finished, it is refused with `Skeptic review
@@ -1485,7 +1543,9 @@ stays exactly as saved.
 | `not_found` (`404`) | No card has this `change_id`. |
 | `conflict` (`409`) | No proposed revision waits, or `request_revision` is not the waiting one. |
 
-### The Studio
+<a id="the-studio"></a>
+
+### Evaluated designs
 
 These operations read a system's evaluated design and record what the user
 and the Skeptic decide about it. They apply to Change Cards whose saved
@@ -1496,13 +1556,12 @@ and the Skeptic decide about it. They apply to Change Cards whose saved
 `GET /studio/snapshot` or MCP tool `get_studio_snapshot`. **Input:**
 `change_id?`, `request_revision?`. **Output:** `StudioSnapshotResult`.
 
-Reads one *subject*'s evaluated design and changes nothing. The Studio draws
-every view from it; the Architect, the Skeptic and the Builders read it to
-see the same design.
+Reads one subject's evaluated design. The Architect, the Skeptic, and the
+Builders use it to see the same design.
 
 | Input | Subject (`subject_kind`) |
 | --- | --- |
-| No `change_id` | `repository_head`: the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit, or an approval of one of the owner's cards names it; the Studio otherwise shows `Design read from repository · Not yet checked`. |
+| No `change_id` | `repository_head` is the design in the project's current commit (`head_commit`). Highbay evaluates it when the commit holds Go design files with `go.mod` and `go.sum`. `head_verified` is `true` when the latest verification run of one of the owner's changes passed at that commit or an approval names it. |
 | `change_id` | The latest revision: `proposal` while the card waits for agreement or a proposed revision waits beside it, `confirmed` otherwise. |
 | `change_id` and `request_revision` | The named revision: the card's own revision (`confirmed` once agreed, `proposal` before), or the waiting proposed revision (`proposal`). |
 
@@ -1535,7 +1594,7 @@ see the same design.
 option's label, or the user's own words). **Output:** `StudioSnapshotResult` of
 the latest revision.
 
-The Studio's **Answer** on a Decision. Highbay saves the answer on the latest
+This records an answer to a Decision. Highbay saves the answer on the latest
 revision, bound to `seen_revision`, then gives it a status:
 
 | The answer | Status | What follows |
@@ -1557,23 +1616,6 @@ Later revisions can change the status to `confirmed`, `options_updated` or
 | `forbidden` (`403`) | The card belongs to another owner. |
 | `conflict` (`409`) | `request_revision` is not the latest revision, or the card is agreed and no proposed revision waits (`this Change Card revision is already confirmed; ask the Architect to propose a new revision before changing decisions`). |
 | `unprocessable` (`422`) | A blank answer, or a `seen_revision` that is not a revision of this card. |
-
-#### `dismiss_skeptic_finding`
-
-`POST /changes/{change_id}/skeptic-findings/dismiss`, the user only.
-**Input:** `change_id`, `request_revision` (the latest revision), `finding_id`,
-`reason` (at most 600 characters). **Output:** `ChangeCardResult`.
-
-The Studio's **Dismiss the note**. Records the user's reason on a
-`needs_decision` review note of the latest revision, so it no longer blocks
-agreement.
-
-| Refusal | When |
-| --- | --- |
-| `not_found` (`404`) | No card has this `change_id`, or no review note has this `finding_id`. |
-| `forbidden` (`403`) | The card belongs to another owner. |
-| `conflict` (`409`) | `request_revision` is not the latest revision, or the card is agreed and no proposed revision waits. |
-| `unprocessable` (`422`) | A blank reason, or a note whose status is not `needs_decision` (`skeptic finding "<id>" has status "model_reviewed"; only needs_decision findings require dismissal`). |
 
 #### `submit_design_review`
 
@@ -1651,8 +1693,7 @@ layouts merged in, view by view and element by element.
 `WriteBaselineLayoutResult` (`path`: `diagram/layout.json`,
 `baseline_layout_dirty: false`).
 
-The Studio's **Write layout to diagram/layout.json**. Writes the saved
-baseline layout, merged with the current file, into `diagram/layout.json` in
+Writes the saved baseline layout, merged with the current file, into `diagram/layout.json` in
 the project folder and clears the saved baseline. It does not commit: the
 user commits the file.
 
@@ -1821,7 +1862,7 @@ functions.
 | `go.mod`, `go.sum` | The system's module. | The Architect; Builders add runtime requirements with [`update_dependencies`](#update_dependencies). |
 | `design/` | The root Goa API and shared types; `design/stories/` holds the Story (`Story`, `Area`, `Flow`, `Trigger`, `Happens`, `Reaction`, `Branch`, `After`, `When`, `Example`, `Decision` and its options' structural changes); `design/events.go` holds Pulse streams and worker pools (`story/pulse`: `Stream`, `Event`, `Pool`, `Job`). | The Architect |
 | `services/<svc>/design/` | Each service's Goa service, Goa-AI agents and MCP declarations. | The Architect |
-| `diagram/` | The C4 model (`goa.design/model`), such as `diagram/model/model.go`; generation adds `diagram/design.json`, and `diagram/layout.json` holds the saved diagram layout. | The Architect; the layout from the Studio |
+| `diagram/` | The C4 model (`goa.design/model`), such as `diagram/model/model.go`; generation adds `diagram/design.json`, and `diagram/layout.json` holds the saved diagram layout. | The Architect authors the model. Highbay writes saved layouts. |
 | `docs/design/` | The design doc: `index.md` (the overview), `<svc>.md` per service (binding itself with `@service:<svc>`), and `decisions/<key>.md`. | The Architect |
 | `gen/`, `services/<svc>/cmd/<svc>/main.go`, `services/<svc>/dependencies_gen.go`, `services/<caller>/clients/<package>/` | Generated code; see [`highbay gen`](#highbay-gen). | Highbay |
 | `services/<svc>/` (other files) | The service's hand-written implementation, such as `services/<svc>/service.go` with `New(ctx, Dependencies)`. | That service's Builder |
@@ -2200,8 +2241,9 @@ from a commit, so the Builder can try prompt wording with
 
 Checks the owner's confirmed change and builds the candidate as verification
 does. Without stored verification settings, the current revision must have a
-build whose tests Highbay accepted, and a model must be chosen under `Model` in the
-Studio's **Try it live**. The candidate's programs come from `candidate_commit`; the generated test
+build whose tests Highbay accepted and a model from
+[`configure_model`](#configure_model) or the Architect's provider settings.
+The candidate's programs come from `candidate_commit`; the generated test
 program comes from the accepted tests commit and starts them with `--live`.
 Builder edits to its own test module never become that live test program.
 With stored verification settings, the named evaluator starts the target and
@@ -2239,7 +2281,7 @@ building continues if the caller disconnects.
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts; the Builder waits for that step before verifying or starting again. |
 | `no_test_layout` (`409`) | The required starter test layout is missing; follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
-| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model choice. The message names whether to start Highbay again or have the user choose a model (`No model is chosen for a written-tests live target. Ask the user to choose a model under Model in Try it live on the views page, then call start_live_target again.`). |
+| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
 
 #### `stop_live_target`
 
@@ -2302,8 +2344,7 @@ when several services register the same prompt.
 `POST /cp1/model`. **Input:** `provider` (`anthropic` or `openai`) with
 `model_name`, or `gateway_addr` alone. **Output:** `ModelConfigResult`.
 
-The user's **Use this model** in the Studio's **Try it live**. It chooses, without a restart,
-the model that live targets started afterwards receive: a direct provider,
+Chooses the model for live targets started afterwards. Use a direct provider,
 whose request settings the Architect's `highbay stdio` connection or bare `highbay`
 handed to the server from its environment
 ([`hand_over_model_settings`](#hand_over_model_settings)), or a plaintext
@@ -2485,8 +2526,7 @@ For a completed run, get and list responses also include optional
 `candidate_binaries_dir` when the caller is the user and the server has
 promotion settings. It names the actual folder of binaries built by that
 run, read from its recorded plan, rather than a reconstructed run layout.
-Agents never receive this path. The Studio's **Verification evidence** shows
-it under `Binaries`.
+The path is available to the user.
 
 Every `VerificationStatusResult`, including the start and list responses,
 carries required `inputs_current`. It uses the [change list
@@ -2555,10 +2595,8 @@ two commits: `candidate_commit`, the Builder's commit on `highbay/build-<n>`
 (for a system, the assembled commit, which every slice must still match),
 and `suite_commit`, the tests commit on `highbay/tests-<n>` (or the stored
 evaluator's commit), with `test_source`. Approval records permission to
-merge; it changes no branch. The Studio approves through
-[`approve_and_merge`](#approve_and_merge), which records the approval exactly
-as this operation does and then merges; see [`merge_change`](#merge_change)
-for the separate merge.
+merge. [`approve_and_merge`](#approve_and_merge) records the approval and
+then merges. [`merge_change`](#merge_change) merges an existing approval.
 
 | Refusal | When and the step |
 | --- | --- |
@@ -2568,7 +2606,7 @@ for the separate merge.
 | `build_branch_mismatch` (`409`) | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the build's starting commit, is that commit itself, or holds commits from another build's branch. |
 | `tests_not_accepted` (`409`) | Highbay has not accepted the build's tests. The message, which the user reads, names their state and who acts next, naming the Builder rather than instructing it, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict`. |
 | `unprocessable` (`422`) | For a system, `candidate_commit` is not the build's current assembled commit (`… is superseded or not assembled for Studio build base generation g<k>: verify the current assembled candidate, then approve that run`). The report did not pass, does not follow from its own evidence, was made for another candidate commit or another revision than the ones named, or ran tests at another commit than the tests chosen for the revision. For other tests the message names both commits and ends with the step `the builder verifies the candidate again; then approve that run`. |
-| `unprocessable` (`422`) | Promotion settings are stored and a release binary is missing, unreadable or differs from the run's. The message names no folder path and ends with the step `publish the binaries the run built, whose folder the run's Verification evidence shows, into the release folder that the promotion settings name, in a folder named after the commit, or remove the promotion settings`: that folder is `<release_dir>/<candidate_commit>/`, and removing the settings is `highbay promotion remove`, then `highbay stop` and `highbay`. |
+| `unprocessable` (`422`) | Promotion settings are stored and a release binary is missing, unreadable, or differs from the run's. Find the binaries in the verification result and publish them to `<release_dir>/<candidate_commit>/`. To remove the settings, run `highbay promotion remove`, then `highbay stop` and `highbay`. |
 | `not_implemented` (`501`) | The server runs no verification. A server started by `highbay` always does. |
 
 #### `merge_change`
@@ -2597,7 +2635,7 @@ restore the original branch tip, index and tracked files and reports any
 rollback failure. A successful response gives `branch` and `head_commit`.
 Retrying the exact current approval after its work has already landed
 returns the branch and its current tip without merging again. When the
-change's card holds C4 layouts saved in the Studio, the merge then commits
+change's card holds C4 layouts, the merge then commits
 `diagram/layout.json` with those layouts merged in, view by view (`Save C4
 diagram layout for <change_id>`, by Highbay), unless the file already holds
 them. Highbay stops
@@ -2664,18 +2702,17 @@ status, including `unset`, which does not prove success. `unprocessable`
 
 ## Builds and assignments
 
-**Input:** the user agrees to a change, which queues it ([`confirm_intent`](#confirm_intent)),
-and the build queue starts it in turn; or the user chooses **Build now** in
-the Studio ([`start_build`](#start_build)).
+When the user agrees to a change ([`confirm_intent`](#confirm_intent)), the
+build queue starts it in turn. The user can also call [`start_build`](#start_build).
 **Who acts:** the server compares the agreed design with the design in the
 project's current commit, the build's *starting commit*, to find the
 services the change affects. It commits the build's first base commit,
 `highbay/base-<n>-g0`, saves the build with the agreed revision's Story,
 design, confirmed answers, examples and preserved behaviors, gives each
 affected service a slice, creates the Builders' and the Tester's working
-copies, and starts them. **What the user sees:** the Studio's build notice
-counts the slices built and checked, and **Flows** and **System (C4)** badge
-each service with its slice's state.
+copies, and starts them. [`get_workspace`](#get_workspace) reports the count
+of checked slices in the open build. [`get_build`](#get_build) reports
+each slice's state.
 
 <a id="studio-builds"></a>
 
@@ -2812,7 +2849,7 @@ copy is in use (`working_copy_busy`, or `conflict` for `verify_change`); only
 Highbay's check of a report waits for the copy. After a start has saved the
 build and made the copies, bringing the team up has 45 seconds. A team
 problem after saving leaves the build and its roles in place. Follow the
-recovery step, then choose **Start the agents**. If the server stops after
+recovery step and retry [`start_team_agents`](#start_team_agents). If the server stops after
 saving, the saved build stays; building again makes any missing working copy
 and registers the roles. Required tests that a stopped read did not finish
 writing are written again at the Tester's next report. A base commit
@@ -2867,8 +2904,8 @@ drop, and again shortly after a start found the working copies busy. A build
 merged with Git outside Highbay is noticed at the next of these.
 
 Each listed change must be the user's confirmed change; it is pinned to its
-agreed revision. A queued change left out leaves the queue and stays agreed,
-which is how the Studio's `Agreed · not queued` group holds it. Reordering clears every
+agreed revision. A queued change left out leaves the queue and stays agreed.
+Reordering clears every
 listed change's `last_error`, so the queue tries each again.
 
 When the queue's start of a change is refused for a reason the user must
@@ -2907,11 +2944,9 @@ it. A caller other than the project owner is refused with `forbidden` (`403`).
 (RFC3339). **Output:** `ChangeBuild` (`change_id`, `drafted_before_drop`,
 `build` with `taking.state == "dropped"` and `kept_branches`).
 
-The user's **Stop the build** confirmation in the Studio's **Changes** drawer.
 Marks the open build
-`dropped` when its `change_id` and `started_at` match (the page offers the
-action while `taking.state` is `building` or `passed`; a `merged` build may be
-dropped too), records the build's branches that already hold commits beyond
+`dropped` when its `change_id` and `started_at` match. This applies to a
+`building`, `passed`, or `merged` build. Records the build's branches that already hold commits beyond
 its starting commit in `kept_branches` (`highbay/build-<n>`,
 `highbay/tests-<n>`, and for a system every `highbay/base-<n>-g<k>` and
 `highbay/build-<n>-<service_key>` branch), stops that build's workers, refuses their tools with
@@ -3068,8 +3103,8 @@ verification settings are stored; once they are removed, it reads as
 (`change_id`, `request_revision`, `started_at`, `report`, `checked_at`,
 `findings`).
 
-The text of Highbay's findings while the tests are `needs_changes`, for the
-Studio, with the build and the report they belong to (`report` is 0 when
+Returns the findings while the tests are `needs_changes`, with the build
+and the report they belong to (`report` is 0 when
 the problems were found while writing the required tests, before any report).
 `conflict` (`409`) in any other state, naming it; `not_found` when there is no
 usable build.
@@ -3243,15 +3278,12 @@ otherwise. The Chorus watch view updates separately through a 60-second long
 poll.
 
 Managed terminals receive waiting instructions when started. Attached sessions
-read them from the installed `/highbay` skill. After upgrading Highbay, run
-`highbay setup -global` and restart running agent terminals or re-invoke
-`/highbay` in an attached session to pick up updated instructions.
+read them from the installed `/highbay` skill.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers
 one `builder` role per Builder, each with the `service_key` of its current
-slice. The Studio's **Choose agent / model…** offers installed agent, model,
-and permission choices. The project saves choices by role and uses them when
+slice. The project saves client, model, and permission choices by role and uses them when
 it starts a missing agent. A project with configured tests needs no Tester.
 When no choice is saved, Highbay prefers, for the Skeptic, an agent family
 other than the Architect's and, for the Tester, one other than the Builder's,
@@ -3306,29 +3338,15 @@ channel history.
 The first message to the Architect or the team starts an Architect when there is no active
 one. Supply `guide_choice` to select its client, or let Highbay use the
 saved choice or discover an installed default. One optional `context`
-lets the browser request a separate new Change Card (`new_change` with
-`scope: "separate_card"`), ask the Architect for a free-form revision of an
-existing Change Card (`refine_change`), include answers to revise
-(`revise_answers`), or attach the selected architecture element
-(`architecture_element`) or Story flow (`story_flow`), or point the
-Architect at one element of the Studio (`studio_key`). `new_change`,
-`refine_change`, `revise_answers` and `studio_key` require `to: "guide"`
-(`Send change authoring messages to the Architect.`), while
-`architecture_element` and `story_flow` are valid for `guide`, `skeptic`, `builder`,
-`test_writer`, or `team`. A successful request returns the posted message.
+can ask the Architect to revise an existing Change Card (`refine_change`),
+include answers (`revise_answers`), or identify an architecture element
+(`architecture_element`) or Story flow (`story_flow`). The two revision
+contexts require `to: "guide"`. The architecture and flow contexts can go
+to any recipient. A successful request returns the posted message.
 An invalid selection or context returns `422`, such as `service_key targets
 only a builder worker` or `multiple service-scoped builders are registered;
 specify service_key to message one`.
 
-A `studio_key` context carries `target_kind` (`flow`, `step`, `area`,
-`container`, `relationship`, `decision`, `skeptic_finding` or `doc_symbol`),
-`target_key`, an optional `gesture` (`add_step`, `rename`, `delete`,
-`move_to_area`, `move_to_service`, `split_area_to_service` or
-`ask_architect`), and the `change_id` and `request_revision` the user was
-looking at. Highbay adds the target to the message the Architect reads and
-checks neither the card nor the revision; the Architect makes the change in
-its draft. The Studio's step and contract-sheet requests send it, and
-[`answer_decision`](#answer_decision) sends one for a Decision.
 When Chorus or Herdr Core cannot accept the request, it returns `503`.
 
 A `revise_answers` context carries `change_id`, the `request_revision` of the
@@ -3545,532 +3563,37 @@ Changing this contract breaks every target that implements it.
 
 ## Views page
 
-The server serves Highbay Studio at `GET /views` on its loopback address.
-`highbay` opens a single-use link in the address fragment
-(`/views#link=<link>`). The page removes the fragment after exchanging
-the link. Browser storage keeps the session credential in `localStorage` for
-that origin (with zero cookies) and restores sign-in after a reload or when
-opening another tab on the same project server. In-place
-[updates](#highbay-update) carry the session forward. After a separate stop and
-start, run `highbay` or ask the Architect to [reopen Highbay](#open_views) to
-get a new link.
+`GET /views` serves the project workspace at the server's loopback address.
+`highbay` opens a one-use sign-in link in the fragment of that address.
+The browser removes the fragment before exchanging it and retains the
+credential in storage scoped to the project's origin. Reloading a page
+uses that session while it remains valid. A separate stop and start requires
+opening a fresh link.
 
-Opening a fresh link in the same tab reloads the page through the normal link
-exchange. If the page holds words the user wrote and has not sent, such as a
-Decision answer, a requested step change, a new change request, a reason to
-dismiss a review note, a prompt draft for the Builder, a question about a
-service, the first goal, or composer text, the page removes the link from the
-address, holds it only in memory and shows `#highbay-pending-link`: "Send or
-discard them first." **Discard edits** appears while such words remain, and
-**Open link** stays disabled until none do. The link still expires two minutes
-after it was printed, not after it was pasted. A used or failed link is
-reported as such (`This link was already used`, `Highbay could not open this
-page`). When the server answers `401`, as it does after a restart, the page
-shows `#highbay-session-ended` ("This page’s Highbay session has ended."),
-keeps the unsent words visible and copyable, and explains how to reopen the
-workspace. Leaving the page with unsent words asks the browser to confirm.
+The project list shows saved briefs under **Designing**. Open a change
+at `/views?change=<change_id>` to read its original brief and observed
+status. **Start designing** uses [`submit_brief`](#submit_brief).
+The workspace keeps the submission key with the draft until it knows the
+brief was saved. After a lost reply it can recover the brief with
+[`recover_brief_submission`](#recover_brief_submission).
 
-The Studio shows no Chorus handles, channel names or terminal dimensions. Its
-parts, top to bottom and left to right:
+When the connection goes away, the workspace keeps the visible draft and
+reads fresh project state before enabling writes. A fresh sign-in link in
+the same tab can open a new session while keeping the draft. The page
+asks the browser to confirm leaving while unsent words remain.
 
-| Part | What it is |
-| --- | --- |
-| **Studio bar** | One 48-pixel row: a breadcrumb of the system's name, the change switcher (the open change's short title, then, for a change compared with an earlier design, how many changes it makes, such as `· 7 changes`) and the subject badge; the view tabs and **Split**; the status, the primary action and `⋯`. |
-| **Stage** | The selected view of the subject: **Flows**, **System (C4)** or **Design Doc**, or **Flows** and **System (C4)** side by side with **Split**. Notices about the subject sit above it. |
-| **Team rail** | The conversation with the Architect and the team, above the list of agents, with a line at the bottom that says, for a change, where the Skeptic's review of the revision on screen stands: `Review in progress`; `Review finished · <n> review note(s) need(s) your decision →`, counting the snapshot's `review_note` blockers no open Decision addresses, which the panel lists as rows, a button that opens the first of them on **Flows**; else `Review finished · <n> review note(s) is/are on open decision(s) →`, counting the `review_note` blockers an open Decision addresses, whose rows carry a `Review note` mark, a button that opens the first such Decision; else, on a proposal, `Review finished · nothing needs your decision` (with ` · <n> notes` when the Skeptic found any), and on an agreed change no line; `Review skipped: you agreed without it`; or `No review ran for this revision`. A button on its left edge (`Hide the team panel`, `Show the team panel`) collapses it to a strip of the agents' initials and opens it again; the strip opens it too. Hidden on narrow screens, and while the conversation is maximized. |
-| **Drawers and sheets** | **Changes** (the open change's details, the changes and the build queue), **Verification evidence**, **Try it live**, and the terminal drawer. |
-
-A *subject* is what the Studio shows: the design in the repository's current
-commit, a Change Card's agreed revision, or its proposed revision. The page
-reads each subject with [`get_studio_snapshot`](#get_studio_snapshot). The
-subject badge names it: `Design read from repository · Not yet checked`,
-`Proposal`, `Proposed revision`, `Building`, `Checked`, or `Checked · <commit>`.
-
-### First goal
-
-A project with no Change Card whose repository design has no flows and no
-services opens to **What should this system do?** The
-user writes the goal and chooses **Start designing**, which sends it to the
-Architect with [`send_team_message`](#send_team_message) (starting the
-Architect when none runs). The page then shows the project's progress from
-`initializing_phase` and `draft_state` ([`list_changes`](#list_changes)), such
-as `Setting up the project`, `Drafting the design` or `Checking the design`,
-and lists what a failed design check found under `What the design check
-found`.
-
-### Studio bar
-
-| Control | What it does |
-| --- | --- |
-| The open change's short title (**Changes** when none is open) | Opens the **Changes** drawer, which starts with the open change's details (see [Changes and builds](#studio-changes-and-builds)). For a change compared with an earlier design that changes something, the count of its changes follows the title (`· <n> change(s)`), and the button's name and tooltip end with `(<n> change(s) to the design)`; the title gives way first on a narrow bar. On a phone the bar leaves the count out, and the details' `What it changes` says it. |
-| **Flows**, **System (C4)**, **Design Doc** | Selects the view. Hidden on the first-goal screen. |
-| **Split** | Shows **Flows** and **System (C4)** together. Hidden on narrow screens. |
-| Status | Where the subject stands, such as `Not evaluated yet`, `Skeptic reviewing…`, `✓ Ready`, `Queued · #2`, `Builds paused · #2 in queue`, `Build dropped`, `✓ Verified`, `✓ Approved · not merged yet` or `✓ Merged`; while the Architect has not yet made a change asked on a step, `Waiting for the Architect (<n> step(s))` replaces `✓ Ready`, `Skeptic reviewing…`, `✓ Verified` and `✓ Approved · not merged yet`. While Decisions remain open, it is the button `N decisions left →` (`N review notes to decide →` when only review notes wait, `N left to decide →` with both), outlined in amber, which moves to the first one; the primary action beside it waits as a plain label, without border or fill. The count is the snapshot's `decision` and `review_note` blockers, with a review note an open Decision settles counted once with it. |
-| Primary action | One button, described below; absent when the subject needs nothing from the user, and while the page cannot follow the server. |
-| `⋯` | **Choose agent / model…** and **Support info…** (see [Team rail and terminals](#studio-team-rail)). |
-
-The primary action is one of these:
-
-| Label | When | Operation |
-| --- | --- | --- |
-| **Agree & Build** | A proposal awaits agreement. The server's agreement gate decides whether it goes through: the snapshot's `agreement` is `ready` when nothing blocks it (see [the agreement gate](#agreement-gate)). | [`confirm_intent`](#confirm_intent), which also queues the change to build. |
-| **Agree without review** | The only thing left is the Skeptic's review (`agreement.state` is `skeptic_running`). | `confirm_intent` with `waive_skeptic: true`. |
-| **Queue build** | The change is agreed and not queued. | [`set_build_queue`](#set_build_queue) with the change added at the end. |
-| **Resume builds** | The change is queued while the queue is paused. | [`set_build_paused`](#set_build_paused) with `paused: false`. |
-| **Ask Architect to refresh** | The agreed revision was drafted before a dropped build (`drafted_before_drop`). | `send_team_message` to the Architect. |
-| **Approve & Merge…** or **Merge…** | A verification of the open build passed, or the approval is saved and the merge is blocked. | Opens **Verification evidence** (see [Verification evidence](#studio-verification-evidence)). |
-
-A refused action shows `That did not go through: <message>`.
-
-While a change you asked for on a step (any change but **Ask the
-Architect**) is not in the design on screen yet, **Agree & Build**, **Agree
-without review**, **Approve & Merge…**, **Merge…** and the revision banner's
-**Adopt it** first ask you to confirm under the bar: `You asked the Architect
-to change <n> step(s) (<names>), and the design does not show that change
-yet.` Until then the bar draws such a button as a secondary one, its label
-ending in `…` (`Agree & Build…`), so that the status leads. **Wait for the Architect** keeps the design as it is;
-**Agree as it is**, **Review the merge** or **Adopt as it is** goes ahead.
-The question goes away by itself once the design shows the change or the
-action is no longer offered. On an agreed change, while the Architect has not proposed
-a revision yet, a notice above the views says the same and that `The
-Architect proposes it as a revision of this change, which a notice here
-then offers you to review and adopt. Until you adopt it, the build and its
-checks stay those of the agreed revision, and merging leaves your change
-out.` On a change not agreed yet, it says `Agreeing now agrees to the design
-as it is, without your change.` A step a waiting review note is about
-carries a `Review note` mark, which opens the note in the **Needs your
-decision** panel. The page keeps these requests for the change on screen only:
-another change, or the revision proposed for it, starts with none.
-
-### Views
-
-**Flows** draws the subject's causal flows. Each step shows its kind label,
-**Trigger**, **What happens** or **Reaction**, with `Branch:` and `Sees:` when
-declared, badges such as `Needs approval`, `Outcome`, `Decision needed` and
-`Decided`, who runs it and the contracts it uses, each verb once (such as
-`Agent incident-commander · Calls correlator.get_correlation,
-intake.read_error_spans`), and `Pending Architect update…` while the
-Architect works on an answer. A card shows up to three lines of what happens
-and three lines of who runs it and the contracts; the whole text is the
-card's tooltip. When the flow is wider than its pane,
-**Later steps →** and **← Earlier steps**, beside **▶ Step through** above
-the canvas, scroll it by most of a pane; a side with nothing hidden keeps its control, out of
-sight and disabled, for the keyboard. **Whole flow** beside them zooms the
-canvas out to its pane (its width, and its height where the pane has a fixed
-one), so that every step shows at once, and
-then reads **Actual size**, which brings the canvas and its edges back. With
-several flows, the `Flow` picker selects one, each named with `(<n> to
-decide)` when it has open Decisions; an unfinished flow carries
-`Incomplete`. The flow's name, **▶ Step through** and these controls head
-the view; the **Needs your decision** panel (see
-[Decisions and review notes](#studio-decisions)) sits under the flow. Where
-the stage and the rail are side by side and the steps are drawn, the head
-and the panel keep their places and the canvas scrolls between them; where
-the stage scrolls as one, as on a phone, the panel follows the steps, and a
-line above them, `Answer the next decision ↓` (`Decide the next review note
-↓` when only review notes await the user), opens the first item that awaits
-the user. A design without flows shows `No flow yet. The first flow
-appears here once the Architect describes what the system does.`
-
-- **▶ Step through** walks a flow example by example, one causal moment at a
-  time (`Example`, **Back**, `Moment X of Y`, **Next**, **Stop**), lighting up
-  the C4 containers and relationships each moment uses. While it walks, its
-  controls sit above the canvas; where the stage scrolls as one they stay at
-  the top of the view as the steps scroll under them, and where the steps
-  are a list, only the row of `Example`, **Back**, **Next** and **Stop**
-  stays, without the slider. The walk comes from
-  the snapshot's `trace_ticks`. A step not yet bound reads `Not connected to a
-  service yet`; a flow without an example reads `This flow has no example to
-  step through yet.`
-- A step's `⋯` button opens a change request: **Add a step after**, **Reword**,
-  **Delete**, **Move to another area**, **Give its area its own service** or
-  **Ask the Architect**, then **Send to the Architect**. The page sends it with
-  `send_team_message` and a `studio_key` context naming the step and the
-  gesture; the Architect revises the design. The page never edits the design.
-
-**System (C4)** draws the C4 model with the `View` picker, **Reset layout** and
-**Export SVG** (a download in the browser; nothing goes to the server). A
-view opens fitted to the pane but never smaller than a readable size; a view
-larger than that opens at its top left and scrolls. A view opens whole,
-however small, on a pane narrower than 600 pixels (such as a phone's),
-beside the flow in Split, where it is an overview of the system, and when
-the subject's `changes` mark what it draws, so that every mark is in sight;
-the user zooms in from there. **Zoom in**, **Zoom out**
-and **Show the whole diagram** at the diagram's bottom right, and the `+`,
-`-` and `0` keys, change the zoom; **Show the whole diagram** fits the whole
-view whatever its size.
-Dragging elements or resetting the layout saves it with
-[`save_diagram_layout`](#save_diagram_layout): on a Change Card into that
-card's layout, on the repository's design into the project's baseline layout.
-While the repository's design has unwritten layout changes
-(`baseline_layout_dirty`), **Write layout to diagram/layout.json** calls
-[`write_baseline_layout`](#write_baseline_layout). Selecting an element on the
-diagram opens its contract sheet: its specification (**Read the specification**), owned state,
-Areas, methods (each with **Read in the design doc** when a document names
-it), agents and agent tools, events, jobs and the clients it uses, and
-`Ask the Architect about …` with **Send to the Architect**. **Services as a list** gives the same content without the
-diagram.
-
-**Design Doc** shows the Markdown documents under `docs/design/` in the
-`Document` picker (`Overview`, `Services`, `Decisions`, `Other documents`) and,
-read-only, the design's Go source (`Design source (read-only)`). Each
-`@service`, `@method`, `@event`, `@client` or `@flow` reference is a button
-that opens what it names. Without documents it reads `No design document is
-written yet…`.
-
-<a id="studio-decisions"></a>
-
-### Decisions and review notes
-
-Under the flow, the **Needs your decision** panel lists one row per
-Decision of the design, flow by flow (the flow on screen first; each flow's
-name, with `<n> to decide`, shows that flow), then, under `Review notes`,
-one row per review note that awaits the user and that no open Decision
-addresses, then `Notes that need nothing from you (<n>)` with where each
-other note stands. A row reads `Decision needed`, `Decided`
-(with the answer when there is room) or `Review note`, then the question or
-the note's title on one line; a Decision that addresses a review note adds
-a `Review note` mark after its question, and its name reads `Decision
-needed, with a review note: <question>`. The panel's title reads `Needs
-your decision` with what awaits the user (`12 decisions · 8 review notes`), open, or `Decisions and review
-notes` and `all settled`, closed; it opens or closes on request, and the
-user's choice holds while the subject is on screen. A row, a step's mark,
-the bar's status and the Team rail's review line open the item in the
-panel, with the keyboard on it, under `← All`, the item's place among the
-items that await the user (`<i> of <n>`, where `<n>` is the bar's count),
-**Previous** and **Next**, which step through those items; a Decision
-already decided has no place, and **Previous** and **Next** step from it
-through every row. While an item about a step of a flow is open (a
-Decision's step, or the step a review note's `target_key` names), **Flows**
-shows that flow, brings the step into view on the canvas without moving the
-keyboard, and rings it in amber. Once the page took an answer or a
-dismissal, the panel opens the next item that awaits the user, or its
-list, only while the user is still where they gave it: the panel is open
-on that item, **Flows** is on screen (on a small screen, on the Design
-surface) with the same flow, and the keyboard is in the panel or on
-nothing. A reply that lands after the user moved to another item, closed
-the panel, chose another flow, showed another view or surface, put the
-keyboard elsewhere, or opened another change changes nothing on screen.
-
-An open Decision shows `Decision needed` or
-`Decided`, the step it is about when it names one the flow draws (`About the
-step “<summary>”.` and **Show the step**, which brings that step into the
-middle of the view and moves the keyboard to it), the Architect's view
-(`Architect:`) and, when a review note led to
-it, the Skeptic's (`Skeptic:`). It lists one choice per option with the
-structural changes the option declares, or `Changes nothing in the structure
-of the system.` An option the Architect marked with `DraftOption` reads `Not
-in the design yet`. An option whose changes can be drawn offers **Show on the
-diagram**, which draws them dashed on **System (C4)** (`Showing “<option>” on
-the diagram: dashed is proposed.`, **Stop showing**). **Something else** takes the user's own
-words (`Say what you want instead`). **Answer** (or **Change the answer**)
-calls [`answer_decision`](#answer_decision) with the option's label or the
-user's words, bound to the revision on screen. The panel then says where the
-answer stands:
-
-| Answer status | Text |
-| --- | --- |
-| `draft` | `It is saved and not confirmed yet.` |
-| `pending_architect` | `The Architect is updating the design for it.` |
-| `options_updated` | `The options changed since you answered. Choose again.` |
-| `superseded` | `The design changed since you answered. Confirm it or choose again.` |
-
-The Studio calls the Skeptic's findings *review notes*. A note that an open
-Decision addresses shows inside that Decision (`Skeptic:`) and nowhere else
-in the panel: answering the Decision settles it. Under the Skeptic's words,
-the Decision says where the note stands once it was dismissed or its target
-changed (`Dismissed: <reason>`, `the design changed since the review`, or
-both joined by ` · `), and, on a proposal while the note is a `review_note`
-blocker, offers
-**Dismiss with reason**, which calls
-[`dismiss_skeptic_finding`](#dismiss_skeptic_finding) and leaves the
-Decision on screen. A note the Skeptic leaves after the user agreed
-appears with the next proposed revision.
-Above the views, the newest draft's diagnostics read `<n> issue(s) the
-Architect must fix before you can agree`, which opens on each one's file,
-line and message: the agreement gate counts each one. The codes mean:
-
-| Code | Means |
-| --- | --- |
-| `compile_error` | The design does not compile |
-| `unresolved_key` | A name the design uses is not declared |
-| `missing_c4_edge` | A call has no relationship on the diagram |
-| `option_mismatch` | An option's changes are not in the design |
-| `missing_doc_anchor` | A document names something the design does not have |
-| `missing_service_doc` | A service has no specification yet |
-
-Under `Notes that need nothing from you`, each note shows what the Skeptic found and where
-it stands (`Awaiting the decision: …`, `Settled by the
-decision: …`, `Not needed for agreement`, `Noted by the Skeptic`, or
-`Dismissed: <reason>`), with ` · the design changed since the review` when
-its target changed. On a proposal, a note is awaited exactly when the
-snapshot's `agreement` lists it as a `review_note` blocker. Such a note that
-no open Decision addresses is a row of its own; opened, it offers
-**Dismiss with reason**: the user answers `Why does
-this note not need a decision?` (up to 600 characters) and chooses **Dismiss
-the note**, which calls [`dismiss_skeptic_finding`](#dismiss_skeptic_finding),
-or **Keep it**. Opened, such a note is badged `Review note`, with its
-title, what it is about (`About the step “<summary>”.`, or the Decision,
-flow, area, service, event stream, job pool, diagram element or relationship
-its `target_key` names, in any form `submit_design_review` accepts, such as
-`<flow>/<step>`, `service:<key>`, `person:<key>` or a relationship's model
-ID), the Skeptic's view and `Dismiss it if it does not apply, or ask the
-Architect to settle it with a decision of the design.` When the user
-answered a Decision on what the note is about (the Decision its
-`target_key` names, or one on the step it names, in that step's flow) and
-the server holds that answer as confirmed, that last line reads
-`You answered the Decision “<prompt>” on it: <answer>. If that answer
-settles the note, dismiss it with that reason; otherwise ask the Architect
-to settle it with a decision of the design.`, and **Dismiss with reason**
-opens with `Settled by the answer to “<prompt>”: <answer>` to send or edit.
-Beside **Dismiss with reason**, the note offers **Ask the Architect**, which
-sends the note's title and the Skeptic's view to the Architect
-with `send_team_message`, about the change's newest revision (the proposal
-waiting, if one is); the button then reads `Sent to the Architect`. Every
-request the page sends the Architect is cut to `send_team_message`'s 3500
-characters.
-
-At the top of the **Changes** drawer, the change's details show its summary
-under `Your request` (a first design, whose `compared_with` is `none`) or
-`This change`, then `What you asked for` (left out when it says no more
-than the summary), `The Architect's note`, `Keeps working` (the preserved
-behaviors) and `Checked against` (the card-level examples).
-
-The snapshot's `compared_with` says what the subject's `changes` are
-measured against: `none` for the design in the repository and a first
-change with no earlier design, `base_commit` (with `base_commit`) for a
-change compared with the commit it started from, and `confirmed_revision`
-for a revision proposed while the agreed one is built. When it is not
-`none`, the details' `What it changes` says `<n> change(s), compared with
-commit <short sha>.` (or `the revision agreed before it`), counting as the
-bar's change switcher does, and lists each item of `changes` as
-`<Added|Changed|Removed> <kind>: <title>`, with `(in <flow or service>)`
-for an item inside one, or says `Compared with commit <short sha>.` and
-`Nothing in the system changes.`; a service and the container it runs,
-changed the same way, are one line, as the service, unless the
-container's `before` or `after` says something the service's does not.
-Under a line goes what the item said
-and says, when the server gives it: an item's `after` (an added item) or
-`before` (a removed one) as one line of text; for a changed item, `Before`
-and `After` rows with the words that differ marked (struck out on `Before`,
-underlined on `After`, each tinted). The server gives a changed item's
-whole summary on each side, or, for a document, the lines the change takes
-out (`before`) and puts in (`after`); a document change that only puts
-lines in, or only takes lines out, shows them on one row, `Adds` or
-`Takes out`. An item the server says nothing more about has its line
-alone. The views mark the same items `Added` or `Changed`: a flow's title,
-its steps and its Decisions in **Flows**, the elements and relationships of
-**System (C4)** (a previewed option shows its own changes instead), each
-service of **Services as a list**, the service, methods, agents, agent
-tools, clients, event streams and job pools of a contract sheet, and the
-documents of **Design Doc** (in the picker, `<title> · Changed`, and beside
-the open document's path), which opens on the first document the subject
-adds or changes. An item with `change: removed` is not in the
-design on screen: each view lists the removed items of its part on a line
-led by `Removed` (`<kind>: <title>`), and the diagram draws no mark for
-them. When the subject changes nothing **Flows** draws (no area, flow,
-step, branch or Decision, and removes no example), **Flows** says `This
-change does not alter the flows. It makes <n> change(s) to the design.` on
-one line, with **See the <n> changes** (**See the change** for one), which
-opens the change's details in the **Changes** drawer with their `What it
-changes` row at its top, and, when the subject adds or changes an element
-or relationship a view of the diagram draws, **Show them on the diagram**
-(**Show it on the diagram** for one), which selects the first one (preferring one the
-view shown first draws), turns **System (C4)** to a view that draws it, and
-opens its sheet. **System (C4)** names what the change removed from the
-system as a whole (services, people, systems, containers, relationships,
-event streams, job pools) above the diagram.
-
-### Proposed revisions
-
-When the Architect proposes a revision beside an agreed change, a notice
-offers **Review the revision** (shows the proposed revision), **Adopt it**
-([`confirm_intent`](#confirm_intent) at the proposed revision),
-**Decline it** ([`decline_revision`](#decline_revision)) and **Back to the
-build**. When the revision cannot be agreed yet, the notice says `Before
-adopting it:` followed by the first blocker's message from the snapshot's
-`agreement`. While the user looks at an earlier design, a notice says `You
-are looking at the previous design.`
-
-<a id="studio-changes-and-builds"></a>
-
-### Changes and builds
-
-The **Changes** drawer (from the change switcher in the bar) starts with
-the open change's details and groups the project's Change Cards: `Being built`, `Passed · ready to merge`, or `Passed · earlier revision` when the open build's revision is no longer the change's agreed one (the open build, with
-**Stop build…**, confirmed with **Stop the build** or cancelled with **Keep
-building**, which calls [`drop_build`](#drop_build)); `Queued to build` (with
-**↑**, **↓** and **Take out**, and **Pause the queue** or **Resume the
-queue**, which call [`set_build_queue`](#set_build_queue) and
-[`set_build_paused`](#set_build_paused)); `Waiting for your agreement`; and
-`Agreed · not queued` (with **Queue build**). **+ New change** opens a form
-whose **Send to the Architect** asks the Architect for a separate Change Card
-(`send_team_message` with a `new_change` context).
-
-Agreeing queues the change; the server starts the build in turn
-([`start_build`](#start_build)). Notices about the start offer **Build now**
-or **Retry build now** (`start_build`), **Retry build setup** (`start_build`
-with `replaces`), **Start the agents** ([`start_team_agents`](#start_team_agents)),
-**Ask Architect**, and **Restart build…** (`start_build` with `replaces`,
-after **Restart build**; **Keep it** cancels). After a merge, the merged
-branch holds the agreed design, which the server refuses to build again, so
-the next step is a revision or another change. When an open
-build of an earlier revision of the change holds the queue, the notice says
-it can no longer be approved or merged and offers **Build the adopted
-revision…** (`start_build` with `replaces` naming that build, after **Build
-the adopted revision**; **Keep it** cancels).
-
-While the build runs, the stage notice counts the slices (`N of M services
-built and checked`); once the build passed, it says `Verified: the services
-passed the accepted tests, run together` (`the project's stored verification
-tests` when the run used the evaluator of the stored verification settings,
-and `Verified: the service passed …` for a design of one service), or, once
-someone approved the
-result and it is not merged yet, `Verified and approved by <approved_by> ·
-not merged into <branch> yet`. **Flows** and **System (C4)** badge each service with
-its slice state: `Queued`, `Building`, `Builder needs you`, `1 finding` or
-`N findings` after a failed check, or `Checked`. When the Tester's tests need changes, the page reads
-[`get_test_findings`](#get_test_findings) and lists them under `What the
-check of the Tester's tests found`.
-
-<a id="studio-verification-evidence"></a>
-
-### Verification evidence
-
-**Approve & Merge…** opens **Verification evidence** for the build's runs
-([`list_verifications`](#list_verifications) and
-[`review_verification`](#review_verification)). It shows the selected run's
-`Scenarios`, `What was verified` (`Candidate commit`, `Tests`, `Report
-digest`, `Build`, `Stories`, `Required tests`, `Coverage`, and `Binaries`,
-the folder the run built them in, when promotion settings are stored), and
-any `Approval on record` with its `Service binaries (SHA-256)`. The final button
-reads `Approve and merge into <target_branch>`
-([`approve_and_merge`](#approve_and_merge)) or, once an approval is saved and
-the merge was blocked, `Merge into <target_branch>`
-([`merge_change`](#merge_change)). While the page reads the approval again,
-the button is disabled with `Checking the approval again before landing…`.
-**Check again** reads the change again. On a completed run that did not
-pass, **Ask the Architect to fix it** sends the Architect, with the change and
-its revision as context, either `The verification run <run_id> failed: the
-test suite itself failed. Please help fix the change.` or `The verification
-run <run_id> failed: <failed> of <required> required scenarios did not
-pass. Please help fix the change.`, where `<failed>` counts the required
-scenarios that did not pass (`required scenario` when `<required>` is 1).
-
-### Try it live
-
-From the build notice, **Try it live** opens the live target drawer
-([`get_live_target`](#get_live_target) and
-[`get_model_connection`](#get_model_connection)). It offers **Stop the live
-target** ([`stop_live_target`](#stop_live_target)), **Ask the Builder to
-start it**, and `Try a prompt draft` (`Service`, `What should the Builder
-try?`, **Ask the Builder to try it**), which sends the Builder a message with
-the optional service. With parallel Builders, a message to the Builder that
-names no service is refused (`multiple service-scoped builders are
-registered; specify service_key to message one`); the prompt-draft form's
-`Service` names one. Under `Model`, **A provider** (`Provider`, `Model
-name`) or **A model gateway** (`Gateway address (host:port)`) and **Use this
-model** call [`configure_model`](#configure_model).
-
-<a id="studio-team-rail"></a>
-
-### Team rail and terminals
-
-The conversation sits at the top of the Team rail: messages with **Reply**,
-the activity row `#highbay-conversation-activity` (such as `Architect ·
-Starting…`) with **Open terminal**, and the composer `#highbay-composer-form`.
-While a build is open, `To:` (`#highbay-composer-recipients`) chooses the
-Architect, the Builder, the Tester or the team, and a leading `@architect`,
-`@builder`, `@tester` or `@team` does the same; otherwise messages go to the
-Architect. With parallel Builders, the server refuses a composer message to
-the Builder, because it names no service. The composer takes up to 3,500 characters and five attachments of
-up to 5 MiB each (`Attach files or screenshots…`). Enter sends and
-Shift+Enter adds a line; `↑` and `↓` recall earlier prompts.
-`#highbay-conversation-maximize` toggles **Maximize** and **Split view**
-(Escape restores), and `#highbay-conversation-resizer` resizes the rail by
-mouse or keyboard. Below the conversation, each agent shows its state
-(`Working`, `Starting`, `Needs you`, `Stopped with an error`, `Stopped`, `Not
-started`, `Idle` or `Status unavailable`) and **Terminal** when it has one.
-
-`⋯` → **Choose agent / model…** lists one card per role, the Architect, the
-Skeptic, the Builder and the Tester, with **Refresh installed**
-([`list_team_agent_options`](#list_team_agent_options)), **Save & start idle
-workers** ([`start_team_agents`](#start_team_agents)) and, per role, **Restart
-with selection** ([`restart_team_role`](#role-controls)). `⋯` → **Support
-info…** lists recent operations ([`list_traces`](#list_traces)) with
-**Refresh operations** and **Copy support info**.
-
-The terminal drawer opens a tab per relevant role, attached with a
-[terminal ticket](#terminal-stream). A Highbay-managed terminal takes input
-and shows **Waiting for your input** when the agent needs the user; a
-user-attached session is **View only**. **Split** shows two terminals side
-by side at 1,280 pixels or wider, **Expand** and **Compact** resize the
-drawer, **Jump to live output** returns to the end, and Ctrl+Shift+Escape
-moves focus out of the terminal. A role without a terminal offers `Start
-<role>` (`restart_team_role`). The drawer opens by itself, without taking
-focus, when a managed agent starts working or newly needs the user.
-
-Below 1,080 pixels, the Studio shows one part at a time, chosen with the tabs
-**Design**, **Chat & team (n)** (the conversation with the Architect above
-the Team rail's content; **Team (n)** when the page has no conversation) and
-**Terminals**.
-
-### What the page reads
-
-The page keeps one [`wait_for_changes`](#wait_for_changes) read open and,
-after each new version, reads `list_changes`, `get_team`,
-`get_team_conversation` and the subject again
-([`get_studio_snapshot`](#get_studio_snapshot), `get_change`, and for an
-agreed change `get_build`, `list_verifications`, `get_live_target` and
-`get_model_connection`; `review_verification` for a passed run;
-`get_test_findings` while the Tester's tests need changes; `get_build` of
-another change's open build; and `get_story_refresh` for the repository's
-design). It pauses while the tab is hidden and, when the
-server does not answer, shows `Reconnecting to Highbay server…` and retries
-after 5 seconds, doubling up to 30 seconds. While it cannot follow the server,
-the Studio offers none of its actions. When an **Update & Restart** request is
-accepted, the page pauses this read and checks for the requested version with
-its existing session. It offers **Reload** when the new version answers and
-reads the Studio again before restoring its actions. Unsaved input stays in
-the open page.
-
-**What the page never does.** It never starts a live target or sends a prompt
-draft to one: it asks the Builder. It never edits the design, proposes or
-revises a change, or verifies a commit: it asks the Architect or the Builder.
-It never shows prompt text or structural `diff` results.
-
-**Browser policy.** The page is one fixed HTML document with no project
-data, built from [`ui/checkpoint/`](../ui/checkpoint/). It sends only the operations
-listed in `PAGE_OPERATIONS` in [`ui/checkpoint/build.mjs`](../ui/checkpoint/build.mjs),
-whose request types and result validators are generated from the OpenAPI
-description, and refuses an answer that does not match. A top-level browser
-navigation to `GET /views` may come from any site when marked
-`Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`, including a browser
-extension opening the link. This serves only that fixed document, with
-`no-store`; the one-use credential stays in the fragment. Cross-site iframe
-and fetch requests for the document are refused. The address/Origin checks remain in force,
-and exchanging the link or using a browser session still requires
-`Sec-Fetch-Site: same-origin`. The server sends this `Content-Security-Policy`:
-
-| Directive | What the browser allows |
-| --- | --- |
-| `script-src 'sha256-<digest>'` | Only the page's one inline script; nothing is evaluated from a string. |
-| `style-src 'unsafe-inline'` | Inline styles only; no style sheet loads. |
-| `connect-src 'self' ws://<host:port>` | Requests to the page's own address and the WebSocket endpoint at its loopback address. |
-| `default-src 'none'` | Nothing else: no images, fonts or frames. |
-| `frame-ancestors 'none'` | The page is never framed. |
-| `form-action 'none'` | No form submission. |
-| `base-uri 'none'` | The base address cannot change. |
-
----
+**Needs you** lists proposals, questions, agent requests, and passing
+verifications awaiting review. **Project channel** shows the conversation
+and lets you open a managed terminal by selecting its agent. The page uses one
+[`wait_for_changes`](#wait_for_changes) request while visible, then rereads
+the [workspace overview](#get_workspace) and open change when the version changes.
 
 ## Operation diagnostics
 
 The server records safe summaries of the operations callers make, with no
-collector to set up. In the Studio, open `⋯` → **Support info…** (showing
-each span's caller role, safe failure summaries such as container-check
-timeouts or engine errors, and **Copy support info**); agents use
-[`list_traces`](#list_traces).
+collector to set up. Open **Support info** from Reference or the project
+menu for the server version and recent operations. Agents can read details
+such as caller roles and failure summaries with [`list_traces`](#list_traces).
 
 **What is saved.** Every call by an agent (the Architect, the Skeptic, a Builder or the Tester),
 every operation that changes something, and the user's reads sent with `POST`
@@ -4298,8 +3821,8 @@ matching versions in the profiles and refresh their checksums. For example,
 with the root requirements currently in this repository, run:
 
 ```sh
-GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261129213426-ab9461376076 -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261129213426-ab9461376076 -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.91.0 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.91.0 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
@@ -4378,7 +3901,7 @@ go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneW
 ├── design/                      # Goa design of the server's contract
 │   ├── design.go                # Change Cards, checks, live target, verification, approval
 │   ├── studio.go                # Studio snapshot, Decision answers, Skeptic reviews, diagram layouts
-│   ├── changes.go               # The change list and the Studio's waiting read
+│   ├── changes.go               # The change list and the workspace's waiting read
 │   ├── builds.go                # Builds, slices and the Builders' and Tester's assignments
 │   ├── build_start.go, build_queue.go # A build start's outcome and refusals; the build queue
 │   ├── team.go                  # The user's team read and actions

@@ -76,15 +76,6 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
-	_, err = cp.DismissSkepticFinding(user, &genhighbay.DismissSkepticFindingPayload{
-		ChangeID:        card.ChangeID,
-		RequestRevision: card.RequestRevision,
-		FindingID:       "finding_01",
-		Reason:          "accepted risk",
-	})
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "not_found", svcErr.GoaErrorName())
-
 	reviewRes, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
