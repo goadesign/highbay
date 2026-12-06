@@ -657,8 +657,8 @@ func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (
 		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
 	}
 	if value.Client != nil {
-		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "gemini" || *value.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if value.Program != nil {
@@ -944,8 +944,8 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 
 // validateRoleAgentChoiceOriginal checks the original typed value before JSON conversion.
 func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
-	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "gemini" || value.Client == "opencode") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "gemini", "opencode"}))
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 	}
 	if utf8.RuneCountInString(value.Program) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))

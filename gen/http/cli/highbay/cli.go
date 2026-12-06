@@ -976,7 +976,7 @@ func projectAttachGuideUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project attach-guide --body '{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"gemini\",\n      \"hc_terminal_id\": \"q\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project attach-guide --body '{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"codex\",\n      \"hc_terminal_id\": \"q\"\n   }'")
 }
 
 func projectStatusUsage() {
@@ -1705,7 +1705,7 @@ func highbaySendTeamMessageUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 }
 
 func highbayStartTeamAgentsUsage() {
@@ -1723,7 +1723,7 @@ func highbayStartTeamAgentsUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
 }
 
 func highbayRestartTeamRoleUsage() {
@@ -1745,7 +1745,7 @@ func highbayRestartTeamRoleUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\" --service-key \"vml\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\" --service-key \"vml\"")
 }
 
 func highbayCreateTerminalTicketUsage() {
@@ -1937,7 +1937,7 @@ func highbayStartBuildUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-build --body '{\n      \"choices\": {\n         \"builder\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         },\n         \"test_writer\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"replaces\": {\n         \"change_id\": \"e\",\n         \"started_at\": \"1981-10-26T22:34:41Z\"\n      },\n      \"request_revision\": \"5\"\n   }' --change-id \"0\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-build --body '{\n      \"choices\": {\n         \"builder\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         },\n         \"test_writer\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"replaces\": {\n         \"change_id\": \"e\",\n         \"started_at\": \"1981-10-26T22:34:41Z\"\n      },\n      \"request_revision\": \"5\"\n   }' --change-id \"0\"")
 }
 
 func highbayDropBuildUsage() {

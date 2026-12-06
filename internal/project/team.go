@@ -69,7 +69,9 @@ type (
 		// ConnectChorus resolves the running Chorus server, starting it when
 		// none runs. The team resolves it again after a failed call.
 		ConnectChorus func(context.Context) (TeamChorus, error)
-		// DiscoverAgents checks installed programs on explicit option and launch requests.
+		// InstalledAgents checks executable paths and launch switches without reading catalogs.
+		InstalledAgents func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+		// DiscoverAgents reads models and sign-in only when the user opens or refreshes the picker.
 		DiscoverAgents func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 		// PrepareWorkerTrust pre-populates user-scoped folder trust and MCP tool
 		// approval outside git working copies before project roles launch.

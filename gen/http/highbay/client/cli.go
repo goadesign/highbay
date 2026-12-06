@@ -620,7 +620,7 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 		}
 		err = json.Unmarshal([]byte(*highbaySendTeamMessageBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 		}
 		if !(body.To == "team" || body.To == "guide" || body.To == "skeptic" || body.To == "builder" || body.To == "test_writer") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.to", body.To, []any{"team", "guide", "skeptic", "builder", "test_writer"}))
@@ -801,7 +801,7 @@ func BuildStartTeamAgentsPayload(highbayStartTeamAgentsBody *string) (*highbay.S
 		}
 		err = json.Unmarshal([]byte(*highbayStartTeamAgentsBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
 		}
 	}
 	v := &highbay.StartTeamAgentsPayload{}
@@ -831,7 +831,7 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 		err = json.Unmarshal([]byte(*highbayRestartTeamRoleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"gemini\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
 		}
 		if body.Choice != nil {
 			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
@@ -1175,7 +1175,7 @@ func BuildStartBuildPayload(highbayStartBuildBody *string, highbayStartBuildChan
 		}
 		err = json.Unmarshal([]byte(*highbayStartBuildBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choices\": {\n         \"builder\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         },\n         \"test_writer\": {\n            \"client\": \"gemini\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"replaces\": {\n         \"change_id\": \"e\",\n         \"started_at\": \"1981-10-26T22:34:41Z\"\n      },\n      \"request_revision\": \"5\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choices\": {\n         \"builder\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         },\n         \"test_writer\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"replaces\": {\n         \"change_id\": \"e\",\n         \"started_at\": \"1981-10-26T22:34:41Z\"\n      },\n      \"request_revision\": \"5\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.RequestRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))

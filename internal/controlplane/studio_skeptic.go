@@ -737,16 +737,8 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 			return skepticStatusReviewed
 		}
 	}
-	if opts, optErr := c.team.Service.ListAgentOptions(ctx); optErr == nil && len(opts) > 0 {
-		families := make(map[string]bool, len(opts))
-		for _, o := range opts {
-			if o != nil && o.Client != "" {
-				families[o.Client] = true
-			}
-		}
-		if len(families) == 1 {
-			return skepticStatusSameModelFamily
-		}
+	if clients, err := c.team.Service.ListInstalledAgentClients(ctx); err == nil && len(clients) == 1 {
+		return skepticStatusSameModelFamily
 	}
 	return skepticStatusReviewed
 }

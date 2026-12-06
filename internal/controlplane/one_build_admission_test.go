@@ -158,17 +158,6 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			wantSubstr: "Remove or narrow that entry in permissions.deny in ~/.cursor/cli-config.json",
 		},
 		{
-			name: "gemini excluded tool",
-			refusal: &TeamPolicyRefusal{
-				Kind:   PolicyGeminiToolFiltered,
-				Client: "gemini",
-				Server: "highbay",
-				List:   "excludeTools",
-				Detail: "get_builder_assignment",
-			},
-			wantSubstr: "excludeTools in your Gemini settings.json",
-		},
-		{
 			name: "unusable client configuration file",
 			refusal: &TeamPolicyRefusal{
 				Kind:   PolicyConfigUnusable,

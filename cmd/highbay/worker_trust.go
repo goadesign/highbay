@@ -144,10 +144,6 @@ func prepareWorkerTrust(ctx context.Context, env []string, targets []project.Wor
 			}
 			configBase = ".claude.json"
 			writeErr = mergeClaudeProjectTrust(lockCtx, lockDir, claudeConfig, protectedRoots, plan.folders)
-		case "gemini":
-			trustedPath := geminiTrustedFoldersPath(home, getenv)
-			configBase = filepath.Base(trustedPath)
-			writeErr = mergeGeminiTrustedFolders(lockCtx, lockDir, trustedPath, protectedRoots, plan.folders)
 		case "cursor":
 			configBase = ".workspace-trusted"
 			writeErr = mergeCursorTrustedWorkspaces(lockCtx, home, protectedRoots, plan.folders)
@@ -386,21 +382,6 @@ func preflightClientWorkerTrust(
 			}
 			return checkClaudeProjectTrustReadable(p, plan.folders)
 		})
-	case "gemini":
-		geminiDir := geminiConfigDir(home, getenv("GEMINI_CLI_HOME"))
-		checkPath(filepath.Join(geminiDir, "settings.json"), "settings.json", func(p string) error {
-			if !plan.checkPolicy {
-				return nil
-			}
-			return checkGeminiSettingsPolicy(p, plan)
-		})
-		trustedPath := geminiTrustedFoldersPath(home, getenv)
-		checkPath(trustedPath, filepath.Base(trustedPath), func(p string) error {
-			if len(plan.folders) == 0 {
-				return nil
-			}
-			return checkGeminiTrustedFoldersPolicy(p, plan.folders)
-		})
 	case "cursor":
 		checkPath(filepath.Join(home, ".cursor", "cli-config.json"), "cli-config.json", func(p string) error {
 			if !plan.checkPolicy {
@@ -636,125 +617,6 @@ func checkPermissionsFilePolicy(client, path string, plan clientTrustPlan) error
 	return shapeErr
 }
 
-// checkGeminiSettingsPolicy checks whether Gemini settings.json marks a required
-// MCP server as untrusted (`"trust": false`) or filters out a required role tool
-// via `excludeTools` or `includeTools`, rejecting wrong-shaped present fields.
-func checkGeminiSettingsPolicy(path string, plan clientTrustPlan) error {
-	root, err := readConfigJSONObject(path)
-	if err != nil {
-		return err
-	}
-	rawServers, hasServers := root["mcpServers"]
-	if !hasServers {
-		return nil
-	}
-	servers, ok := rawServers.(map[string]any)
-	if !ok || servers == nil {
-		return fmt.Errorf("%s: mcpServers must be a JSON object", path)
-	}
-	var shapeErr error
-	for _, name := range plan.requiredServers {
-		rawEntry, present := servers[name]
-		if !present {
-			continue
-		}
-		entry, ok := rawEntry.(map[string]any)
-		if !ok || entry == nil {
-			if shapeErr == nil {
-				shapeErr = fmt.Errorf("%s: mcpServers.%s must be a JSON object", path, name)
-			}
-			continue
-		}
-		if rawTrust, hasTrust := entry["trust"]; hasTrust {
-			trust, ok := rawTrust.(bool)
-			if !ok {
-				if shapeErr == nil {
-					shapeErr = fmt.Errorf("%s: mcpServers.%s.trust must be a boolean", path, name)
-				}
-			} else if !trust {
-				return &controlplane.TeamPolicyRefusal{
-					Kind:   controlplane.PolicyGeminiServerUntrusted,
-					Client: "gemini",
-					Server: name,
-				}
-			}
-		}
-		if rawExclude, hasExclude := entry["excludeTools"]; hasExclude {
-			excluded, _, err := extractStringsAndShapeErr(path, "mcpServers."+name+".excludeTools", rawExclude)
-			if err != nil && shapeErr == nil {
-				shapeErr = err
-			}
-			for _, tool := range plan.requiredTools[name] {
-				if matched, blocked := geminiExcludeMatches(excluded, tool); blocked {
-					return &controlplane.TeamPolicyRefusal{
-						Kind:   controlplane.PolicyGeminiToolFiltered,
-						Client: "gemini",
-						Server: name,
-						List:   "excludeTools",
-						Detail: matched,
-					}
-				}
-			}
-		}
-		if rawInclude, hasInclude := entry["includeTools"]; hasInclude {
-			included, allStrings, err := extractStringsAndShapeErr(path, "mcpServers."+name+".includeTools", rawInclude)
-			if err != nil && shapeErr == nil {
-				shapeErr = err
-			}
-			if allStrings {
-				for _, tool := range plan.requiredTools[name] {
-					if !geminiIncludeMatches(included, tool) {
-						return &controlplane.TeamPolicyRefusal{
-							Kind:   controlplane.PolicyGeminiToolFiltered,
-							Client: "gemini",
-							Server: name,
-							List:   "includeTools",
-							Detail: tool,
-						}
-					}
-				}
-			}
-		}
-	}
-	return shapeErr
-}
-
-// checkGeminiTrustedFoldersPolicy checks whether Gemini trustedFolders.json
-// explicitly marks any target folder or its ancestor as "DO_NOT_TRUST".
-func checkGeminiTrustedFoldersPolicy(path string, folders []string) error {
-	root, err := readConfigJSONObject(path)
-	if err != nil {
-		return err
-	}
-	return checkGeminiTrustedMapPolicy(path, root, folders)
-}
-
-// checkGeminiTrustedMapPolicy checks decoded trustedFolders.json entries against
-// folders while rejecting non-string trust values.
-func checkGeminiTrustedMapPolicy(path string, root map[string]any, folders []string) error {
-	var shapeErr error
-	for key, raw := range root {
-		if _, ok := raw.(string); !ok && shapeErr == nil {
-			shapeErr = fmt.Errorf("%s: %q trust value must be a string", path, key)
-		}
-	}
-	for _, folder := range folders {
-		for key, raw := range root {
-			state, ok := raw.(string)
-			if !ok || state != "DO_NOT_TRUST" || !filepath.IsAbs(key) {
-				continue
-			}
-			if isPathOrAncestor(key, folder) {
-				return &controlplane.TeamPolicyRefusal{
-					Kind:   controlplane.PolicyGeminiFolderUntrusted,
-					Client: "gemini",
-				}
-			}
-		}
-	}
-	return shapeErr
-}
-
 // mergeCodexFolderTrust adds missing [projects.<folder>] trust_level = "trusted"
 // entries in path while leaving existing trust_level values, comments, and all
 // [mcp_servers.*] tables untouched.
@@ -944,40 +806,6 @@ func mergeClaudeProjectTrust(
 			return nil, false, nil
 		}
 		root["projects"] = projects
-		encoded, err := encodeConfigJSONBytes(path, root)
-		if err != nil {
-			return nil, false, err
-		}
-		return encoded, true, nil
-	})
-	return err
-}
-
-// mergeGeminiTrustedFolders ensures path maps each folder to "TRUST_FOLDER"
-// when not already covered by "TRUST_FOLDER" or an ancestor "TRUST_PARENT",
-// refusing to overwrite any "DO_NOT_TRUST" entry.
-func mergeGeminiTrustedFolders(
-	ctx context.Context, lockDir, path string, protectedRoots, folders []string,
-) error {
-	_, err := updateLockedConfigFile(ctx, lockDir, path, protectedRoots, 0o600, func(raw []byte, _ bool) ([]byte, bool, error) {
-		root, err := decodeConfigJSONBytes(path, raw)
-		if err != nil {
-			return nil, false, err
-		}
-		if err := checkGeminiTrustedMapPolicy(path, root, folders); err != nil {
-			return nil, false, err
-		}
-		changed := false
-		for _, folder := range folders {
-			if geminiFolderAlreadyTrusted(root, folder) {
-				continue
-			}
-			root[folder] = "TRUST_FOLDER"
-			changed = true
-		}
-		if !changed {
-			return nil, false, nil
-		}
 		encoded, err := encodeConfigJSONBytes(path, root)
 		if err != nil {
 			return nil, false, err

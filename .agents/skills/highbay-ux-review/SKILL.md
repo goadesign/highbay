@@ -69,7 +69,7 @@ it or above it. Some coding-agent harnesses load the working directory's
 skill lives in Highbay's `.agents/skills/highbay-ux-review/`. To start it from elsewhere, link that
 folder into your personal skills folder once:
 
-- `~/.agents/skills/`, read by Codex and Gemini CLI;
+- `~/.agents/skills/`, read by Codex;
 - `~/.claude/skills/`, read by Claude Code.
 
 **Folders.** With `<id>` as a timestamp such as `20261101-0900`, create the
@@ -218,7 +218,7 @@ do not present a run as a first-time experience.
 
 Set each subagent's model explicitly to your
 harness's frontier reasoning model, such as Opus in Claude Code or the
-high-reasoning model in Codex or Gemini CLI. Both roles need judgment, and a
+high-reasoning model in Codex. Both roles need judgment, and a
 weaker model turns its own confusion into false usability findings. Both
 roles also view the screen record's images. If a role's model cannot view
 images, describe each frame for it in `screen-log.md` and list that as a

@@ -36,7 +36,7 @@
 - **For you:** Describe what to build in your browser Studio. Inspect domain **Flows**, the **System ([C4](https://c4model.com))** architecture diagram, and the **Design Doc**, preview how each open **Decision** changes the diagram alongside an independent **Skeptic** audit, and merge from the scenario test report.
 - **For your coding agents:** Shared Go rules wire up auth, OpenTelemetry tracing, Redis streams, and durable AI workflows while Goa and Highbay generate **92%** of the system module's non-blank, non-test Go lines ([Incidents example](examples/incidents/README.md)). **Builders** cannot edit the agreed contract or tests, a separate **Tester** writes scenario tests in its own Git worktree, and Highbay runs them against all services together.
 
-Highbay is an open-source (MIT) local workspace and MCP server for Claude Code, Codex, Gemini CLI, Cursor, Antigravity, Windsurf, GitHub Copilot, and VS Code.
+Highbay is an open-source (MIT) local workspace and MCP server for Claude Code, Codex, Cursor, Antigravity, Windsurf, GitHub Copilot, and VS Code.
 
 > **Coding agents vs. product agents:** Highbay coordinates **coding agents** that design, build, and test your repository (running their terminals with Herdr Core and carrying their messages with [Chorus](https://github.com/goadesign/chorus)). Your system can also define optional **product agents** built with [Goa-AI](https://github.com/goadesign/goa-ai), such as an incident commander inside your application that proposes canary rollbacks behind human approval.
 
@@ -242,7 +242,7 @@ Highbay runs on **macOS or Linux** and requires:
 
 - **Go 1.27.3+** and **Git 2.45+** (with `user.name` and `user.email` configured; Highbay commits accepted tests under your Git identity).
 - **Docker** (Docker Desktop or another local Docker engine) for containerized Builder compile and unit-test checks.
-- **An MCP-capable coding agent** (Claude Code, Codex, Gemini CLI, Cursor, Antigravity, Windsurf, Copilot, or VS Code; see [`highbay setup`](docs/REFERENCE.md#highbay-setup--global)).
+- **An MCP-capable coding agent** such as Claude Code, Codex, Cursor, Antigravity, Windsurf, Copilot, or VS Code. See [`highbay setup`](docs/REFERENCE.md#highbay-setup--global).
 - **Redis or Valkey 7+** (`redis-server` or `valkey-server` on `PATH`) only when your design declares Pulse streams or worker pools. Verification starts an isolated local instance per run and stops with `"Pulse checks need redis-server or valkey-server 7 or later"` if neither is installed.
 
 ```bash

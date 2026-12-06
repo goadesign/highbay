@@ -4,19 +4,15 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-	"unicode"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/hc"
@@ -32,8 +28,8 @@ type (
 	teamCommands struct {
 		// chorus is the Chorus program name, resolved on the server's PATH or ~/.local/bin.
 		chorus string
-		// run executes one bounded command with env and returns its output.
-		run func(ctx context.Context, env []string, program string, args ...string) ([]byte, error)
+		// run executes one bounded command. Only Claude's catalog supplies input.
+		run func(ctx context.Context, env []string, input, program string, args ...string) ([]byte, error)
 		// resolveHC optionally locates hc so auto-started Chorus daemons inherit its directory on PATH.
 		resolveHC func() (string, error)
 		// agentEnv is the environment of the coding agents' own programs:
@@ -54,7 +50,8 @@ type (
 
 	// teamCommandExit reports a team program's non-zero exit without its output.
 	teamCommandExit struct {
-		code int
+		code           int
+		codexSignedOut bool
 	}
 )
 
@@ -62,9 +59,6 @@ type (
 // it runs, describing that terminal. An agent must get the core's values for
 // its own terminal, never the server's.
 var agentIdentityVariables = []string{"TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORTERM"}
-
-// effortOption finds the choice group advertised for --effort.
-var effortOption = regexp.MustCompile(`(?m)--effort[^\n()]*\((?:choices:\s*)?([a-z0-9_, |\t-]+)\)`)
 
 // Attach opens a viewer stream and returns it as the team's stream interface.
 func (c coreTerminals) Attach(ctx context.Context, req hc.AttachRequest) (project.TerminalStream, error) {
@@ -79,16 +73,30 @@ func (c coreTerminals) Attach(ctx context.Context, req hc.AttachRequest) (projec
 func (e teamCommandExit) Error() string { return fmt.Sprintf("team command exited %d", e.code) }
 
 // runTeamCommand bounds one external command run with env; stderr is never echoed to the caller.
-func runTeamCommand(ctx context.Context, env []string, program string, args ...string) ([]byte, error) {
+func runTeamCommand(ctx context.Context, env []string, input, program string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, program, args...)
 	command.Env = env
+	command.WaitDelay = time.Second
+	if input != "" {
+		command.Stdin = strings.NewReader(input)
+	}
 	raw, err := command.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
-			return nil, teamCommandExit{code: exit.ExitCode()}
+			result := teamCommandExit{code: exit.ExitCode()}
+			if result.code == 1 && filepath.Base(program) == "codex" &&
+				slices.Equal(args, []string{"login", "status"}) {
+				stderr := strings.TrimSpace(string(exit.Stderr))
+				lastLine := stderr[strings.LastIndexByte(stderr, '\n')+1:]
+				result.codexSignedOut = lastLine == "Not logged in"
+			}
+			return raw, result
 		}
 		return nil, fmt.Errorf("%s command failed", filepath.Base(program))
 	}
@@ -107,6 +115,7 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 		Lifetime:           ctx,
 		DialTerminals:      dialTerminals(loginEnv),
 		ConnectChorus:      commands.connectChorus,
+		InstalledAgents:    commands.installedAgents,
 		DiscoverAgents:     commands.discoverAgents,
 		PrepareWorkerTrust: bindPrepareWorkerTrust(loginEnv),
 		AgentCommand:       agentCommand,
@@ -162,8 +171,6 @@ func agentCommand(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, 
 		}
 	case "cursor":
 		unattended = "--yolo"
-	case "gemini":
-		unattended, promptSwitch = "--yolo", "--prompt-interactive"
 	case "opencode":
 		promptSwitch = "--prompt"
 	default:
@@ -196,12 +203,12 @@ func agentEnvironment(loginEnv []string) map[string]string {
 
 // runServerTeamCommand resolves a required team program at the external operation boundary
 // (including ~/.local/bin for standalone companions) and runs it with env.
-func runServerTeamCommand(ctx context.Context, env []string, program string, args ...string) ([]byte, error) {
+func runServerTeamCommand(ctx context.Context, env []string, input, program string, args ...string) ([]byte, error) {
 	resolved, err := resolveServerCompanion(program)
 	if err != nil {
 		return nil, errors.New("required team program is unavailable on the server login PATH")
 	}
-	return runTeamCommand(ctx, env, resolved, args...)
+	return runTeamCommand(ctx, env, input, resolved, args...)
 }
 
 // withoutProviderFamilies returns environ without any model provider family variable. The
@@ -227,174 +234,4 @@ func takeProviderFamilies() ([]string, error) {
 		}
 	}
 	return original, nil
-}
-
-// codexAgentModels reads visible local model IDs and their advertised efforts.
-func codexAgentModels(raw []byte) ([]string, []string) {
-	catalog := struct {
-		Models []struct {
-			Slug       string `json:"slug"`
-			Visibility string `json:"visibility"`
-			Levels     []struct {
-				Effort string `json:"effort"`
-			} `json:"supported_reasoning_levels"`
-		} `json:"models"`
-	}{}
-	models, efforts := []string{}, []string{}
-	if err := json.Unmarshal(raw, &catalog); err != nil {
-		return models, efforts
-	}
-	for _, model := range catalog.Models {
-		if model.Visibility != "list" || !agentOptionID(model.Slug) {
-			continue
-		}
-		models = append(models, model.Slug)
-		for _, level := range model.Levels {
-			if agentOptionID(level.Effort) && !slices.Contains(efforts, level.Effort) {
-				efforts = append(efforts, level.Effort)
-			}
-		}
-	}
-	return models, efforts
-}
-
-// helpContains matches a complete switch or subcommand token.
-func helpContains(help, token string) bool {
-	for field := range strings.FieldsFuncSeq(help, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-'
-	}) {
-		if field == token {
-			return true
-		}
-	}
-	return false
-}
-
-// helpEfforts returns the exact reasoning levels named by the installed CLI.
-func helpEfforts(help string) []string {
-	match := effortOption.FindStringSubmatch(help)
-	if len(match) < 2 {
-		return []string{}
-	}
-	return strings.FieldsFunc(match[1], func(r rune) bool { return r == ',' || r == '|' || unicode.IsSpace(r) })
-}
-
-// agentOptionID limits catalog entries to literal model or effort IDs.
-func agentOptionID(value string) bool {
-	return value != "" && value[0] != '-' && len(value) <= 256 && !strings.ContainsFunc(value, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-._:/[],=+", r)
-	})
-}
-
-// discoverAgents checks the supported local program names and probes their
-// capabilities without starting an agent session. One slow CLI cannot hide
-// the other installed choices.
-func (c teamCommands) discoverAgents(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-	type installedClient struct {
-		key, title, yolo, yoloEffect string
-		names                        []string
-		helpPrefix                   []string
-	}
-	clients := []installedClient{
-		{key: "codex", title: "Codex", yolo: "--dangerously-bypass-approvals-and-sandbox",
-			yoloEffect: "Disables approval prompts and command sandboxing.", names: []string{"codex"}},
-		{key: "claude", title: "Claude Code", yolo: "--dangerously-skip-permissions",
-			yoloEffect: "Bypasses tool permission checks.", names: []string{"claude"}},
-		{key: "antigravity", title: "Antigravity", yolo: "--dangerously-skip-permissions",
-			yoloEffect: "Automatically approves tool permission requests.", names: []string{"agy", "antigravity"}},
-		{key: "cursor", title: "Cursor", yolo: "--yolo",
-			yoloEffect: "Allows commands unless explicitly denied, with the client's sandbox setting.", names: []string{"cursor-agent", "agent"}},
-		{key: "gemini", title: "Gemini CLI", yolo: "--yolo",
-			yoloEffect: "Automatically approves all tool calls. Gemini CLI controls sandbox behavior.", names: []string{"gemini"}},
-		{key: "opencode", title: "OpenCode", names: []string{"opencode"}, helpPrefix: []string{"run"}},
-	}
-	options := make([]*genhighbay.InstalledAgentOption, len(clients))
-	var probes sync.WaitGroup
-	for index, client := range clients {
-		probes.Go(func() {
-			var program string
-			for _, name := range client.names {
-				path, err := exec.LookPath(name)
-				if err == nil && filepath.IsAbs(path) {
-					program = path
-					break
-				}
-			}
-			if program == "" {
-				return
-			}
-			bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
-			defer cancel()
-			raw, err := c.run(bounded, c.agentEnv, program, "--help")
-			if err != nil {
-				return
-			}
-			help := string(raw)
-			if len(client.helpPrefix) > 0 {
-				raw, err := c.run(bounded, c.agentEnv, program, append(client.helpPrefix, "--help")...)
-				if err == nil {
-					help = string(raw)
-				}
-			}
-			option := &genhighbay.InstalledAgentOption{
-				Client: client.key, Program: program, Title: client.title,
-				ModelSupported: helpContains(help, "--model"),
-				YoloSupported:  client.yolo != "" && helpContains(help, client.yolo),
-				Models:         []string{}, Efforts: []string{},
-			}
-			if option.YoloSupported {
-				option.YoloEffect = &client.yoloEffect
-			}
-			c.discoverAgentModels(bounded, option, help)
-			options[index] = option
-		})
-	}
-	probes.Wait()
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(options, func(option *genhighbay.InstalledAgentOption) bool { return option == nil }), nil
-}
-
-// discoverAgentModels reads only client-owned catalogs and help. Clients that
-// accept models without publishing a catalog keep an empty advertised list.
-func (c teamCommands) discoverAgentModels(ctx context.Context, option *genhighbay.InstalledAgentOption, help string) {
-	if !option.ModelSupported {
-		return
-	}
-	switch option.Client {
-	case "claude":
-		option.Models = []string{"opus", "sonnet", "haiku"}
-		option.Efforts = helpEfforts(help)
-	case "antigravity":
-		option.Efforts = helpEfforts(help)
-		option.Models = c.listedAgentModels(ctx, option.Program, "\t", "models")
-	case "cursor":
-		option.Models = c.listedAgentModels(ctx, option.Program, " - ", "--list-models")
-	case "codex":
-		raw, err := c.run(ctx, c.agentEnv, option.Program, "debug", "models")
-		if err == nil {
-			option.Models, option.Efforts = codexAgentModels(raw)
-		}
-		if !helpContains(help, "--config") && !helpContains(help, "-c") {
-			option.Efforts = []string{}
-		}
-	}
-	option.ThinkingSupported = len(option.Efforts) > 0
-}
-
-// listedAgentModels narrows the installed CLI's tabular output to model IDs.
-func (c teamCommands) listedAgentModels(ctx context.Context, program, separator string, args ...string) []string {
-	raw, err := c.run(ctx, c.agentEnv, program, args...)
-	models := []string{}
-	if err != nil {
-		return models
-	}
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		model, title, found := strings.Cut(strings.TrimSpace(line), separator)
-		if found && title != "" && agentOptionID(model) && !slices.Contains(models, model) {
-			models = append(models, model)
-		}
-	}
-	return models
 }

@@ -67,6 +67,9 @@ type (
 		CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+
+		// ListInstalledAgentClients reads families for independence checks.
+		ListInstalledAgentClients(context.Context) ([]string, error)
 		DismissNotice(context.Context, string) error
 		StopWorkers(context.Context, BuildIdentity) error
 		Close() error
@@ -110,7 +113,7 @@ type (
 	TeamPolicyRefusal struct {
 		// Kind selects the bounded recovery message template.
 		Kind PolicyRefusalKind
-		// Client names the coding-agent client ("codex", "claude", "gemini", "cursor").
+		// Client names the coding-agent client such as "codex" or "claude".
 		Client string
 		// Server names the blocked MCP server ("highbay" or "chorus") when applicable.
 		Server string
@@ -201,12 +204,6 @@ const (
 	PolicyClaudePermission PolicyRefusalKind = "claude_permission"
 	// PolicyCursorPermission reports a blocking rule in Cursor `cli-config.json` `permissions.deny` or `ask`.
 	PolicyCursorPermission PolicyRefusalKind = "cursor_permission"
-	// PolicyGeminiServerUntrusted reports `mcpServers.<srv>.trust == false` in Gemini `settings.json`.
-	PolicyGeminiServerUntrusted PolicyRefusalKind = "gemini_server_untrusted"
-	// PolicyGeminiToolFiltered reports `excludeTools` or `includeTools` blocking a required tool in Gemini `settings.json`.
-	PolicyGeminiToolFiltered PolicyRefusalKind = "gemini_tool_filtered"
-	// PolicyGeminiFolderUntrusted reports `DO_NOT_TRUST` in Gemini `trustedFolders.json`.
-	PolicyGeminiFolderUntrusted PolicyRefusalKind = "gemini_folder_untrusted"
 	// PolicyConfigUnusable reports a malformed, unreadable, or worktree-aliased client configuration file.
 	PolicyConfigUnusable PolicyRefusalKind = "config_unusable"
 )
@@ -406,28 +403,6 @@ func (e *TeamPolicyRefusal) Step(retry string) string {
 			"Cursor blocks required %s MCP tools via permissions.%s (%q) in cli-config.json. Remove or narrow that entry in permissions.%s in ~/.cursor/cli-config.json, %s",
 			server, list, detail, list, retry,
 		)
-	case PolicyGeminiServerUntrusted:
-		step = fmt.Sprintf(
-			"Gemini CLI marks MCP server %q as untrusted in settings.json (mcpServers.%s.trust is false). Set mcpServers.%s.trust to true in your Gemini settings.json, %s",
-			server, server, server, retry,
-		)
-	case PolicyGeminiToolFiltered:
-		if list == "includeTools" {
-			step = fmt.Sprintf(
-				"Gemini CLI omits required %s tool %q from mcpServers.%s.includeTools in settings.json. Include %q (or remove includeTools) in your Gemini settings.json, %s",
-				server, detail, server, detail, retry,
-			)
-		} else {
-			step = fmt.Sprintf(
-				"Gemini CLI excludes required %s tool %q via mcpServers.%s.excludeTools in settings.json. Remove %q from excludeTools in your Gemini settings.json, %s",
-				server, detail, server, detail, retry,
-			)
-		}
-	case PolicyGeminiFolderUntrusted:
-		step = fmt.Sprintf(
-			"Gemini CLI marks this project folder (or an ancestor folder) as DO_NOT_TRUST in trustedFolders.json. Set it to \"TRUST_FOLDER\" in your Gemini trustedFolders.json, %s",
-			retry,
-		)
 	case PolicyConfigUnusable:
 		clientName := policyClientDisplayName(e.Client)
 		switch {
@@ -512,8 +487,6 @@ func policyClientDisplayName(client string) string {
 		return "Claude Code"
 	case "codex":
 		return "Codex"
-	case "gemini":
-		return "Gemini CLI"
 	case "cursor":
 		return "Cursor"
 	default:

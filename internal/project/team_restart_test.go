@@ -284,7 +284,7 @@ func TestRestartRole(t *testing.T) {
 				_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello"}, nil)
 				require.NoError(t, err)
 			},
-			choice: &genhighbay.RoleAgentChoice{Client: "gemini", Program: "/bin/gemini"},
+			choice: &genhighbay.RoleAgentChoice{Client: "opencode", Program: "/bin/opencode"},
 			want:   "unprocessable",
 		},
 		{

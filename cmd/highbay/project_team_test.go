@@ -53,6 +53,12 @@ func fixtureTeamDependencies(*project.State) project.TeamDependencies {
 // and a command line that only names it.
 func fixtureTeam(lifetime context.Context) project.TeamDependencies {
 	terminals := &fixtureTerminals{terminals: map[string]hc.Terminal{}, done: make(chan struct{})}
+	agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		return []*genhighbay.InstalledAgentOption{{
+			Client: "codex", Program: "/fixture/codex", Title: "Codex", Models: []*genhighbay.InstalledAgentModel{},
+			CatalogStatus: "unavailable", SignInStatus: "unknown",
+		}}, nil
+	}
 	return project.TeamDependencies{
 		Lifetime: lifetime,
 		Shell:    "/bin/zsh",
@@ -62,9 +68,8 @@ func fixtureTeam(lifetime context.Context) project.TeamDependencies {
 		ConnectChorus: func(context.Context) (project.TeamChorus, error) {
 			return fixtureChorus{}, nil
 		},
-		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return []*genhighbay.InstalledAgentOption{{Client: "codex", Program: "/fixture/codex"}}, nil
-		},
+		InstalledAgents: agents,
+		DiscoverAgents:  agents,
 		AgentCommand: func(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
 			return []string{choice.Program, "--", prompt}, nil
 		},
@@ -206,6 +211,11 @@ func TestAgentCommand(t *testing.T) {
 			},
 		},
 		{
+			name:   "claude default model with explicit effort",
+			choice: genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Thinking: &effort},
+			want:   []string{"/bin/claude", "--effort", "high", "--", "first message"},
+		},
+		{
 			name:   "antigravity, every option",
 			choice: genhighbay.RoleAgentChoice{Client: "antigravity", Program: "/bin/agy", Model: &model, Thinking: &effort, Yolo: true},
 			want:   []string{"/bin/agy", "--model", "big-model", "--effort", "high", "--dangerously-skip-permissions", "--prompt-interactive", "first message"},
@@ -214,11 +224,6 @@ func TestAgentCommand(t *testing.T) {
 			name:   "cursor has no effort switch",
 			choice: genhighbay.RoleAgentChoice{Client: "cursor", Program: "/bin/cursor-agent", Model: &model, Thinking: &effort, Yolo: true},
 			want:   []string{"/bin/cursor-agent", "--model", "big-model", "--yolo", "--", "first message"},
-		},
-		{
-			name:   "gemini",
-			choice: genhighbay.RoleAgentChoice{Client: "gemini", Program: "/bin/gemini", Yolo: true},
-			want:   []string{"/bin/gemini", "--yolo", "--prompt-interactive", "first message"},
 		},
 		{
 			name:   "opencode",
@@ -314,42 +319,4 @@ func TestAttachGuideTeamFailureIsFixed(t *testing.T) {
 		_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{})
 		require.ErrorContains(t, err, "the project server is stopping; call the Highbay tool again to start it (HTTP 503)")
 	})
-}
-
-// TestInstalledTeamOptions proves argument discovery against local programs
-// and their fixture help/catalog output without launching an agent.
-func TestInstalledTeamOptions(t *testing.T) {
-	bin := t.TempDir()
-	t.Setenv("PATH", bin)
-	for _, name := range []string{"codex", "claude", "opencode"} {
-		require.NoError(t, os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o700))
-	}
-	commands := teamCommands{run: func(_ context.Context, _ []string, name string, args ...string) ([]byte, error) {
-		switch filepath.Base(name) {
-		case "codex":
-			if strings.Join(args, " ") == "debug models" {
-				return []byte(`{"models":[{"slug":"fixture","visibility":"list","supported_reasoning_levels":[{"effort":"high"}]},{"slug":"hidden","visibility":"hide"}]}`), nil
-			}
-			return []byte("exec\n-c, --config <KEY=VALUE>\n--model <MODEL>\n--dangerously-bypass-approvals-and-sandbox"), nil
-		case "claude":
-			return []byte("--print\n--model <NAME>\n--effort <LEVEL> (low, medium, high)"), nil
-		case "opencode":
-			return []byte("run\n--model NAME"), nil
-		default:
-			return nil, errors.New("unexpected installed fixture")
-		}
-	}}
-	options, err := commands.discoverAgents(t.Context())
-	require.NoError(t, err)
-	require.Len(t, options, 3)
-	assert.Equal(t, "codex", options[0].Client)
-	assert.Equal(t, filepath.Join(bin, "codex"), options[0].Program)
-	assert.Equal(t, []string{"fixture"}, options[0].Models)
-	assert.Equal(t, []string{"high"}, options[0].Efforts)
-	assert.True(t, options[0].YoloSupported)
-	assert.Equal(t, "claude", options[1].Client)
-	assert.Equal(t, []string{"low", "medium", "high"}, options[1].Efforts)
-	assert.False(t, options[1].YoloSupported)
-	assert.Equal(t, "opencode", options[2].Client)
-	assert.False(t, options[2].ThinkingSupported)
 }

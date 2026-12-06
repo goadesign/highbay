@@ -110,12 +110,20 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	assert.Len(t, fakes.core.runs, 2)
 }
 
-// TestStartAgentsGuide covers the explicit guide choice: it starts a guide
-// that is not running and is refused for one that is.
+// TestStartAgentsGuide starts an inactive guide from launch facts even when
+// picker discovery fails. A new request cannot replace the running guide.
 func TestStartAgentsGuide(t *testing.T) {
 	server, fakes := teamServer(t)
 	fixtureAssignments(server, false)
-	choice := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Yolo: true}
+	var discoveryReads int
+	server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		discoveryReads++
+		return nil, errors.New("picker discovery is offline")
+	}
+	_, err := server.ListAgentOptions(t.Context())
+	require.Error(t, err)
+	effort := "high"
+	choice := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Thinking: &effort, Yolo: true}
 	requested := map[string]*genhighbay.RoleAgentChoice{"guide": choice}
 
 	team, err := server.StartAgents(userContext(server.state), requested)
@@ -126,7 +134,10 @@ func TestStartAgentsGuide(t *testing.T) {
 	require.Len(t, team.Roles, 1)
 	assert.Equal(t, teamName("guide", server.state.Record.ID), team.Roles[0].Handle)
 	assert.Contains(t, server.state.Record.Agents, team.Roles[0].Handle, "starting the guide registers it")
-	assert.Equal(t, roleChoice{Client: "claude", Program: "/bin/claude", Yolo: true}, server.state.Record.SavedChoices["guide"])
+	assert.Equal(t, roleChoice{
+		Client: "claude", Program: "/bin/claude", Thinking: &effort, Yolo: true,
+	}, server.state.Record.SavedChoices["guide"])
+	assert.Equal(t, 1, discoveryReads, "launch must only read executable and switch information")
 
 	_, err = server.StartAgents(userContext(server.state), requested)
 	assert.Equal(t, "unprocessable", errorName(err), "a running guide is never replaced")
@@ -552,7 +563,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 	t.Run("falls back to sole installed family and posts unread review notice in Chorus", func(t *testing.T) {
 		server, fakes := teamServer(t)
-		server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		server.team.dependencies.InstalledAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 			return []*genhighbay.InstalledAgentOption{
 				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
 			}, nil

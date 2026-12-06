@@ -7648,18 +7648,39 @@ func marshalHighbayInstalledAgentOptionToInstalledAgentOptionResponseBody(v *hig
 		Client:            v.Client,
 		Program:           v.Program,
 		Title:             v.Title,
+		CatalogStatus:     v.CatalogStatus,
+		SignInStatus:      v.SignInStatus,
+		LoginCommand:      v.LoginCommand,
 		ModelSupported:    v.ModelSupported,
 		ThinkingSupported: v.ThinkingSupported,
 		YoloSupported:     v.YoloSupported,
 		YoloEffect:        v.YoloEffect,
 	}
 	if v.Models != nil {
-		res.Models = make([]string, len(v.Models))
+		res.Models = make([]*InstalledAgentModelResponseBody, len(v.Models))
 		for i, val := range v.Models {
-			res.Models[i] = val
+			if val == nil {
+				res.Models[i] = nil
+				continue
+			}
+			res.Models[i] = marshalHighbayInstalledAgentModelToInstalledAgentModelResponseBody(val)
 		}
 	} else {
-		res.Models = []string{}
+		res.Models = []*InstalledAgentModelResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayInstalledAgentModelToInstalledAgentModelResponseBody builds a
+// value of type *InstalledAgentModelResponseBody from a value of type
+// *highbay.InstalledAgentModel.
+func marshalHighbayInstalledAgentModelToInstalledAgentModelResponseBody(v *highbay.InstalledAgentModel) *InstalledAgentModelResponseBody {
+	res := &InstalledAgentModelResponseBody{
+		ID:            v.ID,
+		DisplayName:   v.DisplayName,
+		ResolvedModel: v.ResolvedModel,
+		DefaultEffort: v.DefaultEffort,
 	}
 	if v.Efforts != nil {
 		res.Efforts = make([]string, len(v.Efforts))

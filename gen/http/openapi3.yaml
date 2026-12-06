@@ -5073,13 +5073,13 @@ paths:
                         example:
                             choices:
                                 builder:
-                                    client: gemini
+                                    client: antigravity
                                     model: Et voluptates occaecati consequatur eos.
                                     program: f
                                     thinking: Sapiente vero ut impedit.
                                     yolo: true
                                 test_writer:
-                                    client: gemini
+                                    client: antigravity
                                     model: Et voluptates occaecati consequatur eos.
                                     program: f
                                     thinking: Sapiente vero ut impedit.
@@ -25510,7 +25510,7 @@ paths:
                                 - 7543639950017729695
                                 - 2348984008513872403
                                 - 5979814599123546776
-                            client: gemini
+                            client: codex
                             hc_terminal_id: q
             responses:
                 "200":
@@ -25784,7 +25784,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -25800,7 +25800,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -25816,7 +25816,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -25832,7 +25832,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -28069,7 +28069,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -28085,7 +28085,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -28101,7 +28101,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -28117,7 +28117,7 @@ paths:
                                       assignment: nothing_owed
                                       attention: permission
                                       choice:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -28130,13 +28130,13 @@ paths:
                                       terminal_managed: false
                                 saved_choices:
                                     skeptic:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
                                         yolo: true
                                     test_writer:
-                                        client: gemini
+                                        client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
                                         program: f
                                         thinking: Sapiente vero ut impedit.
@@ -28171,28 +28171,60 @@ paths:
                                 $ref: '#/components/schemas/ListTeamAgentOptionsResponseBody'
                             example:
                                 agents:
-                                    - client: cursor
-                                      efforts:
-                                        - Quo placeat non.
-                                        - Cupiditate facilis nobis rerum.
+                                    - catalog_status: unavailable
+                                      client: opencode
+                                      login_command: 45n
                                       model_supported: true
                                       models:
-                                        - Aut amet odit.
-                                        - Voluptatem et.
+                                        - default_effort: djp
+                                          display_name: xx
+                                          efforts:
+                                            - Ea eos fugiat quos.
+                                            - Eius molestiae et aliquam autem.
+                                            - Et quis.
+                                            - Sapiente odio dolore.
+                                          id: a4q
+                                          resolved_model: i
+                                        - default_effort: djp
+                                          display_name: xx
+                                          efforts:
+                                            - Ea eos fugiat quos.
+                                            - Eius molestiae et aliquam autem.
+                                            - Et quis.
+                                            - Sapiente odio dolore.
+                                          id: a4q
+                                          resolved_model: i
                                       program: Earum laborum deserunt dolorem quo.
+                                      sign_in_status: signed_in
                                       thinking_supported: false
                                       title: Rerum voluptatibus sit.
                                       yolo_effect: Magnam deleniti delectus sint ducimus.
                                       yolo_supported: false
-                                    - client: cursor
-                                      efforts:
-                                        - Quo placeat non.
-                                        - Cupiditate facilis nobis rerum.
+                                    - catalog_status: unavailable
+                                      client: opencode
+                                      login_command: 45n
                                       model_supported: true
                                       models:
-                                        - Aut amet odit.
-                                        - Voluptatem et.
+                                        - default_effort: djp
+                                          display_name: xx
+                                          efforts:
+                                            - Ea eos fugiat quos.
+                                            - Eius molestiae et aliquam autem.
+                                            - Et quis.
+                                            - Sapiente odio dolore.
+                                          id: a4q
+                                          resolved_model: i
+                                        - default_effort: djp
+                                          display_name: xx
+                                          efforts:
+                                            - Ea eos fugiat quos.
+                                            - Eius molestiae et aliquam autem.
+                                            - Et quis.
+                                            - Sapiente odio dolore.
+                                          id: a4q
+                                          resolved_model: i
                                       program: Earum laborum deserunt dolorem quo.
+                                      sign_in_status: signed_in
                                       thinking_supported: false
                                       title: Rerum voluptatibus sit.
                                       yolo_effect: Magnam deleniti delectus sint ducimus.
@@ -28242,7 +28274,7 @@ paths:
                         example:
                             choices:
                                 guide:
-                                    client: gemini
+                                    client: antigravity
                                     model: Et voluptates occaecati consequatur eos.
                                     program: f
                                     thinking: Sapiente vero ut impedit.
@@ -28403,7 +28435,7 @@ paths:
                                     change_id: 0sb
                                     request_revision: 9h4
                             guide_choice:
-                                client: gemini
+                                client: antigravity
                                 model: Et voluptates occaecati consequatur eos.
                                 program: f
                                 thinking: Sapiente vero ut impedit.
@@ -28580,7 +28612,7 @@ paths:
                             $ref: '#/components/schemas/RestartTeamRoleRequestBody'
                         example:
                             choice:
-                                client: gemini
+                                client: antigravity
                                 model: Et voluptates occaecati consequatur eos.
                                 program: f
                                 thinking: Sapiente vero ut impedit.
@@ -32174,13 +32206,12 @@ components:
                 client:
                     type: string
                     description: Invoking coding-agent client.
-                    example: gemini
+                    example: codex
                     enum:
                         - claude
                         - codex
                         - antigravity
                         - cursor
-                        - gemini
                         - opencode
                 hc_terminal_id:
                     type: string
@@ -32193,7 +32224,7 @@ components:
                     - 7543639950017729695
                     - 2348984008513872403
                     - 5979814599123546776
-                client: gemini
+                client: codex
                 hc_terminal_id: q
         AttachGuideResponseBody:
             type: object
@@ -38208,29 +38239,81 @@ components:
                 - module_path
                 - service_name
                 - commit
+        InstalledAgentModel:
+            type: object
+            properties:
+                default_effort:
+                    type: string
+                    description: Default reasoning effort reported by the client for this model.
+                    example: djp
+                    minLength: 1
+                display_name:
+                    type: string
+                    description: Client's model name, or its model ID when the client lists IDs only.
+                    example: xx
+                    minLength: 1
+                efforts:
+                    type: array
+                    items:
+                        type: string
+                        example: Ea eos fugiat quos.
+                    description: Reasoning effort choices reported for this model. Empty when no choices are known.
+                    example:
+                        - Ea eos fugiat quos.
+                        - Eius molestiae et aliquam autem.
+                        - Et quis.
+                        - Sapiente odio dolore.
+                id:
+                    type: string
+                    description: Exact model ID or alias the client accepts at launch.
+                    example: a4q
+                    minLength: 1
+                resolved_model:
+                    type: string
+                    description: Underlying model ID the client reports for an alias.
+                    example: i
+                    minLength: 1
+            description: A model advertised by an installed coding agent. The catalog is not an account entitlement check.
+            example:
+                default_effort: djp
+                display_name: xx
+                efforts:
+                    - Ea eos fugiat quos.
+                    - Eius molestiae et aliquam autem.
+                    - Et quis.
+                    - Sapiente odio dolore.
+                id: a4q
+                resolved_model: i
+            required:
+                - id
+                - display_name
+                - efforts
         InstalledAgentOption:
             type: object
             properties:
+                catalog_status:
+                    type: string
+                    description: Whether the client returned a catalog, Claude Code uses its built-in aliases, or a catalog is unavailable.
+                    example: unavailable
+                    enum:
+                        - reported
+                        - fallback
+                        - unavailable
                 client:
                     type: string
                     description: Coding-agent client family.
-                    example: cursor
+                    example: opencode
                     enum:
                         - claude
                         - codex
                         - antigravity
                         - cursor
-                        - gemini
                         - opencode
-                efforts:
-                    type: array
-                    items:
-                        type: string
-                        example: Quo placeat non.
-                    description: Advertised reasoning-effort choices.
-                    example:
-                        - Quo placeat non.
-                        - Cupiditate facilis nobis rerum.
+                login_command:
+                    type: string
+                    description: The installed client's login command for the user to run in their terminal.
+                    example: 45n
+                    minLength: 1
                 model_supported:
                     type: boolean
                     description: Whether a model can be selected.
@@ -38238,19 +38321,42 @@ components:
                 models:
                     type: array
                     items:
-                        type: string
-                        example: Aut amet odit.
-                    description: Advertised model choices; empty when the client accepts free-form names.
+                        $ref: '#/components/schemas/InstalledAgentModel'
+                    description: Model suggestions from the client or Claude Code's built-in alias fallback.
                     example:
-                        - Aut amet odit.
-                        - Voluptatem et.
+                        - default_effort: djp
+                          display_name: xx
+                          efforts:
+                            - Ea eos fugiat quos.
+                            - Eius molestiae et aliquam autem.
+                            - Et quis.
+                            - Sapiente odio dolore.
+                          id: a4q
+                          resolved_model: i
+                        - default_effort: djp
+                          display_name: xx
+                          efforts:
+                            - Ea eos fugiat quos.
+                            - Eius molestiae et aliquam autem.
+                            - Et quis.
+                            - Sapiente odio dolore.
+                          id: a4q
+                          resolved_model: i
                 program:
                     type: string
                     description: Resolved installed executable.
                     example: Earum laborum deserunt dolorem quo.
+                sign_in_status:
+                    type: string
+                    description: Authentication reported by the client separately from the model list. Unknown when the client does not report it.
+                    example: signed_in
+                    enum:
+                        - signed_in
+                        - signed_out
+                        - unknown
                 thinking_supported:
                     type: boolean
-                    description: Whether reasoning effort can be selected.
+                    description: Whether the client accepts a reasoning effort switch at launch.
                     example: false
                 title:
                     type: string
@@ -38264,17 +38370,33 @@ components:
                     type: boolean
                     description: Whether an unattended permission mode is supported.
                     example: false
-            description: Discovered coding-agent CLI executable on PATH and the configuration switches it supports.
+            description: Installed coding-agent executable, supported launch switches, and separately observed model catalog and sign-in state.
             example:
-                client: cursor
-                efforts:
-                    - Quo placeat non.
-                    - Cupiditate facilis nobis rerum.
+                catalog_status: unavailable
+                client: opencode
+                login_command: 45n
                 model_supported: true
                 models:
-                    - Aut amet odit.
-                    - Voluptatem et.
+                    - default_effort: djp
+                      display_name: xx
+                      efforts:
+                        - Ea eos fugiat quos.
+                        - Eius molestiae et aliquam autem.
+                        - Et quis.
+                        - Sapiente odio dolore.
+                      id: a4q
+                      resolved_model: i
+                    - default_effort: djp
+                      display_name: xx
+                      efforts:
+                        - Ea eos fugiat quos.
+                        - Eius molestiae et aliquam autem.
+                        - Et quis.
+                        - Sapiente odio dolore.
+                      id: a4q
+                      resolved_model: i
                 program: Earum laborum deserunt dolorem quo.
+                sign_in_status: signed_in
                 thinking_supported: false
                 title: Rerum voluptatibus sit.
                 yolo_effect: Magnam deleniti delectus sint ducimus.
@@ -38284,7 +38406,8 @@ components:
                 - program
                 - title
                 - models
-                - efforts
+                - catalog_status
+                - sign_in_status
                 - model_supported
                 - thinking_supported
                 - yolo_supported
@@ -38326,28 +38449,60 @@ components:
                         $ref: '#/components/schemas/InstalledAgentOption'
                     description: Installed coding agents.
                     example:
-                        - client: cursor
-                          efforts:
-                            - Quo placeat non.
-                            - Cupiditate facilis nobis rerum.
+                        - catalog_status: unavailable
+                          client: opencode
+                          login_command: 45n
                           model_supported: true
                           models:
-                            - Aut amet odit.
-                            - Voluptatem et.
+                            - default_effort: djp
+                              display_name: xx
+                              efforts:
+                                - Ea eos fugiat quos.
+                                - Eius molestiae et aliquam autem.
+                                - Et quis.
+                                - Sapiente odio dolore.
+                              id: a4q
+                              resolved_model: i
+                            - default_effort: djp
+                              display_name: xx
+                              efforts:
+                                - Ea eos fugiat quos.
+                                - Eius molestiae et aliquam autem.
+                                - Et quis.
+                                - Sapiente odio dolore.
+                              id: a4q
+                              resolved_model: i
                           program: Earum laborum deserunt dolorem quo.
+                          sign_in_status: signed_in
                           thinking_supported: false
                           title: Rerum voluptatibus sit.
                           yolo_effect: Magnam deleniti delectus sint ducimus.
                           yolo_supported: false
-                        - client: cursor
-                          efforts:
-                            - Quo placeat non.
-                            - Cupiditate facilis nobis rerum.
+                        - catalog_status: unavailable
+                          client: opencode
+                          login_command: 45n
                           model_supported: true
                           models:
-                            - Aut amet odit.
-                            - Voluptatem et.
+                            - default_effort: djp
+                              display_name: xx
+                              efforts:
+                                - Ea eos fugiat quos.
+                                - Eius molestiae et aliquam autem.
+                                - Et quis.
+                                - Sapiente odio dolore.
+                              id: a4q
+                              resolved_model: i
+                            - default_effort: djp
+                              display_name: xx
+                              efforts:
+                                - Ea eos fugiat quos.
+                                - Eius molestiae et aliquam autem.
+                                - Et quis.
+                                - Sapiente odio dolore.
+                              id: a4q
+                              resolved_model: i
                           program: Earum laborum deserunt dolorem quo.
+                          sign_in_status: signed_in
                           thinking_supported: false
                           title: Rerum voluptatibus sit.
                           yolo_effect: Magnam deleniti delectus sint ducimus.
@@ -38368,28 +38523,60 @@ components:
                     maxItems: 3
             example:
                 agents:
-                    - client: cursor
-                      efforts:
-                        - Quo placeat non.
-                        - Cupiditate facilis nobis rerum.
+                    - catalog_status: unavailable
+                      client: opencode
+                      login_command: 45n
                       model_supported: true
                       models:
-                        - Aut amet odit.
-                        - Voluptatem et.
+                        - default_effort: djp
+                          display_name: xx
+                          efforts:
+                            - Ea eos fugiat quos.
+                            - Eius molestiae et aliquam autem.
+                            - Et quis.
+                            - Sapiente odio dolore.
+                          id: a4q
+                          resolved_model: i
+                        - default_effort: djp
+                          display_name: xx
+                          efforts:
+                            - Ea eos fugiat quos.
+                            - Eius molestiae et aliquam autem.
+                            - Et quis.
+                            - Sapiente odio dolore.
+                          id: a4q
+                          resolved_model: i
                       program: Earum laborum deserunt dolorem quo.
+                      sign_in_status: signed_in
                       thinking_supported: false
                       title: Rerum voluptatibus sit.
                       yolo_effect: Magnam deleniti delectus sint ducimus.
                       yolo_supported: false
-                    - client: cursor
-                      efforts:
-                        - Quo placeat non.
-                        - Cupiditate facilis nobis rerum.
+                    - catalog_status: unavailable
+                      client: opencode
+                      login_command: 45n
                       model_supported: true
                       models:
-                        - Aut amet odit.
-                        - Voluptatem et.
+                        - default_effort: djp
+                          display_name: xx
+                          efforts:
+                            - Ea eos fugiat quos.
+                            - Eius molestiae et aliquam autem.
+                            - Et quis.
+                            - Sapiente odio dolore.
+                          id: a4q
+                          resolved_model: i
+                        - default_effort: djp
+                          display_name: xx
+                          efforts:
+                            - Ea eos fugiat quos.
+                            - Eius molestiae et aliquam autem.
+                            - Et quis.
+                            - Sapiente odio dolore.
+                          id: a4q
+                          resolved_model: i
                       program: Earum laborum deserunt dolorem quo.
+                      sign_in_status: signed_in
                       thinking_supported: false
                       title: Rerum voluptatibus sit.
                       yolo_effect: Magnam deleniti delectus sint ducimus.
@@ -39347,7 +39534,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -39363,7 +39550,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -39379,7 +39566,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -39395,7 +39582,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -39434,7 +39621,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -39450,7 +39637,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -39466,7 +39653,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -39482,7 +39669,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -43126,7 +43313,7 @@ components:
             description: Request body for restart_team_role.
             example:
                 choice:
-                    client: gemini
+                    client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
@@ -43249,13 +43436,12 @@ components:
                 client:
                     type: string
                     description: Installed coding-agent client family.
-                    example: gemini
+                    example: antigravity
                     enum:
                         - claude
                         - codex
                         - antigravity
                         - cursor
-                        - gemini
                         - opencode
                 model:
                     type: string
@@ -43276,7 +43462,7 @@ components:
                     example: true
             description: Selected coding-agent CLI executable, optional model/reasoning settings, and unattended permission switch for one project role.
             example:
-                client: gemini
+                client: antigravity
                 model: Et voluptates occaecati consequatur eos.
                 program: f
                 thinking: Sapiente vero ut impedit.
@@ -43470,7 +43656,7 @@ components:
                         change_id: 0sb
                         request_revision: 9h4
                 guide_choice:
-                    client: gemini
+                    client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
@@ -43624,13 +43810,13 @@ components:
                     description: Choices for missing workers. Omitted and empty both use saved choices then installed cross-family defaults. Never launches or changes the guide.
                     example:
                         builder:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
                         test_writer:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -43648,13 +43834,13 @@ components:
             example:
                 choices:
                     builder:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
                     test_writer:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -43957,7 +44143,7 @@ components:
                     description: Choices for missing roles; guide is accepted only when not running. Omitted and empty choices both use saved choices and installed defaults.
                     example:
                         guide:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -43968,7 +44154,7 @@ components:
             example:
                 choices:
                     guide:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -53196,7 +53382,7 @@ components:
                 assignment: nothing_owed
                 attention: permission
                 choice:
-                    client: gemini
+                    client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
@@ -53251,7 +53437,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -53267,7 +53453,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -53283,7 +53469,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -53299,7 +53485,7 @@ components:
                           assignment: nothing_owed
                           attention: permission
                           choice:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -53315,13 +53501,13 @@ components:
                     description: Saved client choices by role.
                     example:
                         skeptic:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
                             yolo: true
                         test_writer:
-                            client: gemini
+                            client: antigravity
                             model: Et voluptates occaecati consequatur eos.
                             program: f
                             thinking: Sapiente vero ut impedit.
@@ -53345,7 +53531,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -53361,7 +53547,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -53377,7 +53563,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -53393,7 +53579,7 @@ components:
                       assignment: nothing_owed
                       attention: permission
                       choice:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
@@ -53406,13 +53592,13 @@ components:
                       terminal_managed: false
                 saved_choices:
                     skeptic:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
                     test_writer:
-                        client: gemini
+                        client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.

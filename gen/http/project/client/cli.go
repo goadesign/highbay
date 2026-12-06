@@ -27,7 +27,7 @@ func BuildAttachGuidePayload(projectAttachGuideBody *string) (*project.AttachGui
 		}
 		err = json.Unmarshal([]byte(*projectAttachGuideBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"gemini\",\n      \"hc_terminal_id\": \"q\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ancestor_pids\": [\n         7543639950017729695,\n         2348984008513872403,\n         5979814599123546776\n      ],\n      \"client\": \"codex\",\n      \"hc_terminal_id\": \"q\"\n   }'")
 		}
 	}
 	v := &project.AttachGuidePayload{

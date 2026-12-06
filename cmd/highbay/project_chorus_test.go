@@ -38,7 +38,7 @@ func TestChorusManagedAddressRefusals(t *testing.T) {
 		{name: "empty fragment", raw: `{"base_url":"http://localhost:9550#"}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			commands := teamCommands{run: func(context.Context, []string, string, ...string) ([]byte, error) {
+			commands := teamCommands{run: func(context.Context, []string, string, string, ...string) ([]byte, error) {
 				return []byte(test.raw), test.err
 			}}
 			connection, err := commands.connectChorus(t.Context())
@@ -59,7 +59,7 @@ func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 	commands := teamCommands{
 		chorus:    "chorus",
 		chorusEnv: []string{"PATH=/usr/bin", "CHORUS_NO_SETUP=0"},
-		run: func(_ context.Context, env []string, program string, args ...string) ([]byte, error) {
+		run: func(_ context.Context, env []string, _ string, program string, args ...string) ([]byte, error) {
 			envs = append(envs, append([]string(nil), env...))
 			seen = append(seen, append([]string{program}, args...))
 			if len(args) == 1 && args[0] == "up" {
@@ -103,7 +103,7 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", "/usr/bin")
 
-	out, err := runServerTeamCommand(t.Context(), []string{"PATH=/usr/bin"}, "chorus", "version")
+	out, err := runServerTeamCommand(t.Context(), []string{"PATH=/usr/bin"}, "", "chorus", "version")
 	require.NoError(t, err)
 	assert.Equal(t, "/usr/bin\n", string(out))
 
@@ -113,7 +113,7 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 		chorus:    "chorus",
 		resolveHC: projectHerdrProgram,
 		chorusEnv: []string{"PATH=/usr/bin"},
-		run: func(_ context.Context, env []string, _ string, args ...string) ([]byte, error) {
+		run: func(_ context.Context, env []string, _, _ string, args ...string) ([]byte, error) {
 			if len(args) == 1 && args[0] == "up" {
 				upEnv = append([]string(nil), env...)
 				running = true

@@ -128,6 +128,15 @@ func newFakeCore() *fakeCore {
 // first message.
 func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 	fakes := &teamFakes{core: newFakeCore(), chorus: &fakeChorus{view: &genchorus.SwarmView{Etag: "0"}}}
+	agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		return []*genhighbay.InstalledAgentOption{
+			{Client: "claude", Program: "/bin/claude", Title: "Claude Code", ModelSupported: true,
+				ThinkingSupported: true, YoloSupported: true, Models: []*genhighbay.InstalledAgentModel{},
+				CatalogStatus: "unavailable", SignInStatus: "unknown"},
+			{Client: "codex", Program: "/bin/codex", Title: "Codex", ModelSupported: true,
+				Models: []*genhighbay.InstalledAgentModel{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+		}, nil
+	}
 	return fakes, TeamDependencies{
 		Lifetime: lifetime,
 		Shell:    "/bin/zsh",
@@ -137,12 +146,8 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 		ConnectChorus: func(context.Context) (TeamChorus, error) {
 			return fakes.chorus.connect()
 		},
-		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return []*genhighbay.InstalledAgentOption{
-				{Client: "claude", Program: "/bin/claude", ModelSupported: true, YoloSupported: true},
-				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
-			}, nil
-		},
+		InstalledAgents: agents,
+		DiscoverAgents:  agents,
 		PrepareWorkerTrust: func(_ context.Context, targets []WorkerTrustTarget) error {
 			fakes.trust = append(fakes.trust, targets...)
 			return fakes.trustErr

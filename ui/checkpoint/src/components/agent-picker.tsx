@@ -2,7 +2,7 @@
 // roles running in herdr-core (hc). Its page owns discovery, persistence, launch
 // requests, and draft preservation across navigation.
 import React, { useEffect } from "react";
-import { roleChoiceError } from "../agent-choices";
+import { roleChoiceError, selectedModel } from "../agent-choices";
 import type { WorkerChoices, WorkerRole } from "../agent-choices";
 import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "../types";
 import { Alert, Button, Select } from "./shadcn";
@@ -136,6 +136,8 @@ export function RoleChoiceFields({
   );
   const unavailable = choice !== undefined && option === undefined;
   const choiceError = choice === undefined ? null : roleChoiceError(choice, options);
+  const model = choice === undefined || option === undefined ? undefined : selectedModel(choice, option);
+  const efforts = model?.efforts ?? [];
   return (
     <fieldset id={idPrefix} disabled={disabled} className={compact ? "highbay-role-choice-compact" : undefined}>
       <legend>{legend}</legend>
@@ -193,8 +195,8 @@ export function RoleChoiceFields({
               onChange={(event) => onChange({ ...choice, model: event.currentTarget.value || undefined })}
             />
             <datalist id={idPrefix + "-models"}>
-              {option.models.map((model) => (
-                <option key={model} value={model} />
+              {option.models.map((entry) => (
+                <option key={entry.id} value={entry.id} label={entry.display_name} />
               ))}
             </datalist>
             {!compact ? <span id={idPrefix + "-model-note"}>Choose a suggestion or enter a custom model ID.</span> : (
@@ -214,13 +216,15 @@ export function RoleChoiceFields({
               disabled={unavailable}
               onChange={(event) => onChange({ ...choice, thinking: event.currentTarget.value || undefined })}
             >
-              <option value="">Client default</option>
-              {choice.thinking !== undefined && !option.efforts.includes(choice.thinking) ? (
-                <option value={choice.thinking} disabled>
-                  {choice.thinking} — unavailable
+              <option value="">
+                {model?.default_effort === undefined ? "Client default" : "Client default (" + model.default_effort + ")"}
+              </option>
+              {choice.thinking !== undefined && !efforts.includes(choice.thinking) ? (
+                <option value={choice.thinking} disabled={efforts.length > 0}>
+                  {choice.thinking}{efforts.length > 0 ? " — unavailable" : ""}
                 </option>
               ) : null}
-              {option.efforts.map((effort) => (
+              {efforts.map((effort) => (
                 <option key={effort} value={effort}>
                   {effort}
                 </option>
@@ -264,7 +268,7 @@ export function RoleChoiceFields({
               }
               onChange={(event) => onChange({ ...choice, yolo: event.currentTarget.checked })}
             />{" "}
-            Skip permission prompts (YOLO)
+            Skip permission prompts
             <span className="highbay-visually-hidden"> for {roleLabels[role]}</span>
           </label>
           {option.yolo_effect !== undefined && !compact ? <p id={idPrefix + "-yolo-effect"}>{option.yolo_effect}</p> : null}
@@ -282,7 +286,7 @@ export function RoleChoiceFields({
       ) : null}
       {choice !== undefined && option !== undefined && !option.yolo_supported && !compact ? (
         <p>
-          This client uses configured permissions; no separate Highbay YOLO switch is available.
+          This client uses configured permissions.
           {choice.yolo ? (
             <>
               {" "}

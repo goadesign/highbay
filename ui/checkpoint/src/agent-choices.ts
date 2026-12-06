@@ -1,6 +1,6 @@
 // Agent choices are local suggestions until the user explicitly starts a role.
 // The page owns their lifetime; these helpers perform no reads or writes.
-import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "./types";
+import type { InstalledAgentModel, InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "./types";
 
 // WorkerRole limits build-worker launch choices to the generated worker roles.
 export type WorkerRole = Exclude<TeamRoleState["role"], "guide">;
@@ -17,7 +17,7 @@ export function proposeGuideChoice(
   if (saved !== undefined && roleChoiceError(saved, options) === null) {
     return { ...saved };
   }
-  const preferred: RoleAgentChoice["client"][] = ["claude", "codex", "antigravity", "cursor", "gemini", "opencode"];
+  const preferred: RoleAgentChoice["client"][] = ["claude", "codex", "antigravity", "cursor", "opencode"];
   for (const client of preferred) {
     const match = options.find((candidate) => candidate.client === client);
     if (match !== undefined) {
@@ -98,9 +98,18 @@ export function choicesForRoles(
   return selected;
 }
 
-// roleChoiceError explains a local readiness failure without rewriting input.
-// Discovery models are suggestions; supported effort values and capability flags
-// constrain choices. The server remains the authority when agents are started.
+// selectedModel finds the advertised row for this launch choice. Claude Code
+// describes its implicit default explicitly in its catalog.
+export function selectedModel(
+  choice: RoleAgentChoice,
+  option: InstalledAgentOption,
+): InstalledAgentModel | undefined {
+  const id = choice.model ?? (option.client === "claude" ? "default" : undefined);
+  return option.models.find((model) => model.id === id);
+}
+
+// roleChoiceError checks the selected client's switches and the selected
+// model's advertised efforts without changing the draft.
 export function roleChoiceError(
   choice: RoleAgentChoice,
   options: readonly InstalledAgentOption[],
@@ -121,11 +130,15 @@ export function roleChoiceError(
   if (choice.model !== undefined && !option.model_supported) {
     return "Use the client default model or choose an agent that supports model selection.";
   }
-  if (choice.thinking !== undefined && (!option.thinking_supported || !option.efforts.includes(choice.thinking))) {
+  const model = selectedModel(choice, option);
+  if (
+    choice.thinking !== undefined &&
+    (!option.thinking_supported || (model !== undefined && model.efforts.length > 0 && !model.efforts.includes(choice.thinking)))
+  ) {
     return "Use the client default effort setting or choose an available reasoning effort.";
   }
   if (choice.yolo && !option.yolo_supported) {
-    return "This client has no separate Highbay YOLO switch. Use configured permissions.";
+    return "This client has no separate permission-prompt switch. Use configured permissions.";
   }
   // Chorus interprets these exact Antigravity suffixes as an effort selection.
   if (

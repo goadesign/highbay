@@ -7,13 +7,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -50,7 +48,6 @@ func TestPrepareWorkerTrustAcrossClientsLeavesGitWorktreesClean(t *testing.T) {
 	home := t.TempDir()
 	codexHome := filepath.Join(home, "custom-codex")
 	claudeDir := filepath.Join(home, "custom-claude")
-	geminiHome := filepath.Join(home, "custom-gemini")
 
 	repo, buildDir, testsDir := initTrustGitRepoWithWorktrees(t)
 
@@ -66,8 +63,6 @@ func TestPrepareWorkerTrustAcrossClientsLeavesGitWorktreesClean(t *testing.T) {
 			fmt.Sprintf("%q", repo)+`:{"allowedTools":["Bash(git status)"]}}}`)
 	initialClaudeSettings := `{"permissions":{"allow":["Bash(git status)"],"deny":["Bash(rm -rf *)"]}}`
 	writeTestFile(t, filepath.Join(claudeDir, "settings.json"), initialClaudeSettings)
-	writeTestFile(t, filepath.Join(geminiHome, ".gemini", "trustedFolders.json"),
-		`{"`+repo+`":"TRUST_PARENT"}`)
 	initialCursorCLI := `{"version":1,"permissions":{"allow":["Shell(git)"],"deny":[]}}`
 	writeTestFile(t, filepath.Join(home, ".cursor", "cli-config.json"), initialCursorCLI)
 
@@ -75,12 +70,10 @@ func TestPrepareWorkerTrustAcrossClientsLeavesGitWorktreesClean(t *testing.T) {
 		"HOME=" + home,
 		"CODEX_HOME=" + codexHome,
 		"CLAUDE_CONFIG_DIR=" + claudeDir,
-		"GEMINI_CLI_HOME=" + geminiHome,
 	}
 	targets := []project.WorkerTrustTarget{
 		{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: "codex", RequireChorus: true},
 		{Role: "test_writer", ProjectDir: repo, Folder: testsDir, Client: "claude", RequireChorus: true},
-		{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: "gemini", RequireChorus: true},
 		{Role: "test_writer", ProjectDir: repo, Folder: testsDir, Client: "cursor", RequireChorus: true},
 	}
 
@@ -118,21 +111,6 @@ func TestPrepareWorkerTrustAcrossClientsLeavesGitWorktreesClean(t *testing.T) {
 	claudeSettingsRaw, err := os.ReadFile(filepath.Join(claudeDir, "settings.json"))
 	require.NoError(t, err)
 	assert.Equal(t, initialClaudeSettings, string(claudeSettingsRaw))
-
-	// Gemini resolves under $GEMINI_CLI_HOME/.gemini and honors ancestor TRUST_PARENT without redundant writes.
-	geminiTrustedPath := filepath.Join(geminiHome, ".gemini", "trustedFolders.json")
-	geminiRoot := readTestJSON(t, geminiTrustedPath)
-	assert.Equal(t, map[string]any{repo: "TRUST_PARENT"}, geminiRoot)
-
-	// Custom GEMINI_CLI_TRUSTED_FOLDERS_PATH is honored when set.
-	customTrustedPath := filepath.Join(home, "custom-trusted-folders.json")
-	customEnv := append(append([]string(nil), env...), "GEMINI_CLI_TRUSTED_FOLDERS_PATH="+customTrustedPath)
-	require.NoError(t, prepareWorkerTrust(t.Context(), customEnv, []project.WorkerTrustTarget{
-		{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: "gemini"},
-	}))
-	customTrusted := readTestJSON(t, customTrustedPath)
-	assert.Equal(t, "TRUST_FOLDER", customTrusted[repo])
-	assert.Equal(t, "TRUST_FOLDER", customTrusted[buildDir])
 
 	// Cursor creates per-folder .workspace-trusted markers without rewriting cli-config.json.
 	for _, dir := range []string{repo, testsDir} {
@@ -198,30 +176,6 @@ func TestPrepareWorkerTrustPreservesExplicitRestrictionsAndRefusesNonYolo(t *tes
 				return []string{"HOME=" + home}, path, content
 			},
 			wantStepPart: `Set default_tools_approval_mode = "approve" on [mcp_servers.chorus] in your Codex config.toml`,
-		},
-		{
-			name:   "gemini highbay trust false",
-			client: "gemini",
-			setup: func(t *testing.T, home string) ([]string, string, string) {
-				geminiHome := filepath.Join(home, "g-home")
-				path := filepath.Join(geminiHome, ".gemini", "settings.json")
-				content := `{"mcpServers":{"highbay":{"command":"/bin/highbay","trust":false}}}`
-				writeTestFile(t, path, content)
-				return []string{"HOME=" + home, "GEMINI_CLI_HOME=" + geminiHome}, path, content
-			},
-			wantStepPart: "Set mcpServers.highbay.trust to true in your Gemini settings.json",
-		},
-		{
-			name:       "gemini DO_NOT_TRUST parent folder",
-			client:     "gemini",
-			folderRule: true,
-			setup: func(t *testing.T, home string) ([]string, string, string) {
-				path := filepath.Join(home, ".gemini", "trustedFolders.json")
-				content := fmt.Sprintf("{%q:\"DO_NOT_TRUST\"}", repo)
-				writeTestFile(t, path, content)
-				return []string{"HOME=" + home}, path, content
-			},
-			wantStepPart: "DO_NOT_TRUST in trustedFolders.json",
 		},
 		{
 			name:   "claude permissions deny on highbay",
@@ -384,11 +338,8 @@ func TestPrepareWorkerTrustRoleSpecificOperationsAndWildcardRules(t *testing.T) 
 			`{"permissions":{"deny":["mcp__highbay__open_views","mcp__highbay__start_live_target"]}}`)
 		writeTestFile(t, filepath.Join(home, ".cursor", "cli-config.json"),
 			`{"permissions":{"deny":["Mcp(highbay:open_views)","Mcp(highbay:start_live_target)"]}}`)
-		writeTestFile(t, filepath.Join(home, ".gemini", "settings.json"),
-			`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"excludeTools":["open_views","start_live_target"]}}}`)
-
 		env := []string{"HOME=" + home}
-		for _, client := range []string{"claude", "cursor", "gemini"} {
+		for _, client := range []string{"claude", "cursor"} {
 			require.NoError(t, prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
 				{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: client},
 				{Role: "test_writer", ProjectDir: repo, Folder: testsDir, Client: client},
@@ -409,11 +360,8 @@ func TestPrepareWorkerTrustRoleSpecificOperationsAndWildcardRules(t *testing.T) 
 			`{"permissions":{"deny":["mcp__highbay__submit_design_review"]}}`)
 		writeTestFile(t, filepath.Join(home, ".cursor", "cli-config.json"),
 			`{"permissions":{"deny":["Mcp(highbay:submit_design_review)"]}}`)
-		writeTestFile(t, filepath.Join(home, ".gemini", "settings.json"),
-			`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"excludeTools":["submit_design_review"]}}}`)
-
 		env := []string{"HOME=" + home}
-		for _, client := range []string{"claude", "cursor", "gemini"} {
+		for _, client := range []string{"claude", "cursor"} {
 			require.NoError(t, prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
 				{Role: "guide", ProjectDir: repo, Folder: repo, Client: client},
 				{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: client},
@@ -435,16 +383,8 @@ func TestPrepareWorkerTrustRoleSpecificOperationsAndWildcardRules(t *testing.T) 
 			`{"permissions":{"deny":["Mcp(*:get_builder_assignment)"]}}`)
 		writeTestFile(t, filepath.Join(home, ".claude", "settings.json"),
 			`{"permissions":{"ask":["mcp__*__get_builder_assignment"]}}`)
-		includedTools := slices.DeleteFunc(slices.Clone(catalog), func(name string) bool {
-			return name == "get_builder_assignment"
-		})
-		includedJSON, err := json.Marshal(includedTools)
-		require.NoError(t, err)
-		writeTestFile(t, filepath.Join(home, ".gemini", "settings.json"),
-			fmt.Sprintf(`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"includeTools":%s}}}`, includedJSON))
-
 		env := []string{"HOME=" + home}
-		for _, client := range []string{"cursor", "claude", "gemini"} {
+		for _, client := range []string{"cursor", "claude"} {
 			err := prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
 				{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: client},
 			})
@@ -456,35 +396,6 @@ func TestPrepareWorkerTrustRoleSpecificOperationsAndWildcardRules(t *testing.T) 
 				{Role: "test_writer", ProjectDir: repo, Folder: testsDir, Client: client},
 			}), "builder-only restriction must allow test_writer on %s", client)
 		}
-	})
-
-	t.Run("gemini filter checks match Gemini CLI literal excludeTools and parenthesized includeTools", func(t *testing.T) {
-		// 1. excludeTools in Gemini CLI is exact literal matching, so "get_*" does not block get_builder_assignment.
-		globHome := t.TempDir()
-		writeTestFile(t, filepath.Join(globHome, ".gemini", "settings.json"),
-			`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"excludeTools":["get_*","mcp__highbay__get_builder_assignment"]}}}`)
-		require.NoError(t, prepareWorkerTrust(t.Context(), []string{"HOME=" + globHome}, []project.WorkerTrustTarget{
-			{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: "gemini"},
-		}))
-
-		// 2. Literal excludeTools entry blocks builder and preserves the exact entry in Detail.
-		exactExcludeHome := t.TempDir()
-		writeTestFile(t, filepath.Join(exactExcludeHome, ".gemini", "settings.json"),
-			`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"excludeTools":["get_builder_assignment"]}}}`)
-		err := prepareWorkerTrust(t.Context(), []string{"HOME=" + exactExcludeHome}, []project.WorkerTrustTarget{
-			{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: "gemini"},
-		})
-		var policyErr *controlplane.TeamPolicyRefusal
-		require.ErrorAs(t, err, &policyErr)
-		assert.Equal(t, "get_builder_assignment", policyErr.Detail)
-
-		// 3. includeTools supports both exact names and parenthesized entries `tool(...)`.
-		parenIncludeHome := t.TempDir()
-		writeTestFile(t, filepath.Join(parenIncludeHome, ".gemini", "settings.json"),
-			`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"includeTools":["list_builder_assignments","get_builder_assignment(foo)","generate_code","check_project","verify_change"]}}}`)
-		require.NoError(t, prepareWorkerTrust(t.Context(), []string{"HOME=" + parenIncludeHome}, []project.WorkerTrustTarget{
-			{Role: "builder", ProjectDir: repo, Folder: buildDir, Client: "gemini"},
-		}))
 	})
 }
 
@@ -627,47 +538,6 @@ func TestPrepareWorkerTrustCompletesIndependentPreflightChecks(t *testing.T) {
 				},
 			},
 			{
-				name:        "gemini string trust value",
-				badClient:   "gemini",
-				cleanClient: "claude",
-				wantDetail:  "settings.json",
-				setup: func(t *testing.T, home string) {
-					writeTestFile(t, filepath.Join(home, ".gemini", "settings.json"),
-						`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":"false"}}}`)
-				},
-				verifyClean: func(t *testing.T, home string) {
-					assert.NoFileExists(t, filepath.Join(home, ".claude.json"))
-					assert.NoFileExists(t, filepath.Join(home, ".gemini", "trustedFolders.json"))
-				},
-			},
-			{
-				name:        "gemini string excludeTools",
-				badClient:   "gemini",
-				cleanClient: "claude",
-				wantDetail:  "settings.json",
-				setup: func(t *testing.T, home string) {
-					writeTestFile(t, filepath.Join(home, ".gemini", "settings.json"),
-						`{"mcpServers":{"highbay":{"command":"/bin/highbay","args":["stdio"],"trust":true,"excludeTools":"get_builder_assignment"}}}`)
-				},
-				verifyClean: func(t *testing.T, home string) {
-					assert.NoFileExists(t, filepath.Join(home, ".claude.json"))
-					assert.NoFileExists(t, filepath.Join(home, ".gemini", "trustedFolders.json"))
-				},
-			},
-			{
-				name:        "gemini non-string trustedFolders value",
-				badClient:   "gemini",
-				cleanClient: "claude",
-				wantDetail:  "trustedFolders.json",
-				setup: func(t *testing.T, home string) {
-					writeTestFile(t, filepath.Join(home, ".gemini", "trustedFolders.json"),
-						fmt.Sprintf(`{%q:false}`, repo))
-				},
-				verifyClean: func(t *testing.T, home string) {
-					assert.NoFileExists(t, filepath.Join(home, ".claude.json"))
-				},
-			},
-			{
 				name:        "codex string enabled value",
 				badClient:   "codex",
 				cleanClient: "claude",
@@ -768,7 +638,6 @@ func TestPrepareWorkerTrustConcurrentWritersAndExternalSaveRetry(t *testing.T) {
 				errs <- prepareWorkerTrust(t.Context(), env, []project.WorkerTrustTarget{
 					{Role: "builder", ProjectDir: dir, Folder: dir, Client: "codex"},
 					{Role: "builder", ProjectDir: dir, Folder: dir, Client: "claude"},
-					{Role: "builder", ProjectDir: dir, Folder: dir, Client: "gemini"},
 				})
 			}(folder)
 		} else {
@@ -803,14 +672,12 @@ func TestPrepareWorkerTrustConcurrentWritersAndExternalSaveRetry(t *testing.T) {
 	codexProjects := codexDecoded["projects"].(map[string]any)
 
 	claudeProjects := readTestJSON(t, filepath.Join(home, ".claude.json"))["projects"].(map[string]any)
-	geminiTrusted := readTestJSON(t, filepath.Join(home, ".gemini", "trustedFolders.json"))
 
 	for _, folder := range folders {
 		require.Contains(t, codexProjects, folder)
 		assert.Equal(t, "trusted", codexProjects[folder].(map[string]any)["trust_level"])
 		require.Contains(t, claudeProjects, folder)
 		assert.Equal(t, true, claudeProjects[folder].(map[string]any)["hasTrustDialogAccepted"])
-		assert.Equal(t, "TRUST_FOLDER", geminiTrusted[folder])
 	}
 
 	// Simulate a non-cooperating external client saving between ReadFile and Rename.
@@ -847,7 +714,6 @@ func TestWorkerTrustSubprocessHelper(t *testing.T) {
 	require.NoError(t, prepareWorkerTrust(t.Context(), []string{"HOME=" + home}, []project.WorkerTrustTarget{
 		{Role: "builder", ProjectDir: folder, Folder: folder, Client: "codex"},
 		{Role: "builder", ProjectDir: folder, Folder: folder, Client: "claude"},
-		{Role: "builder", ProjectDir: folder, Folder: folder, Client: "gemini"},
 	}))
 }
 
@@ -863,8 +729,6 @@ func TestPrepareWorkerTrustRefusesWorktreeDestinationsAndSymlinks(t *testing.T) 
 			}{
 				{"codex", []string{"HOME=" + safeHome, "CODEX_HOME=" + filepath.Join(worktree, "codex")}},
 				{"claude", []string{"HOME=" + safeHome, "CLAUDE_CONFIG_DIR=" + filepath.Join(worktree, "claude")}},
-				{"gemini", []string{"HOME=" + safeHome, "GEMINI_CLI_HOME=" + filepath.Join(worktree, "gemini")}},
-				{"gemini", []string{"HOME=" + safeHome, "GEMINI_CLI_TRUSTED_FOLDERS_PATH=" + filepath.Join(worktree, "trusted.json")}},
 				{"cursor", []string{"HOME=" + worktree}},
 			} {
 				err := prepareWorkerTrust(t.Context(), tc.env, []project.WorkerTrustTarget{
@@ -880,12 +744,10 @@ func TestPrepareWorkerTrustRefusesWorktreeDestinationsAndSymlinks(t *testing.T) 
 			symlinkHome := t.TempDir()
 			require.NoError(t, os.Symlink(filepath.Join(worktree, "linked-codex"), filepath.Join(symlinkHome, ".codex")))
 			require.NoError(t, os.Symlink(filepath.Join(worktree, "linked-claude.json"), filepath.Join(symlinkHome, ".claude.json")))
-			require.NoError(t, os.MkdirAll(filepath.Join(symlinkHome, ".gemini"), 0o755))
-			require.NoError(t, os.Symlink(filepath.Join(worktree, "linked-trusted.json"), filepath.Join(symlinkHome, ".gemini", "trustedFolders.json")))
 			require.NoError(t, os.MkdirAll(filepath.Join(symlinkHome, ".cursor"), 0o755))
 			require.NoError(t, os.Symlink(filepath.Join(worktree, "linked-cursor-projects"), filepath.Join(symlinkHome, ".cursor", "projects")))
 
-			for _, client := range []string{"codex", "claude", "gemini", "cursor"} {
+			for _, client := range []string{"codex", "claude", "cursor"} {
 				err := prepareWorkerTrust(t.Context(), []string{"HOME=" + symlinkHome}, []project.WorkerTrustTarget{
 					{Role: "builder", ProjectDir: repo, Folder: worktree, Client: client},
 				})

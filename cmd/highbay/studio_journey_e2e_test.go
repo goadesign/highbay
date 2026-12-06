@@ -31,12 +31,15 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 	runtime := testProjectRuntime()
 	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
 		deps := fixtureTeam(ctx)
-		deps.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 			return []*genhighbay.InstalledAgentOption{
-				{Client: "codex", Program: "/fixture/codex"},
-				{Client: "claude", Program: "/fixture/claude"},
+				{Client: "codex", Program: "/fixture/codex", Title: "Codex",
+					Models: []*genhighbay.InstalledAgentModel{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+				{Client: "claude", Program: "/fixture/claude", Title: "Claude Code",
+					Models: []*genhighbay.InstalledAgentModel{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 			}, nil
 		}
+		deps.InstalledAgents, deps.DiscoverAgents = agents, agents
 		return deps, nil
 	}
 	j.serveProjectWithRuntime(t, runtime)

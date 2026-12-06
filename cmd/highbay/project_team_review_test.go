@@ -157,7 +157,7 @@ func TestStopAcceptsServerOfAnyBuild(t *testing.T) {
 
 // TestCommandErrorsNeverIncludeArguments verifies server adapters do not export selected paths or argv.
 func TestCommandErrorsNeverIncludeArguments(t *testing.T) {
-	raw, err := runTeamCommand(t.Context(), nil, "/no-such-program", "private-project-path", "private-argument")
+	raw, err := runTeamCommand(t.Context(), nil, "", "/no-such-program", "private-project-path", "private-argument")
 	assert.Nil(t, raw)
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "private-project-path")

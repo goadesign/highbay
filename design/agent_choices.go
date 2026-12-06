@@ -7,7 +7,7 @@ import . "goa.design/goa/v3/dsl"
 var RoleAgentChoice = Type("RoleAgentChoice", func() {
 	Description("Selected coding-agent CLI executable, optional model/reasoning settings, and unattended permission switch for one project role.")
 	Attribute("client", String, "Installed coding-agent client family.", func() {
-		Enum("claude", "codex", "antigravity", "cursor", "gemini", "opencode")
+		Enum("claude", "codex", "antigravity", "cursor", "opencode")
 	})
 	Attribute("program", String, "Installed executable selected from list_team_agent_options.", func() { MinLength(1) })
 	Attribute("model", String, "Optional client-supported model.")
@@ -16,21 +16,38 @@ var RoleAgentChoice = Type("RoleAgentChoice", func() {
 	Required("client", "program", "yolo")
 })
 
+// InstalledAgentModel names one model a client's catalog offers to the picker.
+var InstalledAgentModel = Type("InstalledAgentModel", func() {
+	Description("A model advertised by an installed coding agent. The catalog is not an account entitlement check.")
+	Attribute("id", String, "Exact model ID or alias the client accepts at launch.", func() { MinLength(1) })
+	Attribute("display_name", String, "Client's model name, or its model ID when the client lists IDs only.", func() { MinLength(1) })
+	Attribute("resolved_model", String, "Underlying model ID the client reports for an alias.", func() { MinLength(1) })
+	Attribute("efforts", ArrayOf(String), "Reasoning effort choices reported for this model. Empty when no choices are known.")
+	Attribute("default_effort", String, "Default reasoning effort reported by the client for this model.", func() { MinLength(1) })
+	Required("id", "display_name", "efforts")
+})
+
 // InstalledAgentOption describes one discovered local executable and its choices.
 var InstalledAgentOption = Type("InstalledAgentOption", func() {
-	Description("Discovered coding-agent CLI executable on PATH and the configuration switches it supports.")
+	Description("Installed coding-agent executable, supported launch switches, and separately observed model catalog and sign-in state.")
 	Attribute("client", String, "Coding-agent client family.", func() {
-		Enum("claude", "codex", "antigravity", "cursor", "gemini", "opencode")
+		Enum("claude", "codex", "antigravity", "cursor", "opencode")
 	})
 	Attribute("program", String, "Resolved installed executable.")
 	Attribute("title", String, "Human-readable client name.")
-	Attribute("models", ArrayOf(String), "Advertised model choices; empty when the client accepts free-form names.")
-	Attribute("efforts", ArrayOf(String), "Advertised reasoning-effort choices.")
+	Attribute("models", ArrayOf(InstalledAgentModel), "Model suggestions from the client or Claude Code's built-in alias fallback.")
+	Attribute("catalog_status", String, "Whether the client returned a catalog, Claude Code uses its built-in aliases, or a catalog is unavailable.", func() {
+		Enum("reported", "fallback", "unavailable")
+	})
+	Attribute("sign_in_status", String, "Authentication reported by the client separately from the model list. Unknown when the client does not report it.", func() {
+		Enum("signed_in", "signed_out", "unknown")
+	})
+	Attribute("login_command", String, "The installed client's login command for the user to run in their terminal.", func() { MinLength(1) })
 	Attribute("model_supported", Boolean, "Whether a model can be selected.")
-	Attribute("thinking_supported", Boolean, "Whether reasoning effort can be selected.")
+	Attribute("thinking_supported", Boolean, "Whether the client accepts a reasoning effort switch at launch.")
 	Attribute("yolo_supported", Boolean, "Whether an unattended permission mode is supported.")
 	Attribute("yolo_effect", String, "What this client's unattended permission mode permits.")
-	Required("client", "program", "title", "models", "efforts", "model_supported", "thinking_supported", "yolo_supported")
+	Required("client", "program", "title", "models", "catalog_status", "sign_in_status", "model_supported", "thinking_supported", "yolo_supported")
 })
 
 // roleAgentChoices constrains map keys at the transport boundary.

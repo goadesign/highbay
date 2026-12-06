@@ -253,6 +253,11 @@ func (f *workflowTeamFixture) ListAgentOptions(context.Context) ([]*genhighbay.I
 	return []*genhighbay.InstalledAgentOption{}, nil
 }
 
+// ListInstalledAgentClients reports no installed client families.
+func (f *workflowTeamFixture) ListInstalledAgentClients(context.Context) ([]string, error) {
+	return []string{}, nil
+}
+
 // DismissNotice completes the test-only team operation without a preference store.
 func (f *workflowTeamFixture) DismissNotice(context.Context, string) error { return nil }
 

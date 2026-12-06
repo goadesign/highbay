@@ -353,7 +353,7 @@ func TestSendMessageRefusals(t *testing.T) {
 		},
 		{
 			name:    "the chosen guide is not installed",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello", GuideChoice: &genhighbay.RoleAgentChoice{Client: "gemini", Program: "/bin/gemini"}},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Hello", GuideChoice: &genhighbay.RoleAgentChoice{Client: "opencode", Program: "/bin/opencode"}},
 			arrange: func(*testing.T, *Server, *teamFakes) {},
 			want:    "unprocessable",
 		},
