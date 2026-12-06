@@ -1,0 +1,49 @@
+# Future needs
+
+These needs complement the [product direction](PRODUCT_DIRECTION.md). The
+[reference](REFERENCE.md) describes the behavior available today.
+
+## Working on a project
+
+- **Share a project.** One operator's Change Cards, verification history,
+  attachments, and settings stay with that account, while Git carries the
+  merged files. Teammates need the merged design document to carry what
+  review found and verification proved, then a way to hand over an active
+  change on its Git branch and eventually to work on a shared project server.
+- **Read the project's history.** The project lists Change Cards, and each
+  card has its own agreements and verification runs. Engineers need a
+  project-wide record that ties decisions and verdicts to the revisions and
+  commits they covered.
+- **Choose a model the account can use.** The coding-agent picker draws on
+  locally installed clients and their published model lists. The operator
+  needs to see which of those models their signed-in account can use.
+- **Keep a project through upgrades.** [Highbay updates the running
+  server](REFERENCE.md#highbay-update), but before version 1 an incompatible
+  release can require starting a fresh project. Operators need upgrade paths
+  that preserve their project and its work.
+
+## Reading and publishing the design
+
+- **Group related services.** The system diagram shows individual services
+  and their connections. Architects of large systems need an intermediate view that shows
+  how related services fit together before they open the individual services.
+- **Design where services run.** Studio can display a deployment view authored
+  in Model. Engineers also need to reason about placement and check it against
+  the infrastructure code, as described in the [deployment
+  direction](PRODUCT_DIRECTION.md#checking-terraform).
+- **Publish a wording correction.** The Studio merges an agreed, verified
+  build. A document author correcting prose needs a way to publish that edit
+  on its own.
+- **Publish an arranged diagram.** Studio can export its current drawing,
+  while headless SVG export lays out the model afresh. A document author
+  needs the published picture to use the arrangement saved in Studio.
+- **Read a large system at first sight.** When a platform has a hundred
+  services, a whole-system view can make labels too small to read. Readers
+  need to recognize the major paths at a glance and keep a selected element
+  in sight as they reveal more detail.
+
+## Decided against
+
+- **Ordering agreed changes inside one build.** A build carries its agreed
+  changes together, so their order within that build has no effect. The
+  [build queue](REFERENCE.md#set_build_queue) orders separate builds.
