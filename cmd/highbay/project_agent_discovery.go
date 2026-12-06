@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/project"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -62,7 +63,7 @@ var (
 		{key: "opencode", title: "OpenCode", names: []string{"opencode"}, helpArgs: []string{"run", "--help"}},
 	}
 	// effortOption extracts the effort values from a client's option help.
-	effortOption = regexp.MustCompile(`(?m)--effort[^\n()]*\((?:choices:\s*)?([a-z0-9_, |\t-]+)\)`)
+	effortOption = regexp.MustCompile(`--effort[^\n()]*(?:\n[ \t]+)?\((?:choices:[ \t]*)?([a-z0-9_, |\t-]+)\)`)
 )
 
 // installedAgents reads only the facts that agent launch and review need.
@@ -140,9 +141,10 @@ func (c teamCommands) readAgentFlags(
 	option := &genhighbay.InstalledAgentOption{
 		Client: client.key, Program: program, Title: client.title,
 		ModelSupported: helpContains(help, "--model"), ThinkingSupported: thinkingSupported,
-		YoloSupported: client.yoloFlag != "" && helpContains(help, client.yoloFlag),
-		Models:        []*genhighbay.InstalledAgentModel{},
-		CatalogStatus: "unavailable", SignInStatus: "unknown",
+		YoloSupported:  client.yoloFlag != "" && helpContains(help, client.yoloFlag),
+		Models:         []*genhighbay.InstalledAgentModel{},
+		DefaultEfforts: []string{},
+		CatalogStatus:  "unavailable", SignInStatus: "unknown",
 	}
 	if option.YoloSupported {
 		option.YoloEffect = &client.yoloEffect
@@ -168,6 +170,9 @@ func (c teamCommands) readAgentHelp(ctx context.Context, client, program string,
 func (c teamCommands) readAgentDiscovery(
 	ctx context.Context, option *genhighbay.InstalledAgentOption, help string,
 ) {
+	if option.ThinkingSupported && (option.Client == "claude" || option.Client == "antigravity") {
+		option.DefaultEfforts = helpEfforts(help)
+	}
 	var probes sync.WaitGroup
 	probes.Go(func() { c.readAgentCatalog(ctx, option, help) })
 	probes.Go(func() { c.readAgentSignIn(ctx, option) })
@@ -189,7 +194,7 @@ func (c teamCommands) readAgentCatalog(
 	switch option.Client {
 	case "claude":
 		if !helpContains(help, "--bare") {
-			setClaudeCatalogFallback(option, help)
+			setClaudeCatalogFallback(option)
 			return
 		}
 		input = claudeCatalogInput
@@ -226,17 +231,22 @@ func (c teamCommands) readAgentCatalog(
 		if err != nil {
 			return err
 		}
-		if !option.ThinkingSupported {
-			for _, model := range models {
+		for _, model := range models {
+			switch {
+			case !option.ThinkingSupported:
 				model.Efforts = []string{}
 				model.DefaultEffort = nil
+			case option.Client == "claude" && model.ID == "default":
+				option.DefaultEfforts = model.Efforts
+			case option.Client == "antigravity" && !project.AntigravityModelSetsEffort(model.ID):
+				model.Efforts = option.DefaultEfforts
 			}
 		}
 		option.Models, option.CatalogStatus = models, "reported"
 		return nil
 	})
 	if err != nil && option.Client == "claude" {
-		setClaudeCatalogFallback(option, help)
+		setClaudeCatalogFallback(option)
 	}
 }
 
@@ -320,23 +330,26 @@ func (c teamCommands) runAgentProbe(
 }
 
 // setClaudeCatalogFallback offers the built-in aliases when the client cannot
-// list models. Only the default row carries the installed CLI help's efforts.
-func setClaudeCatalogFallback(option *genhighbay.InstalledAgentOption, help string) {
+// list models. Each alias uses the installed CLI help's effort choices.
+func setClaudeCatalogFallback(option *genhighbay.InstalledAgentOption) {
 	option.CatalogStatus = "fallback"
-	models := []*genhighbay.InstalledAgentModel{
-		{ID: "default", DisplayName: "Default", Efforts: []string{}},
-		{ID: "opus", DisplayName: "Opus", Efforts: []string{}},
-		{ID: "sonnet", DisplayName: "Sonnet", Efforts: []string{}},
-		{ID: "haiku", DisplayName: "Haiku", Efforts: []string{}},
+	option.Models = []*genhighbay.InstalledAgentModel{
+		{ID: "default", DisplayName: "Default", Efforts: option.DefaultEfforts},
+		{ID: "opus", DisplayName: "Opus", Efforts: option.DefaultEfforts},
+		{ID: "sonnet", DisplayName: "Sonnet", Efforts: option.DefaultEfforts},
+		{ID: "haiku", DisplayName: "Haiku", Efforts: option.DefaultEfforts},
 	}
-	if option.ThinkingSupported {
-		if match := effortOption.FindStringSubmatch(help); len(match) == 2 {
-			models[0].Efforts = strings.FieldsFunc(match[1], func(r rune) bool {
-				return r == ',' || r == '|' || unicode.IsSpace(r)
-			})
-		}
+}
+
+// helpEfforts reads the installed client's explicit list of effort choices.
+func helpEfforts(help string) []string {
+	match := effortOption.FindStringSubmatch(help)
+	if len(match) != 2 {
+		return []string{}
 	}
-	option.Models = models
+	return strings.FieldsFunc(match[1], func(r rune) bool {
+		return r == ',' || r == '|' || unicode.IsSpace(r)
+	})
 }
 
 // claudeAgentModels decodes only the initialize response and its model fields.
@@ -414,7 +427,7 @@ func listedAgentModels(raw []byte, separator string) ([]*genhighbay.InstalledAge
 	empty := true
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" || (separator == " - " && line == "Available models:") {
+		if line == "" || (separator == " - " && strings.TrimSuffix(line, ":") == "Available models") {
 			continue
 		}
 		empty = false

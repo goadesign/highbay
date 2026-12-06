@@ -28173,6 +28173,10 @@ paths:
                                 agents:
                                     - catalog_status: unavailable
                                       client: opencode
+                                      default_efforts:
+                                        - Nesciunt officia quae velit officiis reprehenderit maiores.
+                                        - Doloribus repudiandae voluptas non fuga facere.
+                                        - Alias asperiores aut et sed sunt molestias.
                                       login_command: 45n
                                       model_supported: true
                                       models:
@@ -28202,6 +28206,10 @@ paths:
                                       yolo_supported: false
                                     - catalog_status: unavailable
                                       client: opencode
+                                      default_efforts:
+                                        - Nesciunt officia quae velit officiis reprehenderit maiores.
+                                        - Doloribus repudiandae voluptas non fuga facere.
+                                        - Alias asperiores aut et sed sunt molestias.
                                       login_command: 45n
                                       model_supported: true
                                       models:
@@ -38309,6 +38317,16 @@ components:
                         - antigravity
                         - cursor
                         - opencode
+                default_efforts:
+                    type: array
+                    items:
+                        type: string
+                        example: Nesciunt officia quae velit officiis reprehenderit maiores.
+                    description: Reasoning effort choices when the launch request omits its model. Empty when no choices are known.
+                    example:
+                        - Nesciunt officia quae velit officiis reprehenderit maiores.
+                        - Doloribus repudiandae voluptas non fuga facere.
+                        - Alias asperiores aut et sed sunt molestias.
                 login_command:
                     type: string
                     description: The installed client's login command for the user to run in their terminal.
@@ -38374,6 +38392,10 @@ components:
             example:
                 catalog_status: unavailable
                 client: opencode
+                default_efforts:
+                    - Nesciunt officia quae velit officiis reprehenderit maiores.
+                    - Doloribus repudiandae voluptas non fuga facere.
+                    - Alias asperiores aut et sed sunt molestias.
                 login_command: 45n
                 model_supported: true
                 models:
@@ -38406,6 +38428,7 @@ components:
                 - program
                 - title
                 - models
+                - default_efforts
                 - catalog_status
                 - sign_in_status
                 - model_supported
@@ -38451,6 +38474,10 @@ components:
                     example:
                         - catalog_status: unavailable
                           client: opencode
+                          default_efforts:
+                            - Nesciunt officia quae velit officiis reprehenderit maiores.
+                            - Doloribus repudiandae voluptas non fuga facere.
+                            - Alias asperiores aut et sed sunt molestias.
                           login_command: 45n
                           model_supported: true
                           models:
@@ -38480,6 +38507,10 @@ components:
                           yolo_supported: false
                         - catalog_status: unavailable
                           client: opencode
+                          default_efforts:
+                            - Nesciunt officia quae velit officiis reprehenderit maiores.
+                            - Doloribus repudiandae voluptas non fuga facere.
+                            - Alias asperiores aut et sed sunt molestias.
                           login_command: 45n
                           model_supported: true
                           models:
@@ -38525,6 +38556,10 @@ components:
                 agents:
                     - catalog_status: unavailable
                       client: opencode
+                      default_efforts:
+                        - Nesciunt officia quae velit officiis reprehenderit maiores.
+                        - Doloribus repudiandae voluptas non fuga facere.
+                        - Alias asperiores aut et sed sunt molestias.
                       login_command: 45n
                       model_supported: true
                       models:
@@ -38554,6 +38589,10 @@ components:
                       yolo_supported: false
                     - catalog_status: unavailable
                       client: opencode
+                      default_efforts:
+                        - Nesciunt officia quae velit officiis reprehenderit maiores.
+                        - Doloribus repudiandae voluptas non fuga facere.
+                        - Alias asperiores aut et sed sunt molestias.
                       login_command: 45n
                       model_supported: true
                       models:

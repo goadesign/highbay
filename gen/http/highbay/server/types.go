@@ -7338,6 +7338,9 @@ type InstalledAgentOptionResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Model suggestions from the client or Claude Code's built-in alias fallback.
 	Models []*InstalledAgentModelResponseBody `form:"models" json:"models" xml:"models"`
+	// Reasoning effort choices when the launch request omits its model. Empty when
+	// no choices are known.
+	DefaultEfforts []string `form:"default_efforts" json:"default_efforts" xml:"default_efforts"`
 	// Whether the client returned a catalog, Claude Code uses its built-in
 	// aliases, or a catalog is unavailable.
 	CatalogStatus string `form:"catalog_status" json:"catalog_status" xml:"catalog_status"`

@@ -224,6 +224,7 @@ export interface InstalledAgentModel {
 export interface InstalledAgentOption {
   catalog_status: "reported" | "fallback" | "unavailable";
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  default_efforts: string[];
   login_command?: string;
   model_supported: boolean;
   models: InstalledAgentModel[];
@@ -2703,6 +2704,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "program",
       "title",
       "models",
+      "default_efforts",
       "catalog_status",
       "sign_in_status",
       "model_supported",
@@ -2727,6 +2729,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "cursor",
           "opencode"
         ]
+      },
+      "default_efforts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "login_command": {
         "type": "string"

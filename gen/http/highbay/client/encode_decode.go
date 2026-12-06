@@ -10304,6 +10304,10 @@ func unmarshalInstalledAgentOptionResponseBodyToHighbayInstalledAgentOption(v *I
 		}
 		res.Models[i] = unmarshalInstalledAgentModelResponseBodyToHighbayInstalledAgentModel(val)
 	}
+	res.DefaultEfforts = make([]string, len(v.DefaultEfforts))
+	for i, val := range v.DefaultEfforts {
+		res.DefaultEfforts[i] = val
+	}
 
 	return res
 }

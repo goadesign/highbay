@@ -37,13 +37,13 @@ esac`)
 *) exit 2 ;;
 esac`)
 	writeAgentProbeFixture(t, bin, "agy", `case "$*" in
-"--help") printf '%s\n' "--model MODEL" "--dangerously-skip-permissions" ;;
-"models") printf '%s\t%s\n' 'agent-model-high' 'Agent Model (High)' ;;
+"--help") printf '%s\n' "--model MODEL" "--effort Reasoning effort for the current CLI session (low|medium|high|xhigh|max)" "--dangerously-skip-permissions" >&2 ;;
+"models") printf '%s\t%s\n' 'agent-model-high' 'Agent Model (High)' 'agent-model' 'Agent Model' ;;
 *) exit 2 ;;
 esac`)
 	writeAgentProbeFixture(t, bin, "agent", `case "$*" in
 "--help") printf '%s\n' "--model MODEL" "--yolo" ;;
-"--list-models") printf '%s\n' "Available models:" "cursor-model - Cursor Model" ;;
+"--list-models") printf '%s\n' "Available models" "cursor-model - Cursor Model" ;;
 "status --format json") printf '%s\n' '{"unexpected":true}' ;;
 *) exit 2 ;;
 esac`)
@@ -71,6 +71,7 @@ esac`)
 	assert.Equal(t, []string{"high"}, codex.Models[0].Efforts)
 	assert.Equal(t, "high", *codex.Models[0].DefaultEffort)
 	assert.Equal(t, []string{"medium"}, codex.Models[1].Efforts)
+	assert.Empty(t, codex.DefaultEfforts)
 
 	assert.Equal(t, "claude", claude.Client)
 	assert.Equal(t, "reported", claude.CatalogStatus)
@@ -79,13 +80,19 @@ esac`)
 	assert.Equal(t, "default", claude.Models[0].ID)
 	assert.Equal(t, "fixture-default", *claude.Models[0].ResolvedModel)
 	assert.Equal(t, []string{"low", "high"}, claude.Models[0].Efforts)
+	assert.Equal(t, []string{"low", "high"}, claude.DefaultEfforts)
 	assert.Equal(t, []string{"high", "max"}, claude.Models[1].Efforts)
 
 	assert.Equal(t, "antigravity", antigravity.Client)
-	assert.False(t, antigravity.ThinkingSupported)
+	assert.True(t, antigravity.ThinkingSupported)
 	assert.Equal(t, "unknown", antigravity.SignInStatus)
 	assert.Nil(t, antigravity.LoginCommand)
-	assert.Equal(t, []*genhighbay.InstalledAgentModel{{ID: "agent-model-high", DisplayName: "Agent Model (High)", Efforts: []string{}}}, antigravity.Models)
+	agyEfforts := []string{"low", "medium", "high", "xhigh", "max"}
+	assert.Equal(t, agyEfforts, antigravity.DefaultEfforts)
+	assert.Equal(t, []*genhighbay.InstalledAgentModel{
+		{ID: "agent-model-high", DisplayName: "Agent Model (High)", Efforts: []string{}},
+		{ID: "agent-model", DisplayName: "Agent Model", Efforts: agyEfforts},
+	}, antigravity.Models)
 
 	assert.Equal(t, "cursor", cursor.Client)
 	assert.Equal(t, "reported", cursor.CatalogStatus)
@@ -104,7 +111,7 @@ func TestAgentCatalogFallbackAndEmptyResults(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	writeAgentProbeFixture(t, bin, "claude", `case "$*" in
-"--help") printf '%s\n' "--bare" "--model MODEL" "--effort LEVEL (low, medium, high)" ;;
+"--help") printf '%s\n' "--bare" "--model MODEL" "--effort LEVEL" "  (low, medium, high)" ;;
 "auth status --json") printf '%s\n' '{"loggedIn":false}'; exit 1 ;;
 *) exit 2 ;;
 esac`)
@@ -119,24 +126,35 @@ esac`)
 "models") printf '%s\n' "Could not list models" ;;
 *) exit 2 ;;
 esac`)
+	writeAgentProbeFixture(t, bin, "cursor-agent", `case "$*" in
+"--help") printf '%s\n' "--model MODEL" ;;
+"--list-models") printf '%s\n' "Available models" ;;
+"status --format json") printf '%s\n' '{"isAuthenticated":false}'; exit 1 ;;
+*) exit 2 ;;
+esac`)
 
 	commands := teamCommands{run: runTeamCommand, agentEnv: []string{}}
 	options, err := commands.discoverAgents(t.Context())
 	require.NoError(t, err)
-	require.Len(t, options, 3)
+	require.Len(t, options, 4)
 	assert.Equal(t, "reported", options[0].CatalogStatus)
 	assert.Equal(t, []*genhighbay.InstalledAgentModel{}, options[0].Models)
 	assert.Equal(t, "unknown", options[0].SignInStatus)
 	assert.Equal(t, "fallback", options[1].CatalogStatus)
 	assert.Equal(t, "signed_out", options[1].SignInStatus)
+	claudeEfforts := []string{"low", "medium", "high"}
+	assert.Equal(t, claudeEfforts, options[1].DefaultEfforts)
 	assert.Equal(t, []*genhighbay.InstalledAgentModel{
-		{ID: "default", DisplayName: "Default", Efforts: []string{"low", "medium", "high"}},
-		{ID: "opus", DisplayName: "Opus", Efforts: []string{}},
-		{ID: "sonnet", DisplayName: "Sonnet", Efforts: []string{}},
-		{ID: "haiku", DisplayName: "Haiku", Efforts: []string{}},
+		{ID: "default", DisplayName: "Default", Efforts: claudeEfforts},
+		{ID: "opus", DisplayName: "Opus", Efforts: claudeEfforts},
+		{ID: "sonnet", DisplayName: "Sonnet", Efforts: claudeEfforts},
+		{ID: "haiku", DisplayName: "Haiku", Efforts: claudeEfforts},
 	}, options[1].Models)
 	assert.Equal(t, "unavailable", options[2].CatalogStatus)
 	assert.Equal(t, []*genhighbay.InstalledAgentModel{}, options[2].Models)
+	assert.Equal(t, "reported", options[3].CatalogStatus)
+	assert.Equal(t, []*genhighbay.InstalledAgentModel{}, options[3].Models)
+	assert.Equal(t, "signed_out", options[3].SignInStatus)
 }
 
 // TestAgentDiscoveryReturnsPartialResultsAtDeadline simulates two slow probes

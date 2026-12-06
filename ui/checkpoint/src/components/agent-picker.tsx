@@ -2,7 +2,7 @@
 // roles running in herdr-core (hc). Its page owns discovery, persistence, launch
 // requests, and draft preservation across navigation.
 import React, { useEffect } from "react";
-import { roleChoiceError, selectedModel } from "../agent-choices";
+import { modelEffortSettings, roleChoiceError } from "../agent-choices";
 import type { WorkerChoices, WorkerRole } from "../agent-choices";
 import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "../types";
 import { Alert, Button, Select } from "./shadcn";
@@ -136,8 +136,8 @@ export function RoleChoiceFields({
   );
   const unavailable = choice !== undefined && option === undefined;
   const choiceError = choice === undefined ? null : roleChoiceError(choice, options);
-  const model = choice === undefined || option === undefined ? undefined : selectedModel(choice, option);
-  const efforts = model?.efforts ?? [];
+  const settings = choice === undefined || option === undefined ? undefined : modelEffortSettings(choice, option);
+  const efforts = settings?.efforts ?? [];
   return (
     <fieldset id={idPrefix} disabled={disabled} className={compact ? "highbay-role-choice-compact" : undefined}>
       <legend>{legend}</legend>
@@ -192,7 +192,13 @@ export function RoleChoiceFields({
               aria-describedby={
                 idPrefix + "-model-note" + (choiceError !== null ? " " + idPrefix + "-choice-error" : "")
               }
-              onChange={(event) => onChange({ ...choice, model: event.currentTarget.value || undefined })}
+              onChange={(event) => {
+                const next = { ...choice, model: event.currentTarget.value || undefined };
+                if (next.thinking !== undefined && !modelEffortSettings(next, option).efforts.includes(next.thinking)) {
+                  next.thinking = undefined;
+                }
+                onChange(next);
+              }}
             />
             <datalist id={idPrefix + "-models"}>
               {option.models.map((entry) => (
@@ -217,7 +223,7 @@ export function RoleChoiceFields({
               onChange={(event) => onChange({ ...choice, thinking: event.currentTarget.value || undefined })}
             >
               <option value="">
-                {model?.default_effort === undefined ? "Client default" : "Client default (" + model.default_effort + ")"}
+                {settings?.defaultEffort === undefined ? "Client default" : "Client default (" + settings.defaultEffort + ")"}
               </option>
               {choice.thinking !== undefined && !efforts.includes(choice.thinking) ? (
                 <option value={choice.thinking} disabled={efforts.length > 0}>

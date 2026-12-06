@@ -432,6 +432,7 @@ const claude = {
   client: "claude", program: "/bin/claude", title: "Claude Code",
   catalog_status: "reported", sign_in_status: "unknown",
   model_supported: true, thinking_supported: true, yolo_supported: false,
+  default_efforts: ["low", "high"],
   models: [
     { id: "default", display_name: "Default", efforts: ["low", "high"] },
     { id: "opus", display_name: "Opus", efforts: ["high", "max"], default_effort: "high" },
@@ -455,6 +456,10 @@ const effort = () => page.$("#highbay-modal-guide-thinking");
 const values = () => Array.from(effort()?.options ?? [], (option) => option.value).join(",");
 await until(() => values() === ",low,high", "the default model did not offer low and high");
 expect(model()?.value === "", "selecting Claude Code should leave its default model implicit");
+effort().value = "low";
+effort().dispatchEvent(new page.win.Event("change", { bubbles: true }));
+page.type(model(), "my-model");
+await until(() => values() === "" && effort().value === "", "a custom model should only offer client default effort");
 page.type(model(), "opus");
 await until(() => values() === ",high,max", "Opus should offer high and max");
 expect(effort().options[0].textContent === "Client default (high)", "the reported default effort is missing");
@@ -786,7 +791,7 @@ await control(origin, "reply", {
   body: {
     build_roles: ["builder", "test_writer"],
     agents: [
-      { client: "codex", program: "/bin/codex", title: "Codex", models: [], catalog_status: "unavailable", sign_in_status: "unknown", model_supported: false, thinking_supported: false, yolo_supported: true },
+      { client: "codex", program: "/bin/codex", title: "Codex", models: [], default_efforts: [], catalog_status: "unavailable", sign_in_status: "unknown", model_supported: false, thinking_supported: false, yolo_supported: true },
     ],
   },
 });

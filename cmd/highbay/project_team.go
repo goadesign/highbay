@@ -72,7 +72,7 @@ func (c coreTerminals) Attach(ctx context.Context, req hc.AttachRequest) (projec
 // Error reports only the exit code.
 func (e teamCommandExit) Error() string { return fmt.Sprintf("team command exited %d", e.code) }
 
-// runTeamCommand bounds one external command run with env; stderr is never echoed to the caller.
+// runTeamCommand bounds one command and keeps process output out of errors.
 func runTeamCommand(ctx context.Context, env []string, input, program string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -82,7 +82,14 @@ func runTeamCommand(ctx context.Context, env []string, input, program string, ar
 	if input != "" {
 		command.Stdin = strings.NewReader(input)
 	}
-	raw, err := command.Output()
+	var raw []byte
+	var err error
+	if len(args) > 0 && args[len(args)-1] == "--help" {
+		// Some clients, including Antigravity, print successful help to stderr.
+		raw, err = command.CombinedOutput()
+	} else {
+		raw, err = command.Output()
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

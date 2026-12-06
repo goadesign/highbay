@@ -281,8 +281,8 @@ export function ShellMenu(props: ShellMenuProps) {
           <p className="highbay-muted">Finding installed coding agents…</p>
         ) : agentOptions !== null && agentOptions.length === 0 ? (
           <p className="highbay-muted">
-            No supported coding agent was found on PATH. Install Claude Code, Codex, Cursor,
-            Antigravity, or OpenCode, then refresh.
+            No supported coding agent was found on PATH. Install Claude Code, Codex, Antigravity,
+            Cursor, or OpenCode, then refresh.
           </p>
         ) : agentOptions !== null ? (
           <div className="highbay-stack">

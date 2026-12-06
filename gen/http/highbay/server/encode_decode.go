@@ -7668,6 +7668,14 @@ func marshalHighbayInstalledAgentOptionToInstalledAgentOptionResponseBody(v *hig
 	} else {
 		res.Models = []*InstalledAgentModelResponseBody{}
 	}
+	if v.DefaultEfforts != nil {
+		res.DefaultEfforts = make([]string, len(v.DefaultEfforts))
+		for i, val := range v.DefaultEfforts {
+			res.DefaultEfforts[i] = val
+		}
+	} else {
+		res.DefaultEfforts = []string{}
+	}
 
 	return res
 }

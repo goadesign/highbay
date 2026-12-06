@@ -36,6 +36,7 @@ var InstalledAgentOption = Type("InstalledAgentOption", func() {
 	Attribute("program", String, "Resolved installed executable.")
 	Attribute("title", String, "Human-readable client name.")
 	Attribute("models", ArrayOf(InstalledAgentModel), "Model suggestions from the client or Claude Code's built-in alias fallback.")
+	Attribute("default_efforts", ArrayOf(String), "Reasoning effort choices when the launch request omits its model. Empty when no choices are known.")
 	Attribute("catalog_status", String, "Whether the client returned a catalog, Claude Code uses its built-in aliases, or a catalog is unavailable.", func() {
 		Enum("reported", "fallback", "unavailable")
 	})
@@ -47,7 +48,7 @@ var InstalledAgentOption = Type("InstalledAgentOption", func() {
 	Attribute("thinking_supported", Boolean, "Whether the client accepts a reasoning effort switch at launch.")
 	Attribute("yolo_supported", Boolean, "Whether an unattended permission mode is supported.")
 	Attribute("yolo_effect", String, "What this client's unattended permission mode permits.")
-	Required("client", "program", "title", "models", "catalog_status", "sign_in_status", "model_supported", "thinking_supported", "yolo_supported")
+	Required("client", "program", "title", "models", "default_efforts", "catalog_status", "sign_in_status", "model_supported", "thinking_supported", "yolo_supported")
 })
 
 // roleAgentChoices constrains map keys at the transport boundary.

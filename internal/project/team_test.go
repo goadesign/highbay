@@ -132,9 +132,9 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 		return []*genhighbay.InstalledAgentOption{
 			{Client: "claude", Program: "/bin/claude", Title: "Claude Code", ModelSupported: true,
 				ThinkingSupported: true, YoloSupported: true, Models: []*genhighbay.InstalledAgentModel{},
-				CatalogStatus: "unavailable", SignInStatus: "unknown"},
+				DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 			{Client: "codex", Program: "/bin/codex", Title: "Codex", ModelSupported: true,
-				Models: []*genhighbay.InstalledAgentModel{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 		}, nil
 	}
 	return fakes, TeamDependencies{

@@ -23,6 +23,21 @@ type (
 	}
 )
 
+// AntigravityModelSetsEffort reports whether the model ID specifies its own
+// reasoning effort. Launch admits either this suffix or a separate effort flag.
+func AntigravityModelSetsEffort(model string) bool {
+	separator := strings.LastIndexByte(model, '-')
+	if separator < 0 {
+		return false
+	}
+	switch model[separator+1:] {
+	case "low", "medium", "high", "xhigh", "max":
+		return true
+	default:
+		return false
+	}
+}
+
 // ListAgentOptions asks the installed clients for their current options on
 // demand. Team snapshot reads never invoke discovery.
 func (s *Server) ListAgentOptions(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
@@ -193,16 +208,9 @@ func (s *Server) installedAgents(ctx context.Context) ([]*genhighbay.InstalledAg
 // installedChoice checks the executable and its launch switches. The client
 // resolves the selected model and reasoning effort during launch.
 func installedChoice(choice *genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption) bool {
-	if choice.Client == "antigravity" && choice.Model != nil && choice.Thinking != nil {
-		// The command line Highbay builds passes Antigravity's effort
-		// separately, so a model that already ends in an effort is refused.
-		model := *choice.Model
-		if separator := strings.LastIndexByte(model, '-'); separator >= 0 {
-			switch model[separator+1:] {
-			case "low", "medium", "high", "xhigh", "max":
-				return false
-			}
-		}
+	if choice.Client == "antigravity" && choice.Model != nil && choice.Thinking != nil &&
+		AntigravityModelSetsEffort(*choice.Model) {
+		return false
 	}
 	for _, option := range options {
 		if choice.Client == option.Client && choice.Program == option.Program {

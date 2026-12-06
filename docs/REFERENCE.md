@@ -3415,8 +3415,10 @@ Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
 `yolo_effect`. Each model in `models` includes an `id`, `display_name`, and
 its own `efforts` list. A model can also report a `resolved_model` for an
-alias or a `default_effort`. Claude Code's `default` row describes the model
-used when the launch request omits `model`.
+alias or a `default_effort`. The picker shows a listed model's efforts when
+the user selects it, or `default_efforts` when they leave the model blank.
+A custom model ID offers the client's default effort. With Antigravity,
+an ID ending in an effort such as `-high` already sets that effort.
 
 `catalog_status` is `reported` when the client returns its catalog (which
 may be empty), `fallback` when Highbay offers Claude Code's built-in

@@ -276,11 +276,12 @@ func fixtureAgentOptions() []*genhighbay.InstalledAgentOption {
 	login := "claude auth login"
 	return []*genhighbay.InstalledAgentOption{
 		{Client: "codex", Program: "/fixture/codex", Title: "Codex", CatalogStatus: "reported", SignInStatus: "unknown",
-			Models:         []*genhighbay.InstalledAgentModel{},
+			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
 			ModelSupported: true, ThinkingSupported: true,
 			YoloSupported: true},
 		{Client: "claude", Program: "/fixture/claude", Title: "Claude Code", CatalogStatus: "reported", SignInStatus: "signed_out",
 			LoginCommand:   &login,
+			DefaultEfforts: []string{"low", "high"},
 			Models:         []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
 			ModelSupported: true, ThinkingSupported: true,
 			YoloSupported: true},
@@ -418,6 +419,7 @@ func TestTeamAgentOptionsReturnsBuildRoles(t *testing.T) {
 			claude := result.Agents[1]
 			assert.Equal(t, "reported", *claude.CatalogStatus)
 			assert.Equal(t, "signed_out", *claude.SignInStatus)
+			assert.Equal(t, []string{"low", "high"}, claude.DefaultEfforts)
 			require.NotNil(t, claude.LoginCommand)
 			assert.Equal(t, "claude auth login", *claude.LoginCommand)
 			require.Len(t, claude.Models, 1)

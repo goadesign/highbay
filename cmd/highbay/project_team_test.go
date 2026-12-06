@@ -56,7 +56,7 @@ func fixtureTeam(lifetime context.Context) project.TeamDependencies {
 	agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 		return []*genhighbay.InstalledAgentOption{{
 			Client: "codex", Program: "/fixture/codex", Title: "Codex", Models: []*genhighbay.InstalledAgentModel{},
-			CatalogStatus: "unavailable", SignInStatus: "unknown",
+			DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown",
 		}}, nil
 	}
 	return project.TeamDependencies{

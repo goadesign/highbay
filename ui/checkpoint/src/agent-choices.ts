@@ -1,6 +1,6 @@
 // Agent choices are local suggestions until the user explicitly starts a role.
 // The page owns their lifetime; these helpers perform no reads or writes.
-import type { InstalledAgentModel, InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "./types";
+import type { InstalledAgentOption, RoleAgentChoice, TeamRoleState } from "./types";
 
 // WorkerRole limits build-worker launch choices to the generated worker roles.
 export type WorkerRole = Exclude<TeamRoleState["role"], "guide">;
@@ -98,14 +98,18 @@ export function choicesForRoles(
   return selected;
 }
 
-// selectedModel finds the advertised row for this launch choice. Claude Code
-// describes its implicit default explicitly in its catalog.
-export function selectedModel(
+// modelEffortSettings reads the selected model's effort choices. Omitting a
+// model uses the client's default choices. A custom model offers client default.
+export function modelEffortSettings(
   choice: RoleAgentChoice,
   option: InstalledAgentOption,
-): InstalledAgentModel | undefined {
+): { efforts: readonly string[]; defaultEffort: string | undefined } {
   const id = choice.model ?? (option.client === "claude" ? "default" : undefined);
-  return option.models.find((model) => model.id === id);
+  const model = option.models.find((model) => model.id === id);
+  return {
+    efforts: choice.model === undefined ? option.default_efforts : model?.efforts ?? [],
+    defaultEffort: model?.default_effort,
+  };
 }
 
 // roleChoiceError checks the selected client's switches and the selected
@@ -130,10 +134,10 @@ export function roleChoiceError(
   if (choice.model !== undefined && !option.model_supported) {
     return "Use the client default model or choose an agent that supports model selection.";
   }
-  const model = selectedModel(choice, option);
+  const { efforts } = modelEffortSettings(choice, option);
   if (
     choice.thinking !== undefined &&
-    (!option.thinking_supported || (model !== undefined && model.efforts.length > 0 && !model.efforts.includes(choice.thinking)))
+    (!option.thinking_supported || (efforts.length > 0 && !efforts.includes(choice.thinking)))
   ) {
     return "Use the client default effort setting or choose an available reasoning effort.";
   }

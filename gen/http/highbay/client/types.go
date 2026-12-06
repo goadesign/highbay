@@ -7338,6 +7338,9 @@ type InstalledAgentOptionResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Model suggestions from the client or Claude Code's built-in alias fallback.
 	Models []*InstalledAgentModelResponseBody `form:"models,omitempty" json:"models,omitempty" xml:"models,omitempty"`
+	// Reasoning effort choices when the launch request omits its model. Empty when
+	// no choices are known.
+	DefaultEfforts []string `form:"default_efforts,omitempty" json:"default_efforts,omitempty" xml:"default_efforts,omitempty"`
 	// Whether the client returned a catalog, Claude Code uses its built-in
 	// aliases, or a catalog is unavailable.
 	CatalogStatus *string `form:"catalog_status,omitempty" json:"catalog_status,omitempty" xml:"catalog_status,omitempty"`
@@ -29957,6 +29960,9 @@ func ValidateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	if body.Models == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("models", "body"))
 	}
+	if body.DefaultEfforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("default_efforts", "body"))
+	}
 	if body.CatalogStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("catalog_status", "body"))
 	}
@@ -30016,6 +30022,9 @@ func validateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	}
 	if body.Models == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("models", path))
+	}
+	if body.DefaultEfforts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("default_efforts", path))
 	}
 	if body.CatalogStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("catalog_status", path))
