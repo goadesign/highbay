@@ -22,15 +22,14 @@ interface LiveTrialDialogProps {
   onConfigure: (model: Operations["configure_model"]["request"]) => void;
 }
 
-// LiveTrialDialog matches the observed target before showing its endpoints or Stop.
+// LiveTrialDialog matches the observed candidate before showing its endpoints or Stop.
 export function LiveTrialDialog({
   selection, live, nextModel, fromBuild, checking, pending, error, notice, onClose, onAsk, onStop, onConfigure,
 }: LiveTrialDialogProps) {
   const [serviceKey, setServiceKey] = useState("");
   const [words, setWords] = useState("");
   const observed = live?.live_target;
-  const running = observed?.state === "running" && observed.target_id === selection.target_id &&
-    observed.candidate_commit === selection.candidate_commit ? observed : undefined;
+  const running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : undefined;
   const services = running?.services ?? [];
   const service = services.find((item) => item.service_key === serviceKey);
   const requestedSubject = service?.service_key;

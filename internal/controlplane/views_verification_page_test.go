@@ -198,6 +198,37 @@ page.close();
 `)
 }
 
+// TestViewsPageRecognizesAnEarlierRunningCandidate finds the exact candidate
+// from an earlier verdict even when the live start has no current target ID.
+func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	target := genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	fixture.earlier = pageVerification("earlier-pass", target, fixture.current.Agreements, true)
+	fixture.earlier.CandidateCommit = strings.Repeat("e", 40)
+	fixture.earlier.Review.Approval = genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{
+		Reason: "Review the current result for approval.",
+	})
+	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
+		CandidateCommit: fixture.earlier.CandidateCommit, URL: "http://127.0.0.1:8103",
+		StartedAt: fixture.earlier.AcceptedAt, Prompts: []*genhighbay.LivePrompt{}, ActiveModel: fixture.model,
+		Services: []*genhighbay.LiveServiceTarget{{ServiceKey: "refunds", URL: "http://127.0.0.1:8103", AvailablePrompts: []string{}}},
+	})
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
+const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
+const panel = '#live-trial[open]';
+const open = await until(() => button("Try it first"), "the earlier passed verdict did not offer a trial");
+open.click();
+await until(() => page.text(panel).includes("http://127.0.0.1:8103") ||
+  page.text(panel).includes("A different result is running."), "the browser never observed the running candidate");
+expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop running result", panel),
+  "the earlier running candidate did not show its services and Stop without a target ID");
+page.close();
+`)
+}
+
 // TestViewsPageChecksTheCurrentTargetFromHistoricalEvidence starts a new check
 // of the current target while the selected report is from the previous target.
 func TestViewsPageChecksTheCurrentTargetFromHistoricalEvidence(t *testing.T) {
