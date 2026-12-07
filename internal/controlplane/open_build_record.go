@@ -19,6 +19,13 @@ import (
 )
 
 type (
+	// projectBuilds saves build membership and set-aside agreements together.
+	// The project can have set-aside agreements before it opens a build.
+	projectBuilds struct {
+		Current  *buildFile       `json:"current,omitempty"`
+		SetAside []buildAgreement `json:"set_aside,omitempty"`
+	}
+
 	// buildFile is the project's numbered build, including a snapshot of
 	// the agreed revision. Legacy per-change records are not read.
 	buildFile struct {
@@ -44,9 +51,11 @@ type (
 		// Number names this build's highbay/build-N and highbay/tests-N branches.
 		Number int `json:"number"`
 		// Targets are the build's generated targets in publication order.
-		Targets []savedBuildTarget `json:"targets,omitempty"`
+		Targets []publishedBuildTarget `json:"targets,omitempty"`
 		// PendingTargets keeps accepted targets in order before branch writes.
-		PendingTargets []pendingBuildTarget `json:"pending_targets,omitempty"`
+		PendingTargets []buildTargetTransition `json:"pending_targets,omitempty"`
+		// TargetSetup is the saved preparation state of the accepted target.
+		TargetSetup buildTargetSetup `json:"target_setup,omitzero"`
 		// Paused preserves the current build while stopping its work admission.
 		Paused bool `json:"paused,omitempty"`
 		// Base is the project commit from which this build's branches begin.
@@ -320,46 +329,100 @@ func validateStudioOpenBuild(saved buildFile) error {
 	return nil
 }
 
-// loadOpenBuild returns absence as a value; malformed or unreadable records fail.
+// loadOpenBuild reads the current numbered build from the project build record.
 func (s *cardStore) loadOpenBuild() (buildFile, bool, error) {
+	state, err := s.loadProjectBuilds()
+	if err != nil || state.Current == nil {
+		return buildFile{}, false, err
+	}
+	return *state.Current, true, nil
+}
+
+// loadProjectBuilds reads the project's build record without following paths
+// supplied by an external editor or another process.
+func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
 	if s.lock == nil {
-		return buildFile{}, false, errCardsClosed
+		return projectBuilds{}, errCardsClosed
 	}
 	f, err := os.OpenFile(filepath.Join(s.dir, openBuildRecordFile), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
-		return buildFile{}, false, nil
+		return projectBuilds{}, nil
 	}
 	if err != nil {
-		return buildFile{}, false, fmt.Errorf("read open build: %w", err)
+		return projectBuilds{}, fmt.Errorf("read project builds: %w", err)
 	}
 	info, statErr := f.Stat()
 	if statErr != nil || !info.Mode().IsRegular() {
-		return buildFile{}, false, errors.Join(errors.New("record is not a regular file"), statErr, f.Close())
+		return projectBuilds{}, errors.Join(errors.New("record is not a regular file"), statErr, f.Close())
 	}
 	data, readErr := io.ReadAll(f)
 	if err := errors.Join(readErr, f.Close()); err != nil {
-		return buildFile{}, false, fmt.Errorf("read open build: %w", err)
+		return projectBuilds{}, fmt.Errorf("read project builds: %w", err)
 	}
-	saved, err := decodeOpenBuild(data)
-	return saved, err == nil, err
+	var state projectBuilds
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&state); err != nil {
+		return projectBuilds{}, fmt.Errorf("decode project builds: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return projectBuilds{}, errors.New("decode project builds: trailing data")
+	}
+	if err := validateProjectBuilds(state); err != nil {
+		return projectBuilds{}, err
+	}
+	return state, nil
 }
 
-// saveOpenBuild atomically replaces the numbered record. Callers hold c.mu;
-// errors before rename preserve the previous record, and a directory-sync error
-// explicitly reports that publication happened but crash durability is unknown.
+// saveOpenBuild saves worker progress while preserving the other project build
+// state. Callers hold the card lock throughout the operation.
 func (s *cardStore) saveOpenBuild(saved buildFile) error {
+	state, err := s.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	state.Current = &saved
+	return s.saveProjectBuilds(state)
+}
+
+// validateProjectBuilds rejects an ambiguous agreement or build record before
+// the project uses it to offer work.
+func validateProjectBuilds(state projectBuilds) error {
+	if err := validateBuildAgreements(state.SetAside); err != nil {
+		return err
+	}
+	if state.Current == nil {
+		return nil
+	}
+	if err := validateOpenBuild(*state.Current); err != nil {
+		return err
+	}
+	if err := validateStoredCoverage(*state.Current); err != nil {
+		return err
+	}
+	return validateBuildTargets(*state.Current)
+}
+
+// saveProjectBuilds atomically saves target acceptance and agreement
+// placement. On a directory-sync error the process can see the new record
+// but its survival across a crash is uncertain. Callers hold the card lock.
+func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
-	if err := validateOpenBuild(saved); err != nil {
+	if err := validateProjectBuilds(state); err != nil {
 		return err
 	}
-	saved.StartedAt = saved.StartedAt.UTC()
-	saved.TestWriter.CheckedAt = saved.TestWriter.CheckedAt.UTC()
-	saved.MadeFrom.Start = utcMadeFromStart(saved.MadeFrom.Start)
-	data, err := json.Marshal(saved)
+	if state.Current != nil {
+		saved := *state.Current
+		saved.StartedAt = saved.StartedAt.UTC()
+		saved.TestWriter.CheckedAt = saved.TestWriter.CheckedAt.UTC()
+		saved.MadeFrom.Start = utcMadeFromStart(saved.MadeFrom.Start)
+		state.Current = &saved
+	}
+	data, err := json.Marshal(state)
 	if err != nil {
-		return fmt.Errorf("encode open build: %w", err)
+		return fmt.Errorf("encode project builds: %w", err)
 	}
 	staging := filepath.Join(s.dir, openBuildStagingFile)
 	f, err := openRegularStaging(unix.AT_FDCWD, staging)
@@ -374,10 +437,10 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 		err = os.Rename(staging, filepath.Join(s.dir, openBuildRecordFile))
 	}
 	if err != nil {
-		return fmt.Errorf("save open build: %w", err)
+		return fmt.Errorf("save project builds: %w", err)
 	}
 	if err := syncDir(s.dir); err != nil {
-		return fmt.Errorf("open build is saved but may not survive a crash: %w", err)
+		return fmt.Errorf("project builds are saved but may not survive a crash: %w", err)
 	}
 	return nil
 }

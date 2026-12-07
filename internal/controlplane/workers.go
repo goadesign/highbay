@@ -538,6 +538,9 @@ func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (h
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return heldBuild{}, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no usable build; start a new build on the views page", changeID))
 	}
+	if saved.Paused {
+		return heldBuild{}, pausedBuildWork()
+	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
 		return heldBuild{}, err
@@ -595,6 +598,10 @@ func (c *ControlPlane) builderCopyReady(
 	if record.owner != principal.ID {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, saved.ChangeID))
+	}
+	if saved.Paused {
+		c.mu.RUnlock()
+		return builderReadyCopy{}, pausedBuildWork()
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {

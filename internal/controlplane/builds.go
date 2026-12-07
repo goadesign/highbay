@@ -109,7 +109,18 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if err != nil {
 		return nil, err
 	}
-	return c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+	result, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+	if err != nil {
+		return nil, err
+	}
+	if build, started := result.Build.AsStarted(); started && saved.newestAcceptedTarget() != nil {
+		observed, err := c.team.Service.ReadTeam(ctx)
+		if err != nil {
+			return nil, err
+		}
+		build.TargetProgress = saved.targetProgress(observed)
+	}
+	return result, nil
 }
 
 // GetTestFindings returns, for the owner's page, the text of the findings of

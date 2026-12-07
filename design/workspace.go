@@ -107,6 +107,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
 	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Agreements set aside by the owner, including the revisions to name to restore them.")
+	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(WorkspaceChange), "The held build, if its passing result is present in the checked-out branch.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
@@ -115,5 +116,5 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
 	Attribute("build_paused", Boolean, "Whether the user paused automatic starts from the build queue.")
 	Required("version", "team", "designing", "building", "ready_agreements", "waiting_agreements", "preparing_agreements",
-		"set_aside_agreements", "merged", "waiting", "unreadable", "build_paused")
+		"set_aside_agreements", "agreement_summaries", "merged", "waiting", "unreadable", "build_paused")
 })

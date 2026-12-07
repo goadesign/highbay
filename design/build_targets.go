@@ -23,6 +23,14 @@ var BuildAgreement = Type("BuildAgreement", func() {
 	Required("change_id", "request_revision")
 })
 
+// AgreedChangeSummary names the title saved with an exact agreement.
+var AgreedChangeSummary = Type("AgreedChangeSummary", func() {
+	Description("The summary of an agreement shown in the workspace, taken from the revision named by the reference.")
+	Extend(BuildAgreement)
+	Attribute("summary", String, "Summary the owner saw at Agreement.", func() { MinLength(1) })
+	Required("summary")
+})
+
 // BuildSetupPreparing describes an accepted target still being prepared.
 var BuildSetupPreparing = Type("BuildSetupPreparing", func() {
 	Description("Highbay is generating the target base, carrying work, or preparing roles.")
@@ -49,6 +57,7 @@ var BuildTarget = Type("BuildTarget", func() {
 var BuildTargetSetup = Type("BuildTargetSetup", func() {
 	Description("Preparation of a saved target, as read after an action or reload.")
 	OneOf("progress", "The target's current setup outcome.", func() {
+		TypeName("BuildSetupState")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("preparing", BuildSetupPreparing)
@@ -116,7 +125,7 @@ func buildTargetMethods() {
 		Payload(func() {
 			Attribute("agreements", ArrayOf(BuildAgreement), "Exact prefix of agreements the owner chose to add, in the design order shown.", func() { MinLength(1) })
 			OneOf("base", "The state the owner saw before adding these agreements.", func() {
-				TypeName("AddToBuildBase")
+				TypeName("ActiveBuildState")
 				Meta("oneof:json:flatten")
 				Meta("oneof:type:field", "kind")
 				Attribute("no_open_build", func() {
@@ -210,7 +219,7 @@ func buildTargetMethods() {
 		Payload(func() {
 			Attribute("agreement", BuildAgreement, "Exact agreement the owner decided to set aside.")
 			OneOf("from", "Where the owner saw the agreement before setting it aside.", func() {
-				TypeName("SetAsideChangeFrom")
+				TypeName("AgreementPlacement")
 				Meta("oneof:json:flatten")
 				Meta("oneof:type:field", "kind")
 				Attribute("waiting", BuildWaitingAgreement)

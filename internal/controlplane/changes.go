@@ -29,6 +29,8 @@ type projectChanges struct {
 	records          []storedChangeCard
 	held             *genhighbay.StartedBuild
 	heldID           string
+	target           *genhighbay.BuildTargetProgress
+	agreements       agreementPlacements
 	team             *genhighbay.TeamSnapshot
 	unreadableCards  []unreadableChangeFile
 	unreadableBriefs []unreadableChangeFile
@@ -185,7 +187,12 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read submitted briefs")
 		return nil, errors.New("list changes: saved briefs could not be read")
 	}
-	saved, found, err := c.cards.loadOpenBuild()
+	projectBuild, err := c.cards.loadProjectBuilds()
+	var saved buildFile
+	found := projectBuild.Current != nil
+	if found {
+		saved = *projectBuild.Current
+	}
 	var (
 		provenance    madeFromRecord
 		madeFromFound bool
@@ -372,6 +379,14 @@ func (c *ControlPlane) readProjectChanges(
 			unknown = append(unknown, row)
 		}
 	}
+	var target *genhighbay.BuildTargetProgress
+	if activeFound && c.team.Owner == owner && openBuild != nil {
+		target = saved.targetProgress(team)
+	}
+	var agreements agreementPlacements
+	if c.team.Owner == owner {
+		agreements = projectAgreements(records, projectBuild, held)
+	}
 	raw, err := json.Marshal(struct {
 		Designing         []*genhighbay.DesigningChange           `json:"designing"`
 		BriefOutcomes     map[string]int64                        `json:"brief_outcomes,omitempty"`
@@ -390,10 +405,12 @@ func (c *ControlPlane) readProjectChanges(
 		BuildQueue        []*genhighbay.QueuedBuild               `json:"build_queue"`
 		BuildPaused       bool                                    `json:"build_paused"`
 		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
+		BuildTarget       *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		Agreements        agreementPlacements                     `json:"agreements"`
 		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
 		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
-		buildQueue, queue.Paused, openBuild, unreadableNames, unknown})
+		buildQueue, queue.Paused, openBuild, target, agreements, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -414,7 +431,7 @@ func (c *ControlPlane) readProjectChanges(
 		OpenBuild:         openBuild,
 	}
 	return &projectChanges{
-		list: list, records: records, held: held, heldID: saved.ChangeID,
+		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		team: team, unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }

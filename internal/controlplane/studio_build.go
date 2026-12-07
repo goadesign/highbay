@@ -363,7 +363,14 @@ func (c *ControlPlane) startStudioBuild(
 	workspace, repo, prefix, preflightTip, base string,
 	number int,
 	releaseTurns func(),
-) (*genhighbay.StartBuildResult, error) {
+) (result *genhighbay.StartBuildResult, resultErr error) {
+	projectBranch, local, err := checkedOutBranch(work, repo)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read the target project branch")
+	}
+	if !local {
+		projectBranch = ""
+	}
 	agreedFiles, err := c.cards.readDesignCommit(work, record.designCommit)
 	if err != nil {
 		return nil, failGenerateFault(span, "the agreed revision's saved design could not be read", err)
@@ -581,10 +588,19 @@ func (c *ControlPlane) startStudioBuild(
 	}
 
 	saved := buildFile{
-		ChangeID:           p.ChangeID,
-		RequestRevision:    p.RequestRevision,
-		StartedAt:          time.Now().UTC(),
-		Number:             number,
+		ChangeID:        p.ChangeID,
+		RequestRevision: p.RequestRevision,
+		StartedAt:       time.Now().UTC(),
+		Number:          number,
+		Targets: []publishedBuildTarget{{
+			buildTarget: buildTarget{
+				ID: attemptID, DesignCommit: rechecked.designCommit, ProjectCommit: base,
+				ProjectBranch: projectBranch, Cause: buildTargetAgreement,
+				Agreements: []buildAgreement{{ChangeID: p.ChangeID, RequestRevision: p.RequestRevision}},
+			},
+			BaseCommit: g0Commit,
+		}},
+		TargetSetup:        buildTargetSetup{State: "preparing"},
 		Base:               base,
 		MadeFrom:           *rechecked.madeFrom,
 		Roles:              roles,
@@ -627,6 +643,18 @@ func (c *ControlPlane) startStudioBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "save Studio build")
 	}
+	setupStep := "prepare_base"
+	defer func() {
+		outcome := buildTargetSetup{State: "ready"}
+		if resultErr != nil {
+			outcome = buildTargetSetup{State: "stopped", Step: setupStep, Reason: boundedBuildReason(resultErr.Error())}
+		} else if unavailable, ok := result.Team.AsUnavailable(); ok {
+			outcome = buildTargetSetup{State: "stopped", Step: setupStep, Reason: string(unavailable.Step)}
+		}
+		if err := c.saveBuildTargetSetup(attemptID, outcome); err != nil {
+			resultErr = errors.Join(resultErr, err)
+		}
+	}()
 
 	// Publish immutable g0 and initial slice/candidate refs only after the build
 	// record is durably committed so refused StartBuild calls leave zero orphan refs.
@@ -648,7 +676,8 @@ func (c *ControlPlane) startStudioBuild(
 		}
 	}
 
-	result := &genhighbay.StartBuildResult{Build: progress}
+	setupStep = "prepare_workers"
+	result = &genhighbay.StartBuildResult{Build: progress}
 
 	// Materialize Builder slot working copies and Tester working copy.
 	var makeErr error

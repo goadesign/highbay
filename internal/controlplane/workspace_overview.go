@@ -42,6 +42,9 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		Designing: []*genhighbay.WorkspaceChange{}, Building: []*genhighbay.WorkspaceChange{},
 		Merged: []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
 		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase, BuildPaused: list.BuildPaused,
+		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
+		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
+		AgreementSummaries: state.agreements.Summaries,
 	}
 	for _, brief := range list.Designing {
 		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
@@ -79,6 +82,7 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		case list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID:
 			active = row
 			addWorkspaceBuild(overview, row, list.OpenBuild, state.held)
+			overview.OpenBuild.TargetProgress = state.target
 		case state.held != nil && state.held.Taking.Kind() == genhighbay.BuildDispositionKindMerged &&
 			state.heldID == card.ChangeID:
 			row.State = "merged"
