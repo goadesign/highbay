@@ -5,6 +5,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -53,8 +54,8 @@ type (
 
 // reportLatest completes the caller's copy of the revision in force with its
 // review record, any waiting proposal, and the answers the user has chosen
-// on the latest revision. A saved design source that does not decode is an error.
-func reportLatest(record storedChangeCard, out *genhighbay.ChangeCardResult) error {
+// on the latest revision. A proposal's design comparison reads its saved commits.
+func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard, out *genhighbay.ChangeCardResult) error {
 	out.EarlyAgreementReview = earlyAgreementReviewItem(record.earlyAgreementReview)
 	if record.skepticStatus != "" {
 		s := record.skepticStatus
@@ -68,7 +69,7 @@ func reportLatest(record storedChangeCard, out *genhighbay.ChangeCardResult) err
 		out.DraftAnswers, out.PendingAnswers = record.answers.views(out.Ambiguities)
 		return nil
 	}
-	proposal, err := proposedRevisionItem(record)
+	proposal, err := c.proposedRevisionItem(ctx, record)
 	if err != nil {
 		return err
 	}

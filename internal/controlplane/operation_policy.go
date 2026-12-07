@@ -92,10 +92,18 @@ var operationRoles = map[string][]CallerKind{
 	"report_tests_finished":   {CallerTestWriter},
 	"decline_revision":        {CallerUser},
 	"get_studio_snapshot":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"answer_decision":         {CallerUser},
-	"submit_design_review":    {CallerSkeptic},
-	"record_dissent_response": {CallerGuide},
-	"save_diagram_layout":     {CallerUser}, "write_baseline_layout": {CallerUser},
+	"submit_design_update":    {CallerUser},
+	"open_design_document":    {CallerUser},
+	"cancel_design_update":    {CallerUser},
+	"resolve_design_update":   {CallerUser},
+	"undo_design_update":      {CallerUser},
+	"restore_design_revision": {CallerUser},
+	"take_design_update":      {CallerGuide}, "report_design_update_attention": {CallerGuide},
+	"answer_decision":           {CallerUser},
+	"export_agreed_design_view": {CallerUser},
+	"submit_design_review":      {CallerSkeptic},
+	"record_dissent_response":   {CallerGuide},
+	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -212,7 +220,16 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.ReportTestsFinished = wrap("report_tests_finished", e.ReportTestsFinished)
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
+	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
+	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
+	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)
+	e.ResolveDesignUpdate = wrap("resolve_design_update", e.ResolveDesignUpdate)
+	e.UndoDesignUpdate = wrap("undo_design_update", e.UndoDesignUpdate)
+	e.RestoreDesignRevision = wrap("restore_design_revision", e.RestoreDesignRevision)
+	e.TakeDesignUpdate = wrap("take_design_update", e.TakeDesignUpdate)
+	e.ReportDesignUpdateAttention = wrap("report_design_update_attention", e.ReportDesignUpdateAttention)
 	e.AnswerDecision = wrap("answer_decision", e.AnswerDecision)
+	e.ExportAgreedDesignView = wrap("export_agreed_design_view", e.ExportAgreedDesignView)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
 	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)

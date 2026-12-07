@@ -54,8 +54,7 @@ func TestBuilderCopyV1CandidateDesign(t *testing.T) {
 					}
 					writeWorkspaceFiles(t, builder, map[string]string{want: "//line " + pretend + ":1\npackage"})
 				case "canonical":
-					files, err := decodeDesignSource(build.DesignSource)
-					require.NoError(t, err)
+					files := authoredDesignFixture(t, cp, build.DesignCommit)
 					writeWorkspaceFiles(t, builder, map[string]string{file: strings.ReplaceAll(files[file], "\n", "\r\n") + "\r\n"})
 				case "excluded":
 					writeWorkspaceFiles(t, builder, map[string]string{
@@ -115,7 +114,7 @@ func TestBuilderCopyV1CandidateBase(t *testing.T) {
 				// Keep C valid for the agreed design while giving it the outside
 				// project commit as an ancestor, and therefore its merge base.
 				productionBuildGit(t, builder, "reset", "--hard", project)
-				writeBuilderDesignFixture(t, builder, build.DesignSource)
+				writeBuilderDesignFixture(t, cp, builder, build.DesignCommit)
 				writeWorkspaceFiles(t, builder, map[string]string{"implementation.go": "package shop\n"})
 				candidate := commitAllForLayoutTest(t, builder)
 				_, err := cp.UpdateDraft(asCaller("alice@example.com", CallerGuide))

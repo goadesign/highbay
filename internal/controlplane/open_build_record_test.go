@@ -18,9 +18,9 @@ func codecOpenBuild() buildFile {
 	return buildFile{
 		ChangeID: "refund", RequestRevision: "revision", StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 		Roles: buildRolesBuilderAndTestWriter, Number: 2, Base: strings.Repeat("a", 40),
-		GoMod:      "module example.com/shop\n\ngo 1.27.3\n",
-		TestWriter: testWriterAssignment{State: testsAssigned},
-		MadeFrom:   madeFromSnapshot{Start: madeFromStart{Write: 1}},
+		DesignCommit: strings.Repeat("d", 40),
+		TestWriter:   testWriterAssignment{State: testsAssigned},
+		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
 	}
 }
 
@@ -51,8 +51,8 @@ func TestOpenBuildRecordStrictDecode(t *testing.T) {
 		{name: "no number", edit: func(b *buildFile) { b.Number = 0 }},
 		{name: "negative number", edit: func(b *buildFile) { b.Number = -1 }},
 		{name: "invalid base", edit: func(b *buildFile) { b.Base = "HEAD" }},
-		{name: "no module", edit: func(b *buildFile) { b.GoMod = "" }},
-		{name: "invalid module", edit: func(b *buildFile) { b.GoMod = "module (" }},
+		{name: "no design commit", edit: func(b *buildFile) { b.DesignCommit = "" }},
+		{name: "invalid design commit", edit: func(b *buildFile) { b.DesignCommit = "module (" }},
 		{name: "no provenance", edit: func(b *buildFile) { b.MadeFrom = madeFromSnapshot{} }},
 		{name: "unknown role", edit: func(b *buildFile) { b.Roles = "automatic" }},
 		{name: "negative report", edit: func(b *buildFile) { b.ReportNumber = -1 }},

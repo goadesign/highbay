@@ -39,7 +39,6 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 		optSummary string,
 		stepVal string,
 		eventMaxLen int,
-		docs map[string]string,
 	) *designeval.SystemEvaluation {
 		methodDecl := fmt.Sprintf(
 			`{"name":"query","payload":{"schema":{"$ref":"#/definitions/QueryPayload","definitions":{"QueryPayload":{"type":"object","properties":{"limit":{"type":"integer","minimum":%d,"maximum":100}},"required":["limit"]}}}},"result":{"schema":{"type":"null"}}}`,
@@ -126,22 +125,23 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 				MaxLen: 500,
 				Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "AlertEvent"}},
 			}},
-			StudioDocs: &genhighbay.StudioDesignDocsItem{MarkdownFiles: docs},
 		}
 	}
 
-	before := makeEval(1, "", false, optSummaryV1, "queued=1", 4, map[string]string{
+	before := makeEval(1, "", false, optSummaryV1, "queued=1", 4)
+	beforeDocs := studioDesignDocsFromAuthored(map[string]string{
 		"docs/design/insert.md": "# Insert\n\nExisting paragraph.\n",
 		"docs/design/delete.md": "# Delete\n\nKeep line.\nObsolete line.\n",
 		"docs/design/long.md":   "# Long\n\nShort baseline.\n",
-	})
-	after := makeEval(5, "status_code", true, optSummaryV2, "queued=2", 8, map[string]string{
+	}, nil)
+	after := makeEval(5, "status_code", true, optSummaryV2, "queued=2", 8)
+	afterDocs := studioDesignDocsFromAuthored(map[string]string{
 		"docs/design/insert.md": "# Insert\n\nExisting paragraph.\nAppended Day-2 invariant.\n",
 		"docs/design/delete.md": "# Delete\n\nKeep line.\n",
 		"docs/design/long.md":   "# Long\n\n" + longEmojiLine + "\n",
-	})
+	}, nil)
 
-	byID := indexChangeItemsForSummaryTest(computeStudioChanges(before, after, nil, nil))
+	byID := indexChangeItemsForSummaryTest(computeStudioChanges(before, after, beforeDocs, afterDocs))
 
 	assert.Equal(t, "payload: limit* (integer, min=1, max=100)", derefStr(byID["method:alpha/query"].Before))
 	assert.Equal(t, "payload: limit* (integer, min=5, max=100)", derefStr(byID["method:alpha/query"].After))
@@ -290,13 +290,11 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 			Publishes:  []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: "opened"}},
 			Subscribes: []*genhighbay.StudioFlowStreamEventItem{},
 		}},
-		StudioDocs: &genhighbay.StudioDesignDocsItem{
-			MarkdownFiles: map[string]string{
-				"docs/design/long_tail.md": longDocBefore,
-				"docs/design/large.md":     strings.Join(baseLargeLines, "\n") + "\n",
-			},
-		},
 	}
+	beforeDocs := studioDesignDocsFromAuthored(map[string]string{
+		"docs/design/long_tail.md": longDocBefore,
+		"docs/design/large.md":     strings.Join(baseLargeLines, "\n") + "\n",
+	}, nil)
 
 	after := &designeval.SystemEvaluation{
 		Declarations: map[string]string{
@@ -365,15 +363,13 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 			Publishes:  []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: "opened"}},
 			Subscribes: []*genhighbay.StudioFlowStreamEventItem{{StreamKey: "events", Topic: "mitigated"}},
 		}},
-		StudioDocs: &genhighbay.StudioDesignDocsItem{
-			MarkdownFiles: map[string]string{
-				"docs/design/long_tail.md": longDocAfter,
-				"docs/design/large.md":     strings.Join(editedLargeLines, "\n") + "\n",
-			},
-		},
 	}
+	afterDocs := studioDesignDocsFromAuthored(map[string]string{
+		"docs/design/long_tail.md": longDocAfter,
+		"docs/design/large.md":     strings.Join(editedLargeLines, "\n") + "\n",
+	}, nil)
 
-	byID := indexChangeItemsForSummaryTest(computeStudioChanges(before, after, nil, nil))
+	byID := indexChangeItemsForSummaryTest(computeStudioChanges(before, after, beforeDocs, afterDocs))
 
 	// 1. Renamed MCP tool + untagged OneOf + MapOf + inline nested object + rawjson + Security scopes:
 	// must resolve MCPMethodTarget, format cleanly, and never emit Go "map[...]" syntax.

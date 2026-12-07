@@ -92,9 +92,9 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	build := buildFile{
 		ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64), StartedAt: time.Now().UTC(),
 		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderAndTestWriter,
-		GoMod:      "module example.com/refunds\n\ngo 1.27.3\n",
-		MadeFrom:   madeFromSnapshot{Start: madeFromStart{Write: 1}},
-		TestWriter: testWriterAssignment{State: testsAssigned},
+		DesignCommit: strings.Repeat("d", 40),
+		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
+		TestWriter:   testWriterAssignment{State: testsAssigned},
 	}
 	require.NoError(t, cards.saveOpenBuild(build))
 	recorder := sdktrace.NewTracerProvider().Tracer("test")
@@ -152,13 +152,22 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
 		"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},
 		"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
-		"report_tests_finished":   {CallerTestWriter},
-		"get_studio_snapshot":     designReads,
-		"answer_decision":         {CallerUser},
-		"submit_design_review":    {CallerSkeptic},
-		"record_dissent_response": {CallerGuide},
-		"save_diagram_layout":     {CallerUser},
-		"write_baseline_layout":   {CallerUser},
+		"report_tests_finished":          {CallerTestWriter},
+		"get_studio_snapshot":            designReads,
+		"submit_design_update":           {CallerUser},
+		"open_design_document":           {CallerUser},
+		"cancel_design_update":           {CallerUser},
+		"resolve_design_update":          {CallerUser},
+		"undo_design_update":             {CallerUser},
+		"restore_design_revision":        {CallerUser},
+		"take_design_update":             {CallerGuide},
+		"report_design_update_attention": {CallerGuide},
+		"answer_decision":                {CallerUser},
+		"export_agreed_design_view":      {CallerUser},
+		"submit_design_review":           {CallerSkeptic},
+		"record_dissent_response":        {CallerGuide},
+		"save_diagram_layout":            {CallerUser},
+		"write_baseline_layout":          {CallerUser},
 	}
 	assert.Len(t, expected, len(genhighbay.MethodNames))
 	for _, name := range genhighbay.MethodNames {

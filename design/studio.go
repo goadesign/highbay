@@ -440,6 +440,7 @@ var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
 	Description("One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.")
 	Attribute("kind", String, "Blocker category.", func() {
 		Enum(
+			"pending_design_updates",
 			"evaluation_not_run",
 			"evaluation_failed",
 			"diagnostic",
@@ -451,7 +452,7 @@ var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
 			"skeptic_running",
 		)
 	})
-	Attribute("target_key", String, "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
+	Attribute("target_key", String, "Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
 	Attribute("message", String, "Plain-English explanation of what needs attention before Agreement.", func() { MinLength(1) })
 	Required("kind", "message")
 })
@@ -462,7 +463,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
 		Enum("ready", "skeptic_running", "blocked")
 	})
-	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).")
+	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
 	Required("state", "blockers")
 })
 
@@ -678,10 +679,10 @@ var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
 // studioMethods declares the System Studio HTTP and MCP endpoints on Service("highbay").
 func studioMethods() {
 	Method("get_studio_snapshot", func() {
-		Description("Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.")
+		Description("Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.")
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
-			Attribute("request_revision", String, "Optional agreed revision, waiting proposal, or proposal_revision of the waived review on change_id.")
+			Attribute("request_revision", String, "Exact saved revision on change_id. Omit to open the latest revision.")
 		})
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
@@ -698,7 +699,7 @@ func studioMethods() {
 	})
 
 	Method("answer_decision", func() {
-		Description("Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.")
+		Description("Save the person's answer to a Decision on the revision they read. A choice that needs design work enters Design updates in the same order as document edits. A choice with no structural change can confirm immediately on a proposal. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes.")
 		Payload(AnswerDecisionPayload)
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
@@ -710,6 +711,33 @@ func studioMethods() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+
+	Method("export_agreed_design_view", func() {
+		Description("Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card whose agreed diagram to export.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Exact agreed revision whose diagram to render.", func() { MinLength(1) })
+			Attribute("view_key", String, "Exact key of a view returned with this revision.", func() { MinLength(1) })
+			Attribute("presentation", String, "Spatial diagram or flow sequence.", func() { Enum("spatial", "sequence") })
+			Required("change_id", "request_revision", "view_key", "presentation")
+		})
+		Result(func() {
+			Attribute("svg", String, "Standalone SVG document for the selected view.", func() { MinLength(1) })
+			Required("svg")
+		})
+		Error("not_found", ErrorResult, "No Change Card exists with that ID.")
+		Error("conflict", ErrorResult, "The revision does not identify an agreement the owner can export.")
+		Error("unprocessable", ErrorResult, "The requested view or presentation is not available in that agreed design.")
+		Error("unavailable", ErrorResult, "The server could not complete the diagram render.")
+		HTTP(func() {
+			POST("/studio/diagram/export")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 

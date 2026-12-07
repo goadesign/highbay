@@ -17,18 +17,18 @@ import (
 )
 
 // TestRevisionMetadataSurvivesReload keeps older cards valid and verifies that
-// complete snapshots survive an actual store close and reopen outside the hash.
+// a saved design and its revision survive an actual store close and reopen.
 func TestRevisionMetadataSurvivesReload(t *testing.T) {
 	t.Parallel()
 	for _, withMetadata := range []bool{false, true} {
 		t.Run(map[bool]string{false: "older card", true: "snapshot card"}[withMetadata], func(t *testing.T) {
 			opts := Options{CardsDir: t.TempDir()}
 			cp := newControlPlane(t, opts)
-			card := mustPropose(t, cp, asCaller("alice@example.com", CallerGuide),
+			mustPropose(t, cp, asCaller("alice@example.com", CallerGuide),
 				"chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 			record := loadMetadataRecord(t, cp, "chg")
 			if withMetadata {
-				record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+				setMetadataFixture(t, cp, &record, "a")
 			}
 			saveMetadataRecord(t, cp, record)
 			raw, err := os.ReadFile(cp.cards.path("chg"))
@@ -36,23 +36,23 @@ func TestRevisionMetadataSurvivesReload(t *testing.T) {
 			var saved map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal(raw, &saved))
 			assert.Equal(t, withMetadata, saved["architecture"] != nil)
-			assert.Equal(t, withMetadata, saved["go_mod"] != nil)
+			assert.Equal(t, withMetadata, saved["design_commit"] != nil)
 			assert.Equal(t, withMetadata, saved["made_from"] != nil)
 			var content map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal(saved["card"], &content))
-			for _, field := range []string{"architecture", "go_mod", "made_from"} {
+			for _, field := range []string{"architecture", "design_commit", "made_from"} {
 				assert.NotContains(t, content, field)
 			}
 			require.NoError(t, cp.Close())
 			reopened := newControlPlane(t, opts)
 			loaded := loadMetadataRecord(t, reopened, "chg")
-			assert.Equal(t, card.RequestRevision, loaded.card.RequestRevision)
+			assert.Equal(t, record.card.RequestRevision, loaded.card.RequestRevision)
 			assert.Equal(t, record.architecture, loaded.architecture)
-			assert.Equal(t, record.goMod, loaded.goMod)
+			assert.Equal(t, record.designCommit, loaded.designCommit)
 			assert.Equal(t, record.madeFrom, loaded.madeFrom)
-			calculated, err := computeCanonicalRevision(loaded.card, loaded.owner, loaded.designSource)
+			calculated, err := computeCanonicalRevision(loaded.card, loaded.owner, loaded.designCommit)
 			require.NoError(t, err)
-			assert.Equal(t, card.RequestRevision, calculated)
+			assert.Equal(t, record.card.RequestRevision, calculated)
 		})
 	}
 }
@@ -65,7 +65,7 @@ func TestRevisionMetadataStrictDecode(t *testing.T) {
 	mustPropose(t, cp, asCaller("alice@example.com", CallerGuide),
 		"chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(t, cp, "chg")
-	record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+	setMetadataFixture(t, cp, &record, "a")
 	saveMetadataRecord(t, cp, record)
 	raw, err := os.ReadFile(cp.cards.path("chg"))
 	require.NoError(t, err)
@@ -74,12 +74,12 @@ func TestRevisionMetadataStrictDecode(t *testing.T) {
 		change     func(map[string]any)
 	}{
 		{name: "missing architecture", want: "must be present together", change: func(v map[string]any) { delete(v, "architecture") }},
-		{name: "missing module", want: "must be present together", change: func(v map[string]any) { delete(v, "go_mod") }},
+		{name: "missing design commit", want: "must be present together", change: func(v map[string]any) { delete(v, "design_commit") }},
 		{name: "missing provenance", want: "must be present together", change: func(v map[string]any) { delete(v, "made_from") }},
 		{name: "invalid digest", want: "invalid design digest", change: func(v map[string]any) {
 			v["architecture"].(map[string]any)["design_digest"] = "not-a-digest"
 		}},
-		{name: "invalid module", want: "saved go.mod", change: func(v map[string]any) { v["go_mod"] = "require broken" }},
+		{name: "invalid design commit", want: "invalid design commit", change: func(v map[string]any) { v["design_commit"] = "require broken" }},
 		{name: "invalid provenance", want: "saved provenance", change: func(v map[string]any) {
 			v["made_from"].(map[string]any)["start"].(map[string]any)["write"] = 0
 		}},
@@ -123,11 +123,11 @@ func TestInvalidRevisionMetadataLeavesPreviousCard(t *testing.T) {
 	mustPropose(t, cp, asCaller("alice@example.com", CallerGuide),
 		"chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(t, cp, "chg")
-	record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+	setMetadataFixture(t, cp, &record, "a")
 	saveMetadataRecord(t, cp, record)
 	before, err := os.ReadFile(cp.cards.path("chg"))
 	require.NoError(t, err)
-	record.goMod = ""
+	record.designCommit = ""
 	cp.mu.Lock()
 	err = cp.cards.save(record)
 	cp.mu.Unlock()
@@ -144,18 +144,18 @@ func TestProposedRevisionMetadataIsCheckedOnLoad(t *testing.T) {
 	cp := newControlPlane(t, Options{})
 	confirmedChange(t, cp, "chg")
 	record := loadMetadataRecord(t, cp, "chg")
-	record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+	setMetadataFixture(t, cp, &record, "a")
 	saveMetadataRecord(t, cp, record)
-	next := nextMetadataRevision(t, record, "b")
-	_, err := cp.saveRevision(trace.SpanFromContext(t.Context()),
+	next := nextMetadataRevision(t, cp, record, "b")
+	_, err := cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
 		Principal{ID: "alice@example.com", Kind: CallerGuide},
-		&genhighbay.ReviseChangePayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision}, next)
+		&genhighbay.ReviseChangePayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision}, next, nil, preparedDesignCommit{}, preparedDesignCommit{}, nil)
 	require.NoError(t, err)
 	raw, err := os.ReadFile(cp.cards.path("chg"))
 	require.NoError(t, err)
 	var value map[string]any
 	require.NoError(t, json.Unmarshal(raw, &value))
-	delete(value["proposed"].(map[string]any), "go_mod")
+	delete(value["proposed"].(map[string]any), "design_commit")
 	changed, err := json.Marshal(value)
 	require.NoError(t, err)
 	_, err = decodeCardBytes("chg", filepath.Base(cp.cards.path("chg")), true, changed)
@@ -170,7 +170,7 @@ func TestSavedProvenanceDoesNotFollowTheLiveDraft(t *testing.T) {
 	cp := newControlPlane(t, Options{})
 	confirmedChange(t, cp, "chg")
 	record := loadMetadataRecord(t, cp, "chg")
-	record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+	setMetadataFixture(t, cp, &record, "a")
 	saveMetadataRecord(t, cp, record)
 	cp.draftMu.Lock()
 	err := cp.cards.saveMadeFrom(madeFromRecord{
@@ -201,13 +201,13 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			cp := newControlPlane(t, Options{})
 			guide := asCaller("alice@example.com", CallerGuide)
 			user := asCaller("alice@example.com", CallerUser)
-			card := mustPropose(t, cp, guide, "chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
+			mustPropose(t, cp, guide, "chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 			record := loadMetadataRecord(t, cp, "chg")
-			record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+			setMetadataFixture(t, cp, &record, "a")
 			saveMetadataRecord(t, cp, record)
 			if confirmed {
 				_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-					ChangeID: "chg", RequestRevision: card.RequestRevision, Examples: card.Examples,
+					ChangeID: "chg", RequestRevision: record.card.RequestRevision, Examples: record.card.Examples,
 					Answers: map[string]string{},
 				})
 				require.NoError(t, err)
@@ -216,10 +216,10 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			}
 			latest := record.latest()
 			assert.Equal(t, record.architecture, latest.architecture)
-			assert.Equal(t, record.goMod, latest.goMod)
+			assert.Equal(t, record.designCommit, latest.designCommit)
 			assert.Equal(t, record.madeFrom, latest.madeFrom)
 
-			next := nextMetadataRevision(t, record, "b")
+			next := nextMetadataRevision(t, cp, record, "b")
 			// This private writer fixture models an already selected refresh.
 			// Public producer behavior is covered through refresh adoption.
 			cp.draftMu.Lock()
@@ -228,16 +228,19 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			})
 			cp.draftMu.Unlock()
 			require.NoError(t, err)
+			files := readDesignFixture(t, cp, next.designCommit)
+			prepared, err := cp.cards.prepareDesignCommit(t.Context(), files)
+			require.NoError(t, err)
 			selectedOperation := "selected-refresh-operation"
 			payload := &genhighbay.ReviseChangePayload{
 				ChangeID: "chg", RequestRevision: record.card.RequestRevision, StoryRefreshOpID: &selectedOperation,
 			}
-			_, err = cp.saveRevision(trace.SpanFromContext(t.Context()),
-				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next)
+			_, err = cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
+				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, files, prepared, preparedDesignCommit{}, nil)
 			require.NoError(t, err)
 			loaded := loadMetadataRecord(t, cp, "chg")
 			assert.Equal(t, next.architecture, loaded.latest().architecture)
-			assert.Equal(t, next.goMod, loaded.latest().goMod)
+			assert.Equal(t, next.designCommit, loaded.latest().designCommit)
 			assert.Equal(t, next.madeFrom, loaded.latest().madeFrom)
 			if !confirmed {
 				assert.Nil(t, loaded.proposed)
@@ -251,10 +254,10 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			declined := loadMetadataRecord(t, cp, "chg")
 			assert.Nil(t, declined.proposed)
 			assert.Equal(t, record.architecture, declined.architecture)
-			assert.Equal(t, record.goMod, declined.goMod)
+			assert.Equal(t, record.designCommit, declined.designCommit)
 			assert.Equal(t, record.madeFrom, declined.madeFrom)
-			_, err = cp.saveRevision(trace.SpanFromContext(t.Context()),
-				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next)
+			_, err = cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
+				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, files, prepared, preparedDesignCommit{}, nil)
 			require.NoError(t, err)
 			_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 				ChangeID: "chg", RequestRevision: next.card.RequestRevision, Examples: next.card.Examples,
@@ -264,7 +267,7 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			adopted := loadMetadataRecord(t, cp, "chg")
 			assert.Nil(t, adopted.proposed)
 			assert.Equal(t, next.architecture, adopted.architecture)
-			assert.Equal(t, next.goMod, adopted.goMod)
+			assert.Equal(t, next.designCommit, adopted.designCommit)
 			assert.Equal(t, next.madeFrom, adopted.madeFrom)
 		})
 	}
@@ -290,12 +293,12 @@ func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
 					guide := asCaller("alice@example.com", CallerGuide)
 					saveDraftSourceCardFixture(t, cp, "chg", map[string]string{"design/design.go": "package design\n\nconst Saved = true\n"})
 					record := loadMetadataRecord(t, cp, "chg")
-					record.architecture, record.goMod, record.madeFrom = metadataFixture("a")
+					setMetadataFixture(t, cp, &record, "a")
 					if hasStories {
 						record.stories = sampleAdoptedStories()
 						record.card.Stories = storySummaryItemsOrNil(record.stories)
 						var err error
-						record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+						record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 						require.NoError(t, err)
 					}
 					saveMetadataRecord(t, cp, record)
@@ -328,12 +331,12 @@ func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
 					})
 					require.NoError(t, err, "a revision without a refresh must not read the changed workspace")
 					loaded := loadMetadataRecord(t, cp, "chg")
-					assert.Equal(t, original.designSource, loaded.designSource)
+					assert.Equal(t, original.designCommit, loaded.designCommit)
 					assert.Equal(t, original.stories, loaded.stories)
 					assert.Equal(t, original.architecture, loaded.architecture)
-					assert.Equal(t, original.goMod, loaded.goMod)
+					assert.Equal(t, original.designCommit, loaded.designCommit)
 					assert.Equal(t, original.madeFrom, loaded.madeFrom)
-					expected, err := computeCanonicalRevision(revised, original.owner, original.designSource)
+					expected, err := computeCanonicalRevision(revised, original.owner, original.designCommit)
 					require.NoError(t, err)
 					assert.Equal(t, expected, revised.RequestRevision, "the revision still hashes its saved design source")
 				})
@@ -343,10 +346,23 @@ func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
 }
 
 // metadataFixture supplies a complete, structurally valid Story-only snapshot.
-func metadataFixture(mark string) (*savedArchitecture, string, *madeFromSnapshot) {
-	return &savedArchitecture{DesignDigest: strings.Repeat(mark, 64)},
-		"module example.com/" + mark + "\n\ngo 1.27.3\n",
+func metadataFixture(t *testing.T, cp *ControlPlane, mark string) (*savedArchitecture, string, *madeFromSnapshot) {
+	t.Helper()
+	commit := saveDesignFixture(t, cp, map[string]string{
+		"go.mod":           "module example.com/" + mark + "\n\ngo 1.27.3\n",
+		"design/design.go": "package design\n",
+	})
+	return &savedArchitecture{DesignDigest: strings.Repeat(mark, 64)}, commit,
 		&madeFromSnapshot{Start: madeFromStart{Write: 1}, Entries: map[string][]madeFromVersion{}}
+}
+
+// setMetadataFixture binds a separately recorded design to the fixture's revision.
+func setMetadataFixture(t *testing.T, cp *ControlPlane, record *storedChangeCard, mark string) {
+	t.Helper()
+	record.architecture, record.designCommit, record.madeFrom = metadataFixture(t, cp, mark)
+	revision, err := computeCanonicalRevisionWithDeps(record.card, record.owner, record.designCommit, record.designDeps)
+	require.NoError(t, err)
+	record.card.RequestRevision = revision
 }
 
 // loadMetadataRecord reads through the store under its normal owner lock.
@@ -371,7 +387,7 @@ func saveMetadataRecord(t *testing.T, cp *ControlPlane, record storedChangeCard)
 
 // nextMetadataRevision constructs the already-validated input of saveRevision;
 // it does not choose a refresh snapshot or change producer behavior.
-func nextMetadataRevision(t *testing.T, record storedChangeCard, mark string) storedRevision {
+func nextMetadataRevision(t *testing.T, cp *ControlPlane, record storedChangeCard, mark string) storedRevision {
 	t.Helper()
 	card := *record.card
 	card.Status = StatusNeedsConfirmation
@@ -380,12 +396,12 @@ func nextMetadataRevision(t *testing.T, record storedChangeCard, mark string) st
 	card.Answers = map[string]string{}
 	card.Approval = nil
 	card.RequestRevision = ""
-	revision, err := computeCanonicalRevision(&card, record.owner, record.designSource)
+	architecture, commit, madeFrom := metadataFixture(t, cp, mark)
+	revision, err := computeCanonicalRevision(&card, record.owner, commit)
 	require.NoError(t, err)
 	card.RequestRevision = revision
-	architecture, goMod, madeFrom := metadataFixture(mark)
 	return storedRevision{
-		card: &card, designSource: record.designSource, stories: record.stories,
-		architecture: architecture, goMod: goMod, madeFrom: madeFrom,
+		card: &card, designCommit: commit, stories: record.stories,
+		architecture: architecture, madeFrom: madeFrom,
 	}
 }

@@ -80,45 +80,22 @@ func populateStudioSnapshotChanges(
 	targetRev storedRevision,
 	comparedWith, baseCommit string,
 	baseEval *designeval.SystemEvaluation,
-	baseDesignSource string,
-) error {
+	baseAuthored map[string]string,
+) {
 	if targetRev.systemEval == nil || baseEval == nil {
-		return nil
+		return
 	}
 	switch comparedWith {
 	case "confirmed_revision":
-		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
-		if err != nil {
-			return err
-		}
 		res.ComparedWith = "confirmed_revision"
-		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 	case "base_commit":
-		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
-		if err != nil {
-			return err
-		}
 		res.ComparedWith = "base_commit"
 		res.BaseCommit = &baseCommit
-		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+	default:
+		return
 	}
-	return nil
-}
-
-// studioDocsForEvalOrSource returns normalized StudioDocs from sysEval when
-// available, or parses Markdown files directly from designSource otherwise.
-func studioDocsForEvalOrSource(
-	sysEval *designeval.SystemEvaluation,
-	designSource string,
-) (*genhighbay.StudioDesignDocsItem, error) {
-	if sysEval != nil && sysEval.StudioDocs != nil {
-		return normalizeStudioDesignDocs(sysEval.StudioDocs), nil
-	}
-	decoded, err := decodeDesignSource(designSource)
-	if err != nil {
-		return nil, err
-	}
-	return studioDesignDocsFromAuthored(decoded), nil
+	baseDocs := studioDesignDocsFromAuthored(baseAuthored, baseEval)
+	res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 }
 
 // computeStudioChanges returns all added, changed, and removed items between
@@ -456,12 +433,8 @@ func collectStudioDiffEntries(
 		}
 	}
 
-	effectiveDocs := docs
-	if effectiveDocs == nil && sysEval != nil && sysEval.StudioDocs != nil {
-		effectiveDocs = sysEval.StudioDocs
-	}
-	if effectiveDocs != nil {
-		for path, content := range effectiveDocs.MarkdownFiles {
+	if docs != nil {
+		for path, content := range docs.MarkdownFiles {
 			if path == "" {
 				continue
 			}

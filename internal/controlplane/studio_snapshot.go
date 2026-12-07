@@ -109,9 +109,6 @@ func buildStudioSnapshotFromEval(
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
 		res.PulsePools = nonNilSlice(sysEval.PulsePools)
-		if sysEval.StudioDocs != nil {
-			res.DesignDocs = normalizeStudioDesignDocs(sysEval.StudioDocs)
-		}
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, res.Decisions)
@@ -138,37 +135,11 @@ func emptyStudioDesignDocs() *genhighbay.StudioDesignDocsItem {
 	}
 }
 
-// normalizeStudioDesignDocs guarantees non-nil slices and maps on docs.
-func normalizeStudioDesignDocs(docs *genhighbay.StudioDesignDocsItem) *genhighbay.StudioDesignDocsItem {
-	out := emptyStudioDesignDocs()
-	if docs == nil {
-		return out
-	}
-	out.HasModularIndex = docs.HasModularIndex
-	if len(docs.Files) > 0 {
-		out.Files = slices.Clone(docs.Files)
-	}
-	if len(docs.ServiceDocs) > 0 {
-		out.ServiceDocs = maps.Clone(docs.ServiceDocs)
-	}
-	if len(docs.DecisionDocs) > 0 {
-		out.DecisionDocs = maps.Clone(docs.DecisionDocs)
-	}
-	if len(docs.Refs) > 0 {
-		out.Refs = slices.Clone(docs.Refs)
-	}
-	if len(docs.MarkdownFiles) > 0 {
-		out.MarkdownFiles = maps.Clone(docs.MarkdownFiles)
-	}
-	if len(docs.SourceFiles) > 0 {
-		out.SourceFiles = maps.Clone(docs.SourceFiles)
-	}
-	return out
-}
-
-// studioDesignDocsFromAuthored builds a StudioDesignDocsItem directly from
-// authored design and Markdown files when full Go evaluation has not run.
-func studioDesignDocsFromAuthored(authored map[string]string) *genhighbay.StudioDesignDocsItem {
+// studioDesignDocsFromAuthored serves the Markdown and Go source that belongs
+// to this snapshot. The evaluated inventory already records its parsed links.
+func studioDesignDocsFromAuthored(
+	authored map[string]string, evaluation *designeval.SystemEvaluation,
+) *genhighbay.StudioDesignDocsItem {
 	out := emptyStudioDesignDocs()
 	if len(authored) == 0 {
 		return out
@@ -184,7 +155,13 @@ func studioDesignDocsFromAuthored(authored map[string]string) *genhighbay.Studio
 	if len(mdFiles) == 0 {
 		return out
 	}
-	parsed := designdoc.Parse(mdFiles)
+	var parsed *designdoc.ParsedDocs
+	if evaluation != nil {
+		parsed = evaluation.ParsedDocs
+	}
+	if parsed == nil {
+		parsed = designdoc.Parse(mdFiles)
+	}
 	out.Files = nonNilSlice(parsed.Files)
 	out.HasModularIndex = parsed.HasModularIndex
 	if len(parsed.ServiceDocs) > 0 {
@@ -247,12 +224,12 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		), nil
 	}
 
-	wsDir, _, _ := c.currentWorkspaceTarget()
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)
 	if err != nil {
 		return nil, err
 	}
-	committedLayout, err := c.readCommittedOrWorkspaceDiagramLayout(ctx, wsDir, repo, prefix, commit)
+	committedLayout, err := readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +309,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		}
 	}
 
-	fallbackDocs := studioDesignDocsFromAuthored(authored)
+	fallbackDocs := studioDesignDocsFromAuthored(authored, sysEval)
 	res := buildStudioSnapshotFromEval(
 		"repository_head", sysEval, refreshState, false, extraDiags,
 		layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, fallbackDocs,
@@ -370,11 +347,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		subjectKind string
 		isLatest    bool
 		adopting    bool
+		historical  bool
 	)
 	baseRev := record.revisionInForce()
 
 	if p.RequestRevision != nil {
 		want := *p.RequestRevision
+		archived, hasArchive := record.designHistory[want]
 		switch {
 		case record.proposed != nil && record.proposed.card.RequestRevision == want:
 			targetRev = *record.proposed
@@ -397,10 +376,34 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			card.RequestRevision = want
 			targetRev.card = &card
 			subjectKind = "confirmed"
+		case hasArchive:
+			file := archived.Revision
+			card, stories, err := decodeRevision(
+				changeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
+				file.Stories, file.SkepticStatus, file.SkepticFindings,
+			)
+			if err != nil {
+				c.mu.RUnlock()
+				return nil, err
+			}
+			targetRev = storedRevision{
+				card: card, designCommit: file.DesignCommit, designDeps: file.DesignDeps, stories: stories,
+				architecture: file.Architecture, systemEval: file.SystemEval, madeFrom: file.MadeFrom,
+				baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
+				baselineEval: file.BaselineEval, skepticStatus: file.SkepticStatus,
+				skepticFindings: file.SkepticFindings, decisionAnswers: file.DecisionAnswers,
+				agreedLayoutJSON: string(archived.AgreedLayout),
+			}
+			record.diagramLayouts = archived.Layouts
+			historical = true
+			subjectKind = "proposal"
+			if card.Status == StatusConfirmed {
+				subjectKind = "confirmed"
+			}
 		default:
 			c.mu.RUnlock()
 			return nil, genhighbay.MakeConflict(fmt.Errorf(
-				"request_revision %q does not name the current revision, waiting proposal, or proposal whose review was waived for %q",
+				"request_revision %q does not name a saved design for %q",
 				want, changeID,
 			))
 		}
@@ -419,19 +422,19 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
-	if subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
+	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
 		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
 	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
-	comparedWith, baseCommit, baselineEval, baselineDesignSource, err := c.studioComparisonBaseline(record, targetRev, adopting)
+	baseline, err := c.studioComparisonBaseline(ctx, record, targetRev, adopting)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
 	var baselineAuthored map[string]string
-	if subjectKind == "proposal" && baselineEval != nil {
-		baselineAuthored, err = decodeDesignSource(baselineDesignSource)
+	if baseline.evaluation != nil {
+		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baseline.designCommit)
 		if err != nil {
 			return nil, err
 		}
@@ -443,7 +446,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		prefix          string
 		committedLayout map[string]json.RawMessage
 	)
-	if c.initPhase.Load() == nil {
+	if targetRev.agreedLayoutJSON == "" && !historical && c.initPhase.Load() == nil {
 		var commit string
 		var commitErr error
 		repo, prefix, commit, commitErr = currentProjectCommit(ctx, wsDir)
@@ -451,14 +454,17 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			return nil, commitErr
 		}
 		var layoutErr error
-		committedLayout, layoutErr = c.readCommittedOrWorkspaceDiagramLayout(ctx, wsDir, repo, prefix, commit)
+		committedLayout, layoutErr = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 		if layoutErr != nil {
 			return nil, layoutErr
 		}
 	}
-	layoutJSON, err := marshalMergedLayout(committedLayout, record.diagramLayouts)
-	if err != nil {
-		return nil, err
+	layoutJSON := targetRev.agreedLayoutJSON
+	if layoutJSON == "" {
+		layoutJSON, err = marshalMergedLayout(committedLayout, record.diagramLayouts)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	var opState, opDiag string
@@ -467,11 +473,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	refreshState, _ := effectiveProposalRefreshState(
 		targetRev.systemEval,
-		targetRev.designSource != "",
+		targetRev.designCommit != "",
 		opState,
 		opDiag,
 	)
-	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designSource != "")
+	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designCommit != "")
 	var extraDiags []*genhighbay.StudioDesignDiagnosticItem
 	if opState == storyRefreshStateFailed && opDiag != "" {
 		extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnosticItem{
@@ -480,11 +486,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		})
 	}
 
-	authoredFiles, err := decodeDesignSource(targetRev.designSource)
+	authoredFiles, err := c.cards.readAuthoredDesign(ctx, targetRev.designCommit)
 	if err != nil {
 		return nil, err
 	}
-	fallbackDocs := studioDesignDocsFromAuthored(authoredFiles)
+	fallbackDocs := studioDesignDocsFromAuthored(authoredFiles, targetRev.systemEval)
 
 	skepticStatus := targetRev.skepticStatus
 	if skepticStatus == "" {
@@ -495,6 +501,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
+	decisionAnswers := targetRev.decisionAnswers
+	if subjectKind == "proposal" && isLatest {
+		decisionAnswers, err = record.proposedDecisionAnswers(targetRev)
+		if err != nil {
+			return nil, err
+		}
+	}
 	res := buildStudioSnapshotFromEval(
 		subjectKind,
 		targetRev.systemEval,
@@ -505,22 +518,22 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		false,
 		skepticStatus,
 		targetRev.skepticFindings,
-		targetRev.decisionAnswers,
+		decisionAnswers,
 		fallbackDocs,
 	)
-	if subjectKind == "proposal" {
+	if subjectKind == "proposal" && !historical {
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
-			baselineEval,
+			baseline.evaluation,
 			baselineAuthored,
+			authoredFiles,
 			refreshState,
 			res.Diagnostics,
 			skepticStatus,
+			record.designUpdateAgreementBlocker(),
 		)
 	}
-	if err := populateStudioSnapshotChanges(res, targetRev, comparedWith, baseCommit, baselineEval, baselineDesignSource); err != nil {
-		return nil, err
-	}
+	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid

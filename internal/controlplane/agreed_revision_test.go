@@ -79,7 +79,7 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	assert.NotEqual(t, agreed.RequestRevision, proposal.RequestRevision)
 	assert.Equal(t, "Refunds up to $60 are instant.", proposal.Summary)
 	after := savedSections(t, cp, "chg")
-	for _, section := range []string{"card", "owner", "design_source", "stories"} {
+	for _, section := range []string{"card", "owner", "design_commit", "stories"} {
 		assert.JSONEq(t, string(before[section]), string(after[section]), "the agreed revision's %s changed on disk", section)
 	}
 
@@ -181,7 +181,7 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 }
 
 // TestDecliningRestoresTheAgreedChangeExactly declines a proposal: the saved
-// file equals the one before the revision except for its saved time, and a
+// card retains the earlier agreement and archives the declined design. A
 // second decline or one naming the agreed revision is refused.
 func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	t.Parallel()
@@ -202,6 +202,11 @@ func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	assert.Nil(t, declined.ProposedRevision)
 	assert.NotNil(t, declined.Approval, "the agreed revision keeps its approval")
 	after := savedSections(t, cp, "chg")
+	var history map[string]savedHistoricalDesign
+	require.NoError(t, json.Unmarshal(after["design_history"], &history))
+	require.Contains(t, history, proposal.RequestRevision)
+	assert.Equal(t, proposal.RequestRevision, history[proposal.RequestRevision].Revision.Card.RequestRevision)
+	delete(after, "design_history")
 	delete(before, "saved_at")
 	delete(after, "saved_at")
 	assert.Equal(t, before, after, "declining did not restore the earlier saved change")
@@ -417,8 +422,8 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	assert.Equal(t, flowKeys(storySummaryItems(pageStories())), flowKeys(revised.ProposedRevision.Stories), "the proposal carries its own Story")
 	assert.Equal(t, []string{"design/design.go"}, revised.ProposedRevision.ChangedDesignFiles)
 	stored := loadChange(t, cp, "chg")
-	assert.NotContains(t, stored.designSource, "exchanges", "the agreed revision keeps its design source")
-	assert.Contains(t, stored.proposed.designSource, "exchanges", "the proposal records its own design source")
+	assert.NotContains(t, authoredDesignFixture(t, cp, stored.designCommit)["design/design.go"], "exchanges", "the agreed revision keeps its design source")
+	assert.Contains(t, authoredDesignFixture(t, cp, stored.proposed.designCommit)["design/design.go"], "exchanges", "the proposal records its own design source")
 
 	second, err := cp.ReviseChange(agreedGuide, revisionPayload("chg", revised.ProposedRevision.RequestRevision, "Refunds up to $70 are instant.", agreed.Examples[0].ID))
 	require.NoError(t, err)
@@ -426,13 +431,15 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	assert.Equal(t, flowKeys(storySummaryItems(pageStories())), flowKeys(second.ProposedRevision.Stories), "revising the proposal keeps its Story")
 	assert.Equal(t, []string{"design/design.go"}, second.ProposedRevision.ChangedDesignFiles)
 	stored = loadChange(t, cp, "chg")
-	assert.Contains(t, stored.proposed.designSource, "exchanges", "revising the proposal keeps its design source")
+	assert.Contains(t, authoredDesignFixture(t, cp, stored.proposed.designCommit)["design/design.go"], "exchanges", "revising the proposal keeps its design source")
 	assert.Equal(t, pageStories(), stored.proposed.stories)
 
 	valid := savedFile(t, cp, "chg")
 	var file map[string]any
 	require.NoError(t, json.Unmarshal([]byte(valid), &file))
-	file["proposed"].(map[string]any)["design_source"] = `{"design/design.go":"package design // altered\n"}`
+	file["proposed"].(map[string]any)["design_commit"] = saveDesignFixture(t, cp, map[string]string{
+		"design/design.go": "package design // altered\n",
+	})
 	altered, err := json.Marshal(file)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), altered, 0o600))
@@ -443,22 +450,24 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	adopted := adoptProposal(t, cp, "chg", second.ProposedRevision)
 	assert.Equal(t, flowKeys(storySummaryItems(pageStories())), flowKeys(adopted.Stories), "the adopted revision has the proposal's Story")
 	stored = loadChange(t, cp, "chg")
-	assert.Contains(t, stored.designSource, "exchanges", "the adopted revision has the proposal's design source")
+	assert.Contains(t, authoredDesignFixture(t, cp, stored.designCommit)["design/design.go"], "exchanges", "the adopted revision has the proposal's design source")
 	assert.Equal(t, pageStories(), stored.stories)
 }
 
-// TestChangedDesignFilesNamesAddedRemovedAndChangedFiles compares the agreed
+// TestChangedDesignPathsNamesAddedRemovedAndChangedFiles compares the agreed
 // revision's saved design source with a proposal's: a file only the proposal
 // has, a file only the agreed revision has, and a file whose content differs
-// are each named once, in path order; identical sources name none, and a
-// source that does not decode is an error.
-func TestChangedDesignFilesNamesAddedRemovedAndChangedFiles(t *testing.T) {
+// are each named once, in path order; identical source trees name none.
+func TestChangedDesignPathsNamesAddedRemovedAndChangedFiles(t *testing.T) {
 	t.Parallel()
+	store, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	cp := &ControlPlane{cards: store}
 	cases := []struct {
 		name             string
 		agreed, proposed string
 		want             []string
-		wantErr          string
 	}{
 		{name: "no design files", want: []string{}},
 		{
@@ -496,16 +505,12 @@ func TestChangedDesignFilesNamesAddedRemovedAndChangedFiles(t *testing.T) {
 			proposed: `{"design/b.go":"package design\n","design/c.go":"package design // exchanges\n"}`,
 			want:     []string{"design/a.go", "design/b.go", "design/c.go"},
 		},
-		{name: "agreed source that does not decode", agreed: "{", wantErr: "decode saved design source"},
-		{name: "proposed source that does not decode", proposed: "[]", wantErr: "decode saved design source"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := changedDesignFiles(tc.agreed, tc.proposed)
-			if tc.wantErr != "" {
-				assert.ErrorContains(t, err, tc.wantErr)
-				return
-			}
+			before := saveDesignFixture(t, cp, decodeFixtureDesign(t, tc.agreed, ""))
+			after := saveDesignFixture(t, cp, decodeFixtureDesign(t, tc.proposed, ""))
+			got, err := store.changedDesignPaths(t.Context(), before, after)
 			assert.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -560,10 +565,10 @@ func TestAProposalThatIsNotAwaitingConfirmationIsRefusedOnLoad(t *testing.T) {
 			record := loadChange(t, cp, "chg")
 			proposal := *record.proposed.card
 			tc.alter(&proposal)
-			rev, err := computeCanonicalRevision(&proposal, record.owner, record.proposed.designSource)
+			rev, err := computeCanonicalRevision(&proposal, record.owner, record.proposed.designCommit)
 			require.NoError(t, err)
 			proposal.RequestRevision = rev
-			record.proposed = &storedRevision{card: &proposal, designSource: record.proposed.designSource, stories: record.proposed.stories}
+			record.proposed = &storedRevision{card: &proposal, designCommit: record.proposed.designCommit, stories: record.proposed.stories}
 			require.NoError(t, cp.cards.save(record))
 			_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
 			assert.ErrorContains(t, err, "not awaiting confirmation")
@@ -589,13 +594,13 @@ func TestAWaitingProposalsDesignFilesBlockInitialization(t *testing.T) {
 	proposed.Status, proposed.ConfirmedBy, proposed.Approval = StatusNeedsConfirmation, nil, nil
 	proposed.Answers = map[string]string{}
 	proposed.Prompt, proposed.Summary = "Refunds up to $60 are instant.", "Refunds up to $60 are instant."
-	source := `{"design/design.go":"package design\n"}`
+	architecture, source, madeFrom := metadataFixture(t, cp, "b")
 	proposed.RequestRevision, err = computeCanonicalRevision(&proposed, stored.owner, source)
 	require.NoError(t, err)
-	stored.proposed = &storedRevision{card: &proposed, designSource: source}
+	stored.proposed = &storedRevision{card: &proposed, designCommit: source, architecture: architecture, madeFrom: madeFrom}
 	saveMetadataRecord(t, cp, stored)
-	require.Empty(t, stored.designSource)
-	require.NotEmpty(t, stored.proposed.designSource)
+	require.Empty(t, stored.designCommit)
+	require.NotEmpty(t, stored.proposed.designCommit)
 	blocked, err = cp.cards.hasWorkspaceCardsWithFiles()
 	require.NoError(t, err)
 	assert.True(t, blocked, "a waiting legacy proposal's design files block initialization")

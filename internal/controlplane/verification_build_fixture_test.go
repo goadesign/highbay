@@ -20,7 +20,7 @@ func commitBuilderCandidateFixture(
 ) string {
 	t.Helper()
 	assignment, build := readBuilderFixture(t, cp, card)
-	writeBuilderDesignFixture(t, assignment.WorkingFolder, build.DesignSource)
+	writeBuilderDesignFixture(t, cp, assignment.WorkingFolder, build.DesignCommit)
 	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{
 		"builder_work.txt": "Implement the agreed change.\n",
 	})
@@ -41,10 +41,9 @@ func readBuilderCandidateFixture(
 
 // writeBuilderDesignFixture authors the assignment's exact saved files in a
 // candidate fixture. It runs no generator and leaves excluded files alone.
-func writeBuilderDesignFixture(t *testing.T, folder, source string) {
+func writeBuilderDesignFixture(t *testing.T, cp *ControlPlane, folder, commit string) {
 	t.Helper()
-	files, err := decodeDesignSource(source)
-	require.NoError(t, err)
+	files := authoredDesignFixture(t, cp, commit)
 	require.NotEmpty(t, files)
 	writeWorkspaceFiles(t, folder, files)
 }

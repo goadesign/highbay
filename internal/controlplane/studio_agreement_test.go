@@ -1,12 +1,12 @@
 // This file tests System Studio Agreement gate invariants, AnswerDecision
-// durability before messaging guide, unfinished draft Flow exemptions,
+// durability in the Design updates queue, unfinished draft Flow exemptions,
 // multi-service Day-2 Flow/Example coverage requirements, and cross-card
 // workspace refresh_story isolation.
 package controlplane
 
 import (
-	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -19,8 +19,8 @@ import (
 )
 
 // TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate verifies that:
-// (1) AnswerDecision persists the revision-bound answer before messaging guide
-// and sends nothing on a stale request_revision conflict;
+// (1) AnswerDecision saves the revision-bound choice in Design updates
+// and saves nothing on a stale request_revision conflict;
 // (2) Unfinished draft Flows with unbound notes/decisions do not block Agreement
 // when another Flow is complete;
 // (3) Day-2 service edits require every changed service to be exercised by a
@@ -30,26 +30,8 @@ import (
 func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	t.Parallel()
 
-	var cp *ControlPlane
-	var answerSavedBeforeSend bool
 	team := &teamServiceFixture{}
-	team.send = func(ctx context.Context, p *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
-		if change, ok := p.Context.AsRefineChange(); ok {
-			snap, err := cp.GetStudioSnapshot(
-				WithPrincipal(ctx, Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser}),
-				&genhighbay.GetStudioSnapshotPayload{ChangeID: &change.ChangeID, RequestRevision: &change.RequestRevision},
-			)
-			if err == nil {
-				for _, answer := range snap.DecisionAnswers {
-					if strings.Contains(p.Text, answer.DecisionKey) && strings.Contains(p.Text, answer.Answer) {
-						answerSavedBeforeSend = true
-					}
-				}
-			}
-		}
-		return fixtureTeamMessage(p.Text), nil
-	}
-	cp = pageControlPlane(t, Options{
+	cp := pageControlPlane(t, Options{
 		Team: &TeamBinding{Owner: studioOwner, Service: team},
 	})
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
@@ -112,6 +94,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	opIDBase := "dededededededededededededededede"
+	baselineProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
 		{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}: {
@@ -119,7 +102,9 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 			state:          storyRefreshStateSucceeded,
 			evalOutcome:    baseline.Outcome,
 			snapshotDigest: "snap-day1-baseline",
-			designSource:   encodedBaseline,
+			files:          decodeFixtureDesign(t, encodedBaseline, "module example.com/studio\n"),
+			architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+			madeFrom:       baselineProvenance,
 			designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 			systemEval:     baseline,
 		},
@@ -143,13 +128,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 
 	opID := "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	firstProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
 		id:             opID,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    after.Outcome,
 		snapshotDigest: "snap-day2-missing-example",
-		designSource:   encodedAfter,
+		files:          decodeFixtureDesign(t, encodedAfter, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       firstProvenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		systemEval:     after,
 	}
@@ -179,7 +167,8 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 	assert.Nil(t, team.sent, "stale request_revision must never send an instruction to guide")
 
-	// Valid AnswerDecision saves durably BEFORE SendMessage executes.
+	// A valid answer is readable in the owner's queue. Cancel this exploratory
+	// update before exercising the independent Day-2 Agreement gate.
 	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: proposedRev,
@@ -187,7 +176,15 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		Answer:          genhighbay.NewAnswerSelectedOption("Voice call"),
 	})
 	require.NoError(t, err)
-	assert.True(t, answerSavedBeforeSend, "accepted Decision answer must be saved before messaging guide")
+	withAnswer, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, withAnswer.DesignUpdates.Items, 1)
+	item := withAnswer.DesignUpdates.Items[0]
+	accepted, ok := item.Input.AsAnswer()
+	require.True(t, ok)
+	assert.Equal(t, "Voice call", accepted.Answer)
+	_, err = cp.CancelDesignUpdate(userCtx, &genhighbay.CancelDesignUpdatePayload{ChangeID: card.ChangeID, UpdateID: item.UpdateID})
+	require.NoError(t, err)
 
 	// Agreement exempts unfinished flow "escalate" AND catches that Day-2 changed
 	// service "commander" still lacks a Flow/Example exercising commander even
@@ -216,13 +213,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	afterWithExample.Flows = []*genhighbay.StudioFlowItem{&flowCopy, after.Flows[1], after.Flows[2]}
 
 	opID2 := "efefefefefefefefefefefefefefefef"
+	exampleProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
 		id:             opID2,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    afterWithExample.Outcome,
 		snapshotDigest: "snap-day2-with-example",
-		designSource:   encodedAfter,
+		files:          decodeFixtureDesign(t, encodedAfter, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       exampleProvenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		systemEval:     &afterWithExample,
 	}
@@ -272,13 +272,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.ErrorContains(t, err, snapFailedOp.Agreement.Blockers[0].Message)
 
 	// Restore the succeeded refresh op and confirm Agreement cleanly.
+	finalProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
 		id:             opID2,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    afterWithExample.Outcome,
 		snapshotDigest: "snap-day2-with-example",
-		designSource:   encodedAfter,
+		files:          decodeFixtureDesign(t, encodedAfter, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       finalProvenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		systemEval:     &afterWithExample,
 	}
@@ -371,8 +374,10 @@ func seedStudioAuthoredRefreshOp(
 	sysEval *designeval.SystemEvaluation, files map[string]string,
 ) string {
 	t.Helper()
-	encoded, err := designSourceFromModuleSnapshot(files)
-	require.NoError(t, err)
+	files = maps.Clone(files)
+	if _, supplied := files["go.mod"]; !supplied {
+		files["go.mod"] = "module example.com/studio\n"
+	}
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	key := storyRefreshKey{
 		owner:        owner,
@@ -380,6 +385,7 @@ func seedStudioAuthoredRefreshOp(
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
 	}
+	provenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {
 		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
@@ -389,7 +395,9 @@ func seedStudioAuthoredRefreshOp(
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    sysEval.Outcome,
 		snapshotDigest: "snap-" + tag,
-		designSource:   encoded,
+		files:          files,
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       provenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		stories:        cloneStorySummaries(sysEval.Stories),
 		systemEval:     sysEval,
@@ -638,12 +646,12 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 			}},
 		},
 	}
-	_, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
+	_, err := validateStudioAgreementGate(draft, nil, nil, nil, "", "", false)
 	assert.ErrorContains(t, err, message)
 
 	draft.systemEval.Outcome = designeval.OutcomeSucceeded
 	draft.systemEval.Diagnostics = nil
-	status, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
+	status, err := validateStudioAgreementGate(draft, nil, nil, nil, "", "", false)
 	assert.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, status)
 }

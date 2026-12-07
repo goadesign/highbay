@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 )
 
 // savedArchitecture retains the evaluated facts a preview cannot derive from
@@ -29,23 +28,23 @@ type savedArchitecture struct {
 	Tools []*genhighbay.ToolContractItem `json:"tools"`
 }
 
-// validateRevisionMetadata accepts older revisions without snapshot metadata
-// or a complete snapshot group. It validates saved structure independently of
-// today's guide draft, so a later Drop cannot invalidate an older revision.
+// validateRevisionMetadata accepts an intent saved before design evaluation
+// or a complete saved design. It checks metadata independently of today's
+// guide draft, so a later Drop cannot invalidate an earlier revision.
 func validateRevisionMetadata(
-	architecture *savedArchitecture, goMod string, madeFrom *madeFromSnapshot,
+	architecture *savedArchitecture, designCommit string, madeFrom *madeFromSnapshot,
 ) error {
-	if architecture == nil && goMod == "" && madeFrom == nil {
+	if architecture == nil && designCommit == "" && madeFrom == nil {
 		return nil
 	}
-	if architecture == nil || goMod == "" || madeFrom == nil {
-		return errors.New("architecture, go_mod and made_from must be present together")
+	if architecture == nil || designCommit == "" || madeFrom == nil {
+		return errors.New("architecture, design_commit and made_from must be present together")
 	}
 	if !cardFileDigestPattern.MatchString(architecture.DesignDigest) {
 		return errors.New("architecture has an invalid design digest")
 	}
-	if _, err := designversion.Requirements(goMod); err != nil {
-		return fmt.Errorf("saved go.mod: %w", err)
+	if !isDesignCommit(designCommit) {
+		return errors.New("revision has an invalid design commit")
 	}
 	if err := validateMadeFromSnapshot(*madeFrom); err != nil {
 		return fmt.Errorf("saved provenance: %w", err)

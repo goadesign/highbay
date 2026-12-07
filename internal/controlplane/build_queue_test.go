@@ -734,9 +734,8 @@ func proposeQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *
 		stories:        evaluation.Stories,
 		architecture:   &savedArchitecture{DesignDigest: digest, SystemName: "Studio Build System"},
 		systemEval:     evaluation,
-		designSource:   encoded,
+		files:          decodeFixtureDesign(t, encoded, goMod),
 		designDeps:     dependencies,
-		goMod:          goMod,
 		madeFrom:       snapMadeFrom,
 	}
 	cp.storyRefreshMu.Unlock()

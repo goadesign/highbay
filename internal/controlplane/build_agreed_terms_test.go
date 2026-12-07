@@ -106,7 +106,7 @@ func TestBuildFileKeepsTheAgreedTerms(t *testing.T) {
 			saved := codecOpenBuild()
 			saved.ChangeID, saved.RequestRevision = "chg", "revision"
 			saved.Stories = refundStory("Refund over the limit")
-			saved.DesignSource = `{"design/design.go":"package design\n"}`
+			saved.DesignCommit = saveDesignFixture(t, cp, map[string]string{"design/design.go": "package design\n"})
 			saved.Answers, saved.Examples, saved.PreservedBehaviors = tc.answers, []*genhighbay.ExampleItem{example}, tc.preserved
 			saved.TestWriter.Findings = []string{}
 			require.NoError(t, cp.cards.saveOpenBuild(saved))

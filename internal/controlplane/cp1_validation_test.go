@@ -146,10 +146,8 @@ func TestValidateAmbiguitiesKeepsTheDraftOption(t *testing.T) {
 	}
 }
 
-// A card whose questions name no draft option and carry no explanation keeps
-// the request_revision it had before questions could have either, and saves
-// no such field: saved builds and approvals refer to that revision. Naming a
-// draft option or adding an explanation changes the revision.
+// An absent draft option or explanation is omitted from the card's revision
+// input. Naming either changes the revision that builds and approvals use.
 func TestRequestRevisionIgnoresAnAbsentDraftOption(t *testing.T) {
 	t.Parallel()
 	by := "user"
@@ -160,23 +158,24 @@ func TestRequestRevisionIgnoresAnAbsentDraftOption(t *testing.T) {
 		Examples:    []*genhighbay.ExampleItem{{ID: "check_01", Scenario: "sc", InputSummary: "in", ExpectedOutcome: "out", VerificationKind: "deterministic"}},
 		ConfirmedBy: &by,
 	}
-	rev, err := computeCanonicalRevision(card, "owner", "package design")
+	designCommit := strings.Repeat("a", 40)
+	rev, err := computeCanonicalRevision(card, "owner", designCommit)
 	require.NoError(t, err)
-	assert.Equal(t, "801a1d07d2cdcab10579990cea2e983a8c7e7179eb48039dfdb700222b087bf7", rev)
+	assert.Equal(t, "a44a5d3b9dafd2585a1158610f48e5815c34b7803a92e63b5bfd0ee0cb4c6644", rev)
 	saved, err := json.Marshal(card.Ambiguities)
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"ID":"orders-ambiguity-01","Question":"q?","Options":["a","b"]}]`, string(saved))
 
 	drafted := "a"
 	card.Ambiguities[0].DraftOption = &drafted
-	withDraft, err := computeCanonicalRevision(card, "owner", "package design")
+	withDraft, err := computeCanonicalRevision(card, "owner", designCommit)
 	require.NoError(t, err)
 	assert.NotEqual(t, rev, withDraft)
 
 	card.Ambiguities[0].DraftOption = nil
 	explanation := "Why it matters."
 	card.Ambiguities[0].Explanation = &explanation
-	withExplanation, err := computeCanonicalRevision(card, "owner", "package design")
+	withExplanation, err := computeCanonicalRevision(card, "owner", designCommit)
 	require.NoError(t, err)
 	assert.NotEqual(t, rev, withExplanation)
 	assert.NotEqual(t, withDraft, withExplanation)

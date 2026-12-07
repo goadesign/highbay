@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -458,7 +459,7 @@ func (c *ControlPlane) confirm(
 	saveChoices := c.prepareAgentChoices(ctx, p.BuildChoices)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno, saveChoices)
+	record, changed, err := c.confirmLocked(ctx, principal, p, wsDir, wsDev, wsIno, saveChoices)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -474,6 +475,7 @@ func (c *ControlPlane) confirm(
 // saved change and true when the submission adopted the proposal or changed
 // the answers or examples, or the unchanged saved change and false.
 func (c *ControlPlane) confirmLocked(
+	ctx context.Context,
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
 	wsDir string,
@@ -507,16 +509,26 @@ func (c *ControlPlane) confirmLocked(
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
-	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(record, base, adopting)
+	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
+	}
+	baseline, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
+	}
+	var authored map[string]string
+	if baseline.evaluation != nil {
+		authored, err = c.cards.readAuthoredDesign(ctx, base.designCommit)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
 	}
 
 	var opState, opDiag string
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}
-	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, opState, opDiag, p.WaiveSkeptic)
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, baseline.evaluation, effectiveBaseAuthored, authored, opState, opDiag, p.WaiveSkeptic)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -553,9 +565,20 @@ func (c *ControlPlane) confirmLocked(
 			confirmed.SkepticFindings = []*genhighbay.SkepticFindingItem{}
 		}
 	}
-	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designSource, base.designDeps)
+	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designCommit, base.designDeps)
 	if err != nil {
 		return storedChangeCard{}, false, err
+	}
+	if baseline.recoversDroppedAgreement && base.designCommit != record.designCommit {
+		// The fresh evaluation supplies recovery provenance. An otherwise
+		// identical agreement keeps the snapshot already pinned by its ID.
+		prior, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, record.designCommit, base.designDeps)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+		if prior == record.agreedRevision() {
+			rev, base.designCommit = prior, record.designCommit
+		}
 	}
 	// The review names the proposal the person saw. The build names the
 	// confirmed revision, whose content is hashed separately.
@@ -589,6 +612,26 @@ func (c *ControlPlane) confirmLocked(
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev
+	var layoutJSON string
+	if rev == record.agreedRevision() {
+		layoutJSON = record.agreedLayoutJSON
+	} else if base.systemEval != nil && base.systemEval.ModelJSON != "" {
+		var workspaceLayout map[string]json.RawMessage
+		if c.initPhase.Load() == nil {
+			repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)
+			if err != nil {
+				return storedChangeCard{}, false, err
+			}
+			workspaceLayout, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
+			if err != nil {
+				return storedChangeCard{}, false, err
+			}
+		}
+		layoutJSON, err = marshalMergedLayout(workspaceLayout, record.diagramLayouts)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+	}
 	revTargets := cloneRevisionTargets(record.revisionTargets)
 	if base.systemEval != nil {
 		if isCompleteStudioDraft(base.systemEval) {
@@ -607,15 +650,14 @@ func (c *ControlPlane) confirmLocked(
 	saved := storedChangeCard{
 		card:                 confirmed,
 		owner:                record.owner,
-		designSource:         base.designSource,
+		designCommit:         base.designCommit,
 		designDeps:           maps.Clone(base.designDeps),
 		stories:              cloneStorySummaries(base.stories),
 		architecture:         base.architecture,
 		systemEval:           base.systemEval,
-		goMod:                base.goMod,
 		madeFrom:             base.madeFrom,
 		baselineCommit:       base.baselineCommit,
-		baselineDesignSource: base.baselineDesignSource,
+		baselineDesignCommit: base.baselineDesignCommit,
 		baselineEval:         base.baselineEval,
 		skepticStatus:        effectiveSkepticStatus,
 		skepticPass:          base.skepticPass,
@@ -628,6 +670,14 @@ func (c *ControlPlane) confirmLocked(
 		revisionOrder:        revOrder,
 		draftSeq:             base.draftSeq,
 		diagramLayouts:       cloneRawMessageMap(record.diagramLayouts),
+		agreedLayoutJSON:     layoutJSON,
+		designUpdates:        record.designUpdates,
+		designHistory:        record.designHistory,
+		editableDocuments:    record.editableDocuments,
+	}
+	saved.rememberDesign(record.revisionInForce())
+	if adopting {
+		saved.rememberDesign(*record.proposed)
 	}
 	// A replay of an already agreed revision returned above. Only a new
 	// agreement writes preferences before the queue can act on it.

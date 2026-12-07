@@ -6,7 +6,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -55,10 +54,9 @@ func TestAdoptionKeepsOnlyItsOwnSnapshotHistory(t *testing.T) {
 	})
 	require.NoError(t, err)
 	saved := loadMetadataRecord(t, cp, card.ChangeID)
-	assert.Equal(t, selected.designSource, saved.designSource)
+	assert.Equal(t, selected.files, readDesignFixture(t, cp, saved.designCommit))
 	assert.Equal(t, selected.stories, saved.stories)
 	assert.Equal(t, selected.architecture, saved.architecture)
-	assert.Equal(t, selected.goMod, saved.goMod)
 	assert.Equal(t, initial.Start, saved.madeFrom.Start)
 	assert.Equal(t, []madeFromVersion{
 		{Version: designversion.Digest(a), Entered: 1}, {Version: designversion.Digest(b), Entered: 3},
@@ -192,10 +190,9 @@ func TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot(t *testing.T) {
 			_, err = cp.ReviseChange(guide, revisionPayload("chg", card.RequestRevision, "Keep refunds bounded with review", card.Examples[0].ID))
 			require.NoError(t, err)
 			after := loadMetadataRecord(t, cp, "chg")
-			assert.Equal(t, before.designSource, after.designSource)
+			assert.Equal(t, before.designCommit, after.designCommit)
 			assert.Equal(t, before.stories, after.stories)
 			assert.Equal(t, before.architecture, after.architecture)
-			assert.Equal(t, before.goMod, after.goMod)
 			assert.Equal(t, before.madeFrom, after.madeFrom)
 			afterDrop, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
 			require.NoError(t, err)
@@ -204,9 +201,9 @@ func TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot(t *testing.T) {
 	}
 }
 
-// TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh covers the same-hash
-// window: module/architecture/history are deliberately outside request_revision.
-func TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh(t *testing.T) {
+// TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh checks that a
+// changed evaluated module causes a stale request to conflict.
+func TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh(t *testing.T) {
 	t.Parallel()
 	project := t.TempDir()
 	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
@@ -222,7 +219,7 @@ func TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh(t *testing.T) {
 	require.NoError(t, err)
 	old := loadMetadataRecord(t, cp, "chg")
 	writeWorkspaceFiles(t, filepath.Join(project, draftFolderName), map[string]string{
-		"go.mod": old.goMod + "\n// newer module snapshot\n",
+		"go.mod": readDesignFixture(t, cp, old.designCommit)["go.mod"] + "\n// newer module snapshot\n",
 	})
 	opB := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
 	payload := func(op *string) *genhighbay.ReviseChangePayload {
@@ -246,18 +243,17 @@ func TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh(t *testing.T) {
 	})
 	newer, err := cp.ReviseChange(guide, payload(&opB))
 	require.NoError(t, err)
-	assert.Equal(t, card.RequestRevision, newer.RequestRevision, "only metadata changed")
+	assert.NotEqual(t, card.RequestRevision, newer.RequestRevision, "the evaluated module is part of the saved design")
 	selected := loadMetadataRecord(t, cp, "chg")
-	assert.NotEqual(t, old.goMod, selected.goMod)
+	assert.NotEqual(t, readDesignFixture(t, cp, old.designCommit)["go.mod"], readDesignFixture(t, cp, selected.designCommit)["go.mod"])
 	liveBefore, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
 	require.NoError(t, err)
 	hold.releaseOnce()
-	require.NoError(t, awaitHeld(t, done))
+	assertServiceError(t, awaitHeld(t, done), "conflict")
 	kept := loadMetadataRecord(t, cp, "chg")
-	assert.Equal(t, selected.designSource, kept.designSource)
+	assert.Equal(t, selected.designCommit, kept.designCommit)
 	assert.Equal(t, selected.stories, kept.stories)
 	assert.Equal(t, selected.architecture, kept.architecture)
-	assert.Equal(t, selected.goMod, kept.goMod)
 	assert.Equal(t, selected.madeFrom, kept.madeFrom)
 	liveAfter, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
 	require.NoError(t, err)
@@ -334,14 +330,11 @@ func TestMissingRefreshOpCannotReadAProjectDesign(t *testing.T) {
 	_, err = cp.ReviseChange(guide, revisionPayload("legacy", legacy.RequestRevision, "Review refunds", legacy.Examples[0].ID))
 	assert.ErrorContains(t, err, "story_refresh_op_id is required")
 	record := loadMetadataRecord(t, cp, "legacy")
-	record.designSource = `{"design/design.go":"package design\n"}`
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
-	require.NoError(t, err)
+	setMetadataFixture(t, cp, &record, "a")
 	saveMetadataRecord(t, cp, record)
 	_, err = cp.ReviseChange(guide, revisionPayload("legacy", record.card.RequestRevision, "Review refunds", record.card.Examples[0].ID))
 	require.NoError(t, err)
 	kept := loadMetadataRecord(t, cp, "legacy")
-	assert.Equal(t, record.designSource, kept.designSource)
-	assert.Nil(t, kept.madeFrom)
-	assert.Empty(t, strings.TrimSpace(kept.goMod))
+	assert.Equal(t, record.designCommit, kept.designCommit)
+	assert.Equal(t, record.madeFrom, kept.madeFrom)
 }

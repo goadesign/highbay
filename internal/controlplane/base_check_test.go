@@ -91,9 +91,8 @@ func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
 	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=1\n")
 	files, provenance := readDraftForTest(t, f.cp)
-	source, err := designSourceFromModuleSnapshot(files)
-	require.NoError(t, err)
-	selected := refreshedSnapshot{designSource: source, goMod: files["go.mod"], architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&provenance)}
+	source := saveDesignFixture(t, f.cp, files)
+	selected := refreshedSnapshot{files: files, architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&provenance)}
 	f.cp.draftMu.Lock()
 	list, _, err := f.cp.cards.loadMadeFrom()
 	require.NoError(t, err)
@@ -108,8 +107,7 @@ func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
 	require.NoError(t, err)
 	saveProposedCardFixture(t, f.cp, "alice@example.com", "saved", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(t, f.cp, "saved")
-	record.designSource = source
-	record.goMod = selected.goMod
+	record.designCommit = source
 	record.architecture = selected.architecture
 	record.madeFrom = selected.madeFrom
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, source)
@@ -122,12 +120,12 @@ func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
 	assert.Equal(t, selected.madeFrom.Start, restored.Start)
 }
 
-// TestMetadataLessCardsCannotSupplyARemake keeps legacy intent from inventing
-// provenance for an unrelated old design when the project draft is missing.
+// TestMetadataLessCardsCannotSupplyARemake keeps an unevaluated proposal from
+// replacing the project design when the draft is missing.
 func TestMetadataLessCardsCannotSupplyARemake(t *testing.T) {
 	t.Parallel()
 	f := newDraftUpdateFixture(t, "package design\nvar A=0\n", "package design\nvar A=0\n", "package design\nvar A=0\n")
-	saveDraftSourceCardFixture(t, f.cp, "legacy", map[string]string{updateDesignFile: "package design\n\nvar A = 0\n"})
+	saveProposedCardFixture(t, f.cp, "alice@example.com", "unevaluated", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	f.project("package design\nvar A=2\n")
 	f.remake()
 	assert.Equal(t, canonicalUpdateText(t, f.projectText()), f.draft())

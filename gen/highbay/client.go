@@ -85,14 +85,23 @@ type Client struct {
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
 	AnswerDecisionEndpoint              goa.Endpoint
+	ExportAgreedDesignViewEndpoint      goa.Endpoint
 	SubmitDesignReviewEndpoint          goa.Endpoint
 	RecordDissentResponseEndpoint       goa.Endpoint
 	SaveDiagramLayoutEndpoint           goa.Endpoint
 	WriteBaselineLayoutEndpoint         goa.Endpoint
+	SubmitDesignUpdateEndpoint          goa.Endpoint
+	OpenDesignDocumentEndpoint          goa.Endpoint
+	CancelDesignUpdateEndpoint          goa.Endpoint
+	ResolveDesignUpdateEndpoint         goa.Endpoint
+	UndoDesignUpdateEndpoint            goa.Endpoint
+	RestoreDesignRevisionEndpoint       goa.Endpoint
+	TakeDesignUpdateEndpoint            goa.Endpoint
+	ReportDesignUpdateAttentionEndpoint goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -164,10 +173,19 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
 		AnswerDecisionEndpoint:              answerDecision,
+		ExportAgreedDesignViewEndpoint:      exportAgreedDesignView,
 		SubmitDesignReviewEndpoint:          submitDesignReview,
 		RecordDissentResponseEndpoint:       recordDissentResponse,
 		SaveDiagramLayoutEndpoint:           saveDiagramLayout,
 		WriteBaselineLayoutEndpoint:         writeBaselineLayout,
+		SubmitDesignUpdateEndpoint:          submitDesignUpdate,
+		OpenDesignDocumentEndpoint:          openDesignDocument,
+		CancelDesignUpdateEndpoint:          cancelDesignUpdate,
+		ResolveDesignUpdateEndpoint:         resolveDesignUpdate,
+		UndoDesignUpdateEndpoint:            undoDesignUpdate,
+		RestoreDesignRevisionEndpoint:       restoreDesignRevision,
+		TakeDesignUpdateEndpoint:            takeDesignUpdate,
+		ReportDesignUpdateAttentionEndpoint: reportDesignUpdateAttention,
 	}
 }
 
@@ -1288,6 +1306,24 @@ func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (
 	return ires.(*StudioSnapshotResult), nil
 }
 
+// ExportAgreedDesignView calls the "export_agreed_design_view" endpoint of the
+// "highbay" service.
+// ExportAgreedDesignView may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No Change Card exists with that ID.
+//   - "conflict" (type *goa.ServiceError): The revision does not identify an agreement the owner can export.
+//   - "unprocessable" (type *goa.ServiceError): The requested view or presentation is not available in that agreed design.
+//   - "unavailable" (type *goa.ServiceError): The server could not complete the diagram render.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ExportAgreedDesignView(ctx context.Context, p *ExportAgreedDesignViewPayload) (res *ExportAgreedDesignViewResult, err error) {
+	var ires any
+	ires, err = c.ExportAgreedDesignViewEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ExportAgreedDesignViewResult), nil
+}
+
 // SubmitDesignReview calls the "submit_design_review" endpoint of the
 // "highbay" service.
 // SubmitDesignReview may return the following errors:
@@ -1352,4 +1388,140 @@ func (c *Client) WriteBaselineLayout(ctx context.Context) (res *WriteBaselineLay
 		return
 	}
 	return ires.(*WriteBaselineLayoutResult), nil
+}
+
+// SubmitDesignUpdate calls the "submit_design_update" endpoint of the
+// "highbay" service.
+// SubmitDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SubmitDesignUpdate(ctx context.Context, p *SubmitDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+	var ires any
+	ires, err = c.SubmitDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateItem), nil
+}
+
+// OpenDesignDocument calls the "open_design_document" endpoint of the
+// "highbay" service.
+// OpenDesignDocument may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) OpenDesignDocument(ctx context.Context, p *OpenDesignDocumentPayload) (res *OpenDesignDocumentResult, err error) {
+	var ires any
+	ires, err = c.OpenDesignDocumentEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*OpenDesignDocumentResult), nil
+}
+
+// CancelDesignUpdate calls the "cancel_design_update" endpoint of the
+// "highbay" service.
+// CancelDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) CancelDesignUpdate(ctx context.Context, p *CancelDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+	var ires any
+	ires, err = c.CancelDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateItem), nil
+}
+
+// ResolveDesignUpdate calls the "resolve_design_update" endpoint of the
+// "highbay" service.
+// ResolveDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ResolveDesignUpdate(ctx context.Context, p *ResolveDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+	var ires any
+	ires, err = c.ResolveDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateItem), nil
+}
+
+// UndoDesignUpdate calls the "undo_design_update" endpoint of the "highbay"
+// service.
+// UndoDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) UndoDesignUpdate(ctx context.Context, p *UndoDesignUpdatePayload) (res *DesignUpdateItem, err error) {
+	var ires any
+	ires, err = c.UndoDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateItem), nil
+}
+
+// RestoreDesignRevision calls the "restore_design_revision" endpoint of the
+// "highbay" service.
+// RestoreDesignRevision may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RestoreDesignRevision(ctx context.Context, p *RestoreDesignRevisionPayload) (res *DesignUpdateItem, err error) {
+	var ires any
+	ires, err = c.RestoreDesignRevisionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateItem), nil
+}
+
+// TakeDesignUpdate calls the "take_design_update" endpoint of the "highbay"
+// service.
+// TakeDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) TakeDesignUpdate(ctx context.Context, p *TakeDesignUpdatePayload) (res *DesignUpdateAssignment, err error) {
+	var ires any
+	ires, err = c.TakeDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateAssignment), nil
+}
+
+// ReportDesignUpdateAttention calls the "report_design_update_attention"
+// endpoint of the "highbay" service.
+// ReportDesignUpdateAttention may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ReportDesignUpdateAttention(ctx context.Context, p *ReportDesignUpdateAttentionPayload) (res *DesignUpdateAcknowledged, err error) {
+	var ires any
+	ires, err = c.ReportDesignUpdateAttentionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateAcknowledged), nil
 }

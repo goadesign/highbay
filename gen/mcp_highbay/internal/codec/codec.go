@@ -198,6 +198,308 @@ func ValidateApproveMergeResultApprovalItemTransport(value *ApproveMergeResultAp
 	return err
 }
 
+// ApproveMergeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateApplyingTransport struct {
+}
+
+// ValidateApproveMergeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateApplyingTransport(value *ApproveMergeResultDesignUpdateApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ApproveMergeResultDesignUpdateAttentionTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateAttentionTransport struct {
+	// The reason the queue is waiting for a specific response.
+	Attention *ApproveMergeResultattentionTransport `json:"attention"`
+}
+
+// ValidateApproveMergeResultDesignUpdateAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateAttentionTransport(value *ApproveMergeResultDesignUpdateAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "conflict":
+				actual, _ := value.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultattentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultattentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultattentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ApproveMergeResultDesignUpdateBaseTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateBaseTransport struct {
+	// Select the recorded source of the original text.
+	From *ApproveMergeResultfromTransport `json:"from"`
+}
+
+// ValidateApproveMergeResultDesignUpdateBaseTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateBaseTransport(value *ApproveMergeResultDesignUpdateBaseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if value.From != nil {
+
+		if err2 := value.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.From.Kind()) {
+			case "revision":
+				actual, _ := value.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultfromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := value.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultfromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ApproveMergeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateCancelledTransport struct {
+}
+
+// ValidateApproveMergeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateCancelledTransport(value *ApproveMergeResultDesignUpdateCancelledTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ApproveMergeResultDesignUpdateItemTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateItemTransport struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `json:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `json:"accepted_at"`
+	// Where the accepted input came from.
+	Source *string `json:"source"`
+	// Saved text or revision which the input started from.
+	Base *ApproveMergeResultDesignUpdateBaseTransport `json:"base"`
+	// The exact request Highbay accepted from the person.
+	Input *ApproveMergeResultinputTransport `json:"input"`
+	// The current outcome of the input.
+	Status *ApproveMergeResultstatusTransport `json:"status"`
+}
+
+// ValidateApproveMergeResultDesignUpdateItemTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateItemTransport(value *ApproveMergeResultDesignUpdateItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Source != nil {
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if value.Base != nil {
+		if err2 := ValidateApproveMergeResultDesignUpdateBaseTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Input != nil {
+
+		if err2 := value.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Input.Kind()) {
+			case "document_edit":
+				actual, _ := value.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultinputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := value.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultinputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := value.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultinputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := value.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultinputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Status != nil {
+
+		if err2 := value.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := value.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultstatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ApproveMergeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateNotAppliedTransport struct {
+}
+
+// ValidateApproveMergeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateNotAppliedTransport(value *ApproveMergeResultDesignUpdateNotAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ApproveMergeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdatePendingTransport struct {
+}
+
+// ValidateApproveMergeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdatePendingTransport(value *ApproveMergeResultDesignUpdatePendingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ApproveMergeResultDesignUpdatesTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdatesTransport struct {
+	// Saved edits and their current outcomes.
+	Items []*ApproveMergeResultDesignUpdateItemTransport `json:"items"`
+	// Number of pending and applying updates.
+	PendingCount *int `json:"pending_count"`
+	// Number of updates waiting for input from the person.
+	AttentionCount *int `json:"attention_count"`
+}
+
+// ValidateApproveMergeResultDesignUpdatesTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdatesTransport(value *ApproveMergeResultDesignUpdatesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if value.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if value.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.PendingCount != nil {
+		if *value.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *value.PendingCount, 0, true))
+		}
+	}
+	if value.AttentionCount != nil {
+		if *value.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *value.AttentionCount, 0, true))
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type ApproveMergeResultEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -812,6 +1114,90 @@ func ValidateApproveMergeResultStorySummaryItemTransport(value *ApproveMergeResu
 	return err
 }
 
+// ApproveMergeResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type ApproveMergeResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateApproveMergeResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultStudioChangeItemTransport(value *ApproveMergeResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultTransport stores JSON fields until they have been validated.
 type ApproveMergeResultTransport struct {
 	// Change identifier.
@@ -896,6 +1282,9 @@ type ApproveMergeResultTransport struct {
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *ApproveMergeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *ApproveMergeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
 }
 
 // ValidateApproveMergeResultTransport checks decoded JSON before it becomes a service value.
@@ -982,6 +1371,11 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateApproveMergeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -1008,6 +1402,242 @@ func ValidateApproveMergeResultUnverifiedApprovalItemTransport(value *ApproveMer
 	if value.Approval != nil {
 		if err2 := ValidateApproveMergeResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultattentionCannotApplyTransport stores JSON fields until they have been validated.
+type ApproveMergeResultattentionCannotApplyTransport struct {
+	// Plain-English reason and the step that can make progress.
+	Reason *string `json:"reason"`
+}
+
+// ValidateApproveMergeResultattentionCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultattentionCannotApplyTransport(value *ApproveMergeResultattentionCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultattentionConflictTransport stores JSON fields until they have been validated.
+type ApproveMergeResultattentionConflictTransport struct {
+	// Path of the authored document.
+	Path *string `json:"path"`
+	// Affected heading anchor when the overlap is inside one section.
+	SectionID *string `json:"section_id,omitempty"`
+	// Original lines from which the edits began.
+	BaseText *string `json:"base_text"`
+	// The person's accepted replacement lines.
+	UserText *string `json:"user_text"`
+	// The replacement lines in the newer proposal.
+	ArchitectText *string `json:"architect_text"`
+}
+
+// ValidateApproveMergeResultattentionConflictTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultattentionConflictTransport(value *ApproveMergeResultattentionConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if value.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if value.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultattentionOpenedQuestionTransport stores JSON fields until they have been validated.
+type ApproveMergeResultattentionOpenedQuestionTransport struct {
+	// Identifier of the question on this change.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateApproveMergeResultattentionOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultattentionOpenedQuestionTransport(value *ApproveMergeResultattentionOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultfromRevisionTransport stores JSON fields until they have been validated.
+type ApproveMergeResultfromRevisionTransport struct {
+	// Exact Change Card revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateApproveMergeResultfromRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultfromRevisionTransport(value *ApproveMergeResultfromRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultfromUpdateTransport stores JSON fields until they have been validated.
+type ApproveMergeResultfromUpdateTransport struct {
+	// Identifier of the accepted edit.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateApproveMergeResultfromUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultfromUpdateTransport(value *ApproveMergeResultfromUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultinputAnswerTransport stores JSON fields until they have been validated.
+type ApproveMergeResultinputAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+}
+
+// ValidateApproveMergeResultinputAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultinputAnswerTransport(value *ApproveMergeResultinputAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultinputDocumentEditTransport stores JSON fields until they have been validated.
+type ApproveMergeResultinputDocumentEditTransport struct {
+	// Repository-relative path of the authored Markdown document.
+	Path *string `json:"path"`
+	// Full accepted Markdown, including an outside edit to a generated block.
+	Markdown *string `json:"markdown"`
+}
+
+// ValidateApproveMergeResultinputDocumentEditTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultinputDocumentEditTransport(value *ApproveMergeResultinputDocumentEditTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultinputRestoreTransport stores JSON fields until they have been validated.
+type ApproveMergeResultinputRestoreTransport struct {
+	// Revision with the design to restore.
+	TargetRevision *string `json:"target_revision"`
+}
+
+// ValidateApproveMergeResultinputRestoreTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultinputRestoreTransport(value *ApproveMergeResultinputRestoreTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultinputUndoTransport stores JSON fields until they have been validated.
+type ApproveMergeResultinputUndoTransport struct {
+	// Applied update to reverse.
+	TargetUpdateID *string `json:"target_update_id"`
+}
+
+// ValidateApproveMergeResultinputUndoTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultinputUndoTransport(value *ApproveMergeResultinputUndoTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultstatusAppliedTransport stores JSON fields until they have been validated.
+type ApproveMergeResultstatusAppliedTransport struct {
+	// New proposal produced by this update.
+	RequestRevision *string `json:"request_revision"`
+	// Changed design targets beyond the person's edited words. Empty for
+	// wording-only changes.
+	Changes []*ApproveMergeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
+}
+
+// ValidateApproveMergeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultstatusAppliedTransport(value *ApproveMergeResultstatusAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -1433,6 +2063,308 @@ func ValidateConfirmIntentResultApprovalItemTransport(value *ConfirmIntentResult
 			}
 		}
 
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateApplyingTransport struct {
+}
+
+// ValidateConfirmIntentResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateApplyingTransport(value *ConfirmIntentResultDesignUpdateApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateAttentionTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateAttentionTransport struct {
+	// The reason the queue is waiting for a specific response.
+	Attention *ConfirmIntentResultattentionTransport `json:"attention"`
+}
+
+// ValidateConfirmIntentResultDesignUpdateAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateAttentionTransport(value *ConfirmIntentResultDesignUpdateAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "conflict":
+				actual, _ := value.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultattentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultattentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultattentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateBaseTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateBaseTransport struct {
+	// Select the recorded source of the original text.
+	From *ConfirmIntentResultfromTransport `json:"from"`
+}
+
+// ValidateConfirmIntentResultDesignUpdateBaseTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateBaseTransport(value *ConfirmIntentResultDesignUpdateBaseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if value.From != nil {
+
+		if err2 := value.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.From.Kind()) {
+			case "revision":
+				actual, _ := value.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultfromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := value.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultfromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateCancelledTransport struct {
+}
+
+// ValidateConfirmIntentResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateCancelledTransport(value *ConfirmIntentResultDesignUpdateCancelledTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateItemTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateItemTransport struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `json:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `json:"accepted_at"`
+	// Where the accepted input came from.
+	Source *string `json:"source"`
+	// Saved text or revision which the input started from.
+	Base *ConfirmIntentResultDesignUpdateBaseTransport `json:"base"`
+	// The exact request Highbay accepted from the person.
+	Input *ConfirmIntentResultinputTransport `json:"input"`
+	// The current outcome of the input.
+	Status *ConfirmIntentResultstatusTransport `json:"status"`
+}
+
+// ValidateConfirmIntentResultDesignUpdateItemTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateItemTransport(value *ConfirmIntentResultDesignUpdateItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Source != nil {
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if value.Base != nil {
+		if err2 := ValidateConfirmIntentResultDesignUpdateBaseTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Input != nil {
+
+		if err2 := value.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Input.Kind()) {
+			case "document_edit":
+				actual, _ := value.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultinputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := value.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultinputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := value.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultinputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := value.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultinputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Status != nil {
+
+		if err2 := value.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := value.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultstatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateNotAppliedTransport struct {
+}
+
+// ValidateConfirmIntentResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateNotAppliedTransport(value *ConfirmIntentResultDesignUpdateNotAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ConfirmIntentResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdatePendingTransport struct {
+}
+
+// ValidateConfirmIntentResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdatePendingTransport(value *ConfirmIntentResultDesignUpdatePendingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ConfirmIntentResultDesignUpdatesTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdatesTransport struct {
+	// Saved edits and their current outcomes.
+	Items []*ConfirmIntentResultDesignUpdateItemTransport `json:"items"`
+	// Number of pending and applying updates.
+	PendingCount *int `json:"pending_count"`
+	// Number of updates waiting for input from the person.
+	AttentionCount *int `json:"attention_count"`
+}
+
+// ValidateConfirmIntentResultDesignUpdatesTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdatesTransport(value *ConfirmIntentResultDesignUpdatesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if value.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if value.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.PendingCount != nil {
+		if *value.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *value.PendingCount, 0, true))
+		}
+	}
+	if value.AttentionCount != nil {
+		if *value.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *value.AttentionCount, 0, true))
+		}
 	}
 	return err
 }
@@ -2051,6 +2983,90 @@ func ValidateConfirmIntentResultStorySummaryItemTransport(value *ConfirmIntentRe
 	return err
 }
 
+// ConfirmIntentResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateConfirmIntentResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultStudioChangeItemTransport(value *ConfirmIntentResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentResultTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultTransport struct {
 	// Change identifier.
@@ -2135,6 +3151,9 @@ type ConfirmIntentResultTransport struct {
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *ConfirmIntentResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *ConfirmIntentResultDesignUpdatesTransport `json:"design_updates,omitempty"`
 }
 
 // ValidateConfirmIntentResultTransport checks decoded JSON before it becomes a service value.
@@ -2221,6 +3240,11 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateConfirmIntentResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -2247,6 +3271,242 @@ func ValidateConfirmIntentResultUnverifiedApprovalItemTransport(value *ConfirmIn
 	if value.Approval != nil {
 		if err2 := ValidateConfirmIntentResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultattentionCannotApplyTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultattentionCannotApplyTransport struct {
+	// Plain-English reason and the step that can make progress.
+	Reason *string `json:"reason"`
+}
+
+// ValidateConfirmIntentResultattentionCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultattentionCannotApplyTransport(value *ConfirmIntentResultattentionCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultattentionConflictTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultattentionConflictTransport struct {
+	// Path of the authored document.
+	Path *string `json:"path"`
+	// Affected heading anchor when the overlap is inside one section.
+	SectionID *string `json:"section_id,omitempty"`
+	// Original lines from which the edits began.
+	BaseText *string `json:"base_text"`
+	// The person's accepted replacement lines.
+	UserText *string `json:"user_text"`
+	// The replacement lines in the newer proposal.
+	ArchitectText *string `json:"architect_text"`
+}
+
+// ValidateConfirmIntentResultattentionConflictTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultattentionConflictTransport(value *ConfirmIntentResultattentionConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if value.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if value.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultattentionOpenedQuestionTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultattentionOpenedQuestionTransport struct {
+	// Identifier of the question on this change.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateConfirmIntentResultattentionOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultattentionOpenedQuestionTransport(value *ConfirmIntentResultattentionOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultfromRevisionTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultfromRevisionTransport struct {
+	// Exact Change Card revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateConfirmIntentResultfromRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultfromRevisionTransport(value *ConfirmIntentResultfromRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultfromUpdateTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultfromUpdateTransport struct {
+	// Identifier of the accepted edit.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateConfirmIntentResultfromUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultfromUpdateTransport(value *ConfirmIntentResultfromUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultinputAnswerTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultinputAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+}
+
+// ValidateConfirmIntentResultinputAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultinputAnswerTransport(value *ConfirmIntentResultinputAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultinputDocumentEditTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultinputDocumentEditTransport struct {
+	// Repository-relative path of the authored Markdown document.
+	Path *string `json:"path"`
+	// Full accepted Markdown, including an outside edit to a generated block.
+	Markdown *string `json:"markdown"`
+}
+
+// ValidateConfirmIntentResultinputDocumentEditTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultinputDocumentEditTransport(value *ConfirmIntentResultinputDocumentEditTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultinputRestoreTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultinputRestoreTransport struct {
+	// Revision with the design to restore.
+	TargetRevision *string `json:"target_revision"`
+}
+
+// ValidateConfirmIntentResultinputRestoreTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultinputRestoreTransport(value *ConfirmIntentResultinputRestoreTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultinputUndoTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultinputUndoTransport struct {
+	// Applied update to reverse.
+	TargetUpdateID *string `json:"target_update_id"`
+}
+
+// ValidateConfirmIntentResultinputUndoTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultinputUndoTransport(value *ConfirmIntentResultinputUndoTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultstatusAppliedTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultstatusAppliedTransport struct {
+	// New proposal produced by this update.
+	RequestRevision *string `json:"request_revision"`
+	// Changed design targets beyond the person's edited words. Empty for
+	// wording-only changes.
+	Changes []*ConfirmIntentResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
+}
+
+// ValidateConfirmIntentResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultstatusAppliedTransport(value *ConfirmIntentResultstatusAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -2418,6 +3678,308 @@ func ValidateDeclineRevisionResultApprovalItemTransport(value *DeclineRevisionRe
 			}
 		}
 
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateApplyingTransport struct {
+}
+
+// ValidateDeclineRevisionResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateApplyingTransport(value *DeclineRevisionResultDesignUpdateApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateAttentionTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateAttentionTransport struct {
+	// The reason the queue is waiting for a specific response.
+	Attention *DeclineRevisionResultattentionTransport `json:"attention"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdateAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateAttentionTransport(value *DeclineRevisionResultDesignUpdateAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "conflict":
+				actual, _ := value.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultattentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultattentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultattentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateBaseTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateBaseTransport struct {
+	// Select the recorded source of the original text.
+	From *DeclineRevisionResultfromTransport `json:"from"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdateBaseTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateBaseTransport(value *DeclineRevisionResultDesignUpdateBaseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if value.From != nil {
+
+		if err2 := value.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.From.Kind()) {
+			case "revision":
+				actual, _ := value.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultfromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := value.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultfromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateCancelledTransport struct {
+}
+
+// ValidateDeclineRevisionResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateCancelledTransport(value *DeclineRevisionResultDesignUpdateCancelledTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateItemTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateItemTransport struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `json:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `json:"accepted_at"`
+	// Where the accepted input came from.
+	Source *string `json:"source"`
+	// Saved text or revision which the input started from.
+	Base *DeclineRevisionResultDesignUpdateBaseTransport `json:"base"`
+	// The exact request Highbay accepted from the person.
+	Input *DeclineRevisionResultinputTransport `json:"input"`
+	// The current outcome of the input.
+	Status *DeclineRevisionResultstatusTransport `json:"status"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdateItemTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateItemTransport(value *DeclineRevisionResultDesignUpdateItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Source != nil {
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if value.Base != nil {
+		if err2 := ValidateDeclineRevisionResultDesignUpdateBaseTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Input != nil {
+
+		if err2 := value.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Input.Kind()) {
+			case "document_edit":
+				actual, _ := value.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultinputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := value.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultinputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := value.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultinputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := value.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultinputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Status != nil {
+
+		if err2 := value.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := value.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultstatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateNotAppliedTransport struct {
+}
+
+// ValidateDeclineRevisionResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateNotAppliedTransport(value *DeclineRevisionResultDesignUpdateNotAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// DeclineRevisionResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdatePendingTransport struct {
+}
+
+// ValidateDeclineRevisionResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdatePendingTransport(value *DeclineRevisionResultDesignUpdatePendingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// DeclineRevisionResultDesignUpdatesTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdatesTransport struct {
+	// Saved edits and their current outcomes.
+	Items []*DeclineRevisionResultDesignUpdateItemTransport `json:"items"`
+	// Number of pending and applying updates.
+	PendingCount *int `json:"pending_count"`
+	// Number of updates waiting for input from the person.
+	AttentionCount *int `json:"attention_count"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdatesTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdatesTransport(value *DeclineRevisionResultDesignUpdatesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if value.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if value.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.PendingCount != nil {
+		if *value.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *value.PendingCount, 0, true))
+		}
+	}
+	if value.AttentionCount != nil {
+		if *value.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *value.AttentionCount, 0, true))
+		}
 	}
 	return err
 }
@@ -3036,6 +4598,90 @@ func ValidateDeclineRevisionResultStorySummaryItemTransport(value *DeclineRevisi
 	return err
 }
 
+// DeclineRevisionResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateDeclineRevisionResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultStudioChangeItemTransport(value *DeclineRevisionResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
+	}
+	return err
+}
+
 // DeclineRevisionResultTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultTransport struct {
 	// Change identifier.
@@ -3120,6 +4766,9 @@ type DeclineRevisionResultTransport struct {
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *DeclineRevisionResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *DeclineRevisionResultDesignUpdatesTransport `json:"design_updates,omitempty"`
 }
 
 // ValidateDeclineRevisionResultTransport checks decoded JSON before it becomes a service value.
@@ -3206,6 +4855,11 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateDeclineRevisionResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -3232,6 +4886,242 @@ func ValidateDeclineRevisionResultUnverifiedApprovalItemTransport(value *Decline
 	if value.Approval != nil {
 		if err2 := ValidateDeclineRevisionResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultattentionCannotApplyTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultattentionCannotApplyTransport struct {
+	// Plain-English reason and the step that can make progress.
+	Reason *string `json:"reason"`
+}
+
+// ValidateDeclineRevisionResultattentionCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultattentionCannotApplyTransport(value *DeclineRevisionResultattentionCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultattentionConflictTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultattentionConflictTransport struct {
+	// Path of the authored document.
+	Path *string `json:"path"`
+	// Affected heading anchor when the overlap is inside one section.
+	SectionID *string `json:"section_id,omitempty"`
+	// Original lines from which the edits began.
+	BaseText *string `json:"base_text"`
+	// The person's accepted replacement lines.
+	UserText *string `json:"user_text"`
+	// The replacement lines in the newer proposal.
+	ArchitectText *string `json:"architect_text"`
+}
+
+// ValidateDeclineRevisionResultattentionConflictTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultattentionConflictTransport(value *DeclineRevisionResultattentionConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if value.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if value.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultattentionOpenedQuestionTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultattentionOpenedQuestionTransport struct {
+	// Identifier of the question on this change.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateDeclineRevisionResultattentionOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultattentionOpenedQuestionTransport(value *DeclineRevisionResultattentionOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultfromRevisionTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultfromRevisionTransport struct {
+	// Exact Change Card revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateDeclineRevisionResultfromRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultfromRevisionTransport(value *DeclineRevisionResultfromRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultfromUpdateTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultfromUpdateTransport struct {
+	// Identifier of the accepted edit.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateDeclineRevisionResultfromUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultfromUpdateTransport(value *DeclineRevisionResultfromUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultinputAnswerTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultinputAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+}
+
+// ValidateDeclineRevisionResultinputAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultinputAnswerTransport(value *DeclineRevisionResultinputAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultinputDocumentEditTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultinputDocumentEditTransport struct {
+	// Repository-relative path of the authored Markdown document.
+	Path *string `json:"path"`
+	// Full accepted Markdown, including an outside edit to a generated block.
+	Markdown *string `json:"markdown"`
+}
+
+// ValidateDeclineRevisionResultinputDocumentEditTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultinputDocumentEditTransport(value *DeclineRevisionResultinputDocumentEditTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultinputRestoreTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultinputRestoreTransport struct {
+	// Revision with the design to restore.
+	TargetRevision *string `json:"target_revision"`
+}
+
+// ValidateDeclineRevisionResultinputRestoreTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultinputRestoreTransport(value *DeclineRevisionResultinputRestoreTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultinputUndoTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultinputUndoTransport struct {
+	// Applied update to reverse.
+	TargetUpdateID *string `json:"target_update_id"`
+}
+
+// ValidateDeclineRevisionResultinputUndoTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultinputUndoTransport(value *DeclineRevisionResultinputUndoTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultstatusAppliedTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultstatusAppliedTransport struct {
+	// New proposal produced by this update.
+	RequestRevision *string `json:"request_revision"`
+	// Changed design targets beyond the person's edited words. Empty for
+	// wording-only changes.
+	Changes []*DeclineRevisionResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
+}
+
+// ValidateDeclineRevisionResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultstatusAppliedTransport(value *DeclineRevisionResultstatusAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -5181,6 +7071,308 @@ func ValidateGetChangeResultApprovalItemTransport(value *GetChangeResultApproval
 	return err
 }
 
+// GetChangeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateApplyingTransport struct {
+}
+
+// ValidateGetChangeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateApplyingTransport(value *GetChangeResultDesignUpdateApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetChangeResultDesignUpdateAttentionTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateAttentionTransport struct {
+	// The reason the queue is waiting for a specific response.
+	Attention *GetChangeResultattentionTransport `json:"attention"`
+}
+
+// ValidateGetChangeResultDesignUpdateAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateAttentionTransport(value *GetChangeResultDesignUpdateAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "conflict":
+				actual, _ := value.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultattentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultattentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultattentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetChangeResultDesignUpdateBaseTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateBaseTransport struct {
+	// Select the recorded source of the original text.
+	From *GetChangeResultfromTransport `json:"from"`
+}
+
+// ValidateGetChangeResultDesignUpdateBaseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateBaseTransport(value *GetChangeResultDesignUpdateBaseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if value.From != nil {
+
+		if err2 := value.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.From.Kind()) {
+			case "revision":
+				actual, _ := value.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultfromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := value.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultfromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetChangeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateCancelledTransport struct {
+}
+
+// ValidateGetChangeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateCancelledTransport(value *GetChangeResultDesignUpdateCancelledTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetChangeResultDesignUpdateItemTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateItemTransport struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `json:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `json:"accepted_at"`
+	// Where the accepted input came from.
+	Source *string `json:"source"`
+	// Saved text or revision which the input started from.
+	Base *GetChangeResultDesignUpdateBaseTransport `json:"base"`
+	// The exact request Highbay accepted from the person.
+	Input *GetChangeResultinputTransport `json:"input"`
+	// The current outcome of the input.
+	Status *GetChangeResultstatusTransport `json:"status"`
+}
+
+// ValidateGetChangeResultDesignUpdateItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateItemTransport(value *GetChangeResultDesignUpdateItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Source != nil {
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if value.Base != nil {
+		if err2 := ValidateGetChangeResultDesignUpdateBaseTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Input != nil {
+
+		if err2 := value.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Input.Kind()) {
+			case "document_edit":
+				actual, _ := value.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultinputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := value.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultinputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := value.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultinputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := value.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultinputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Status != nil {
+
+		if err2 := value.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := value.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultstatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetChangeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateNotAppliedTransport struct {
+}
+
+// ValidateGetChangeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateNotAppliedTransport(value *GetChangeResultDesignUpdateNotAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetChangeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdatePendingTransport struct {
+}
+
+// ValidateGetChangeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdatePendingTransport(value *GetChangeResultDesignUpdatePendingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetChangeResultDesignUpdatesTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdatesTransport struct {
+	// Saved edits and their current outcomes.
+	Items []*GetChangeResultDesignUpdateItemTransport `json:"items"`
+	// Number of pending and applying updates.
+	PendingCount *int `json:"pending_count"`
+	// Number of updates waiting for input from the person.
+	AttentionCount *int `json:"attention_count"`
+}
+
+// ValidateGetChangeResultDesignUpdatesTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdatesTransport(value *GetChangeResultDesignUpdatesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if value.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if value.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateGetChangeResultDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.PendingCount != nil {
+		if *value.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *value.PendingCount, 0, true))
+		}
+	}
+	if value.AttentionCount != nil {
+		if *value.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *value.AttentionCount, 0, true))
+		}
+	}
+	return err
+}
+
 // GetChangeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type GetChangeResultEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -5795,6 +7987,90 @@ func ValidateGetChangeResultStorySummaryItemTransport(value *GetChangeResultStor
 	return err
 }
 
+// GetChangeResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type GetChangeResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateGetChangeResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultStudioChangeItemTransport(value *GetChangeResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
+	}
+	return err
+}
+
 // GetChangeResultTransport stores JSON fields until they have been validated.
 type GetChangeResultTransport struct {
 	// Change identifier.
@@ -5879,6 +8155,9 @@ type GetChangeResultTransport struct {
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *GetChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *GetChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
 }
 
 // ValidateGetChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -5965,6 +8244,11 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateGetChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -5991,6 +8275,242 @@ func ValidateGetChangeResultUnverifiedApprovalItemTransport(value *GetChangeResu
 	if value.Approval != nil {
 		if err2 := ValidateGetChangeResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetChangeResultattentionCannotApplyTransport stores JSON fields until they have been validated.
+type GetChangeResultattentionCannotApplyTransport struct {
+	// Plain-English reason and the step that can make progress.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetChangeResultattentionCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultattentionCannotApplyTransport(value *GetChangeResultattentionCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return err
+}
+
+// GetChangeResultattentionConflictTransport stores JSON fields until they have been validated.
+type GetChangeResultattentionConflictTransport struct {
+	// Path of the authored document.
+	Path *string `json:"path"`
+	// Affected heading anchor when the overlap is inside one section.
+	SectionID *string `json:"section_id,omitempty"`
+	// Original lines from which the edits began.
+	BaseText *string `json:"base_text"`
+	// The person's accepted replacement lines.
+	UserText *string `json:"user_text"`
+	// The replacement lines in the newer proposal.
+	ArchitectText *string `json:"architect_text"`
+}
+
+// ValidateGetChangeResultattentionConflictTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultattentionConflictTransport(value *GetChangeResultattentionConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if value.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if value.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return err
+}
+
+// GetChangeResultattentionOpenedQuestionTransport stores JSON fields until they have been validated.
+type GetChangeResultattentionOpenedQuestionTransport struct {
+	// Identifier of the question on this change.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateGetChangeResultattentionOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultattentionOpenedQuestionTransport(value *GetChangeResultattentionOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	return err
+}
+
+// GetChangeResultfromRevisionTransport stores JSON fields until they have been validated.
+type GetChangeResultfromRevisionTransport struct {
+	// Exact Change Card revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetChangeResultfromRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultfromRevisionTransport(value *GetChangeResultfromRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// GetChangeResultfromUpdateTransport stores JSON fields until they have been validated.
+type GetChangeResultfromUpdateTransport struct {
+	// Identifier of the accepted edit.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateGetChangeResultfromUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultfromUpdateTransport(value *GetChangeResultfromUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	return err
+}
+
+// GetChangeResultinputAnswerTransport stores JSON fields until they have been validated.
+type GetChangeResultinputAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+}
+
+// ValidateGetChangeResultinputAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultinputAnswerTransport(value *GetChangeResultinputAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	return err
+}
+
+// GetChangeResultinputDocumentEditTransport stores JSON fields until they have been validated.
+type GetChangeResultinputDocumentEditTransport struct {
+	// Repository-relative path of the authored Markdown document.
+	Path *string `json:"path"`
+	// Full accepted Markdown, including an outside edit to a generated block.
+	Markdown *string `json:"markdown"`
+}
+
+// ValidateGetChangeResultinputDocumentEditTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultinputDocumentEditTransport(value *GetChangeResultinputDocumentEditTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// GetChangeResultinputRestoreTransport stores JSON fields until they have been validated.
+type GetChangeResultinputRestoreTransport struct {
+	// Revision with the design to restore.
+	TargetRevision *string `json:"target_revision"`
+}
+
+// ValidateGetChangeResultinputRestoreTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultinputRestoreTransport(value *GetChangeResultinputRestoreTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return err
+}
+
+// GetChangeResultinputUndoTransport stores JSON fields until they have been validated.
+type GetChangeResultinputUndoTransport struct {
+	// Applied update to reverse.
+	TargetUpdateID *string `json:"target_update_id"`
+}
+
+// ValidateGetChangeResultinputUndoTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultinputUndoTransport(value *GetChangeResultinputUndoTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
+	}
+	return err
+}
+
+// GetChangeResultstatusAppliedTransport stores JSON fields until they have been validated.
+type GetChangeResultstatusAppliedTransport struct {
+	// New proposal produced by this update.
+	RequestRevision *string `json:"request_revision"`
+	// Changed design targets beyond the person's edited words. Empty for
+	// wording-only changes.
+	Changes []*GetChangeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
+}
+
+// ValidateGetChangeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultstatusAppliedTransport(value *GetChangeResultstatusAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateGetChangeResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -6618,8 +9138,7 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 type GetStudioSnapshotPayloadTransport struct {
 	// Optional Change Card identifier; omit to read repository HEAD.
 	ChangeID *string `json:"change_id,omitempty"`
-	// Optional agreed revision, waiting proposal, or proposal_revision of the
-	// waived review on change_id.
+	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string `json:"request_revision,omitempty"`
 }
 
@@ -6951,8 +9470,8 @@ func ValidateGetStudioSnapshotResultSkepticRecheckOutcomeTransport(value GetStud
 type GetStudioSnapshotResultStudioAgreementBlockerItemTransport struct {
 	// Blocker category.
 	Kind *string `json:"kind"`
-	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-	// applicable.
+	// Design update ID, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `json:"message"`
@@ -6970,8 +9489,8 @@ func ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport(value *G
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -6988,11 +9507,11 @@ type GetStudioSnapshotResultStudioAgreementReadinessTransport struct {
 	// blockers holds only skeptic_running (Agree without review enabled); blocked
 	// when any other blocker is present.
 	State *string `json:"state"`
-	// Conditions ordered by priority: user choices first (decision, review_note),
-	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (defect, diagnostic, missing_specification,
-	// missing_flow_or_example), and skeptic_running last (only when no other
-	// blocker exists).
+	// Conditions ordered by priority: unfinished Design updates, user choices
+	// (decision, review_note), evaluation state (evaluation_failed,
+	// evaluation_not_run), team obligations (defect, diagnostic,
+	// missing_specification, missing_flow_or_example), and skeptic_running only
+	// when no other blocker exists.
 	Blockers []*GetStudioSnapshotResultStudioAgreementBlockerItemTransport `json:"blockers"`
 }
 
@@ -12874,6 +15393,308 @@ func ValidateProposeChangeResultApprovalItemTransport(value *ProposeChangeResult
 	return err
 }
 
+// ProposeChangeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateApplyingTransport struct {
+}
+
+// ValidateProposeChangeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateApplyingTransport(value *ProposeChangeResultDesignUpdateApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ProposeChangeResultDesignUpdateAttentionTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateAttentionTransport struct {
+	// The reason the queue is waiting for a specific response.
+	Attention *ProposeChangeResultattentionTransport `json:"attention"`
+}
+
+// ValidateProposeChangeResultDesignUpdateAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateAttentionTransport(value *ProposeChangeResultDesignUpdateAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "conflict":
+				actual, _ := value.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultattentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultattentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultattentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ProposeChangeResultDesignUpdateBaseTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateBaseTransport struct {
+	// Select the recorded source of the original text.
+	From *ProposeChangeResultfromTransport `json:"from"`
+}
+
+// ValidateProposeChangeResultDesignUpdateBaseTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateBaseTransport(value *ProposeChangeResultDesignUpdateBaseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if value.From != nil {
+
+		if err2 := value.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.From.Kind()) {
+			case "revision":
+				actual, _ := value.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultfromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := value.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultfromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ProposeChangeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateCancelledTransport struct {
+}
+
+// ValidateProposeChangeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateCancelledTransport(value *ProposeChangeResultDesignUpdateCancelledTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ProposeChangeResultDesignUpdateItemTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateItemTransport struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `json:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `json:"accepted_at"`
+	// Where the accepted input came from.
+	Source *string `json:"source"`
+	// Saved text or revision which the input started from.
+	Base *ProposeChangeResultDesignUpdateBaseTransport `json:"base"`
+	// The exact request Highbay accepted from the person.
+	Input *ProposeChangeResultinputTransport `json:"input"`
+	// The current outcome of the input.
+	Status *ProposeChangeResultstatusTransport `json:"status"`
+}
+
+// ValidateProposeChangeResultDesignUpdateItemTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateItemTransport(value *ProposeChangeResultDesignUpdateItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Source != nil {
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if value.Base != nil {
+		if err2 := ValidateProposeChangeResultDesignUpdateBaseTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Input != nil {
+
+		if err2 := value.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Input.Kind()) {
+			case "document_edit":
+				actual, _ := value.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultinputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := value.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultinputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := value.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultinputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := value.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultinputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Status != nil {
+
+		if err2 := value.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := value.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultstatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ProposeChangeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateNotAppliedTransport struct {
+}
+
+// ValidateProposeChangeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateNotAppliedTransport(value *ProposeChangeResultDesignUpdateNotAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ProposeChangeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdatePendingTransport struct {
+}
+
+// ValidateProposeChangeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdatePendingTransport(value *ProposeChangeResultDesignUpdatePendingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ProposeChangeResultDesignUpdatesTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdatesTransport struct {
+	// Saved edits and their current outcomes.
+	Items []*ProposeChangeResultDesignUpdateItemTransport `json:"items"`
+	// Number of pending and applying updates.
+	PendingCount *int `json:"pending_count"`
+	// Number of updates waiting for input from the person.
+	AttentionCount *int `json:"attention_count"`
+}
+
+// ValidateProposeChangeResultDesignUpdatesTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdatesTransport(value *ProposeChangeResultDesignUpdatesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if value.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if value.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.PendingCount != nil {
+		if *value.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *value.PendingCount, 0, true))
+		}
+	}
+	if value.AttentionCount != nil {
+		if *value.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *value.AttentionCount, 0, true))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type ProposeChangeResultEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -13488,6 +16309,90 @@ func ValidateProposeChangeResultStorySummaryItemTransport(value *ProposeChangeRe
 	return err
 }
 
+// ProposeChangeResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type ProposeChangeResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateProposeChangeResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultStudioChangeItemTransport(value *ProposeChangeResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultTransport stores JSON fields until they have been validated.
 type ProposeChangeResultTransport struct {
 	// Change identifier.
@@ -13572,6 +16477,9 @@ type ProposeChangeResultTransport struct {
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *ProposeChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *ProposeChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
 }
 
 // ValidateProposeChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -13658,6 +16566,11 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateProposeChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -13684,6 +16597,242 @@ func ValidateProposeChangeResultUnverifiedApprovalItemTransport(value *ProposeCh
 	if value.Approval != nil {
 		if err2 := ValidateProposeChangeResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultattentionCannotApplyTransport stores JSON fields until they have been validated.
+type ProposeChangeResultattentionCannotApplyTransport struct {
+	// Plain-English reason and the step that can make progress.
+	Reason *string `json:"reason"`
+}
+
+// ValidateProposeChangeResultattentionCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultattentionCannotApplyTransport(value *ProposeChangeResultattentionCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultattentionConflictTransport stores JSON fields until they have been validated.
+type ProposeChangeResultattentionConflictTransport struct {
+	// Path of the authored document.
+	Path *string `json:"path"`
+	// Affected heading anchor when the overlap is inside one section.
+	SectionID *string `json:"section_id,omitempty"`
+	// Original lines from which the edits began.
+	BaseText *string `json:"base_text"`
+	// The person's accepted replacement lines.
+	UserText *string `json:"user_text"`
+	// The replacement lines in the newer proposal.
+	ArchitectText *string `json:"architect_text"`
+}
+
+// ValidateProposeChangeResultattentionConflictTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultattentionConflictTransport(value *ProposeChangeResultattentionConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if value.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if value.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultattentionOpenedQuestionTransport stores JSON fields until they have been validated.
+type ProposeChangeResultattentionOpenedQuestionTransport struct {
+	// Identifier of the question on this change.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateProposeChangeResultattentionOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultattentionOpenedQuestionTransport(value *ProposeChangeResultattentionOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultfromRevisionTransport stores JSON fields until they have been validated.
+type ProposeChangeResultfromRevisionTransport struct {
+	// Exact Change Card revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateProposeChangeResultfromRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultfromRevisionTransport(value *ProposeChangeResultfromRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultfromUpdateTransport stores JSON fields until they have been validated.
+type ProposeChangeResultfromUpdateTransport struct {
+	// Identifier of the accepted edit.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateProposeChangeResultfromUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultfromUpdateTransport(value *ProposeChangeResultfromUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultinputAnswerTransport stores JSON fields until they have been validated.
+type ProposeChangeResultinputAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+}
+
+// ValidateProposeChangeResultinputAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultinputAnswerTransport(value *ProposeChangeResultinputAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultinputDocumentEditTransport stores JSON fields until they have been validated.
+type ProposeChangeResultinputDocumentEditTransport struct {
+	// Repository-relative path of the authored Markdown document.
+	Path *string `json:"path"`
+	// Full accepted Markdown, including an outside edit to a generated block.
+	Markdown *string `json:"markdown"`
+}
+
+// ValidateProposeChangeResultinputDocumentEditTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultinputDocumentEditTransport(value *ProposeChangeResultinputDocumentEditTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultinputRestoreTransport stores JSON fields until they have been validated.
+type ProposeChangeResultinputRestoreTransport struct {
+	// Revision with the design to restore.
+	TargetRevision *string `json:"target_revision"`
+}
+
+// ValidateProposeChangeResultinputRestoreTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultinputRestoreTransport(value *ProposeChangeResultinputRestoreTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultinputUndoTransport stores JSON fields until they have been validated.
+type ProposeChangeResultinputUndoTransport struct {
+	// Applied update to reverse.
+	TargetUpdateID *string `json:"target_update_id"`
+}
+
+// ValidateProposeChangeResultinputUndoTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultinputUndoTransport(value *ProposeChangeResultinputUndoTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultstatusAppliedTransport stores JSON fields until they have been validated.
+type ProposeChangeResultstatusAppliedTransport struct {
+	// New proposal produced by this update.
+	RequestRevision *string `json:"request_revision"`
+	// Changed design targets beyond the person's edited words. Empty for
+	// wording-only changes.
+	Changes []*ProposeChangeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
+}
+
+// ValidateProposeChangeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultstatusAppliedTransport(value *ProposeChangeResultstatusAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -14610,6 +17759,138 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport struct {
+	// Reason and what the person can do next.
+	Reason *string `json:"reason"`
+}
+
+// ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport struct {
+	// Decision key on the current proposal.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionPayloadTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionPayloadTransport struct {
+	// Change Card owning the update.
+	ChangeID *string `json:"change_id"`
+	// Saved Design update to act on.
+	UpdateID *string `json:"update_id"`
+	// Revision named by the assignment.
+	RequestRevision *string `json:"request_revision"`
+	// Why the assigned update is waiting for the person.
+	Attention *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport `json:"attention"`
+}
+
+// ValidateReportDesignUpdateAttentionPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionPayloadTransport(value *ReportDesignUpdateAttentionPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionResultTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionResultTransport struct {
+	// Identifier of the saved Design update.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateReportDesignUpdateAttentionResultTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionResultTransport(value *ReportDesignUpdateAttentionResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
 	}
 	return err
 }
@@ -16503,6 +19784,10 @@ type ReviseChangePayloadTransport struct {
 	// list, even with zero Stories. A project with a go.mod refuses an omitted
 	// op_id when that revision has no design. Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
+	// Assigned update_id from take_design_update when this evaluated revision
+	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+	// with it.
+	DesignUpdateID *string `json:"design_update_id,omitempty"`
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
 	Analysis *ReviseChangePayloadCP1RevisionAnalysisTransport `json:"analysis"`
@@ -16527,6 +19812,11 @@ func ValidateReviseChangePayloadTransport(value *ReviseChangePayloadTransport) (
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+	}
+	if value.DesignUpdateID != nil {
+		if utf8.RuneCountInString(*value.DesignUpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_update_id", *value.DesignUpdateID, utf8.RuneCountInString(*value.DesignUpdateID), 1, true))
+		}
 	}
 	if value.Analysis != nil {
 		if err2 := ValidateReviseChangePayloadCP1RevisionAnalysisTransport(value.Analysis); err2 != nil {
@@ -16671,6 +19961,308 @@ func ValidateReviseChangeResultApprovalItemTransport(value *ReviseChangeResultAp
 			}
 		}
 
+	}
+	return err
+}
+
+// ReviseChangeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateApplyingTransport struct {
+}
+
+// ValidateReviseChangeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateApplyingTransport(value *ReviseChangeResultDesignUpdateApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReviseChangeResultDesignUpdateAttentionTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateAttentionTransport struct {
+	// The reason the queue is waiting for a specific response.
+	Attention *ReviseChangeResultattentionTransport `json:"attention"`
+}
+
+// ValidateReviseChangeResultDesignUpdateAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateAttentionTransport(value *ReviseChangeResultDesignUpdateAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "conflict":
+				actual, _ := value.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultattentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultattentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultattentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReviseChangeResultDesignUpdateBaseTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateBaseTransport struct {
+	// Select the recorded source of the original text.
+	From *ReviseChangeResultfromTransport `json:"from"`
+}
+
+// ValidateReviseChangeResultDesignUpdateBaseTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateBaseTransport(value *ReviseChangeResultDesignUpdateBaseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if value.From != nil {
+
+		if err2 := value.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.From.Kind()) {
+			case "revision":
+				actual, _ := value.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultfromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := value.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultfromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReviseChangeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateCancelledTransport struct {
+}
+
+// ValidateReviseChangeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateCancelledTransport(value *ReviseChangeResultDesignUpdateCancelledTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReviseChangeResultDesignUpdateItemTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateItemTransport struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `json:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `json:"accepted_at"`
+	// Where the accepted input came from.
+	Source *string `json:"source"`
+	// Saved text or revision which the input started from.
+	Base *ReviseChangeResultDesignUpdateBaseTransport `json:"base"`
+	// The exact request Highbay accepted from the person.
+	Input *ReviseChangeResultinputTransport `json:"input"`
+	// The current outcome of the input.
+	Status *ReviseChangeResultstatusTransport `json:"status"`
+}
+
+// ValidateReviseChangeResultDesignUpdateItemTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateItemTransport(value *ReviseChangeResultDesignUpdateItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if value.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Source != nil {
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if value.Base != nil {
+		if err2 := ValidateReviseChangeResultDesignUpdateBaseTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Input != nil {
+
+		if err2 := value.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Input.Kind()) {
+			case "document_edit":
+				actual, _ := value.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultinputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := value.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultinputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := value.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultinputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := value.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultinputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Status != nil {
+
+		if err2 := value.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := value.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultstatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReviseChangeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateNotAppliedTransport struct {
+}
+
+// ValidateReviseChangeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateNotAppliedTransport(value *ReviseChangeResultDesignUpdateNotAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReviseChangeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdatePendingTransport struct {
+}
+
+// ValidateReviseChangeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdatePendingTransport(value *ReviseChangeResultDesignUpdatePendingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReviseChangeResultDesignUpdatesTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdatesTransport struct {
+	// Saved edits and their current outcomes.
+	Items []*ReviseChangeResultDesignUpdateItemTransport `json:"items"`
+	// Number of pending and applying updates.
+	PendingCount *int `json:"pending_count"`
+	// Number of updates waiting for input from the person.
+	AttentionCount *int `json:"attention_count"`
+}
+
+// ValidateReviseChangeResultDesignUpdatesTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdatesTransport(value *ReviseChangeResultDesignUpdatesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if value.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if value.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.PendingCount != nil {
+		if *value.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *value.PendingCount, 0, true))
+		}
+	}
+	if value.AttentionCount != nil {
+		if *value.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *value.AttentionCount, 0, true))
+		}
 	}
 	return err
 }
@@ -17289,6 +20881,90 @@ func ValidateReviseChangeResultStorySummaryItemTransport(value *ReviseChangeResu
 	return err
 }
 
+// ReviseChangeResultStudioChangeItemTransport stores JSON fields until they have been validated.
+type ReviseChangeResultStudioChangeItemTransport struct {
+	// Domain item category.
+	Kind *string `json:"kind"`
+	// Item key within its kind (or parent_key scope).
+	Key *string `json:"key"`
+	// Enclosing Flow key for step, branch, decision, or example; Service key for
+	// method, agent, tool, or client; SoftwareSystem key for container; or
+	// Container key for component.
+	ParentKey *string `json:"parent_key,omitempty"`
+	// Diff classification against the comparison baseline.
+	Change *string `json:"change"`
+	// Display title or summary (baseline title when change is removed, current
+	// title otherwise).
+	Title *string `json:"title"`
+	// Concise plain-English summary or removed Markdown excerpt from the
+	// comparison baseline when change is changed or removed.
+	Before *string `json:"before,omitempty"`
+	// Concise plain-English summary or added Markdown excerpt from the target
+	// revision when change is changed or added.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateReviseChangeResultStudioChangeItemTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultStudioChangeItemTransport(value *ReviseChangeResultStudioChangeItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "person" || *value.Kind == "software_system" || *value.Kind == "container" || *value.Kind == "component" || *value.Kind == "relationship" || *value.Kind == "area" || *value.Kind == "flow" || *value.Kind == "step" || *value.Kind == "branch" || *value.Kind == "decision" || *value.Kind == "example" || *value.Kind == "service" || *value.Kind == "method" || *value.Kind == "agent" || *value.Kind == "tool" || *value.Kind == "client" || *value.Kind == "stream" || *value.Kind == "pool" || *value.Kind == "doc") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"person", "software_system", "container", "component", "relationship", "area", "flow", "step", "branch", "decision", "example", "service", "method", "agent", "tool", "client", "stream", "pool", "doc"}))
+		}
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.ParentKey != nil {
+		if utf8.RuneCountInString(*value.ParentKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.parent_key", *value.ParentKey, utf8.RuneCountInString(*value.ParentKey), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "changed" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "changed", "removed"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Before != nil {
+		if utf8.RuneCountInString(*value.Before) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Before) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.before", *value.Before, utf8.RuneCountInString(*value.Before), 2000, false))
+		}
+	}
+	if value.After != nil {
+		if utf8.RuneCountInString(*value.After) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 1, true))
+		}
+		if utf8.RuneCountInString(*value.After) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.after", *value.After, utf8.RuneCountInString(*value.After), 2000, false))
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultTransport stores JSON fields until they have been validated.
 type ReviseChangeResultTransport struct {
 	// Change identifier.
@@ -17373,6 +21049,9 @@ type ReviseChangeResultTransport struct {
 	// The accepted proposal's waived review. When reported is false, the Skeptic
 	// reads and reports on proposal_revision even if another proposal is waiting.
 	EarlyAgreementReview *ReviseChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *ReviseChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
 }
 
 // ValidateReviseChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -17459,6 +21138,11 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateReviseChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -17485,6 +21169,242 @@ func ValidateReviseChangeResultUnverifiedApprovalItemTransport(value *ReviseChan
 	if value.Approval != nil {
 		if err2 := ValidateReviseChangeResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultattentionCannotApplyTransport stores JSON fields until they have been validated.
+type ReviseChangeResultattentionCannotApplyTransport struct {
+	// Plain-English reason and the step that can make progress.
+	Reason *string `json:"reason"`
+}
+
+// ValidateReviseChangeResultattentionCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultattentionCannotApplyTransport(value *ReviseChangeResultattentionCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultattentionConflictTransport stores JSON fields until they have been validated.
+type ReviseChangeResultattentionConflictTransport struct {
+	// Path of the authored document.
+	Path *string `json:"path"`
+	// Affected heading anchor when the overlap is inside one section.
+	SectionID *string `json:"section_id,omitempty"`
+	// Original lines from which the edits began.
+	BaseText *string `json:"base_text"`
+	// The person's accepted replacement lines.
+	UserText *string `json:"user_text"`
+	// The replacement lines in the newer proposal.
+	ArchitectText *string `json:"architect_text"`
+}
+
+// ValidateReviseChangeResultattentionConflictTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultattentionConflictTransport(value *ReviseChangeResultattentionConflictTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if value.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if value.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultattentionOpenedQuestionTransport stores JSON fields until they have been validated.
+type ReviseChangeResultattentionOpenedQuestionTransport struct {
+	// Identifier of the question on this change.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateReviseChangeResultattentionOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultattentionOpenedQuestionTransport(value *ReviseChangeResultattentionOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultfromRevisionTransport stores JSON fields until they have been validated.
+type ReviseChangeResultfromRevisionTransport struct {
+	// Exact Change Card revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateReviseChangeResultfromRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultfromRevisionTransport(value *ReviseChangeResultfromRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultfromUpdateTransport stores JSON fields until they have been validated.
+type ReviseChangeResultfromUpdateTransport struct {
+	// Identifier of the accepted edit.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateReviseChangeResultfromUpdateTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultfromUpdateTransport(value *ReviseChangeResultfromUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultinputAnswerTransport stores JSON fields until they have been validated.
+type ReviseChangeResultinputAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+}
+
+// ValidateReviseChangeResultinputAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultinputAnswerTransport(value *ReviseChangeResultinputAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultinputDocumentEditTransport stores JSON fields until they have been validated.
+type ReviseChangeResultinputDocumentEditTransport struct {
+	// Repository-relative path of the authored Markdown document.
+	Path *string `json:"path"`
+	// Full accepted Markdown, including an outside edit to a generated block.
+	Markdown *string `json:"markdown"`
+}
+
+// ValidateReviseChangeResultinputDocumentEditTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultinputDocumentEditTransport(value *ReviseChangeResultinputDocumentEditTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultinputRestoreTransport stores JSON fields until they have been validated.
+type ReviseChangeResultinputRestoreTransport struct {
+	// Revision with the design to restore.
+	TargetRevision *string `json:"target_revision"`
+}
+
+// ValidateReviseChangeResultinputRestoreTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultinputRestoreTransport(value *ReviseChangeResultinputRestoreTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultinputUndoTransport stores JSON fields until they have been validated.
+type ReviseChangeResultinputUndoTransport struct {
+	// Applied update to reverse.
+	TargetUpdateID *string `json:"target_update_id"`
+}
+
+// ValidateReviseChangeResultinputUndoTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultinputUndoTransport(value *ReviseChangeResultinputUndoTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultstatusAppliedTransport stores JSON fields until they have been validated.
+type ReviseChangeResultstatusAppliedTransport struct {
+	// New proposal produced by this update.
+	RequestRevision *string `json:"request_revision"`
+	// Changed design targets beyond the person's edited words. Empty for
+	// wording-only changes.
+	Changes []*ReviseChangeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
+}
+
+// ValidateReviseChangeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultstatusAppliedTransport(value *ReviseChangeResultstatusAppliedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
+	for _, e := range value.Changes {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -17991,6 +21911,132 @@ func ValidateSubmitDesignReviewResultTransport(value *SubmitDesignReviewResultTr
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// TakeDesignUpdatePayloadTransport stores JSON fields until they have been validated.
+type TakeDesignUpdatePayloadTransport struct {
+	// Change Card with an accepted Design update.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateTakeDesignUpdatePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdatePayloadTransport(value *TakeDesignUpdatePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// TakeDesignUpdateResultDesignUpdateAcknowledgedTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultDesignUpdateAcknowledgedTransport struct {
+	// Identifier of the saved Design update.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(value *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	return err
+}
+
+// TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport struct {
+}
+
+// ValidateTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// TakeDesignUpdateResultDesignUpdateWorkApplyingTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
+	// Identifier of the accepted update to apply.
+	UpdateID *string `json:"update_id"`
+	// Current revision on which to prepare the result.
+	RequestRevision *string `json:"request_revision"`
+	// Local, private folder containing the prepared source to apply in the
+	// Architect's draft.
+	InputDirectory *string `json:"input_directory"`
+	// Local JSON file with the person's exact accepted input.
+	AcceptedInputPath *string `json:"accepted_input_path"`
+}
+
+// ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.InputDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
+	}
+	if value.AcceptedInputPath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	return err
+}
+
+// TakeDesignUpdateResultTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultTransport struct {
+	// Whether the Architect can apply an update now.
+	Work *TakeDesignUpdateResultDesignUpdateWorkTransport `json:"work"`
+}
+
+// ValidateTakeDesignUpdateResultTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultTransport(value *TakeDesignUpdateResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applying":
+				actual, _ := value.Work.AsApplying()
+				if actual != nil {
+					if err2 := ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -19189,6 +23235,658 @@ func (u ApproveMergeResultApprovalTestSourceTransport) MarshalJSON() ([]byte, er
 	return json.Marshal(fields)
 }
 
+// ApproveMergeResultattentionTransport stores exactly one selected Goa OneOf branch.
+type ApproveMergeResultattentionTransport struct {
+	kind           ApproveMergeResultattentionTransportKind
+	Conflict       *ApproveMergeResultattentionConflictTransport
+	OpenedQuestion *ApproveMergeResultattentionOpenedQuestionTransport
+	CannotApply    *ApproveMergeResultattentionCannotApplyTransport
+}
+
+// ApproveMergeResultattentionTransportKind identifies the selected branch of ApproveMergeResultattentionTransport.
+type ApproveMergeResultattentionTransportKind string
+
+const (
+	ApproveMergeResultattentionTransportKindConflict       ApproveMergeResultattentionTransportKind = "conflict"
+	ApproveMergeResultattentionTransportKindOpenedQuestion ApproveMergeResultattentionTransportKind = "opened_question"
+	ApproveMergeResultattentionTransportKindCannotApply    ApproveMergeResultattentionTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ApproveMergeResultattentionTransport) Kind() ApproveMergeResultattentionTransportKind {
+	return u.kind
+}
+
+// NewApproveMergeResultattentionTransportConflict creates ApproveMergeResultattentionTransport with its conflict branch selected.
+func NewApproveMergeResultattentionTransportConflict(value *ApproveMergeResultattentionConflictTransport) ApproveMergeResultattentionTransport {
+	return ApproveMergeResultattentionTransport{kind: ApproveMergeResultattentionTransportKindConflict, Conflict: value}
+}
+
+// AsConflict returns the conflict branch when it is selected.
+func (u ApproveMergeResultattentionTransport) AsConflict() (_ *ApproveMergeResultattentionConflictTransport, ok bool) {
+	if u.kind != ApproveMergeResultattentionTransportKindConflict {
+		return
+	}
+	return u.Conflict, true
+}
+
+// SetConflict selects the conflict branch.
+func (u *ApproveMergeResultattentionTransport) SetConflict(value *ApproveMergeResultattentionConflictTransport) {
+	u.kind = ApproveMergeResultattentionTransportKindConflict
+	u.Conflict = value
+}
+
+// NewApproveMergeResultattentionTransportOpenedQuestion creates ApproveMergeResultattentionTransport with its opened_question branch selected.
+func NewApproveMergeResultattentionTransportOpenedQuestion(value *ApproveMergeResultattentionOpenedQuestionTransport) ApproveMergeResultattentionTransport {
+	return ApproveMergeResultattentionTransport{kind: ApproveMergeResultattentionTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u ApproveMergeResultattentionTransport) AsOpenedQuestion() (_ *ApproveMergeResultattentionOpenedQuestionTransport, ok bool) {
+	if u.kind != ApproveMergeResultattentionTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *ApproveMergeResultattentionTransport) SetOpenedQuestion(value *ApproveMergeResultattentionOpenedQuestionTransport) {
+	u.kind = ApproveMergeResultattentionTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewApproveMergeResultattentionTransportCannotApply creates ApproveMergeResultattentionTransport with its cannot_apply branch selected.
+func NewApproveMergeResultattentionTransportCannotApply(value *ApproveMergeResultattentionCannotApplyTransport) ApproveMergeResultattentionTransport {
+	return ApproveMergeResultattentionTransport{kind: ApproveMergeResultattentionTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u ApproveMergeResultattentionTransport) AsCannotApply() (_ *ApproveMergeResultattentionCannotApplyTransport, ok bool) {
+	if u.kind != ApproveMergeResultattentionTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *ApproveMergeResultattentionTransport) SetCannotApply(value *ApproveMergeResultattentionCannotApplyTransport) {
+	u.kind = ApproveMergeResultattentionTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ApproveMergeResultattentionTransport) Validate() error {
+	switch u.kind {
+	case ApproveMergeResultattentionTransportKindConflict:
+		if u.Conflict == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultattentionTransport")
+		}
+		return nil
+	case ApproveMergeResultattentionTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultattentionTransport")
+		}
+		return nil
+	case ApproveMergeResultattentionTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultattentionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ApproveMergeResultattentionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultattentionTransportKindConflict), string(ApproveMergeResultattentionTransportKindOpenedQuestion), string(ApproveMergeResultattentionTransportKindCannotApply)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ApproveMergeResultattentionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ApproveMergeResultattentionTransportKindConflict:
+		value = u.Conflict
+	case ApproveMergeResultattentionTransportKindOpenedQuestion:
+		value = u.OpenedQuestion
+	case ApproveMergeResultattentionTransportKindCannotApply:
+		value = u.CannotApply
+	default:
+		return nil, fmt.Errorf("unexpected ApproveMergeResultattentionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ApproveMergeResultattentionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ApproveMergeResultfromTransport stores exactly one selected Goa OneOf branch.
+type ApproveMergeResultfromTransport struct {
+	kind     ApproveMergeResultfromTransportKind
+	Revision *ApproveMergeResultfromRevisionTransport
+	Update   *ApproveMergeResultfromUpdateTransport
+}
+
+// ApproveMergeResultfromTransportKind identifies the selected branch of ApproveMergeResultfromTransport.
+type ApproveMergeResultfromTransportKind string
+
+const (
+	ApproveMergeResultfromTransportKindRevision ApproveMergeResultfromTransportKind = "revision"
+	ApproveMergeResultfromTransportKindUpdate   ApproveMergeResultfromTransportKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u ApproveMergeResultfromTransport) Kind() ApproveMergeResultfromTransportKind {
+	return u.kind
+}
+
+// NewApproveMergeResultfromTransportRevision creates ApproveMergeResultfromTransport with its revision branch selected.
+func NewApproveMergeResultfromTransportRevision(value *ApproveMergeResultfromRevisionTransport) ApproveMergeResultfromTransport {
+	return ApproveMergeResultfromTransport{kind: ApproveMergeResultfromTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u ApproveMergeResultfromTransport) AsRevision() (_ *ApproveMergeResultfromRevisionTransport, ok bool) {
+	if u.kind != ApproveMergeResultfromTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *ApproveMergeResultfromTransport) SetRevision(value *ApproveMergeResultfromRevisionTransport) {
+	u.kind = ApproveMergeResultfromTransportKindRevision
+	u.Revision = value
+}
+
+// NewApproveMergeResultfromTransportUpdate creates ApproveMergeResultfromTransport with its update branch selected.
+func NewApproveMergeResultfromTransportUpdate(value *ApproveMergeResultfromUpdateTransport) ApproveMergeResultfromTransport {
+	return ApproveMergeResultfromTransport{kind: ApproveMergeResultfromTransportKindUpdate, Update: value}
+}
+
+// AsUpdate returns the update branch when it is selected.
+func (u ApproveMergeResultfromTransport) AsUpdate() (_ *ApproveMergeResultfromUpdateTransport, ok bool) {
+	if u.kind != ApproveMergeResultfromTransportKindUpdate {
+		return
+	}
+	return u.Update, true
+}
+
+// SetUpdate selects the update branch.
+func (u *ApproveMergeResultfromTransport) SetUpdate(value *ApproveMergeResultfromUpdateTransport) {
+	u.kind = ApproveMergeResultfromTransportKindUpdate
+	u.Update = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ApproveMergeResultfromTransport) Validate() error {
+	switch u.kind {
+	case ApproveMergeResultfromTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultfromTransport")
+		}
+		return nil
+	case ApproveMergeResultfromTransportKindUpdate:
+		if u.Update == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultfromTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ApproveMergeResultfromTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultfromTransportKindRevision), string(ApproveMergeResultfromTransportKindUpdate)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ApproveMergeResultfromTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ApproveMergeResultfromTransportKindRevision:
+		value = u.Revision
+	case ApproveMergeResultfromTransportKindUpdate:
+		value = u.Update
+	default:
+		return nil, fmt.Errorf("unexpected ApproveMergeResultfromTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ApproveMergeResultfromTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ApproveMergeResultinputTransport stores exactly one selected Goa OneOf branch.
+type ApproveMergeResultinputTransport struct {
+	kind         ApproveMergeResultinputTransportKind
+	DocumentEdit *ApproveMergeResultinputDocumentEditTransport
+	Answer       *ApproveMergeResultinputAnswerTransport
+	Restore      *ApproveMergeResultinputRestoreTransport
+	Undo         *ApproveMergeResultinputUndoTransport
+}
+
+// ApproveMergeResultinputTransportKind identifies the selected branch of ApproveMergeResultinputTransport.
+type ApproveMergeResultinputTransportKind string
+
+const (
+	ApproveMergeResultinputTransportKindDocumentEdit ApproveMergeResultinputTransportKind = "document_edit"
+	ApproveMergeResultinputTransportKindAnswer       ApproveMergeResultinputTransportKind = "answer"
+	ApproveMergeResultinputTransportKindRestore      ApproveMergeResultinputTransportKind = "restore"
+	ApproveMergeResultinputTransportKindUndo         ApproveMergeResultinputTransportKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u ApproveMergeResultinputTransport) Kind() ApproveMergeResultinputTransportKind {
+	return u.kind
+}
+
+// NewApproveMergeResultinputTransportDocumentEdit creates ApproveMergeResultinputTransport with its document_edit branch selected.
+func NewApproveMergeResultinputTransportDocumentEdit(value *ApproveMergeResultinputDocumentEditTransport) ApproveMergeResultinputTransport {
+	return ApproveMergeResultinputTransport{kind: ApproveMergeResultinputTransportKindDocumentEdit, DocumentEdit: value}
+}
+
+// AsDocumentEdit returns the document_edit branch when it is selected.
+func (u ApproveMergeResultinputTransport) AsDocumentEdit() (_ *ApproveMergeResultinputDocumentEditTransport, ok bool) {
+	if u.kind != ApproveMergeResultinputTransportKindDocumentEdit {
+		return
+	}
+	return u.DocumentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch.
+func (u *ApproveMergeResultinputTransport) SetDocumentEdit(value *ApproveMergeResultinputDocumentEditTransport) {
+	u.kind = ApproveMergeResultinputTransportKindDocumentEdit
+	u.DocumentEdit = value
+}
+
+// NewApproveMergeResultinputTransportAnswer creates ApproveMergeResultinputTransport with its answer branch selected.
+func NewApproveMergeResultinputTransportAnswer(value *ApproveMergeResultinputAnswerTransport) ApproveMergeResultinputTransport {
+	return ApproveMergeResultinputTransport{kind: ApproveMergeResultinputTransportKindAnswer, Answer: value}
+}
+
+// AsAnswer returns the answer branch when it is selected.
+func (u ApproveMergeResultinputTransport) AsAnswer() (_ *ApproveMergeResultinputAnswerTransport, ok bool) {
+	if u.kind != ApproveMergeResultinputTransportKindAnswer {
+		return
+	}
+	return u.Answer, true
+}
+
+// SetAnswer selects the answer branch.
+func (u *ApproveMergeResultinputTransport) SetAnswer(value *ApproveMergeResultinputAnswerTransport) {
+	u.kind = ApproveMergeResultinputTransportKindAnswer
+	u.Answer = value
+}
+
+// NewApproveMergeResultinputTransportRestore creates ApproveMergeResultinputTransport with its restore branch selected.
+func NewApproveMergeResultinputTransportRestore(value *ApproveMergeResultinputRestoreTransport) ApproveMergeResultinputTransport {
+	return ApproveMergeResultinputTransport{kind: ApproveMergeResultinputTransportKindRestore, Restore: value}
+}
+
+// AsRestore returns the restore branch when it is selected.
+func (u ApproveMergeResultinputTransport) AsRestore() (_ *ApproveMergeResultinputRestoreTransport, ok bool) {
+	if u.kind != ApproveMergeResultinputTransportKindRestore {
+		return
+	}
+	return u.Restore, true
+}
+
+// SetRestore selects the restore branch.
+func (u *ApproveMergeResultinputTransport) SetRestore(value *ApproveMergeResultinputRestoreTransport) {
+	u.kind = ApproveMergeResultinputTransportKindRestore
+	u.Restore = value
+}
+
+// NewApproveMergeResultinputTransportUndo creates ApproveMergeResultinputTransport with its undo branch selected.
+func NewApproveMergeResultinputTransportUndo(value *ApproveMergeResultinputUndoTransport) ApproveMergeResultinputTransport {
+	return ApproveMergeResultinputTransport{kind: ApproveMergeResultinputTransportKindUndo, Undo: value}
+}
+
+// AsUndo returns the undo branch when it is selected.
+func (u ApproveMergeResultinputTransport) AsUndo() (_ *ApproveMergeResultinputUndoTransport, ok bool) {
+	if u.kind != ApproveMergeResultinputTransportKindUndo {
+		return
+	}
+	return u.Undo, true
+}
+
+// SetUndo selects the undo branch.
+func (u *ApproveMergeResultinputTransport) SetUndo(value *ApproveMergeResultinputUndoTransport) {
+	u.kind = ApproveMergeResultinputTransportKindUndo
+	u.Undo = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ApproveMergeResultinputTransport) Validate() error {
+	switch u.kind {
+	case ApproveMergeResultinputTransportKindDocumentEdit:
+		if u.DocumentEdit == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultinputTransport")
+		}
+		return nil
+	case ApproveMergeResultinputTransportKindAnswer:
+		if u.Answer == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultinputTransport")
+		}
+		return nil
+	case ApproveMergeResultinputTransportKindRestore:
+		if u.Restore == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultinputTransport")
+		}
+		return nil
+	case ApproveMergeResultinputTransportKindUndo:
+		if u.Undo == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultinputTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ApproveMergeResultinputTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultinputTransportKindDocumentEdit), string(ApproveMergeResultinputTransportKindAnswer), string(ApproveMergeResultinputTransportKindRestore), string(ApproveMergeResultinputTransportKindUndo)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ApproveMergeResultinputTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ApproveMergeResultinputTransportKindDocumentEdit:
+		value = u.DocumentEdit
+	case ApproveMergeResultinputTransportKindAnswer:
+		value = u.Answer
+	case ApproveMergeResultinputTransportKindRestore:
+		value = u.Restore
+	case ApproveMergeResultinputTransportKindUndo:
+		value = u.Undo
+	default:
+		return nil, fmt.Errorf("unexpected ApproveMergeResultinputTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ApproveMergeResultinputTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ApproveMergeResultstatusTransport stores exactly one selected Goa OneOf branch.
+type ApproveMergeResultstatusTransport struct {
+	kind           ApproveMergeResultstatusTransportKind
+	Pending        *ApproveMergeResultDesignUpdatePendingTransport
+	Applying       *ApproveMergeResultDesignUpdateApplyingTransport
+	NeedsAttention *ApproveMergeResultDesignUpdateAttentionTransport
+	Applied        *ApproveMergeResultstatusAppliedTransport
+	NotApplied     *ApproveMergeResultDesignUpdateNotAppliedTransport
+	Cancelled      *ApproveMergeResultDesignUpdateCancelledTransport
+}
+
+// ApproveMergeResultstatusTransportKind identifies the selected branch of ApproveMergeResultstatusTransport.
+type ApproveMergeResultstatusTransportKind string
+
+const (
+	ApproveMergeResultstatusTransportKindPending        ApproveMergeResultstatusTransportKind = "pending"
+	ApproveMergeResultstatusTransportKindApplying       ApproveMergeResultstatusTransportKind = "applying"
+	ApproveMergeResultstatusTransportKindNeedsAttention ApproveMergeResultstatusTransportKind = "needs_attention"
+	ApproveMergeResultstatusTransportKindApplied        ApproveMergeResultstatusTransportKind = "applied"
+	ApproveMergeResultstatusTransportKindNotApplied     ApproveMergeResultstatusTransportKind = "not_applied"
+	ApproveMergeResultstatusTransportKindCancelled      ApproveMergeResultstatusTransportKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u ApproveMergeResultstatusTransport) Kind() ApproveMergeResultstatusTransportKind {
+	return u.kind
+}
+
+// NewApproveMergeResultstatusTransportPending creates ApproveMergeResultstatusTransport with its pending branch selected.
+func NewApproveMergeResultstatusTransportPending(value *ApproveMergeResultDesignUpdatePendingTransport) ApproveMergeResultstatusTransport {
+	return ApproveMergeResultstatusTransport{kind: ApproveMergeResultstatusTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u ApproveMergeResultstatusTransport) AsPending() (_ *ApproveMergeResultDesignUpdatePendingTransport, ok bool) {
+	if u.kind != ApproveMergeResultstatusTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *ApproveMergeResultstatusTransport) SetPending(value *ApproveMergeResultDesignUpdatePendingTransport) {
+	u.kind = ApproveMergeResultstatusTransportKindPending
+	u.Pending = value
+}
+
+// NewApproveMergeResultstatusTransportApplying creates ApproveMergeResultstatusTransport with its applying branch selected.
+func NewApproveMergeResultstatusTransportApplying(value *ApproveMergeResultDesignUpdateApplyingTransport) ApproveMergeResultstatusTransport {
+	return ApproveMergeResultstatusTransport{kind: ApproveMergeResultstatusTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u ApproveMergeResultstatusTransport) AsApplying() (_ *ApproveMergeResultDesignUpdateApplyingTransport, ok bool) {
+	if u.kind != ApproveMergeResultstatusTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *ApproveMergeResultstatusTransport) SetApplying(value *ApproveMergeResultDesignUpdateApplyingTransport) {
+	u.kind = ApproveMergeResultstatusTransportKindApplying
+	u.Applying = value
+}
+
+// NewApproveMergeResultstatusTransportNeedsAttention creates ApproveMergeResultstatusTransport with its needs_attention branch selected.
+func NewApproveMergeResultstatusTransportNeedsAttention(value *ApproveMergeResultDesignUpdateAttentionTransport) ApproveMergeResultstatusTransport {
+	return ApproveMergeResultstatusTransport{kind: ApproveMergeResultstatusTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u ApproveMergeResultstatusTransport) AsNeedsAttention() (_ *ApproveMergeResultDesignUpdateAttentionTransport, ok bool) {
+	if u.kind != ApproveMergeResultstatusTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *ApproveMergeResultstatusTransport) SetNeedsAttention(value *ApproveMergeResultDesignUpdateAttentionTransport) {
+	u.kind = ApproveMergeResultstatusTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewApproveMergeResultstatusTransportApplied creates ApproveMergeResultstatusTransport with its applied branch selected.
+func NewApproveMergeResultstatusTransportApplied(value *ApproveMergeResultstatusAppliedTransport) ApproveMergeResultstatusTransport {
+	return ApproveMergeResultstatusTransport{kind: ApproveMergeResultstatusTransportKindApplied, Applied: value}
+}
+
+// AsApplied returns the applied branch when it is selected.
+func (u ApproveMergeResultstatusTransport) AsApplied() (_ *ApproveMergeResultstatusAppliedTransport, ok bool) {
+	if u.kind != ApproveMergeResultstatusTransportKindApplied {
+		return
+	}
+	return u.Applied, true
+}
+
+// SetApplied selects the applied branch.
+func (u *ApproveMergeResultstatusTransport) SetApplied(value *ApproveMergeResultstatusAppliedTransport) {
+	u.kind = ApproveMergeResultstatusTransportKindApplied
+	u.Applied = value
+}
+
+// NewApproveMergeResultstatusTransportNotApplied creates ApproveMergeResultstatusTransport with its not_applied branch selected.
+func NewApproveMergeResultstatusTransportNotApplied(value *ApproveMergeResultDesignUpdateNotAppliedTransport) ApproveMergeResultstatusTransport {
+	return ApproveMergeResultstatusTransport{kind: ApproveMergeResultstatusTransportKindNotApplied, NotApplied: value}
+}
+
+// AsNotApplied returns the not_applied branch when it is selected.
+func (u ApproveMergeResultstatusTransport) AsNotApplied() (_ *ApproveMergeResultDesignUpdateNotAppliedTransport, ok bool) {
+	if u.kind != ApproveMergeResultstatusTransportKindNotApplied {
+		return
+	}
+	return u.NotApplied, true
+}
+
+// SetNotApplied selects the not_applied branch.
+func (u *ApproveMergeResultstatusTransport) SetNotApplied(value *ApproveMergeResultDesignUpdateNotAppliedTransport) {
+	u.kind = ApproveMergeResultstatusTransportKindNotApplied
+	u.NotApplied = value
+}
+
+// NewApproveMergeResultstatusTransportCancelled creates ApproveMergeResultstatusTransport with its cancelled branch selected.
+func NewApproveMergeResultstatusTransportCancelled(value *ApproveMergeResultDesignUpdateCancelledTransport) ApproveMergeResultstatusTransport {
+	return ApproveMergeResultstatusTransport{kind: ApproveMergeResultstatusTransportKindCancelled, Cancelled: value}
+}
+
+// AsCancelled returns the cancelled branch when it is selected.
+func (u ApproveMergeResultstatusTransport) AsCancelled() (_ *ApproveMergeResultDesignUpdateCancelledTransport, ok bool) {
+	if u.kind != ApproveMergeResultstatusTransportKindCancelled {
+		return
+	}
+	return u.Cancelled, true
+}
+
+// SetCancelled selects the cancelled branch.
+func (u *ApproveMergeResultstatusTransport) SetCancelled(value *ApproveMergeResultDesignUpdateCancelledTransport) {
+	u.kind = ApproveMergeResultstatusTransportKindCancelled
+	u.Cancelled = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ApproveMergeResultstatusTransport) Validate() error {
+	switch u.kind {
+	case ApproveMergeResultstatusTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultstatusTransport")
+		}
+		return nil
+	case ApproveMergeResultstatusTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultstatusTransport")
+		}
+		return nil
+	case ApproveMergeResultstatusTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultstatusTransport")
+		}
+		return nil
+	case ApproveMergeResultstatusTransportKindApplied:
+		if u.Applied == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultstatusTransport")
+		}
+		return nil
+	case ApproveMergeResultstatusTransportKindNotApplied:
+		if u.NotApplied == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultstatusTransport")
+		}
+		return nil
+	case ApproveMergeResultstatusTransportKindCancelled:
+		if u.Cancelled == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultstatusTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "ApproveMergeResultstatusTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ApproveMergeResultstatusTransportKindPending), string(ApproveMergeResultstatusTransportKindApplying), string(ApproveMergeResultstatusTransportKindNeedsAttention), string(ApproveMergeResultstatusTransportKindApplied), string(ApproveMergeResultstatusTransportKindNotApplied), string(ApproveMergeResultstatusTransportKindCancelled)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ApproveMergeResultstatusTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ApproveMergeResultstatusTransportKindPending:
+		value = u.Pending
+	case ApproveMergeResultstatusTransportKindApplying:
+		value = u.Applying
+	case ApproveMergeResultstatusTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case ApproveMergeResultstatusTransportKindApplied:
+		value = u.Applied
+	case ApproveMergeResultstatusTransportKindNotApplied:
+		value = u.NotApplied
+	case ApproveMergeResultstatusTransportKindCancelled:
+		value = u.Cancelled
+	default:
+		return nil, fmt.Errorf("unexpected ApproveMergeResultstatusTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ApproveMergeResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // ConfirmIntentResultApprovalTestSourceTransport stores exactly one selected Goa OneOf branch.
 type ConfirmIntentResultApprovalTestSourceTransport struct {
 	kind         ConfirmIntentResultApprovalTestSourceTransportKind
@@ -19303,6 +24001,658 @@ func (u ConfirmIntentResultApprovalTestSourceTransport) MarshalJSON() ([]byte, e
 	return json.Marshal(fields)
 }
 
+// ConfirmIntentResultattentionTransport stores exactly one selected Goa OneOf branch.
+type ConfirmIntentResultattentionTransport struct {
+	kind           ConfirmIntentResultattentionTransportKind
+	Conflict       *ConfirmIntentResultattentionConflictTransport
+	OpenedQuestion *ConfirmIntentResultattentionOpenedQuestionTransport
+	CannotApply    *ConfirmIntentResultattentionCannotApplyTransport
+}
+
+// ConfirmIntentResultattentionTransportKind identifies the selected branch of ConfirmIntentResultattentionTransport.
+type ConfirmIntentResultattentionTransportKind string
+
+const (
+	ConfirmIntentResultattentionTransportKindConflict       ConfirmIntentResultattentionTransportKind = "conflict"
+	ConfirmIntentResultattentionTransportKindOpenedQuestion ConfirmIntentResultattentionTransportKind = "opened_question"
+	ConfirmIntentResultattentionTransportKindCannotApply    ConfirmIntentResultattentionTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ConfirmIntentResultattentionTransport) Kind() ConfirmIntentResultattentionTransportKind {
+	return u.kind
+}
+
+// NewConfirmIntentResultattentionTransportConflict creates ConfirmIntentResultattentionTransport with its conflict branch selected.
+func NewConfirmIntentResultattentionTransportConflict(value *ConfirmIntentResultattentionConflictTransport) ConfirmIntentResultattentionTransport {
+	return ConfirmIntentResultattentionTransport{kind: ConfirmIntentResultattentionTransportKindConflict, Conflict: value}
+}
+
+// AsConflict returns the conflict branch when it is selected.
+func (u ConfirmIntentResultattentionTransport) AsConflict() (_ *ConfirmIntentResultattentionConflictTransport, ok bool) {
+	if u.kind != ConfirmIntentResultattentionTransportKindConflict {
+		return
+	}
+	return u.Conflict, true
+}
+
+// SetConflict selects the conflict branch.
+func (u *ConfirmIntentResultattentionTransport) SetConflict(value *ConfirmIntentResultattentionConflictTransport) {
+	u.kind = ConfirmIntentResultattentionTransportKindConflict
+	u.Conflict = value
+}
+
+// NewConfirmIntentResultattentionTransportOpenedQuestion creates ConfirmIntentResultattentionTransport with its opened_question branch selected.
+func NewConfirmIntentResultattentionTransportOpenedQuestion(value *ConfirmIntentResultattentionOpenedQuestionTransport) ConfirmIntentResultattentionTransport {
+	return ConfirmIntentResultattentionTransport{kind: ConfirmIntentResultattentionTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u ConfirmIntentResultattentionTransport) AsOpenedQuestion() (_ *ConfirmIntentResultattentionOpenedQuestionTransport, ok bool) {
+	if u.kind != ConfirmIntentResultattentionTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *ConfirmIntentResultattentionTransport) SetOpenedQuestion(value *ConfirmIntentResultattentionOpenedQuestionTransport) {
+	u.kind = ConfirmIntentResultattentionTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewConfirmIntentResultattentionTransportCannotApply creates ConfirmIntentResultattentionTransport with its cannot_apply branch selected.
+func NewConfirmIntentResultattentionTransportCannotApply(value *ConfirmIntentResultattentionCannotApplyTransport) ConfirmIntentResultattentionTransport {
+	return ConfirmIntentResultattentionTransport{kind: ConfirmIntentResultattentionTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u ConfirmIntentResultattentionTransport) AsCannotApply() (_ *ConfirmIntentResultattentionCannotApplyTransport, ok bool) {
+	if u.kind != ConfirmIntentResultattentionTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *ConfirmIntentResultattentionTransport) SetCannotApply(value *ConfirmIntentResultattentionCannotApplyTransport) {
+	u.kind = ConfirmIntentResultattentionTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ConfirmIntentResultattentionTransport) Validate() error {
+	switch u.kind {
+	case ConfirmIntentResultattentionTransportKindConflict:
+		if u.Conflict == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultattentionTransport")
+		}
+		return nil
+	case ConfirmIntentResultattentionTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultattentionTransport")
+		}
+		return nil
+	case ConfirmIntentResultattentionTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultattentionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ConfirmIntentResultattentionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultattentionTransportKindConflict), string(ConfirmIntentResultattentionTransportKindOpenedQuestion), string(ConfirmIntentResultattentionTransportKindCannotApply)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ConfirmIntentResultattentionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ConfirmIntentResultattentionTransportKindConflict:
+		value = u.Conflict
+	case ConfirmIntentResultattentionTransportKindOpenedQuestion:
+		value = u.OpenedQuestion
+	case ConfirmIntentResultattentionTransportKindCannotApply:
+		value = u.CannotApply
+	default:
+		return nil, fmt.Errorf("unexpected ConfirmIntentResultattentionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ConfirmIntentResultattentionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ConfirmIntentResultfromTransport stores exactly one selected Goa OneOf branch.
+type ConfirmIntentResultfromTransport struct {
+	kind     ConfirmIntentResultfromTransportKind
+	Revision *ConfirmIntentResultfromRevisionTransport
+	Update   *ConfirmIntentResultfromUpdateTransport
+}
+
+// ConfirmIntentResultfromTransportKind identifies the selected branch of ConfirmIntentResultfromTransport.
+type ConfirmIntentResultfromTransportKind string
+
+const (
+	ConfirmIntentResultfromTransportKindRevision ConfirmIntentResultfromTransportKind = "revision"
+	ConfirmIntentResultfromTransportKindUpdate   ConfirmIntentResultfromTransportKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u ConfirmIntentResultfromTransport) Kind() ConfirmIntentResultfromTransportKind {
+	return u.kind
+}
+
+// NewConfirmIntentResultfromTransportRevision creates ConfirmIntentResultfromTransport with its revision branch selected.
+func NewConfirmIntentResultfromTransportRevision(value *ConfirmIntentResultfromRevisionTransport) ConfirmIntentResultfromTransport {
+	return ConfirmIntentResultfromTransport{kind: ConfirmIntentResultfromTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u ConfirmIntentResultfromTransport) AsRevision() (_ *ConfirmIntentResultfromRevisionTransport, ok bool) {
+	if u.kind != ConfirmIntentResultfromTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *ConfirmIntentResultfromTransport) SetRevision(value *ConfirmIntentResultfromRevisionTransport) {
+	u.kind = ConfirmIntentResultfromTransportKindRevision
+	u.Revision = value
+}
+
+// NewConfirmIntentResultfromTransportUpdate creates ConfirmIntentResultfromTransport with its update branch selected.
+func NewConfirmIntentResultfromTransportUpdate(value *ConfirmIntentResultfromUpdateTransport) ConfirmIntentResultfromTransport {
+	return ConfirmIntentResultfromTransport{kind: ConfirmIntentResultfromTransportKindUpdate, Update: value}
+}
+
+// AsUpdate returns the update branch when it is selected.
+func (u ConfirmIntentResultfromTransport) AsUpdate() (_ *ConfirmIntentResultfromUpdateTransport, ok bool) {
+	if u.kind != ConfirmIntentResultfromTransportKindUpdate {
+		return
+	}
+	return u.Update, true
+}
+
+// SetUpdate selects the update branch.
+func (u *ConfirmIntentResultfromTransport) SetUpdate(value *ConfirmIntentResultfromUpdateTransport) {
+	u.kind = ConfirmIntentResultfromTransportKindUpdate
+	u.Update = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ConfirmIntentResultfromTransport) Validate() error {
+	switch u.kind {
+	case ConfirmIntentResultfromTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultfromTransport")
+		}
+		return nil
+	case ConfirmIntentResultfromTransportKindUpdate:
+		if u.Update == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultfromTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ConfirmIntentResultfromTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultfromTransportKindRevision), string(ConfirmIntentResultfromTransportKindUpdate)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ConfirmIntentResultfromTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ConfirmIntentResultfromTransportKindRevision:
+		value = u.Revision
+	case ConfirmIntentResultfromTransportKindUpdate:
+		value = u.Update
+	default:
+		return nil, fmt.Errorf("unexpected ConfirmIntentResultfromTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ConfirmIntentResultfromTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ConfirmIntentResultinputTransport stores exactly one selected Goa OneOf branch.
+type ConfirmIntentResultinputTransport struct {
+	kind         ConfirmIntentResultinputTransportKind
+	DocumentEdit *ConfirmIntentResultinputDocumentEditTransport
+	Answer       *ConfirmIntentResultinputAnswerTransport
+	Restore      *ConfirmIntentResultinputRestoreTransport
+	Undo         *ConfirmIntentResultinputUndoTransport
+}
+
+// ConfirmIntentResultinputTransportKind identifies the selected branch of ConfirmIntentResultinputTransport.
+type ConfirmIntentResultinputTransportKind string
+
+const (
+	ConfirmIntentResultinputTransportKindDocumentEdit ConfirmIntentResultinputTransportKind = "document_edit"
+	ConfirmIntentResultinputTransportKindAnswer       ConfirmIntentResultinputTransportKind = "answer"
+	ConfirmIntentResultinputTransportKindRestore      ConfirmIntentResultinputTransportKind = "restore"
+	ConfirmIntentResultinputTransportKindUndo         ConfirmIntentResultinputTransportKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u ConfirmIntentResultinputTransport) Kind() ConfirmIntentResultinputTransportKind {
+	return u.kind
+}
+
+// NewConfirmIntentResultinputTransportDocumentEdit creates ConfirmIntentResultinputTransport with its document_edit branch selected.
+func NewConfirmIntentResultinputTransportDocumentEdit(value *ConfirmIntentResultinputDocumentEditTransport) ConfirmIntentResultinputTransport {
+	return ConfirmIntentResultinputTransport{kind: ConfirmIntentResultinputTransportKindDocumentEdit, DocumentEdit: value}
+}
+
+// AsDocumentEdit returns the document_edit branch when it is selected.
+func (u ConfirmIntentResultinputTransport) AsDocumentEdit() (_ *ConfirmIntentResultinputDocumentEditTransport, ok bool) {
+	if u.kind != ConfirmIntentResultinputTransportKindDocumentEdit {
+		return
+	}
+	return u.DocumentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch.
+func (u *ConfirmIntentResultinputTransport) SetDocumentEdit(value *ConfirmIntentResultinputDocumentEditTransport) {
+	u.kind = ConfirmIntentResultinputTransportKindDocumentEdit
+	u.DocumentEdit = value
+}
+
+// NewConfirmIntentResultinputTransportAnswer creates ConfirmIntentResultinputTransport with its answer branch selected.
+func NewConfirmIntentResultinputTransportAnswer(value *ConfirmIntentResultinputAnswerTransport) ConfirmIntentResultinputTransport {
+	return ConfirmIntentResultinputTransport{kind: ConfirmIntentResultinputTransportKindAnswer, Answer: value}
+}
+
+// AsAnswer returns the answer branch when it is selected.
+func (u ConfirmIntentResultinputTransport) AsAnswer() (_ *ConfirmIntentResultinputAnswerTransport, ok bool) {
+	if u.kind != ConfirmIntentResultinputTransportKindAnswer {
+		return
+	}
+	return u.Answer, true
+}
+
+// SetAnswer selects the answer branch.
+func (u *ConfirmIntentResultinputTransport) SetAnswer(value *ConfirmIntentResultinputAnswerTransport) {
+	u.kind = ConfirmIntentResultinputTransportKindAnswer
+	u.Answer = value
+}
+
+// NewConfirmIntentResultinputTransportRestore creates ConfirmIntentResultinputTransport with its restore branch selected.
+func NewConfirmIntentResultinputTransportRestore(value *ConfirmIntentResultinputRestoreTransport) ConfirmIntentResultinputTransport {
+	return ConfirmIntentResultinputTransport{kind: ConfirmIntentResultinputTransportKindRestore, Restore: value}
+}
+
+// AsRestore returns the restore branch when it is selected.
+func (u ConfirmIntentResultinputTransport) AsRestore() (_ *ConfirmIntentResultinputRestoreTransport, ok bool) {
+	if u.kind != ConfirmIntentResultinputTransportKindRestore {
+		return
+	}
+	return u.Restore, true
+}
+
+// SetRestore selects the restore branch.
+func (u *ConfirmIntentResultinputTransport) SetRestore(value *ConfirmIntentResultinputRestoreTransport) {
+	u.kind = ConfirmIntentResultinputTransportKindRestore
+	u.Restore = value
+}
+
+// NewConfirmIntentResultinputTransportUndo creates ConfirmIntentResultinputTransport with its undo branch selected.
+func NewConfirmIntentResultinputTransportUndo(value *ConfirmIntentResultinputUndoTransport) ConfirmIntentResultinputTransport {
+	return ConfirmIntentResultinputTransport{kind: ConfirmIntentResultinputTransportKindUndo, Undo: value}
+}
+
+// AsUndo returns the undo branch when it is selected.
+func (u ConfirmIntentResultinputTransport) AsUndo() (_ *ConfirmIntentResultinputUndoTransport, ok bool) {
+	if u.kind != ConfirmIntentResultinputTransportKindUndo {
+		return
+	}
+	return u.Undo, true
+}
+
+// SetUndo selects the undo branch.
+func (u *ConfirmIntentResultinputTransport) SetUndo(value *ConfirmIntentResultinputUndoTransport) {
+	u.kind = ConfirmIntentResultinputTransportKindUndo
+	u.Undo = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ConfirmIntentResultinputTransport) Validate() error {
+	switch u.kind {
+	case ConfirmIntentResultinputTransportKindDocumentEdit:
+		if u.DocumentEdit == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultinputTransport")
+		}
+		return nil
+	case ConfirmIntentResultinputTransportKindAnswer:
+		if u.Answer == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultinputTransport")
+		}
+		return nil
+	case ConfirmIntentResultinputTransportKindRestore:
+		if u.Restore == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultinputTransport")
+		}
+		return nil
+	case ConfirmIntentResultinputTransportKindUndo:
+		if u.Undo == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultinputTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ConfirmIntentResultinputTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultinputTransportKindDocumentEdit), string(ConfirmIntentResultinputTransportKindAnswer), string(ConfirmIntentResultinputTransportKindRestore), string(ConfirmIntentResultinputTransportKindUndo)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ConfirmIntentResultinputTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ConfirmIntentResultinputTransportKindDocumentEdit:
+		value = u.DocumentEdit
+	case ConfirmIntentResultinputTransportKindAnswer:
+		value = u.Answer
+	case ConfirmIntentResultinputTransportKindRestore:
+		value = u.Restore
+	case ConfirmIntentResultinputTransportKindUndo:
+		value = u.Undo
+	default:
+		return nil, fmt.Errorf("unexpected ConfirmIntentResultinputTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ConfirmIntentResultinputTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ConfirmIntentResultstatusTransport stores exactly one selected Goa OneOf branch.
+type ConfirmIntentResultstatusTransport struct {
+	kind           ConfirmIntentResultstatusTransportKind
+	Pending        *ConfirmIntentResultDesignUpdatePendingTransport
+	Applying       *ConfirmIntentResultDesignUpdateApplyingTransport
+	NeedsAttention *ConfirmIntentResultDesignUpdateAttentionTransport
+	Applied        *ConfirmIntentResultstatusAppliedTransport
+	NotApplied     *ConfirmIntentResultDesignUpdateNotAppliedTransport
+	Cancelled      *ConfirmIntentResultDesignUpdateCancelledTransport
+}
+
+// ConfirmIntentResultstatusTransportKind identifies the selected branch of ConfirmIntentResultstatusTransport.
+type ConfirmIntentResultstatusTransportKind string
+
+const (
+	ConfirmIntentResultstatusTransportKindPending        ConfirmIntentResultstatusTransportKind = "pending"
+	ConfirmIntentResultstatusTransportKindApplying       ConfirmIntentResultstatusTransportKind = "applying"
+	ConfirmIntentResultstatusTransportKindNeedsAttention ConfirmIntentResultstatusTransportKind = "needs_attention"
+	ConfirmIntentResultstatusTransportKindApplied        ConfirmIntentResultstatusTransportKind = "applied"
+	ConfirmIntentResultstatusTransportKindNotApplied     ConfirmIntentResultstatusTransportKind = "not_applied"
+	ConfirmIntentResultstatusTransportKindCancelled      ConfirmIntentResultstatusTransportKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u ConfirmIntentResultstatusTransport) Kind() ConfirmIntentResultstatusTransportKind {
+	return u.kind
+}
+
+// NewConfirmIntentResultstatusTransportPending creates ConfirmIntentResultstatusTransport with its pending branch selected.
+func NewConfirmIntentResultstatusTransportPending(value *ConfirmIntentResultDesignUpdatePendingTransport) ConfirmIntentResultstatusTransport {
+	return ConfirmIntentResultstatusTransport{kind: ConfirmIntentResultstatusTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u ConfirmIntentResultstatusTransport) AsPending() (_ *ConfirmIntentResultDesignUpdatePendingTransport, ok bool) {
+	if u.kind != ConfirmIntentResultstatusTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *ConfirmIntentResultstatusTransport) SetPending(value *ConfirmIntentResultDesignUpdatePendingTransport) {
+	u.kind = ConfirmIntentResultstatusTransportKindPending
+	u.Pending = value
+}
+
+// NewConfirmIntentResultstatusTransportApplying creates ConfirmIntentResultstatusTransport with its applying branch selected.
+func NewConfirmIntentResultstatusTransportApplying(value *ConfirmIntentResultDesignUpdateApplyingTransport) ConfirmIntentResultstatusTransport {
+	return ConfirmIntentResultstatusTransport{kind: ConfirmIntentResultstatusTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u ConfirmIntentResultstatusTransport) AsApplying() (_ *ConfirmIntentResultDesignUpdateApplyingTransport, ok bool) {
+	if u.kind != ConfirmIntentResultstatusTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *ConfirmIntentResultstatusTransport) SetApplying(value *ConfirmIntentResultDesignUpdateApplyingTransport) {
+	u.kind = ConfirmIntentResultstatusTransportKindApplying
+	u.Applying = value
+}
+
+// NewConfirmIntentResultstatusTransportNeedsAttention creates ConfirmIntentResultstatusTransport with its needs_attention branch selected.
+func NewConfirmIntentResultstatusTransportNeedsAttention(value *ConfirmIntentResultDesignUpdateAttentionTransport) ConfirmIntentResultstatusTransport {
+	return ConfirmIntentResultstatusTransport{kind: ConfirmIntentResultstatusTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u ConfirmIntentResultstatusTransport) AsNeedsAttention() (_ *ConfirmIntentResultDesignUpdateAttentionTransport, ok bool) {
+	if u.kind != ConfirmIntentResultstatusTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *ConfirmIntentResultstatusTransport) SetNeedsAttention(value *ConfirmIntentResultDesignUpdateAttentionTransport) {
+	u.kind = ConfirmIntentResultstatusTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewConfirmIntentResultstatusTransportApplied creates ConfirmIntentResultstatusTransport with its applied branch selected.
+func NewConfirmIntentResultstatusTransportApplied(value *ConfirmIntentResultstatusAppliedTransport) ConfirmIntentResultstatusTransport {
+	return ConfirmIntentResultstatusTransport{kind: ConfirmIntentResultstatusTransportKindApplied, Applied: value}
+}
+
+// AsApplied returns the applied branch when it is selected.
+func (u ConfirmIntentResultstatusTransport) AsApplied() (_ *ConfirmIntentResultstatusAppliedTransport, ok bool) {
+	if u.kind != ConfirmIntentResultstatusTransportKindApplied {
+		return
+	}
+	return u.Applied, true
+}
+
+// SetApplied selects the applied branch.
+func (u *ConfirmIntentResultstatusTransport) SetApplied(value *ConfirmIntentResultstatusAppliedTransport) {
+	u.kind = ConfirmIntentResultstatusTransportKindApplied
+	u.Applied = value
+}
+
+// NewConfirmIntentResultstatusTransportNotApplied creates ConfirmIntentResultstatusTransport with its not_applied branch selected.
+func NewConfirmIntentResultstatusTransportNotApplied(value *ConfirmIntentResultDesignUpdateNotAppliedTransport) ConfirmIntentResultstatusTransport {
+	return ConfirmIntentResultstatusTransport{kind: ConfirmIntentResultstatusTransportKindNotApplied, NotApplied: value}
+}
+
+// AsNotApplied returns the not_applied branch when it is selected.
+func (u ConfirmIntentResultstatusTransport) AsNotApplied() (_ *ConfirmIntentResultDesignUpdateNotAppliedTransport, ok bool) {
+	if u.kind != ConfirmIntentResultstatusTransportKindNotApplied {
+		return
+	}
+	return u.NotApplied, true
+}
+
+// SetNotApplied selects the not_applied branch.
+func (u *ConfirmIntentResultstatusTransport) SetNotApplied(value *ConfirmIntentResultDesignUpdateNotAppliedTransport) {
+	u.kind = ConfirmIntentResultstatusTransportKindNotApplied
+	u.NotApplied = value
+}
+
+// NewConfirmIntentResultstatusTransportCancelled creates ConfirmIntentResultstatusTransport with its cancelled branch selected.
+func NewConfirmIntentResultstatusTransportCancelled(value *ConfirmIntentResultDesignUpdateCancelledTransport) ConfirmIntentResultstatusTransport {
+	return ConfirmIntentResultstatusTransport{kind: ConfirmIntentResultstatusTransportKindCancelled, Cancelled: value}
+}
+
+// AsCancelled returns the cancelled branch when it is selected.
+func (u ConfirmIntentResultstatusTransport) AsCancelled() (_ *ConfirmIntentResultDesignUpdateCancelledTransport, ok bool) {
+	if u.kind != ConfirmIntentResultstatusTransportKindCancelled {
+		return
+	}
+	return u.Cancelled, true
+}
+
+// SetCancelled selects the cancelled branch.
+func (u *ConfirmIntentResultstatusTransport) SetCancelled(value *ConfirmIntentResultDesignUpdateCancelledTransport) {
+	u.kind = ConfirmIntentResultstatusTransportKindCancelled
+	u.Cancelled = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ConfirmIntentResultstatusTransport) Validate() error {
+	switch u.kind {
+	case ConfirmIntentResultstatusTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultstatusTransport")
+		}
+		return nil
+	case ConfirmIntentResultstatusTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultstatusTransport")
+		}
+		return nil
+	case ConfirmIntentResultstatusTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultstatusTransport")
+		}
+		return nil
+	case ConfirmIntentResultstatusTransportKindApplied:
+		if u.Applied == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultstatusTransport")
+		}
+		return nil
+	case ConfirmIntentResultstatusTransportKindNotApplied:
+		if u.NotApplied == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultstatusTransport")
+		}
+		return nil
+	case ConfirmIntentResultstatusTransportKindCancelled:
+		if u.Cancelled == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultstatusTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "ConfirmIntentResultstatusTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ConfirmIntentResultstatusTransportKindPending), string(ConfirmIntentResultstatusTransportKindApplying), string(ConfirmIntentResultstatusTransportKindNeedsAttention), string(ConfirmIntentResultstatusTransportKindApplied), string(ConfirmIntentResultstatusTransportKindNotApplied), string(ConfirmIntentResultstatusTransportKindCancelled)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ConfirmIntentResultstatusTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ConfirmIntentResultstatusTransportKindPending:
+		value = u.Pending
+	case ConfirmIntentResultstatusTransportKindApplying:
+		value = u.Applying
+	case ConfirmIntentResultstatusTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case ConfirmIntentResultstatusTransportKindApplied:
+		value = u.Applied
+	case ConfirmIntentResultstatusTransportKindNotApplied:
+		value = u.NotApplied
+	case ConfirmIntentResultstatusTransportKindCancelled:
+		value = u.Cancelled
+	default:
+		return nil, fmt.Errorf("unexpected ConfirmIntentResultstatusTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ConfirmIntentResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // DeclineRevisionResultApprovalTestSourceTransport stores exactly one selected Goa OneOf branch.
 type DeclineRevisionResultApprovalTestSourceTransport struct {
 	kind         DeclineRevisionResultApprovalTestSourceTransportKind
@@ -19414,6 +24764,658 @@ func (u DeclineRevisionResultApprovalTestSourceTransport) MarshalJSON() ([]byte,
 		return nil, err
 	}
 	fields["source"] = tag
+	return json.Marshal(fields)
+}
+
+// DeclineRevisionResultattentionTransport stores exactly one selected Goa OneOf branch.
+type DeclineRevisionResultattentionTransport struct {
+	kind           DeclineRevisionResultattentionTransportKind
+	Conflict       *DeclineRevisionResultattentionConflictTransport
+	OpenedQuestion *DeclineRevisionResultattentionOpenedQuestionTransport
+	CannotApply    *DeclineRevisionResultattentionCannotApplyTransport
+}
+
+// DeclineRevisionResultattentionTransportKind identifies the selected branch of DeclineRevisionResultattentionTransport.
+type DeclineRevisionResultattentionTransportKind string
+
+const (
+	DeclineRevisionResultattentionTransportKindConflict       DeclineRevisionResultattentionTransportKind = "conflict"
+	DeclineRevisionResultattentionTransportKindOpenedQuestion DeclineRevisionResultattentionTransportKind = "opened_question"
+	DeclineRevisionResultattentionTransportKindCannotApply    DeclineRevisionResultattentionTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u DeclineRevisionResultattentionTransport) Kind() DeclineRevisionResultattentionTransportKind {
+	return u.kind
+}
+
+// NewDeclineRevisionResultattentionTransportConflict creates DeclineRevisionResultattentionTransport with its conflict branch selected.
+func NewDeclineRevisionResultattentionTransportConflict(value *DeclineRevisionResultattentionConflictTransport) DeclineRevisionResultattentionTransport {
+	return DeclineRevisionResultattentionTransport{kind: DeclineRevisionResultattentionTransportKindConflict, Conflict: value}
+}
+
+// AsConflict returns the conflict branch when it is selected.
+func (u DeclineRevisionResultattentionTransport) AsConflict() (_ *DeclineRevisionResultattentionConflictTransport, ok bool) {
+	if u.kind != DeclineRevisionResultattentionTransportKindConflict {
+		return
+	}
+	return u.Conflict, true
+}
+
+// SetConflict selects the conflict branch.
+func (u *DeclineRevisionResultattentionTransport) SetConflict(value *DeclineRevisionResultattentionConflictTransport) {
+	u.kind = DeclineRevisionResultattentionTransportKindConflict
+	u.Conflict = value
+}
+
+// NewDeclineRevisionResultattentionTransportOpenedQuestion creates DeclineRevisionResultattentionTransport with its opened_question branch selected.
+func NewDeclineRevisionResultattentionTransportOpenedQuestion(value *DeclineRevisionResultattentionOpenedQuestionTransport) DeclineRevisionResultattentionTransport {
+	return DeclineRevisionResultattentionTransport{kind: DeclineRevisionResultattentionTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u DeclineRevisionResultattentionTransport) AsOpenedQuestion() (_ *DeclineRevisionResultattentionOpenedQuestionTransport, ok bool) {
+	if u.kind != DeclineRevisionResultattentionTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *DeclineRevisionResultattentionTransport) SetOpenedQuestion(value *DeclineRevisionResultattentionOpenedQuestionTransport) {
+	u.kind = DeclineRevisionResultattentionTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewDeclineRevisionResultattentionTransportCannotApply creates DeclineRevisionResultattentionTransport with its cannot_apply branch selected.
+func NewDeclineRevisionResultattentionTransportCannotApply(value *DeclineRevisionResultattentionCannotApplyTransport) DeclineRevisionResultattentionTransport {
+	return DeclineRevisionResultattentionTransport{kind: DeclineRevisionResultattentionTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u DeclineRevisionResultattentionTransport) AsCannotApply() (_ *DeclineRevisionResultattentionCannotApplyTransport, ok bool) {
+	if u.kind != DeclineRevisionResultattentionTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *DeclineRevisionResultattentionTransport) SetCannotApply(value *DeclineRevisionResultattentionCannotApplyTransport) {
+	u.kind = DeclineRevisionResultattentionTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u DeclineRevisionResultattentionTransport) Validate() error {
+	switch u.kind {
+	case DeclineRevisionResultattentionTransportKindConflict:
+		if u.Conflict == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultattentionTransport")
+		}
+		return nil
+	case DeclineRevisionResultattentionTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultattentionTransport")
+		}
+		return nil
+	case DeclineRevisionResultattentionTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultattentionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "DeclineRevisionResultattentionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultattentionTransportKindConflict), string(DeclineRevisionResultattentionTransportKindOpenedQuestion), string(DeclineRevisionResultattentionTransportKindCannotApply)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u DeclineRevisionResultattentionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case DeclineRevisionResultattentionTransportKindConflict:
+		value = u.Conflict
+	case DeclineRevisionResultattentionTransportKindOpenedQuestion:
+		value = u.OpenedQuestion
+	case DeclineRevisionResultattentionTransportKindCannotApply:
+		value = u.CannotApply
+	default:
+		return nil, fmt.Errorf("unexpected DeclineRevisionResultattentionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DeclineRevisionResultattentionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// DeclineRevisionResultfromTransport stores exactly one selected Goa OneOf branch.
+type DeclineRevisionResultfromTransport struct {
+	kind     DeclineRevisionResultfromTransportKind
+	Revision *DeclineRevisionResultfromRevisionTransport
+	Update   *DeclineRevisionResultfromUpdateTransport
+}
+
+// DeclineRevisionResultfromTransportKind identifies the selected branch of DeclineRevisionResultfromTransport.
+type DeclineRevisionResultfromTransportKind string
+
+const (
+	DeclineRevisionResultfromTransportKindRevision DeclineRevisionResultfromTransportKind = "revision"
+	DeclineRevisionResultfromTransportKindUpdate   DeclineRevisionResultfromTransportKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u DeclineRevisionResultfromTransport) Kind() DeclineRevisionResultfromTransportKind {
+	return u.kind
+}
+
+// NewDeclineRevisionResultfromTransportRevision creates DeclineRevisionResultfromTransport with its revision branch selected.
+func NewDeclineRevisionResultfromTransportRevision(value *DeclineRevisionResultfromRevisionTransport) DeclineRevisionResultfromTransport {
+	return DeclineRevisionResultfromTransport{kind: DeclineRevisionResultfromTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u DeclineRevisionResultfromTransport) AsRevision() (_ *DeclineRevisionResultfromRevisionTransport, ok bool) {
+	if u.kind != DeclineRevisionResultfromTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *DeclineRevisionResultfromTransport) SetRevision(value *DeclineRevisionResultfromRevisionTransport) {
+	u.kind = DeclineRevisionResultfromTransportKindRevision
+	u.Revision = value
+}
+
+// NewDeclineRevisionResultfromTransportUpdate creates DeclineRevisionResultfromTransport with its update branch selected.
+func NewDeclineRevisionResultfromTransportUpdate(value *DeclineRevisionResultfromUpdateTransport) DeclineRevisionResultfromTransport {
+	return DeclineRevisionResultfromTransport{kind: DeclineRevisionResultfromTransportKindUpdate, Update: value}
+}
+
+// AsUpdate returns the update branch when it is selected.
+func (u DeclineRevisionResultfromTransport) AsUpdate() (_ *DeclineRevisionResultfromUpdateTransport, ok bool) {
+	if u.kind != DeclineRevisionResultfromTransportKindUpdate {
+		return
+	}
+	return u.Update, true
+}
+
+// SetUpdate selects the update branch.
+func (u *DeclineRevisionResultfromTransport) SetUpdate(value *DeclineRevisionResultfromUpdateTransport) {
+	u.kind = DeclineRevisionResultfromTransportKindUpdate
+	u.Update = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u DeclineRevisionResultfromTransport) Validate() error {
+	switch u.kind {
+	case DeclineRevisionResultfromTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultfromTransport")
+		}
+		return nil
+	case DeclineRevisionResultfromTransportKindUpdate:
+		if u.Update == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultfromTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "DeclineRevisionResultfromTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultfromTransportKindRevision), string(DeclineRevisionResultfromTransportKindUpdate)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u DeclineRevisionResultfromTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case DeclineRevisionResultfromTransportKindRevision:
+		value = u.Revision
+	case DeclineRevisionResultfromTransportKindUpdate:
+		value = u.Update
+	default:
+		return nil, fmt.Errorf("unexpected DeclineRevisionResultfromTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DeclineRevisionResultfromTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// DeclineRevisionResultinputTransport stores exactly one selected Goa OneOf branch.
+type DeclineRevisionResultinputTransport struct {
+	kind         DeclineRevisionResultinputTransportKind
+	DocumentEdit *DeclineRevisionResultinputDocumentEditTransport
+	Answer       *DeclineRevisionResultinputAnswerTransport
+	Restore      *DeclineRevisionResultinputRestoreTransport
+	Undo         *DeclineRevisionResultinputUndoTransport
+}
+
+// DeclineRevisionResultinputTransportKind identifies the selected branch of DeclineRevisionResultinputTransport.
+type DeclineRevisionResultinputTransportKind string
+
+const (
+	DeclineRevisionResultinputTransportKindDocumentEdit DeclineRevisionResultinputTransportKind = "document_edit"
+	DeclineRevisionResultinputTransportKindAnswer       DeclineRevisionResultinputTransportKind = "answer"
+	DeclineRevisionResultinputTransportKindRestore      DeclineRevisionResultinputTransportKind = "restore"
+	DeclineRevisionResultinputTransportKindUndo         DeclineRevisionResultinputTransportKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u DeclineRevisionResultinputTransport) Kind() DeclineRevisionResultinputTransportKind {
+	return u.kind
+}
+
+// NewDeclineRevisionResultinputTransportDocumentEdit creates DeclineRevisionResultinputTransport with its document_edit branch selected.
+func NewDeclineRevisionResultinputTransportDocumentEdit(value *DeclineRevisionResultinputDocumentEditTransport) DeclineRevisionResultinputTransport {
+	return DeclineRevisionResultinputTransport{kind: DeclineRevisionResultinputTransportKindDocumentEdit, DocumentEdit: value}
+}
+
+// AsDocumentEdit returns the document_edit branch when it is selected.
+func (u DeclineRevisionResultinputTransport) AsDocumentEdit() (_ *DeclineRevisionResultinputDocumentEditTransport, ok bool) {
+	if u.kind != DeclineRevisionResultinputTransportKindDocumentEdit {
+		return
+	}
+	return u.DocumentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch.
+func (u *DeclineRevisionResultinputTransport) SetDocumentEdit(value *DeclineRevisionResultinputDocumentEditTransport) {
+	u.kind = DeclineRevisionResultinputTransportKindDocumentEdit
+	u.DocumentEdit = value
+}
+
+// NewDeclineRevisionResultinputTransportAnswer creates DeclineRevisionResultinputTransport with its answer branch selected.
+func NewDeclineRevisionResultinputTransportAnswer(value *DeclineRevisionResultinputAnswerTransport) DeclineRevisionResultinputTransport {
+	return DeclineRevisionResultinputTransport{kind: DeclineRevisionResultinputTransportKindAnswer, Answer: value}
+}
+
+// AsAnswer returns the answer branch when it is selected.
+func (u DeclineRevisionResultinputTransport) AsAnswer() (_ *DeclineRevisionResultinputAnswerTransport, ok bool) {
+	if u.kind != DeclineRevisionResultinputTransportKindAnswer {
+		return
+	}
+	return u.Answer, true
+}
+
+// SetAnswer selects the answer branch.
+func (u *DeclineRevisionResultinputTransport) SetAnswer(value *DeclineRevisionResultinputAnswerTransport) {
+	u.kind = DeclineRevisionResultinputTransportKindAnswer
+	u.Answer = value
+}
+
+// NewDeclineRevisionResultinputTransportRestore creates DeclineRevisionResultinputTransport with its restore branch selected.
+func NewDeclineRevisionResultinputTransportRestore(value *DeclineRevisionResultinputRestoreTransport) DeclineRevisionResultinputTransport {
+	return DeclineRevisionResultinputTransport{kind: DeclineRevisionResultinputTransportKindRestore, Restore: value}
+}
+
+// AsRestore returns the restore branch when it is selected.
+func (u DeclineRevisionResultinputTransport) AsRestore() (_ *DeclineRevisionResultinputRestoreTransport, ok bool) {
+	if u.kind != DeclineRevisionResultinputTransportKindRestore {
+		return
+	}
+	return u.Restore, true
+}
+
+// SetRestore selects the restore branch.
+func (u *DeclineRevisionResultinputTransport) SetRestore(value *DeclineRevisionResultinputRestoreTransport) {
+	u.kind = DeclineRevisionResultinputTransportKindRestore
+	u.Restore = value
+}
+
+// NewDeclineRevisionResultinputTransportUndo creates DeclineRevisionResultinputTransport with its undo branch selected.
+func NewDeclineRevisionResultinputTransportUndo(value *DeclineRevisionResultinputUndoTransport) DeclineRevisionResultinputTransport {
+	return DeclineRevisionResultinputTransport{kind: DeclineRevisionResultinputTransportKindUndo, Undo: value}
+}
+
+// AsUndo returns the undo branch when it is selected.
+func (u DeclineRevisionResultinputTransport) AsUndo() (_ *DeclineRevisionResultinputUndoTransport, ok bool) {
+	if u.kind != DeclineRevisionResultinputTransportKindUndo {
+		return
+	}
+	return u.Undo, true
+}
+
+// SetUndo selects the undo branch.
+func (u *DeclineRevisionResultinputTransport) SetUndo(value *DeclineRevisionResultinputUndoTransport) {
+	u.kind = DeclineRevisionResultinputTransportKindUndo
+	u.Undo = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u DeclineRevisionResultinputTransport) Validate() error {
+	switch u.kind {
+	case DeclineRevisionResultinputTransportKindDocumentEdit:
+		if u.DocumentEdit == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultinputTransport")
+		}
+		return nil
+	case DeclineRevisionResultinputTransportKindAnswer:
+		if u.Answer == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultinputTransport")
+		}
+		return nil
+	case DeclineRevisionResultinputTransportKindRestore:
+		if u.Restore == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultinputTransport")
+		}
+		return nil
+	case DeclineRevisionResultinputTransportKindUndo:
+		if u.Undo == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultinputTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "DeclineRevisionResultinputTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultinputTransportKindDocumentEdit), string(DeclineRevisionResultinputTransportKindAnswer), string(DeclineRevisionResultinputTransportKindRestore), string(DeclineRevisionResultinputTransportKindUndo)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u DeclineRevisionResultinputTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case DeclineRevisionResultinputTransportKindDocumentEdit:
+		value = u.DocumentEdit
+	case DeclineRevisionResultinputTransportKindAnswer:
+		value = u.Answer
+	case DeclineRevisionResultinputTransportKindRestore:
+		value = u.Restore
+	case DeclineRevisionResultinputTransportKindUndo:
+		value = u.Undo
+	default:
+		return nil, fmt.Errorf("unexpected DeclineRevisionResultinputTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DeclineRevisionResultinputTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// DeclineRevisionResultstatusTransport stores exactly one selected Goa OneOf branch.
+type DeclineRevisionResultstatusTransport struct {
+	kind           DeclineRevisionResultstatusTransportKind
+	Pending        *DeclineRevisionResultDesignUpdatePendingTransport
+	Applying       *DeclineRevisionResultDesignUpdateApplyingTransport
+	NeedsAttention *DeclineRevisionResultDesignUpdateAttentionTransport
+	Applied        *DeclineRevisionResultstatusAppliedTransport
+	NotApplied     *DeclineRevisionResultDesignUpdateNotAppliedTransport
+	Cancelled      *DeclineRevisionResultDesignUpdateCancelledTransport
+}
+
+// DeclineRevisionResultstatusTransportKind identifies the selected branch of DeclineRevisionResultstatusTransport.
+type DeclineRevisionResultstatusTransportKind string
+
+const (
+	DeclineRevisionResultstatusTransportKindPending        DeclineRevisionResultstatusTransportKind = "pending"
+	DeclineRevisionResultstatusTransportKindApplying       DeclineRevisionResultstatusTransportKind = "applying"
+	DeclineRevisionResultstatusTransportKindNeedsAttention DeclineRevisionResultstatusTransportKind = "needs_attention"
+	DeclineRevisionResultstatusTransportKindApplied        DeclineRevisionResultstatusTransportKind = "applied"
+	DeclineRevisionResultstatusTransportKindNotApplied     DeclineRevisionResultstatusTransportKind = "not_applied"
+	DeclineRevisionResultstatusTransportKindCancelled      DeclineRevisionResultstatusTransportKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u DeclineRevisionResultstatusTransport) Kind() DeclineRevisionResultstatusTransportKind {
+	return u.kind
+}
+
+// NewDeclineRevisionResultstatusTransportPending creates DeclineRevisionResultstatusTransport with its pending branch selected.
+func NewDeclineRevisionResultstatusTransportPending(value *DeclineRevisionResultDesignUpdatePendingTransport) DeclineRevisionResultstatusTransport {
+	return DeclineRevisionResultstatusTransport{kind: DeclineRevisionResultstatusTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u DeclineRevisionResultstatusTransport) AsPending() (_ *DeclineRevisionResultDesignUpdatePendingTransport, ok bool) {
+	if u.kind != DeclineRevisionResultstatusTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *DeclineRevisionResultstatusTransport) SetPending(value *DeclineRevisionResultDesignUpdatePendingTransport) {
+	u.kind = DeclineRevisionResultstatusTransportKindPending
+	u.Pending = value
+}
+
+// NewDeclineRevisionResultstatusTransportApplying creates DeclineRevisionResultstatusTransport with its applying branch selected.
+func NewDeclineRevisionResultstatusTransportApplying(value *DeclineRevisionResultDesignUpdateApplyingTransport) DeclineRevisionResultstatusTransport {
+	return DeclineRevisionResultstatusTransport{kind: DeclineRevisionResultstatusTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u DeclineRevisionResultstatusTransport) AsApplying() (_ *DeclineRevisionResultDesignUpdateApplyingTransport, ok bool) {
+	if u.kind != DeclineRevisionResultstatusTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *DeclineRevisionResultstatusTransport) SetApplying(value *DeclineRevisionResultDesignUpdateApplyingTransport) {
+	u.kind = DeclineRevisionResultstatusTransportKindApplying
+	u.Applying = value
+}
+
+// NewDeclineRevisionResultstatusTransportNeedsAttention creates DeclineRevisionResultstatusTransport with its needs_attention branch selected.
+func NewDeclineRevisionResultstatusTransportNeedsAttention(value *DeclineRevisionResultDesignUpdateAttentionTransport) DeclineRevisionResultstatusTransport {
+	return DeclineRevisionResultstatusTransport{kind: DeclineRevisionResultstatusTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u DeclineRevisionResultstatusTransport) AsNeedsAttention() (_ *DeclineRevisionResultDesignUpdateAttentionTransport, ok bool) {
+	if u.kind != DeclineRevisionResultstatusTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *DeclineRevisionResultstatusTransport) SetNeedsAttention(value *DeclineRevisionResultDesignUpdateAttentionTransport) {
+	u.kind = DeclineRevisionResultstatusTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewDeclineRevisionResultstatusTransportApplied creates DeclineRevisionResultstatusTransport with its applied branch selected.
+func NewDeclineRevisionResultstatusTransportApplied(value *DeclineRevisionResultstatusAppliedTransport) DeclineRevisionResultstatusTransport {
+	return DeclineRevisionResultstatusTransport{kind: DeclineRevisionResultstatusTransportKindApplied, Applied: value}
+}
+
+// AsApplied returns the applied branch when it is selected.
+func (u DeclineRevisionResultstatusTransport) AsApplied() (_ *DeclineRevisionResultstatusAppliedTransport, ok bool) {
+	if u.kind != DeclineRevisionResultstatusTransportKindApplied {
+		return
+	}
+	return u.Applied, true
+}
+
+// SetApplied selects the applied branch.
+func (u *DeclineRevisionResultstatusTransport) SetApplied(value *DeclineRevisionResultstatusAppliedTransport) {
+	u.kind = DeclineRevisionResultstatusTransportKindApplied
+	u.Applied = value
+}
+
+// NewDeclineRevisionResultstatusTransportNotApplied creates DeclineRevisionResultstatusTransport with its not_applied branch selected.
+func NewDeclineRevisionResultstatusTransportNotApplied(value *DeclineRevisionResultDesignUpdateNotAppliedTransport) DeclineRevisionResultstatusTransport {
+	return DeclineRevisionResultstatusTransport{kind: DeclineRevisionResultstatusTransportKindNotApplied, NotApplied: value}
+}
+
+// AsNotApplied returns the not_applied branch when it is selected.
+func (u DeclineRevisionResultstatusTransport) AsNotApplied() (_ *DeclineRevisionResultDesignUpdateNotAppliedTransport, ok bool) {
+	if u.kind != DeclineRevisionResultstatusTransportKindNotApplied {
+		return
+	}
+	return u.NotApplied, true
+}
+
+// SetNotApplied selects the not_applied branch.
+func (u *DeclineRevisionResultstatusTransport) SetNotApplied(value *DeclineRevisionResultDesignUpdateNotAppliedTransport) {
+	u.kind = DeclineRevisionResultstatusTransportKindNotApplied
+	u.NotApplied = value
+}
+
+// NewDeclineRevisionResultstatusTransportCancelled creates DeclineRevisionResultstatusTransport with its cancelled branch selected.
+func NewDeclineRevisionResultstatusTransportCancelled(value *DeclineRevisionResultDesignUpdateCancelledTransport) DeclineRevisionResultstatusTransport {
+	return DeclineRevisionResultstatusTransport{kind: DeclineRevisionResultstatusTransportKindCancelled, Cancelled: value}
+}
+
+// AsCancelled returns the cancelled branch when it is selected.
+func (u DeclineRevisionResultstatusTransport) AsCancelled() (_ *DeclineRevisionResultDesignUpdateCancelledTransport, ok bool) {
+	if u.kind != DeclineRevisionResultstatusTransportKindCancelled {
+		return
+	}
+	return u.Cancelled, true
+}
+
+// SetCancelled selects the cancelled branch.
+func (u *DeclineRevisionResultstatusTransport) SetCancelled(value *DeclineRevisionResultDesignUpdateCancelledTransport) {
+	u.kind = DeclineRevisionResultstatusTransportKindCancelled
+	u.Cancelled = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u DeclineRevisionResultstatusTransport) Validate() error {
+	switch u.kind {
+	case DeclineRevisionResultstatusTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultstatusTransport")
+		}
+		return nil
+	case DeclineRevisionResultstatusTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultstatusTransport")
+		}
+		return nil
+	case DeclineRevisionResultstatusTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultstatusTransport")
+		}
+		return nil
+	case DeclineRevisionResultstatusTransportKindApplied:
+		if u.Applied == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultstatusTransport")
+		}
+		return nil
+	case DeclineRevisionResultstatusTransportKindNotApplied:
+		if u.NotApplied == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultstatusTransport")
+		}
+		return nil
+	case DeclineRevisionResultstatusTransportKindCancelled:
+		if u.Cancelled == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultstatusTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "DeclineRevisionResultstatusTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(DeclineRevisionResultstatusTransportKindPending), string(DeclineRevisionResultstatusTransportKindApplying), string(DeclineRevisionResultstatusTransportKindNeedsAttention), string(DeclineRevisionResultstatusTransportKindApplied), string(DeclineRevisionResultstatusTransportKindNotApplied), string(DeclineRevisionResultstatusTransportKindCancelled)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u DeclineRevisionResultstatusTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case DeclineRevisionResultstatusTransportKindPending:
+		value = u.Pending
+	case DeclineRevisionResultstatusTransportKindApplying:
+		value = u.Applying
+	case DeclineRevisionResultstatusTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case DeclineRevisionResultstatusTransportKindApplied:
+		value = u.Applied
+	case DeclineRevisionResultstatusTransportKindNotApplied:
+		value = u.NotApplied
+	case DeclineRevisionResultstatusTransportKindCancelled:
+		value = u.Cancelled
+	default:
+		return nil, fmt.Errorf("unexpected DeclineRevisionResultstatusTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("DeclineRevisionResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
 	return json.Marshal(fields)
 }
 
@@ -20294,6 +26296,658 @@ func (u GetChangeResultApprovalTestSourceTransport) MarshalJSON() ([]byte, error
 		return nil, err
 	}
 	fields["source"] = tag
+	return json.Marshal(fields)
+}
+
+// GetChangeResultattentionTransport stores exactly one selected Goa OneOf branch.
+type GetChangeResultattentionTransport struct {
+	kind           GetChangeResultattentionTransportKind
+	Conflict       *GetChangeResultattentionConflictTransport
+	OpenedQuestion *GetChangeResultattentionOpenedQuestionTransport
+	CannotApply    *GetChangeResultattentionCannotApplyTransport
+}
+
+// GetChangeResultattentionTransportKind identifies the selected branch of GetChangeResultattentionTransport.
+type GetChangeResultattentionTransportKind string
+
+const (
+	GetChangeResultattentionTransportKindConflict       GetChangeResultattentionTransportKind = "conflict"
+	GetChangeResultattentionTransportKindOpenedQuestion GetChangeResultattentionTransportKind = "opened_question"
+	GetChangeResultattentionTransportKindCannotApply    GetChangeResultattentionTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u GetChangeResultattentionTransport) Kind() GetChangeResultattentionTransportKind {
+	return u.kind
+}
+
+// NewGetChangeResultattentionTransportConflict creates GetChangeResultattentionTransport with its conflict branch selected.
+func NewGetChangeResultattentionTransportConflict(value *GetChangeResultattentionConflictTransport) GetChangeResultattentionTransport {
+	return GetChangeResultattentionTransport{kind: GetChangeResultattentionTransportKindConflict, Conflict: value}
+}
+
+// AsConflict returns the conflict branch when it is selected.
+func (u GetChangeResultattentionTransport) AsConflict() (_ *GetChangeResultattentionConflictTransport, ok bool) {
+	if u.kind != GetChangeResultattentionTransportKindConflict {
+		return
+	}
+	return u.Conflict, true
+}
+
+// SetConflict selects the conflict branch.
+func (u *GetChangeResultattentionTransport) SetConflict(value *GetChangeResultattentionConflictTransport) {
+	u.kind = GetChangeResultattentionTransportKindConflict
+	u.Conflict = value
+}
+
+// NewGetChangeResultattentionTransportOpenedQuestion creates GetChangeResultattentionTransport with its opened_question branch selected.
+func NewGetChangeResultattentionTransportOpenedQuestion(value *GetChangeResultattentionOpenedQuestionTransport) GetChangeResultattentionTransport {
+	return GetChangeResultattentionTransport{kind: GetChangeResultattentionTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u GetChangeResultattentionTransport) AsOpenedQuestion() (_ *GetChangeResultattentionOpenedQuestionTransport, ok bool) {
+	if u.kind != GetChangeResultattentionTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *GetChangeResultattentionTransport) SetOpenedQuestion(value *GetChangeResultattentionOpenedQuestionTransport) {
+	u.kind = GetChangeResultattentionTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewGetChangeResultattentionTransportCannotApply creates GetChangeResultattentionTransport with its cannot_apply branch selected.
+func NewGetChangeResultattentionTransportCannotApply(value *GetChangeResultattentionCannotApplyTransport) GetChangeResultattentionTransport {
+	return GetChangeResultattentionTransport{kind: GetChangeResultattentionTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u GetChangeResultattentionTransport) AsCannotApply() (_ *GetChangeResultattentionCannotApplyTransport, ok bool) {
+	if u.kind != GetChangeResultattentionTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *GetChangeResultattentionTransport) SetCannotApply(value *GetChangeResultattentionCannotApplyTransport) {
+	u.kind = GetChangeResultattentionTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetChangeResultattentionTransport) Validate() error {
+	switch u.kind {
+	case GetChangeResultattentionTransportKindConflict:
+		if u.Conflict == nil {
+			return goa.MissingFieldError("value", "GetChangeResultattentionTransport")
+		}
+		return nil
+	case GetChangeResultattentionTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "GetChangeResultattentionTransport")
+		}
+		return nil
+	case GetChangeResultattentionTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "GetChangeResultattentionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetChangeResultattentionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultattentionTransportKindConflict), string(GetChangeResultattentionTransportKindOpenedQuestion), string(GetChangeResultattentionTransportKindCannotApply)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetChangeResultattentionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetChangeResultattentionTransportKindConflict:
+		value = u.Conflict
+	case GetChangeResultattentionTransportKindOpenedQuestion:
+		value = u.OpenedQuestion
+	case GetChangeResultattentionTransportKindCannotApply:
+		value = u.CannotApply
+	default:
+		return nil, fmt.Errorf("unexpected GetChangeResultattentionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetChangeResultattentionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// GetChangeResultfromTransport stores exactly one selected Goa OneOf branch.
+type GetChangeResultfromTransport struct {
+	kind     GetChangeResultfromTransportKind
+	Revision *GetChangeResultfromRevisionTransport
+	Update   *GetChangeResultfromUpdateTransport
+}
+
+// GetChangeResultfromTransportKind identifies the selected branch of GetChangeResultfromTransport.
+type GetChangeResultfromTransportKind string
+
+const (
+	GetChangeResultfromTransportKindRevision GetChangeResultfromTransportKind = "revision"
+	GetChangeResultfromTransportKindUpdate   GetChangeResultfromTransportKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u GetChangeResultfromTransport) Kind() GetChangeResultfromTransportKind {
+	return u.kind
+}
+
+// NewGetChangeResultfromTransportRevision creates GetChangeResultfromTransport with its revision branch selected.
+func NewGetChangeResultfromTransportRevision(value *GetChangeResultfromRevisionTransport) GetChangeResultfromTransport {
+	return GetChangeResultfromTransport{kind: GetChangeResultfromTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u GetChangeResultfromTransport) AsRevision() (_ *GetChangeResultfromRevisionTransport, ok bool) {
+	if u.kind != GetChangeResultfromTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *GetChangeResultfromTransport) SetRevision(value *GetChangeResultfromRevisionTransport) {
+	u.kind = GetChangeResultfromTransportKindRevision
+	u.Revision = value
+}
+
+// NewGetChangeResultfromTransportUpdate creates GetChangeResultfromTransport with its update branch selected.
+func NewGetChangeResultfromTransportUpdate(value *GetChangeResultfromUpdateTransport) GetChangeResultfromTransport {
+	return GetChangeResultfromTransport{kind: GetChangeResultfromTransportKindUpdate, Update: value}
+}
+
+// AsUpdate returns the update branch when it is selected.
+func (u GetChangeResultfromTransport) AsUpdate() (_ *GetChangeResultfromUpdateTransport, ok bool) {
+	if u.kind != GetChangeResultfromTransportKindUpdate {
+		return
+	}
+	return u.Update, true
+}
+
+// SetUpdate selects the update branch.
+func (u *GetChangeResultfromTransport) SetUpdate(value *GetChangeResultfromUpdateTransport) {
+	u.kind = GetChangeResultfromTransportKindUpdate
+	u.Update = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetChangeResultfromTransport) Validate() error {
+	switch u.kind {
+	case GetChangeResultfromTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "GetChangeResultfromTransport")
+		}
+		return nil
+	case GetChangeResultfromTransportKindUpdate:
+		if u.Update == nil {
+			return goa.MissingFieldError("value", "GetChangeResultfromTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetChangeResultfromTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultfromTransportKindRevision), string(GetChangeResultfromTransportKindUpdate)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetChangeResultfromTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetChangeResultfromTransportKindRevision:
+		value = u.Revision
+	case GetChangeResultfromTransportKindUpdate:
+		value = u.Update
+	default:
+		return nil, fmt.Errorf("unexpected GetChangeResultfromTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetChangeResultfromTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// GetChangeResultinputTransport stores exactly one selected Goa OneOf branch.
+type GetChangeResultinputTransport struct {
+	kind         GetChangeResultinputTransportKind
+	DocumentEdit *GetChangeResultinputDocumentEditTransport
+	Answer       *GetChangeResultinputAnswerTransport
+	Restore      *GetChangeResultinputRestoreTransport
+	Undo         *GetChangeResultinputUndoTransport
+}
+
+// GetChangeResultinputTransportKind identifies the selected branch of GetChangeResultinputTransport.
+type GetChangeResultinputTransportKind string
+
+const (
+	GetChangeResultinputTransportKindDocumentEdit GetChangeResultinputTransportKind = "document_edit"
+	GetChangeResultinputTransportKindAnswer       GetChangeResultinputTransportKind = "answer"
+	GetChangeResultinputTransportKindRestore      GetChangeResultinputTransportKind = "restore"
+	GetChangeResultinputTransportKindUndo         GetChangeResultinputTransportKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u GetChangeResultinputTransport) Kind() GetChangeResultinputTransportKind {
+	return u.kind
+}
+
+// NewGetChangeResultinputTransportDocumentEdit creates GetChangeResultinputTransport with its document_edit branch selected.
+func NewGetChangeResultinputTransportDocumentEdit(value *GetChangeResultinputDocumentEditTransport) GetChangeResultinputTransport {
+	return GetChangeResultinputTransport{kind: GetChangeResultinputTransportKindDocumentEdit, DocumentEdit: value}
+}
+
+// AsDocumentEdit returns the document_edit branch when it is selected.
+func (u GetChangeResultinputTransport) AsDocumentEdit() (_ *GetChangeResultinputDocumentEditTransport, ok bool) {
+	if u.kind != GetChangeResultinputTransportKindDocumentEdit {
+		return
+	}
+	return u.DocumentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch.
+func (u *GetChangeResultinputTransport) SetDocumentEdit(value *GetChangeResultinputDocumentEditTransport) {
+	u.kind = GetChangeResultinputTransportKindDocumentEdit
+	u.DocumentEdit = value
+}
+
+// NewGetChangeResultinputTransportAnswer creates GetChangeResultinputTransport with its answer branch selected.
+func NewGetChangeResultinputTransportAnswer(value *GetChangeResultinputAnswerTransport) GetChangeResultinputTransport {
+	return GetChangeResultinputTransport{kind: GetChangeResultinputTransportKindAnswer, Answer: value}
+}
+
+// AsAnswer returns the answer branch when it is selected.
+func (u GetChangeResultinputTransport) AsAnswer() (_ *GetChangeResultinputAnswerTransport, ok bool) {
+	if u.kind != GetChangeResultinputTransportKindAnswer {
+		return
+	}
+	return u.Answer, true
+}
+
+// SetAnswer selects the answer branch.
+func (u *GetChangeResultinputTransport) SetAnswer(value *GetChangeResultinputAnswerTransport) {
+	u.kind = GetChangeResultinputTransportKindAnswer
+	u.Answer = value
+}
+
+// NewGetChangeResultinputTransportRestore creates GetChangeResultinputTransport with its restore branch selected.
+func NewGetChangeResultinputTransportRestore(value *GetChangeResultinputRestoreTransport) GetChangeResultinputTransport {
+	return GetChangeResultinputTransport{kind: GetChangeResultinputTransportKindRestore, Restore: value}
+}
+
+// AsRestore returns the restore branch when it is selected.
+func (u GetChangeResultinputTransport) AsRestore() (_ *GetChangeResultinputRestoreTransport, ok bool) {
+	if u.kind != GetChangeResultinputTransportKindRestore {
+		return
+	}
+	return u.Restore, true
+}
+
+// SetRestore selects the restore branch.
+func (u *GetChangeResultinputTransport) SetRestore(value *GetChangeResultinputRestoreTransport) {
+	u.kind = GetChangeResultinputTransportKindRestore
+	u.Restore = value
+}
+
+// NewGetChangeResultinputTransportUndo creates GetChangeResultinputTransport with its undo branch selected.
+func NewGetChangeResultinputTransportUndo(value *GetChangeResultinputUndoTransport) GetChangeResultinputTransport {
+	return GetChangeResultinputTransport{kind: GetChangeResultinputTransportKindUndo, Undo: value}
+}
+
+// AsUndo returns the undo branch when it is selected.
+func (u GetChangeResultinputTransport) AsUndo() (_ *GetChangeResultinputUndoTransport, ok bool) {
+	if u.kind != GetChangeResultinputTransportKindUndo {
+		return
+	}
+	return u.Undo, true
+}
+
+// SetUndo selects the undo branch.
+func (u *GetChangeResultinputTransport) SetUndo(value *GetChangeResultinputUndoTransport) {
+	u.kind = GetChangeResultinputTransportKindUndo
+	u.Undo = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetChangeResultinputTransport) Validate() error {
+	switch u.kind {
+	case GetChangeResultinputTransportKindDocumentEdit:
+		if u.DocumentEdit == nil {
+			return goa.MissingFieldError("value", "GetChangeResultinputTransport")
+		}
+		return nil
+	case GetChangeResultinputTransportKindAnswer:
+		if u.Answer == nil {
+			return goa.MissingFieldError("value", "GetChangeResultinputTransport")
+		}
+		return nil
+	case GetChangeResultinputTransportKindRestore:
+		if u.Restore == nil {
+			return goa.MissingFieldError("value", "GetChangeResultinputTransport")
+		}
+		return nil
+	case GetChangeResultinputTransportKindUndo:
+		if u.Undo == nil {
+			return goa.MissingFieldError("value", "GetChangeResultinputTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetChangeResultinputTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultinputTransportKindDocumentEdit), string(GetChangeResultinputTransportKindAnswer), string(GetChangeResultinputTransportKindRestore), string(GetChangeResultinputTransportKindUndo)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetChangeResultinputTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetChangeResultinputTransportKindDocumentEdit:
+		value = u.DocumentEdit
+	case GetChangeResultinputTransportKindAnswer:
+		value = u.Answer
+	case GetChangeResultinputTransportKindRestore:
+		value = u.Restore
+	case GetChangeResultinputTransportKindUndo:
+		value = u.Undo
+	default:
+		return nil, fmt.Errorf("unexpected GetChangeResultinputTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetChangeResultinputTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// GetChangeResultstatusTransport stores exactly one selected Goa OneOf branch.
+type GetChangeResultstatusTransport struct {
+	kind           GetChangeResultstatusTransportKind
+	Pending        *GetChangeResultDesignUpdatePendingTransport
+	Applying       *GetChangeResultDesignUpdateApplyingTransport
+	NeedsAttention *GetChangeResultDesignUpdateAttentionTransport
+	Applied        *GetChangeResultstatusAppliedTransport
+	NotApplied     *GetChangeResultDesignUpdateNotAppliedTransport
+	Cancelled      *GetChangeResultDesignUpdateCancelledTransport
+}
+
+// GetChangeResultstatusTransportKind identifies the selected branch of GetChangeResultstatusTransport.
+type GetChangeResultstatusTransportKind string
+
+const (
+	GetChangeResultstatusTransportKindPending        GetChangeResultstatusTransportKind = "pending"
+	GetChangeResultstatusTransportKindApplying       GetChangeResultstatusTransportKind = "applying"
+	GetChangeResultstatusTransportKindNeedsAttention GetChangeResultstatusTransportKind = "needs_attention"
+	GetChangeResultstatusTransportKindApplied        GetChangeResultstatusTransportKind = "applied"
+	GetChangeResultstatusTransportKindNotApplied     GetChangeResultstatusTransportKind = "not_applied"
+	GetChangeResultstatusTransportKindCancelled      GetChangeResultstatusTransportKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u GetChangeResultstatusTransport) Kind() GetChangeResultstatusTransportKind {
+	return u.kind
+}
+
+// NewGetChangeResultstatusTransportPending creates GetChangeResultstatusTransport with its pending branch selected.
+func NewGetChangeResultstatusTransportPending(value *GetChangeResultDesignUpdatePendingTransport) GetChangeResultstatusTransport {
+	return GetChangeResultstatusTransport{kind: GetChangeResultstatusTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u GetChangeResultstatusTransport) AsPending() (_ *GetChangeResultDesignUpdatePendingTransport, ok bool) {
+	if u.kind != GetChangeResultstatusTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *GetChangeResultstatusTransport) SetPending(value *GetChangeResultDesignUpdatePendingTransport) {
+	u.kind = GetChangeResultstatusTransportKindPending
+	u.Pending = value
+}
+
+// NewGetChangeResultstatusTransportApplying creates GetChangeResultstatusTransport with its applying branch selected.
+func NewGetChangeResultstatusTransportApplying(value *GetChangeResultDesignUpdateApplyingTransport) GetChangeResultstatusTransport {
+	return GetChangeResultstatusTransport{kind: GetChangeResultstatusTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u GetChangeResultstatusTransport) AsApplying() (_ *GetChangeResultDesignUpdateApplyingTransport, ok bool) {
+	if u.kind != GetChangeResultstatusTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *GetChangeResultstatusTransport) SetApplying(value *GetChangeResultDesignUpdateApplyingTransport) {
+	u.kind = GetChangeResultstatusTransportKindApplying
+	u.Applying = value
+}
+
+// NewGetChangeResultstatusTransportNeedsAttention creates GetChangeResultstatusTransport with its needs_attention branch selected.
+func NewGetChangeResultstatusTransportNeedsAttention(value *GetChangeResultDesignUpdateAttentionTransport) GetChangeResultstatusTransport {
+	return GetChangeResultstatusTransport{kind: GetChangeResultstatusTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u GetChangeResultstatusTransport) AsNeedsAttention() (_ *GetChangeResultDesignUpdateAttentionTransport, ok bool) {
+	if u.kind != GetChangeResultstatusTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *GetChangeResultstatusTransport) SetNeedsAttention(value *GetChangeResultDesignUpdateAttentionTransport) {
+	u.kind = GetChangeResultstatusTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewGetChangeResultstatusTransportApplied creates GetChangeResultstatusTransport with its applied branch selected.
+func NewGetChangeResultstatusTransportApplied(value *GetChangeResultstatusAppliedTransport) GetChangeResultstatusTransport {
+	return GetChangeResultstatusTransport{kind: GetChangeResultstatusTransportKindApplied, Applied: value}
+}
+
+// AsApplied returns the applied branch when it is selected.
+func (u GetChangeResultstatusTransport) AsApplied() (_ *GetChangeResultstatusAppliedTransport, ok bool) {
+	if u.kind != GetChangeResultstatusTransportKindApplied {
+		return
+	}
+	return u.Applied, true
+}
+
+// SetApplied selects the applied branch.
+func (u *GetChangeResultstatusTransport) SetApplied(value *GetChangeResultstatusAppliedTransport) {
+	u.kind = GetChangeResultstatusTransportKindApplied
+	u.Applied = value
+}
+
+// NewGetChangeResultstatusTransportNotApplied creates GetChangeResultstatusTransport with its not_applied branch selected.
+func NewGetChangeResultstatusTransportNotApplied(value *GetChangeResultDesignUpdateNotAppliedTransport) GetChangeResultstatusTransport {
+	return GetChangeResultstatusTransport{kind: GetChangeResultstatusTransportKindNotApplied, NotApplied: value}
+}
+
+// AsNotApplied returns the not_applied branch when it is selected.
+func (u GetChangeResultstatusTransport) AsNotApplied() (_ *GetChangeResultDesignUpdateNotAppliedTransport, ok bool) {
+	if u.kind != GetChangeResultstatusTransportKindNotApplied {
+		return
+	}
+	return u.NotApplied, true
+}
+
+// SetNotApplied selects the not_applied branch.
+func (u *GetChangeResultstatusTransport) SetNotApplied(value *GetChangeResultDesignUpdateNotAppliedTransport) {
+	u.kind = GetChangeResultstatusTransportKindNotApplied
+	u.NotApplied = value
+}
+
+// NewGetChangeResultstatusTransportCancelled creates GetChangeResultstatusTransport with its cancelled branch selected.
+func NewGetChangeResultstatusTransportCancelled(value *GetChangeResultDesignUpdateCancelledTransport) GetChangeResultstatusTransport {
+	return GetChangeResultstatusTransport{kind: GetChangeResultstatusTransportKindCancelled, Cancelled: value}
+}
+
+// AsCancelled returns the cancelled branch when it is selected.
+func (u GetChangeResultstatusTransport) AsCancelled() (_ *GetChangeResultDesignUpdateCancelledTransport, ok bool) {
+	if u.kind != GetChangeResultstatusTransportKindCancelled {
+		return
+	}
+	return u.Cancelled, true
+}
+
+// SetCancelled selects the cancelled branch.
+func (u *GetChangeResultstatusTransport) SetCancelled(value *GetChangeResultDesignUpdateCancelledTransport) {
+	u.kind = GetChangeResultstatusTransportKindCancelled
+	u.Cancelled = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetChangeResultstatusTransport) Validate() error {
+	switch u.kind {
+	case GetChangeResultstatusTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "GetChangeResultstatusTransport")
+		}
+		return nil
+	case GetChangeResultstatusTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "GetChangeResultstatusTransport")
+		}
+		return nil
+	case GetChangeResultstatusTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "GetChangeResultstatusTransport")
+		}
+		return nil
+	case GetChangeResultstatusTransportKindApplied:
+		if u.Applied == nil {
+			return goa.MissingFieldError("value", "GetChangeResultstatusTransport")
+		}
+		return nil
+	case GetChangeResultstatusTransportKindNotApplied:
+		if u.NotApplied == nil {
+			return goa.MissingFieldError("value", "GetChangeResultstatusTransport")
+		}
+		return nil
+	case GetChangeResultstatusTransportKindCancelled:
+		if u.Cancelled == nil {
+			return goa.MissingFieldError("value", "GetChangeResultstatusTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetChangeResultstatusTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetChangeResultstatusTransportKindPending), string(GetChangeResultstatusTransportKindApplying), string(GetChangeResultstatusTransportKindNeedsAttention), string(GetChangeResultstatusTransportKindApplied), string(GetChangeResultstatusTransportKindNotApplied), string(GetChangeResultstatusTransportKindCancelled)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetChangeResultstatusTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetChangeResultstatusTransportKindPending:
+		value = u.Pending
+	case GetChangeResultstatusTransportKindApplying:
+		value = u.Applying
+	case GetChangeResultstatusTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case GetChangeResultstatusTransportKindApplied:
+		value = u.Applied
+	case GetChangeResultstatusTransportKindNotApplied:
+		value = u.NotApplied
+	case GetChangeResultstatusTransportKindCancelled:
+		value = u.Cancelled
+	default:
+		return nil, fmt.Errorf("unexpected GetChangeResultstatusTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("GetChangeResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
 	return json.Marshal(fields)
 }
 
@@ -21683,6 +28337,787 @@ func (u ProposeChangeResultApprovalTestSourceTransport) MarshalJSON() ([]byte, e
 	return json.Marshal(fields)
 }
 
+// ProposeChangeResultattentionTransport stores exactly one selected Goa OneOf branch.
+type ProposeChangeResultattentionTransport struct {
+	kind           ProposeChangeResultattentionTransportKind
+	Conflict       *ProposeChangeResultattentionConflictTransport
+	OpenedQuestion *ProposeChangeResultattentionOpenedQuestionTransport
+	CannotApply    *ProposeChangeResultattentionCannotApplyTransport
+}
+
+// ProposeChangeResultattentionTransportKind identifies the selected branch of ProposeChangeResultattentionTransport.
+type ProposeChangeResultattentionTransportKind string
+
+const (
+	ProposeChangeResultattentionTransportKindConflict       ProposeChangeResultattentionTransportKind = "conflict"
+	ProposeChangeResultattentionTransportKindOpenedQuestion ProposeChangeResultattentionTransportKind = "opened_question"
+	ProposeChangeResultattentionTransportKindCannotApply    ProposeChangeResultattentionTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ProposeChangeResultattentionTransport) Kind() ProposeChangeResultattentionTransportKind {
+	return u.kind
+}
+
+// NewProposeChangeResultattentionTransportConflict creates ProposeChangeResultattentionTransport with its conflict branch selected.
+func NewProposeChangeResultattentionTransportConflict(value *ProposeChangeResultattentionConflictTransport) ProposeChangeResultattentionTransport {
+	return ProposeChangeResultattentionTransport{kind: ProposeChangeResultattentionTransportKindConflict, Conflict: value}
+}
+
+// AsConflict returns the conflict branch when it is selected.
+func (u ProposeChangeResultattentionTransport) AsConflict() (_ *ProposeChangeResultattentionConflictTransport, ok bool) {
+	if u.kind != ProposeChangeResultattentionTransportKindConflict {
+		return
+	}
+	return u.Conflict, true
+}
+
+// SetConflict selects the conflict branch.
+func (u *ProposeChangeResultattentionTransport) SetConflict(value *ProposeChangeResultattentionConflictTransport) {
+	u.kind = ProposeChangeResultattentionTransportKindConflict
+	u.Conflict = value
+}
+
+// NewProposeChangeResultattentionTransportOpenedQuestion creates ProposeChangeResultattentionTransport with its opened_question branch selected.
+func NewProposeChangeResultattentionTransportOpenedQuestion(value *ProposeChangeResultattentionOpenedQuestionTransport) ProposeChangeResultattentionTransport {
+	return ProposeChangeResultattentionTransport{kind: ProposeChangeResultattentionTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u ProposeChangeResultattentionTransport) AsOpenedQuestion() (_ *ProposeChangeResultattentionOpenedQuestionTransport, ok bool) {
+	if u.kind != ProposeChangeResultattentionTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *ProposeChangeResultattentionTransport) SetOpenedQuestion(value *ProposeChangeResultattentionOpenedQuestionTransport) {
+	u.kind = ProposeChangeResultattentionTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewProposeChangeResultattentionTransportCannotApply creates ProposeChangeResultattentionTransport with its cannot_apply branch selected.
+func NewProposeChangeResultattentionTransportCannotApply(value *ProposeChangeResultattentionCannotApplyTransport) ProposeChangeResultattentionTransport {
+	return ProposeChangeResultattentionTransport{kind: ProposeChangeResultattentionTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u ProposeChangeResultattentionTransport) AsCannotApply() (_ *ProposeChangeResultattentionCannotApplyTransport, ok bool) {
+	if u.kind != ProposeChangeResultattentionTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *ProposeChangeResultattentionTransport) SetCannotApply(value *ProposeChangeResultattentionCannotApplyTransport) {
+	u.kind = ProposeChangeResultattentionTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeChangeResultattentionTransport) Validate() error {
+	switch u.kind {
+	case ProposeChangeResultattentionTransportKindConflict:
+		if u.Conflict == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultattentionTransport")
+		}
+		return nil
+	case ProposeChangeResultattentionTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultattentionTransport")
+		}
+		return nil
+	case ProposeChangeResultattentionTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultattentionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ProposeChangeResultattentionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultattentionTransportKindConflict), string(ProposeChangeResultattentionTransportKindOpenedQuestion), string(ProposeChangeResultattentionTransportKindCannotApply)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ProposeChangeResultattentionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ProposeChangeResultattentionTransportKindConflict:
+		value = u.Conflict
+	case ProposeChangeResultattentionTransportKindOpenedQuestion:
+		value = u.OpenedQuestion
+	case ProposeChangeResultattentionTransportKindCannotApply:
+		value = u.CannotApply
+	default:
+		return nil, fmt.Errorf("unexpected ProposeChangeResultattentionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposeChangeResultattentionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ProposeChangeResultfromTransport stores exactly one selected Goa OneOf branch.
+type ProposeChangeResultfromTransport struct {
+	kind     ProposeChangeResultfromTransportKind
+	Revision *ProposeChangeResultfromRevisionTransport
+	Update   *ProposeChangeResultfromUpdateTransport
+}
+
+// ProposeChangeResultfromTransportKind identifies the selected branch of ProposeChangeResultfromTransport.
+type ProposeChangeResultfromTransportKind string
+
+const (
+	ProposeChangeResultfromTransportKindRevision ProposeChangeResultfromTransportKind = "revision"
+	ProposeChangeResultfromTransportKindUpdate   ProposeChangeResultfromTransportKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u ProposeChangeResultfromTransport) Kind() ProposeChangeResultfromTransportKind {
+	return u.kind
+}
+
+// NewProposeChangeResultfromTransportRevision creates ProposeChangeResultfromTransport with its revision branch selected.
+func NewProposeChangeResultfromTransportRevision(value *ProposeChangeResultfromRevisionTransport) ProposeChangeResultfromTransport {
+	return ProposeChangeResultfromTransport{kind: ProposeChangeResultfromTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u ProposeChangeResultfromTransport) AsRevision() (_ *ProposeChangeResultfromRevisionTransport, ok bool) {
+	if u.kind != ProposeChangeResultfromTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *ProposeChangeResultfromTransport) SetRevision(value *ProposeChangeResultfromRevisionTransport) {
+	u.kind = ProposeChangeResultfromTransportKindRevision
+	u.Revision = value
+}
+
+// NewProposeChangeResultfromTransportUpdate creates ProposeChangeResultfromTransport with its update branch selected.
+func NewProposeChangeResultfromTransportUpdate(value *ProposeChangeResultfromUpdateTransport) ProposeChangeResultfromTransport {
+	return ProposeChangeResultfromTransport{kind: ProposeChangeResultfromTransportKindUpdate, Update: value}
+}
+
+// AsUpdate returns the update branch when it is selected.
+func (u ProposeChangeResultfromTransport) AsUpdate() (_ *ProposeChangeResultfromUpdateTransport, ok bool) {
+	if u.kind != ProposeChangeResultfromTransportKindUpdate {
+		return
+	}
+	return u.Update, true
+}
+
+// SetUpdate selects the update branch.
+func (u *ProposeChangeResultfromTransport) SetUpdate(value *ProposeChangeResultfromUpdateTransport) {
+	u.kind = ProposeChangeResultfromTransportKindUpdate
+	u.Update = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeChangeResultfromTransport) Validate() error {
+	switch u.kind {
+	case ProposeChangeResultfromTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultfromTransport")
+		}
+		return nil
+	case ProposeChangeResultfromTransportKindUpdate:
+		if u.Update == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultfromTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ProposeChangeResultfromTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultfromTransportKindRevision), string(ProposeChangeResultfromTransportKindUpdate)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ProposeChangeResultfromTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ProposeChangeResultfromTransportKindRevision:
+		value = u.Revision
+	case ProposeChangeResultfromTransportKindUpdate:
+		value = u.Update
+	default:
+		return nil, fmt.Errorf("unexpected ProposeChangeResultfromTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposeChangeResultfromTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ProposeChangeResultinputTransport stores exactly one selected Goa OneOf branch.
+type ProposeChangeResultinputTransport struct {
+	kind         ProposeChangeResultinputTransportKind
+	DocumentEdit *ProposeChangeResultinputDocumentEditTransport
+	Answer       *ProposeChangeResultinputAnswerTransport
+	Restore      *ProposeChangeResultinputRestoreTransport
+	Undo         *ProposeChangeResultinputUndoTransport
+}
+
+// ProposeChangeResultinputTransportKind identifies the selected branch of ProposeChangeResultinputTransport.
+type ProposeChangeResultinputTransportKind string
+
+const (
+	ProposeChangeResultinputTransportKindDocumentEdit ProposeChangeResultinputTransportKind = "document_edit"
+	ProposeChangeResultinputTransportKindAnswer       ProposeChangeResultinputTransportKind = "answer"
+	ProposeChangeResultinputTransportKindRestore      ProposeChangeResultinputTransportKind = "restore"
+	ProposeChangeResultinputTransportKindUndo         ProposeChangeResultinputTransportKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u ProposeChangeResultinputTransport) Kind() ProposeChangeResultinputTransportKind {
+	return u.kind
+}
+
+// NewProposeChangeResultinputTransportDocumentEdit creates ProposeChangeResultinputTransport with its document_edit branch selected.
+func NewProposeChangeResultinputTransportDocumentEdit(value *ProposeChangeResultinputDocumentEditTransport) ProposeChangeResultinputTransport {
+	return ProposeChangeResultinputTransport{kind: ProposeChangeResultinputTransportKindDocumentEdit, DocumentEdit: value}
+}
+
+// AsDocumentEdit returns the document_edit branch when it is selected.
+func (u ProposeChangeResultinputTransport) AsDocumentEdit() (_ *ProposeChangeResultinputDocumentEditTransport, ok bool) {
+	if u.kind != ProposeChangeResultinputTransportKindDocumentEdit {
+		return
+	}
+	return u.DocumentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch.
+func (u *ProposeChangeResultinputTransport) SetDocumentEdit(value *ProposeChangeResultinputDocumentEditTransport) {
+	u.kind = ProposeChangeResultinputTransportKindDocumentEdit
+	u.DocumentEdit = value
+}
+
+// NewProposeChangeResultinputTransportAnswer creates ProposeChangeResultinputTransport with its answer branch selected.
+func NewProposeChangeResultinputTransportAnswer(value *ProposeChangeResultinputAnswerTransport) ProposeChangeResultinputTransport {
+	return ProposeChangeResultinputTransport{kind: ProposeChangeResultinputTransportKindAnswer, Answer: value}
+}
+
+// AsAnswer returns the answer branch when it is selected.
+func (u ProposeChangeResultinputTransport) AsAnswer() (_ *ProposeChangeResultinputAnswerTransport, ok bool) {
+	if u.kind != ProposeChangeResultinputTransportKindAnswer {
+		return
+	}
+	return u.Answer, true
+}
+
+// SetAnswer selects the answer branch.
+func (u *ProposeChangeResultinputTransport) SetAnswer(value *ProposeChangeResultinputAnswerTransport) {
+	u.kind = ProposeChangeResultinputTransportKindAnswer
+	u.Answer = value
+}
+
+// NewProposeChangeResultinputTransportRestore creates ProposeChangeResultinputTransport with its restore branch selected.
+func NewProposeChangeResultinputTransportRestore(value *ProposeChangeResultinputRestoreTransport) ProposeChangeResultinputTransport {
+	return ProposeChangeResultinputTransport{kind: ProposeChangeResultinputTransportKindRestore, Restore: value}
+}
+
+// AsRestore returns the restore branch when it is selected.
+func (u ProposeChangeResultinputTransport) AsRestore() (_ *ProposeChangeResultinputRestoreTransport, ok bool) {
+	if u.kind != ProposeChangeResultinputTransportKindRestore {
+		return
+	}
+	return u.Restore, true
+}
+
+// SetRestore selects the restore branch.
+func (u *ProposeChangeResultinputTransport) SetRestore(value *ProposeChangeResultinputRestoreTransport) {
+	u.kind = ProposeChangeResultinputTransportKindRestore
+	u.Restore = value
+}
+
+// NewProposeChangeResultinputTransportUndo creates ProposeChangeResultinputTransport with its undo branch selected.
+func NewProposeChangeResultinputTransportUndo(value *ProposeChangeResultinputUndoTransport) ProposeChangeResultinputTransport {
+	return ProposeChangeResultinputTransport{kind: ProposeChangeResultinputTransportKindUndo, Undo: value}
+}
+
+// AsUndo returns the undo branch when it is selected.
+func (u ProposeChangeResultinputTransport) AsUndo() (_ *ProposeChangeResultinputUndoTransport, ok bool) {
+	if u.kind != ProposeChangeResultinputTransportKindUndo {
+		return
+	}
+	return u.Undo, true
+}
+
+// SetUndo selects the undo branch.
+func (u *ProposeChangeResultinputTransport) SetUndo(value *ProposeChangeResultinputUndoTransport) {
+	u.kind = ProposeChangeResultinputTransportKindUndo
+	u.Undo = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeChangeResultinputTransport) Validate() error {
+	switch u.kind {
+	case ProposeChangeResultinputTransportKindDocumentEdit:
+		if u.DocumentEdit == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultinputTransport")
+		}
+		return nil
+	case ProposeChangeResultinputTransportKindAnswer:
+		if u.Answer == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultinputTransport")
+		}
+		return nil
+	case ProposeChangeResultinputTransportKindRestore:
+		if u.Restore == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultinputTransport")
+		}
+		return nil
+	case ProposeChangeResultinputTransportKindUndo:
+		if u.Undo == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultinputTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ProposeChangeResultinputTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultinputTransportKindDocumentEdit), string(ProposeChangeResultinputTransportKindAnswer), string(ProposeChangeResultinputTransportKindRestore), string(ProposeChangeResultinputTransportKindUndo)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ProposeChangeResultinputTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ProposeChangeResultinputTransportKindDocumentEdit:
+		value = u.DocumentEdit
+	case ProposeChangeResultinputTransportKindAnswer:
+		value = u.Answer
+	case ProposeChangeResultinputTransportKindRestore:
+		value = u.Restore
+	case ProposeChangeResultinputTransportKindUndo:
+		value = u.Undo
+	default:
+		return nil, fmt.Errorf("unexpected ProposeChangeResultinputTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposeChangeResultinputTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ProposeChangeResultstatusTransport stores exactly one selected Goa OneOf branch.
+type ProposeChangeResultstatusTransport struct {
+	kind           ProposeChangeResultstatusTransportKind
+	Pending        *ProposeChangeResultDesignUpdatePendingTransport
+	Applying       *ProposeChangeResultDesignUpdateApplyingTransport
+	NeedsAttention *ProposeChangeResultDesignUpdateAttentionTransport
+	Applied        *ProposeChangeResultstatusAppliedTransport
+	NotApplied     *ProposeChangeResultDesignUpdateNotAppliedTransport
+	Cancelled      *ProposeChangeResultDesignUpdateCancelledTransport
+}
+
+// ProposeChangeResultstatusTransportKind identifies the selected branch of ProposeChangeResultstatusTransport.
+type ProposeChangeResultstatusTransportKind string
+
+const (
+	ProposeChangeResultstatusTransportKindPending        ProposeChangeResultstatusTransportKind = "pending"
+	ProposeChangeResultstatusTransportKindApplying       ProposeChangeResultstatusTransportKind = "applying"
+	ProposeChangeResultstatusTransportKindNeedsAttention ProposeChangeResultstatusTransportKind = "needs_attention"
+	ProposeChangeResultstatusTransportKindApplied        ProposeChangeResultstatusTransportKind = "applied"
+	ProposeChangeResultstatusTransportKindNotApplied     ProposeChangeResultstatusTransportKind = "not_applied"
+	ProposeChangeResultstatusTransportKindCancelled      ProposeChangeResultstatusTransportKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u ProposeChangeResultstatusTransport) Kind() ProposeChangeResultstatusTransportKind {
+	return u.kind
+}
+
+// NewProposeChangeResultstatusTransportPending creates ProposeChangeResultstatusTransport with its pending branch selected.
+func NewProposeChangeResultstatusTransportPending(value *ProposeChangeResultDesignUpdatePendingTransport) ProposeChangeResultstatusTransport {
+	return ProposeChangeResultstatusTransport{kind: ProposeChangeResultstatusTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u ProposeChangeResultstatusTransport) AsPending() (_ *ProposeChangeResultDesignUpdatePendingTransport, ok bool) {
+	if u.kind != ProposeChangeResultstatusTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *ProposeChangeResultstatusTransport) SetPending(value *ProposeChangeResultDesignUpdatePendingTransport) {
+	u.kind = ProposeChangeResultstatusTransportKindPending
+	u.Pending = value
+}
+
+// NewProposeChangeResultstatusTransportApplying creates ProposeChangeResultstatusTransport with its applying branch selected.
+func NewProposeChangeResultstatusTransportApplying(value *ProposeChangeResultDesignUpdateApplyingTransport) ProposeChangeResultstatusTransport {
+	return ProposeChangeResultstatusTransport{kind: ProposeChangeResultstatusTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u ProposeChangeResultstatusTransport) AsApplying() (_ *ProposeChangeResultDesignUpdateApplyingTransport, ok bool) {
+	if u.kind != ProposeChangeResultstatusTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *ProposeChangeResultstatusTransport) SetApplying(value *ProposeChangeResultDesignUpdateApplyingTransport) {
+	u.kind = ProposeChangeResultstatusTransportKindApplying
+	u.Applying = value
+}
+
+// NewProposeChangeResultstatusTransportNeedsAttention creates ProposeChangeResultstatusTransport with its needs_attention branch selected.
+func NewProposeChangeResultstatusTransportNeedsAttention(value *ProposeChangeResultDesignUpdateAttentionTransport) ProposeChangeResultstatusTransport {
+	return ProposeChangeResultstatusTransport{kind: ProposeChangeResultstatusTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u ProposeChangeResultstatusTransport) AsNeedsAttention() (_ *ProposeChangeResultDesignUpdateAttentionTransport, ok bool) {
+	if u.kind != ProposeChangeResultstatusTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *ProposeChangeResultstatusTransport) SetNeedsAttention(value *ProposeChangeResultDesignUpdateAttentionTransport) {
+	u.kind = ProposeChangeResultstatusTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewProposeChangeResultstatusTransportApplied creates ProposeChangeResultstatusTransport with its applied branch selected.
+func NewProposeChangeResultstatusTransportApplied(value *ProposeChangeResultstatusAppliedTransport) ProposeChangeResultstatusTransport {
+	return ProposeChangeResultstatusTransport{kind: ProposeChangeResultstatusTransportKindApplied, Applied: value}
+}
+
+// AsApplied returns the applied branch when it is selected.
+func (u ProposeChangeResultstatusTransport) AsApplied() (_ *ProposeChangeResultstatusAppliedTransport, ok bool) {
+	if u.kind != ProposeChangeResultstatusTransportKindApplied {
+		return
+	}
+	return u.Applied, true
+}
+
+// SetApplied selects the applied branch.
+func (u *ProposeChangeResultstatusTransport) SetApplied(value *ProposeChangeResultstatusAppliedTransport) {
+	u.kind = ProposeChangeResultstatusTransportKindApplied
+	u.Applied = value
+}
+
+// NewProposeChangeResultstatusTransportNotApplied creates ProposeChangeResultstatusTransport with its not_applied branch selected.
+func NewProposeChangeResultstatusTransportNotApplied(value *ProposeChangeResultDesignUpdateNotAppliedTransport) ProposeChangeResultstatusTransport {
+	return ProposeChangeResultstatusTransport{kind: ProposeChangeResultstatusTransportKindNotApplied, NotApplied: value}
+}
+
+// AsNotApplied returns the not_applied branch when it is selected.
+func (u ProposeChangeResultstatusTransport) AsNotApplied() (_ *ProposeChangeResultDesignUpdateNotAppliedTransport, ok bool) {
+	if u.kind != ProposeChangeResultstatusTransportKindNotApplied {
+		return
+	}
+	return u.NotApplied, true
+}
+
+// SetNotApplied selects the not_applied branch.
+func (u *ProposeChangeResultstatusTransport) SetNotApplied(value *ProposeChangeResultDesignUpdateNotAppliedTransport) {
+	u.kind = ProposeChangeResultstatusTransportKindNotApplied
+	u.NotApplied = value
+}
+
+// NewProposeChangeResultstatusTransportCancelled creates ProposeChangeResultstatusTransport with its cancelled branch selected.
+func NewProposeChangeResultstatusTransportCancelled(value *ProposeChangeResultDesignUpdateCancelledTransport) ProposeChangeResultstatusTransport {
+	return ProposeChangeResultstatusTransport{kind: ProposeChangeResultstatusTransportKindCancelled, Cancelled: value}
+}
+
+// AsCancelled returns the cancelled branch when it is selected.
+func (u ProposeChangeResultstatusTransport) AsCancelled() (_ *ProposeChangeResultDesignUpdateCancelledTransport, ok bool) {
+	if u.kind != ProposeChangeResultstatusTransportKindCancelled {
+		return
+	}
+	return u.Cancelled, true
+}
+
+// SetCancelled selects the cancelled branch.
+func (u *ProposeChangeResultstatusTransport) SetCancelled(value *ProposeChangeResultDesignUpdateCancelledTransport) {
+	u.kind = ProposeChangeResultstatusTransportKindCancelled
+	u.Cancelled = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeChangeResultstatusTransport) Validate() error {
+	switch u.kind {
+	case ProposeChangeResultstatusTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultstatusTransport")
+		}
+		return nil
+	case ProposeChangeResultstatusTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultstatusTransport")
+		}
+		return nil
+	case ProposeChangeResultstatusTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultstatusTransport")
+		}
+		return nil
+	case ProposeChangeResultstatusTransportKindApplied:
+		if u.Applied == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultstatusTransport")
+		}
+		return nil
+	case ProposeChangeResultstatusTransportKindNotApplied:
+		if u.NotApplied == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultstatusTransport")
+		}
+		return nil
+	case ProposeChangeResultstatusTransportKindCancelled:
+		if u.Cancelled == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultstatusTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "ProposeChangeResultstatusTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ProposeChangeResultstatusTransportKindPending), string(ProposeChangeResultstatusTransportKindApplying), string(ProposeChangeResultstatusTransportKindNeedsAttention), string(ProposeChangeResultstatusTransportKindApplied), string(ProposeChangeResultstatusTransportKindNotApplied), string(ProposeChangeResultstatusTransportKindCancelled)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ProposeChangeResultstatusTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ProposeChangeResultstatusTransportKindPending:
+		value = u.Pending
+	case ProposeChangeResultstatusTransportKindApplying:
+		value = u.Applying
+	case ProposeChangeResultstatusTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case ProposeChangeResultstatusTransportKindApplied:
+		value = u.Applied
+	case ProposeChangeResultstatusTransportKindNotApplied:
+		value = u.NotApplied
+	case ProposeChangeResultstatusTransportKindCancelled:
+		value = u.Cancelled
+	default:
+		return nil, fmt.Errorf("unexpected ProposeChangeResultstatusTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ProposeChangeResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport stores exactly one selected Goa OneOf branch.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport struct {
+	kind           ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind
+	OpenedQuestion *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport
+	CannotApply    *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport
+}
+
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind identifies the selected branch of ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind string
+
+const (
+	ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind = "opened_question"
+	ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply    ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) Kind() ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind {
+	return u.kind
+}
+
+// NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportOpenedQuestion creates ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport with its opened_question branch selected.
+func NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportOpenedQuestion(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport {
+	return ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport{kind: ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) AsOpenedQuestion() (_ *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport, ok bool) {
+	if u.kind != ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) SetOpenedQuestion(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) {
+	u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportCannotApply creates ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport with its cannot_apply branch selected.
+func NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportCannotApply(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport {
+	return ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport{kind: ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) AsCannotApply() (_ *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport, ok bool) {
+	if u.kind != ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) SetCannotApply(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) {
+	u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) Validate() error {
+	switch u.kind {
+	case ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+		}
+		return nil
+	case ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion), string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply)})
+	}
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion):
+		var value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion
+		u.OpenedQuestion = value
+	case string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply):
+		var value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply
+		u.CannotApply = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion), string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply)})
+	}
+	return u.Validate()
+}
+
 // ReportTestsFinishedResulttestsTransport stores exactly one selected Goa OneOf branch.
 type ReportTestsFinishedResulttestsTransport struct {
 	kind         ReportTestsFinishedResulttestsTransportKind
@@ -22889,6 +30324,800 @@ func (u ReviseChangeResultApprovalTestSourceTransport) MarshalJSON() ([]byte, er
 	return json.Marshal(fields)
 }
 
+// ReviseChangeResultattentionTransport stores exactly one selected Goa OneOf branch.
+type ReviseChangeResultattentionTransport struct {
+	kind           ReviseChangeResultattentionTransportKind
+	Conflict       *ReviseChangeResultattentionConflictTransport
+	OpenedQuestion *ReviseChangeResultattentionOpenedQuestionTransport
+	CannotApply    *ReviseChangeResultattentionCannotApplyTransport
+}
+
+// ReviseChangeResultattentionTransportKind identifies the selected branch of ReviseChangeResultattentionTransport.
+type ReviseChangeResultattentionTransportKind string
+
+const (
+	ReviseChangeResultattentionTransportKindConflict       ReviseChangeResultattentionTransportKind = "conflict"
+	ReviseChangeResultattentionTransportKindOpenedQuestion ReviseChangeResultattentionTransportKind = "opened_question"
+	ReviseChangeResultattentionTransportKindCannotApply    ReviseChangeResultattentionTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ReviseChangeResultattentionTransport) Kind() ReviseChangeResultattentionTransportKind {
+	return u.kind
+}
+
+// NewReviseChangeResultattentionTransportConflict creates ReviseChangeResultattentionTransport with its conflict branch selected.
+func NewReviseChangeResultattentionTransportConflict(value *ReviseChangeResultattentionConflictTransport) ReviseChangeResultattentionTransport {
+	return ReviseChangeResultattentionTransport{kind: ReviseChangeResultattentionTransportKindConflict, Conflict: value}
+}
+
+// AsConflict returns the conflict branch when it is selected.
+func (u ReviseChangeResultattentionTransport) AsConflict() (_ *ReviseChangeResultattentionConflictTransport, ok bool) {
+	if u.kind != ReviseChangeResultattentionTransportKindConflict {
+		return
+	}
+	return u.Conflict, true
+}
+
+// SetConflict selects the conflict branch.
+func (u *ReviseChangeResultattentionTransport) SetConflict(value *ReviseChangeResultattentionConflictTransport) {
+	u.kind = ReviseChangeResultattentionTransportKindConflict
+	u.Conflict = value
+}
+
+// NewReviseChangeResultattentionTransportOpenedQuestion creates ReviseChangeResultattentionTransport with its opened_question branch selected.
+func NewReviseChangeResultattentionTransportOpenedQuestion(value *ReviseChangeResultattentionOpenedQuestionTransport) ReviseChangeResultattentionTransport {
+	return ReviseChangeResultattentionTransport{kind: ReviseChangeResultattentionTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u ReviseChangeResultattentionTransport) AsOpenedQuestion() (_ *ReviseChangeResultattentionOpenedQuestionTransport, ok bool) {
+	if u.kind != ReviseChangeResultattentionTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *ReviseChangeResultattentionTransport) SetOpenedQuestion(value *ReviseChangeResultattentionOpenedQuestionTransport) {
+	u.kind = ReviseChangeResultattentionTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewReviseChangeResultattentionTransportCannotApply creates ReviseChangeResultattentionTransport with its cannot_apply branch selected.
+func NewReviseChangeResultattentionTransportCannotApply(value *ReviseChangeResultattentionCannotApplyTransport) ReviseChangeResultattentionTransport {
+	return ReviseChangeResultattentionTransport{kind: ReviseChangeResultattentionTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u ReviseChangeResultattentionTransport) AsCannotApply() (_ *ReviseChangeResultattentionCannotApplyTransport, ok bool) {
+	if u.kind != ReviseChangeResultattentionTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *ReviseChangeResultattentionTransport) SetCannotApply(value *ReviseChangeResultattentionCannotApplyTransport) {
+	u.kind = ReviseChangeResultattentionTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviseChangeResultattentionTransport) Validate() error {
+	switch u.kind {
+	case ReviseChangeResultattentionTransportKindConflict:
+		if u.Conflict == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultattentionTransport")
+		}
+		return nil
+	case ReviseChangeResultattentionTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultattentionTransport")
+		}
+		return nil
+	case ReviseChangeResultattentionTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultattentionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReviseChangeResultattentionTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultattentionTransportKindConflict), string(ReviseChangeResultattentionTransportKindOpenedQuestion), string(ReviseChangeResultattentionTransportKindCannotApply)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviseChangeResultattentionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviseChangeResultattentionTransportKindConflict:
+		value = u.Conflict
+	case ReviseChangeResultattentionTransportKindOpenedQuestion:
+		value = u.OpenedQuestion
+	case ReviseChangeResultattentionTransportKindCannotApply:
+		value = u.CannotApply
+	default:
+		return nil, fmt.Errorf("unexpected ReviseChangeResultattentionTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviseChangeResultattentionTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ReviseChangeResultfromTransport stores exactly one selected Goa OneOf branch.
+type ReviseChangeResultfromTransport struct {
+	kind     ReviseChangeResultfromTransportKind
+	Revision *ReviseChangeResultfromRevisionTransport
+	Update   *ReviseChangeResultfromUpdateTransport
+}
+
+// ReviseChangeResultfromTransportKind identifies the selected branch of ReviseChangeResultfromTransport.
+type ReviseChangeResultfromTransportKind string
+
+const (
+	ReviseChangeResultfromTransportKindRevision ReviseChangeResultfromTransportKind = "revision"
+	ReviseChangeResultfromTransportKindUpdate   ReviseChangeResultfromTransportKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u ReviseChangeResultfromTransport) Kind() ReviseChangeResultfromTransportKind {
+	return u.kind
+}
+
+// NewReviseChangeResultfromTransportRevision creates ReviseChangeResultfromTransport with its revision branch selected.
+func NewReviseChangeResultfromTransportRevision(value *ReviseChangeResultfromRevisionTransport) ReviseChangeResultfromTransport {
+	return ReviseChangeResultfromTransport{kind: ReviseChangeResultfromTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u ReviseChangeResultfromTransport) AsRevision() (_ *ReviseChangeResultfromRevisionTransport, ok bool) {
+	if u.kind != ReviseChangeResultfromTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *ReviseChangeResultfromTransport) SetRevision(value *ReviseChangeResultfromRevisionTransport) {
+	u.kind = ReviseChangeResultfromTransportKindRevision
+	u.Revision = value
+}
+
+// NewReviseChangeResultfromTransportUpdate creates ReviseChangeResultfromTransport with its update branch selected.
+func NewReviseChangeResultfromTransportUpdate(value *ReviseChangeResultfromUpdateTransport) ReviseChangeResultfromTransport {
+	return ReviseChangeResultfromTransport{kind: ReviseChangeResultfromTransportKindUpdate, Update: value}
+}
+
+// AsUpdate returns the update branch when it is selected.
+func (u ReviseChangeResultfromTransport) AsUpdate() (_ *ReviseChangeResultfromUpdateTransport, ok bool) {
+	if u.kind != ReviseChangeResultfromTransportKindUpdate {
+		return
+	}
+	return u.Update, true
+}
+
+// SetUpdate selects the update branch.
+func (u *ReviseChangeResultfromTransport) SetUpdate(value *ReviseChangeResultfromUpdateTransport) {
+	u.kind = ReviseChangeResultfromTransportKindUpdate
+	u.Update = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviseChangeResultfromTransport) Validate() error {
+	switch u.kind {
+	case ReviseChangeResultfromTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultfromTransport")
+		}
+		return nil
+	case ReviseChangeResultfromTransportKindUpdate:
+		if u.Update == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultfromTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReviseChangeResultfromTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultfromTransportKindRevision), string(ReviseChangeResultfromTransportKindUpdate)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviseChangeResultfromTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviseChangeResultfromTransportKindRevision:
+		value = u.Revision
+	case ReviseChangeResultfromTransportKindUpdate:
+		value = u.Update
+	default:
+		return nil, fmt.Errorf("unexpected ReviseChangeResultfromTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviseChangeResultfromTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ReviseChangeResultinputTransport stores exactly one selected Goa OneOf branch.
+type ReviseChangeResultinputTransport struct {
+	kind         ReviseChangeResultinputTransportKind
+	DocumentEdit *ReviseChangeResultinputDocumentEditTransport
+	Answer       *ReviseChangeResultinputAnswerTransport
+	Restore      *ReviseChangeResultinputRestoreTransport
+	Undo         *ReviseChangeResultinputUndoTransport
+}
+
+// ReviseChangeResultinputTransportKind identifies the selected branch of ReviseChangeResultinputTransport.
+type ReviseChangeResultinputTransportKind string
+
+const (
+	ReviseChangeResultinputTransportKindDocumentEdit ReviseChangeResultinputTransportKind = "document_edit"
+	ReviseChangeResultinputTransportKindAnswer       ReviseChangeResultinputTransportKind = "answer"
+	ReviseChangeResultinputTransportKindRestore      ReviseChangeResultinputTransportKind = "restore"
+	ReviseChangeResultinputTransportKindUndo         ReviseChangeResultinputTransportKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u ReviseChangeResultinputTransport) Kind() ReviseChangeResultinputTransportKind {
+	return u.kind
+}
+
+// NewReviseChangeResultinputTransportDocumentEdit creates ReviseChangeResultinputTransport with its document_edit branch selected.
+func NewReviseChangeResultinputTransportDocumentEdit(value *ReviseChangeResultinputDocumentEditTransport) ReviseChangeResultinputTransport {
+	return ReviseChangeResultinputTransport{kind: ReviseChangeResultinputTransportKindDocumentEdit, DocumentEdit: value}
+}
+
+// AsDocumentEdit returns the document_edit branch when it is selected.
+func (u ReviseChangeResultinputTransport) AsDocumentEdit() (_ *ReviseChangeResultinputDocumentEditTransport, ok bool) {
+	if u.kind != ReviseChangeResultinputTransportKindDocumentEdit {
+		return
+	}
+	return u.DocumentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch.
+func (u *ReviseChangeResultinputTransport) SetDocumentEdit(value *ReviseChangeResultinputDocumentEditTransport) {
+	u.kind = ReviseChangeResultinputTransportKindDocumentEdit
+	u.DocumentEdit = value
+}
+
+// NewReviseChangeResultinputTransportAnswer creates ReviseChangeResultinputTransport with its answer branch selected.
+func NewReviseChangeResultinputTransportAnswer(value *ReviseChangeResultinputAnswerTransport) ReviseChangeResultinputTransport {
+	return ReviseChangeResultinputTransport{kind: ReviseChangeResultinputTransportKindAnswer, Answer: value}
+}
+
+// AsAnswer returns the answer branch when it is selected.
+func (u ReviseChangeResultinputTransport) AsAnswer() (_ *ReviseChangeResultinputAnswerTransport, ok bool) {
+	if u.kind != ReviseChangeResultinputTransportKindAnswer {
+		return
+	}
+	return u.Answer, true
+}
+
+// SetAnswer selects the answer branch.
+func (u *ReviseChangeResultinputTransport) SetAnswer(value *ReviseChangeResultinputAnswerTransport) {
+	u.kind = ReviseChangeResultinputTransportKindAnswer
+	u.Answer = value
+}
+
+// NewReviseChangeResultinputTransportRestore creates ReviseChangeResultinputTransport with its restore branch selected.
+func NewReviseChangeResultinputTransportRestore(value *ReviseChangeResultinputRestoreTransport) ReviseChangeResultinputTransport {
+	return ReviseChangeResultinputTransport{kind: ReviseChangeResultinputTransportKindRestore, Restore: value}
+}
+
+// AsRestore returns the restore branch when it is selected.
+func (u ReviseChangeResultinputTransport) AsRestore() (_ *ReviseChangeResultinputRestoreTransport, ok bool) {
+	if u.kind != ReviseChangeResultinputTransportKindRestore {
+		return
+	}
+	return u.Restore, true
+}
+
+// SetRestore selects the restore branch.
+func (u *ReviseChangeResultinputTransport) SetRestore(value *ReviseChangeResultinputRestoreTransport) {
+	u.kind = ReviseChangeResultinputTransportKindRestore
+	u.Restore = value
+}
+
+// NewReviseChangeResultinputTransportUndo creates ReviseChangeResultinputTransport with its undo branch selected.
+func NewReviseChangeResultinputTransportUndo(value *ReviseChangeResultinputUndoTransport) ReviseChangeResultinputTransport {
+	return ReviseChangeResultinputTransport{kind: ReviseChangeResultinputTransportKindUndo, Undo: value}
+}
+
+// AsUndo returns the undo branch when it is selected.
+func (u ReviseChangeResultinputTransport) AsUndo() (_ *ReviseChangeResultinputUndoTransport, ok bool) {
+	if u.kind != ReviseChangeResultinputTransportKindUndo {
+		return
+	}
+	return u.Undo, true
+}
+
+// SetUndo selects the undo branch.
+func (u *ReviseChangeResultinputTransport) SetUndo(value *ReviseChangeResultinputUndoTransport) {
+	u.kind = ReviseChangeResultinputTransportKindUndo
+	u.Undo = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviseChangeResultinputTransport) Validate() error {
+	switch u.kind {
+	case ReviseChangeResultinputTransportKindDocumentEdit:
+		if u.DocumentEdit == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultinputTransport")
+		}
+		return nil
+	case ReviseChangeResultinputTransportKindAnswer:
+		if u.Answer == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultinputTransport")
+		}
+		return nil
+	case ReviseChangeResultinputTransportKindRestore:
+		if u.Restore == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultinputTransport")
+		}
+		return nil
+	case ReviseChangeResultinputTransportKindUndo:
+		if u.Undo == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultinputTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReviseChangeResultinputTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultinputTransportKindDocumentEdit), string(ReviseChangeResultinputTransportKindAnswer), string(ReviseChangeResultinputTransportKindRestore), string(ReviseChangeResultinputTransportKindUndo)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviseChangeResultinputTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviseChangeResultinputTransportKindDocumentEdit:
+		value = u.DocumentEdit
+	case ReviseChangeResultinputTransportKindAnswer:
+		value = u.Answer
+	case ReviseChangeResultinputTransportKindRestore:
+		value = u.Restore
+	case ReviseChangeResultinputTransportKindUndo:
+		value = u.Undo
+	default:
+		return nil, fmt.Errorf("unexpected ReviseChangeResultinputTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviseChangeResultinputTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// ReviseChangeResultstatusTransport stores exactly one selected Goa OneOf branch.
+type ReviseChangeResultstatusTransport struct {
+	kind           ReviseChangeResultstatusTransportKind
+	Pending        *ReviseChangeResultDesignUpdatePendingTransport
+	Applying       *ReviseChangeResultDesignUpdateApplyingTransport
+	NeedsAttention *ReviseChangeResultDesignUpdateAttentionTransport
+	Applied        *ReviseChangeResultstatusAppliedTransport
+	NotApplied     *ReviseChangeResultDesignUpdateNotAppliedTransport
+	Cancelled      *ReviseChangeResultDesignUpdateCancelledTransport
+}
+
+// ReviseChangeResultstatusTransportKind identifies the selected branch of ReviseChangeResultstatusTransport.
+type ReviseChangeResultstatusTransportKind string
+
+const (
+	ReviseChangeResultstatusTransportKindPending        ReviseChangeResultstatusTransportKind = "pending"
+	ReviseChangeResultstatusTransportKindApplying       ReviseChangeResultstatusTransportKind = "applying"
+	ReviseChangeResultstatusTransportKindNeedsAttention ReviseChangeResultstatusTransportKind = "needs_attention"
+	ReviseChangeResultstatusTransportKindApplied        ReviseChangeResultstatusTransportKind = "applied"
+	ReviseChangeResultstatusTransportKindNotApplied     ReviseChangeResultstatusTransportKind = "not_applied"
+	ReviseChangeResultstatusTransportKindCancelled      ReviseChangeResultstatusTransportKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u ReviseChangeResultstatusTransport) Kind() ReviseChangeResultstatusTransportKind {
+	return u.kind
+}
+
+// NewReviseChangeResultstatusTransportPending creates ReviseChangeResultstatusTransport with its pending branch selected.
+func NewReviseChangeResultstatusTransportPending(value *ReviseChangeResultDesignUpdatePendingTransport) ReviseChangeResultstatusTransport {
+	return ReviseChangeResultstatusTransport{kind: ReviseChangeResultstatusTransportKindPending, Pending: value}
+}
+
+// AsPending returns the pending branch when it is selected.
+func (u ReviseChangeResultstatusTransport) AsPending() (_ *ReviseChangeResultDesignUpdatePendingTransport, ok bool) {
+	if u.kind != ReviseChangeResultstatusTransportKindPending {
+		return
+	}
+	return u.Pending, true
+}
+
+// SetPending selects the pending branch.
+func (u *ReviseChangeResultstatusTransport) SetPending(value *ReviseChangeResultDesignUpdatePendingTransport) {
+	u.kind = ReviseChangeResultstatusTransportKindPending
+	u.Pending = value
+}
+
+// NewReviseChangeResultstatusTransportApplying creates ReviseChangeResultstatusTransport with its applying branch selected.
+func NewReviseChangeResultstatusTransportApplying(value *ReviseChangeResultDesignUpdateApplyingTransport) ReviseChangeResultstatusTransport {
+	return ReviseChangeResultstatusTransport{kind: ReviseChangeResultstatusTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u ReviseChangeResultstatusTransport) AsApplying() (_ *ReviseChangeResultDesignUpdateApplyingTransport, ok bool) {
+	if u.kind != ReviseChangeResultstatusTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *ReviseChangeResultstatusTransport) SetApplying(value *ReviseChangeResultDesignUpdateApplyingTransport) {
+	u.kind = ReviseChangeResultstatusTransportKindApplying
+	u.Applying = value
+}
+
+// NewReviseChangeResultstatusTransportNeedsAttention creates ReviseChangeResultstatusTransport with its needs_attention branch selected.
+func NewReviseChangeResultstatusTransportNeedsAttention(value *ReviseChangeResultDesignUpdateAttentionTransport) ReviseChangeResultstatusTransport {
+	return ReviseChangeResultstatusTransport{kind: ReviseChangeResultstatusTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u ReviseChangeResultstatusTransport) AsNeedsAttention() (_ *ReviseChangeResultDesignUpdateAttentionTransport, ok bool) {
+	if u.kind != ReviseChangeResultstatusTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *ReviseChangeResultstatusTransport) SetNeedsAttention(value *ReviseChangeResultDesignUpdateAttentionTransport) {
+	u.kind = ReviseChangeResultstatusTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewReviseChangeResultstatusTransportApplied creates ReviseChangeResultstatusTransport with its applied branch selected.
+func NewReviseChangeResultstatusTransportApplied(value *ReviseChangeResultstatusAppliedTransport) ReviseChangeResultstatusTransport {
+	return ReviseChangeResultstatusTransport{kind: ReviseChangeResultstatusTransportKindApplied, Applied: value}
+}
+
+// AsApplied returns the applied branch when it is selected.
+func (u ReviseChangeResultstatusTransport) AsApplied() (_ *ReviseChangeResultstatusAppliedTransport, ok bool) {
+	if u.kind != ReviseChangeResultstatusTransportKindApplied {
+		return
+	}
+	return u.Applied, true
+}
+
+// SetApplied selects the applied branch.
+func (u *ReviseChangeResultstatusTransport) SetApplied(value *ReviseChangeResultstatusAppliedTransport) {
+	u.kind = ReviseChangeResultstatusTransportKindApplied
+	u.Applied = value
+}
+
+// NewReviseChangeResultstatusTransportNotApplied creates ReviseChangeResultstatusTransport with its not_applied branch selected.
+func NewReviseChangeResultstatusTransportNotApplied(value *ReviseChangeResultDesignUpdateNotAppliedTransport) ReviseChangeResultstatusTransport {
+	return ReviseChangeResultstatusTransport{kind: ReviseChangeResultstatusTransportKindNotApplied, NotApplied: value}
+}
+
+// AsNotApplied returns the not_applied branch when it is selected.
+func (u ReviseChangeResultstatusTransport) AsNotApplied() (_ *ReviseChangeResultDesignUpdateNotAppliedTransport, ok bool) {
+	if u.kind != ReviseChangeResultstatusTransportKindNotApplied {
+		return
+	}
+	return u.NotApplied, true
+}
+
+// SetNotApplied selects the not_applied branch.
+func (u *ReviseChangeResultstatusTransport) SetNotApplied(value *ReviseChangeResultDesignUpdateNotAppliedTransport) {
+	u.kind = ReviseChangeResultstatusTransportKindNotApplied
+	u.NotApplied = value
+}
+
+// NewReviseChangeResultstatusTransportCancelled creates ReviseChangeResultstatusTransport with its cancelled branch selected.
+func NewReviseChangeResultstatusTransportCancelled(value *ReviseChangeResultDesignUpdateCancelledTransport) ReviseChangeResultstatusTransport {
+	return ReviseChangeResultstatusTransport{kind: ReviseChangeResultstatusTransportKindCancelled, Cancelled: value}
+}
+
+// AsCancelled returns the cancelled branch when it is selected.
+func (u ReviseChangeResultstatusTransport) AsCancelled() (_ *ReviseChangeResultDesignUpdateCancelledTransport, ok bool) {
+	if u.kind != ReviseChangeResultstatusTransportKindCancelled {
+		return
+	}
+	return u.Cancelled, true
+}
+
+// SetCancelled selects the cancelled branch.
+func (u *ReviseChangeResultstatusTransport) SetCancelled(value *ReviseChangeResultDesignUpdateCancelledTransport) {
+	u.kind = ReviseChangeResultstatusTransportKindCancelled
+	u.Cancelled = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviseChangeResultstatusTransport) Validate() error {
+	switch u.kind {
+	case ReviseChangeResultstatusTransportKindPending:
+		if u.Pending == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultstatusTransport")
+		}
+		return nil
+	case ReviseChangeResultstatusTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultstatusTransport")
+		}
+		return nil
+	case ReviseChangeResultstatusTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultstatusTransport")
+		}
+		return nil
+	case ReviseChangeResultstatusTransportKindApplied:
+		if u.Applied == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultstatusTransport")
+		}
+		return nil
+	case ReviseChangeResultstatusTransportKindNotApplied:
+		if u.NotApplied == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultstatusTransport")
+		}
+		return nil
+	case ReviseChangeResultstatusTransportKindCancelled:
+		if u.Cancelled == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultstatusTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "ReviseChangeResultstatusTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReviseChangeResultstatusTransportKindPending), string(ReviseChangeResultstatusTransportKindApplying), string(ReviseChangeResultstatusTransportKindNeedsAttention), string(ReviseChangeResultstatusTransportKindApplied), string(ReviseChangeResultstatusTransportKindNotApplied), string(ReviseChangeResultstatusTransportKindCancelled)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviseChangeResultstatusTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviseChangeResultstatusTransportKindPending:
+		value = u.Pending
+	case ReviseChangeResultstatusTransportKindApplying:
+		value = u.Applying
+	case ReviseChangeResultstatusTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case ReviseChangeResultstatusTransportKindApplied:
+		value = u.Applied
+	case ReviseChangeResultstatusTransportKindNotApplied:
+		value = u.NotApplied
+	case ReviseChangeResultstatusTransportKindCancelled:
+		value = u.Cancelled
+	default:
+		return nil, fmt.Errorf("unexpected ReviseChangeResultstatusTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ReviseChangeResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// TakeDesignUpdateResultDesignUpdateWorkTransport stores exactly one selected Goa OneOf branch.
+type TakeDesignUpdateResultDesignUpdateWorkTransport struct {
+	kind     TakeDesignUpdateResultDesignUpdateWorkTransportKind
+	Idle     *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport
+	Waiting  *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport
+	Applying *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport
+}
+
+// TakeDesignUpdateResultDesignUpdateWorkTransportKind identifies the selected branch of TakeDesignUpdateResultDesignUpdateWorkTransport.
+type TakeDesignUpdateResultDesignUpdateWorkTransportKind string
+
+const (
+	TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle     TakeDesignUpdateResultDesignUpdateWorkTransportKind = "idle"
+	TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting  TakeDesignUpdateResultDesignUpdateWorkTransportKind = "waiting"
+	TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying TakeDesignUpdateResultDesignUpdateWorkTransportKind = "applying"
+)
+
+// Kind returns the selected branch.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) Kind() TakeDesignUpdateResultDesignUpdateWorkTransportKind {
+	return u.kind
+}
+
+// NewTakeDesignUpdateResultDesignUpdateWorkTransportIdle creates TakeDesignUpdateResultDesignUpdateWorkTransport with its idle branch selected.
+func NewTakeDesignUpdateResultDesignUpdateWorkTransportIdle(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) TakeDesignUpdateResultDesignUpdateWorkTransport {
+	return TakeDesignUpdateResultDesignUpdateWorkTransport{kind: TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle, Idle: value}
+}
+
+// AsIdle returns the idle branch when it is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) AsIdle() (_ *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport, ok bool) {
+	if u.kind != TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle {
+		return
+	}
+	return u.Idle, true
+}
+
+// SetIdle selects the idle branch.
+func (u *TakeDesignUpdateResultDesignUpdateWorkTransport) SetIdle(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) {
+	u.kind = TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle
+	u.Idle = value
+}
+
+// NewTakeDesignUpdateResultDesignUpdateWorkTransportWaiting creates TakeDesignUpdateResultDesignUpdateWorkTransport with its waiting branch selected.
+func NewTakeDesignUpdateResultDesignUpdateWorkTransportWaiting(value *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport) TakeDesignUpdateResultDesignUpdateWorkTransport {
+	return TakeDesignUpdateResultDesignUpdateWorkTransport{kind: TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) AsWaiting() (_ *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport, ok bool) {
+	if u.kind != TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *TakeDesignUpdateResultDesignUpdateWorkTransport) SetWaiting(value *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport) {
+	u.kind = TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting
+	u.Waiting = value
+}
+
+// NewTakeDesignUpdateResultDesignUpdateWorkTransportApplying creates TakeDesignUpdateResultDesignUpdateWorkTransport with its applying branch selected.
+func NewTakeDesignUpdateResultDesignUpdateWorkTransportApplying(value *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport) TakeDesignUpdateResultDesignUpdateWorkTransport {
+	return TakeDesignUpdateResultDesignUpdateWorkTransport{kind: TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) AsApplying() (_ *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport, ok bool) {
+	if u.kind != TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *TakeDesignUpdateResultDesignUpdateWorkTransport) SetApplying(value *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport) {
+	u.kind = TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying
+	u.Applying = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) Validate() error {
+	switch u.kind {
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle:
+		if u.Idle == nil {
+			return goa.MissingFieldError("value", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+		}
+		return nil
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+		}
+		return nil
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle), string(TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting), string(TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle:
+		value = u.Idle
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting:
+		value = u.Waiting
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying:
+		value = u.Applying
+	default:
+		return nil, fmt.Errorf("unexpected TakeDesignUpdateResultDesignUpdateWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("TakeDesignUpdateResultDesignUpdateWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // VerifyChangeResultstateTransport stores exactly one selected Goa OneOf branch.
 type VerifyChangeResultstateTransport struct {
 	kind         VerifyChangeResultstateTransportKind
@@ -23617,6 +31846,9 @@ func EncodeApproveMergeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		if in.EarlyAgreementReview != nil {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 		}
+		if in.DesignUpdates != nil {
+			body.DesignUpdates = encodeDesignUpdatesToApproveMergeResultDesignUpdatesTransport(in.DesignUpdates)
+		}
 	}
 	if err := ValidateApproveMergeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ApproveMergeResult JSON: %w", err)
@@ -23887,6 +32119,9 @@ func EncodeConfirmIntentResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		if in.EarlyAgreementReview != nil {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToConfirmIntentResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 		}
+		if in.DesignUpdates != nil {
+			body.DesignUpdates = encodeDesignUpdatesToConfirmIntentResultDesignUpdatesTransport(in.DesignUpdates)
+		}
 	}
 	if err := ValidateConfirmIntentResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ConfirmIntentResult JSON: %w", err)
@@ -24015,6 +32250,9 @@ func EncodeDeclineRevisionResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		}
 		if in.EarlyAgreementReview != nil {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToDeclineRevisionResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
+		}
+		if in.DesignUpdates != nil {
+			body.DesignUpdates = encodeDesignUpdatesToDeclineRevisionResultDesignUpdatesTransport(in.DesignUpdates)
 		}
 	}
 	if err := ValidateDeclineRevisionResultTransport(body); err != nil {
@@ -24508,6 +32746,9 @@ func EncodeGetChangeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		}
 		if in.EarlyAgreementReview != nil {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToGetChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
+		}
+		if in.DesignUpdates != nil {
+			body.DesignUpdates = encodeDesignUpdatesToGetChangeResultDesignUpdatesTransport(in.DesignUpdates)
 		}
 	}
 	if err := ValidateGetChangeResultTransport(body); err != nil {
@@ -25485,6 +33726,9 @@ func EncodeProposeChangeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		if in.EarlyAgreementReview != nil {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 		}
+		if in.DesignUpdates != nil {
+			body.DesignUpdates = encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport(in.DesignUpdates)
+		}
 	}
 	if err := ValidateProposeChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ProposeChangeResult JSON: %w", err)
@@ -25694,6 +33938,71 @@ func EncodeRefreshStoryResult(in *highbay.StoryRefreshResult) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeReportDesignUpdateAttentionPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeReportDesignUpdateAttentionPayload(data []byte) (out *highbay.ReportDesignUpdateAttentionPayload, err error) {
+	var body *ReportDesignUpdateAttentionPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReportDesignUpdateAttentionPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReportDesignUpdateAttentionPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReportDesignUpdateAttentionPayload JSON after first value: %w", err)
+	}
+	if err := ValidateReportDesignUpdateAttentionPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReportDesignUpdateAttentionPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.ReportDesignUpdateAttentionPayload{
+			ChangeID:        *body.ChangeID,
+			UpdateID:        *body.UpdateID,
+			RequestRevision: *body.RequestRevision,
+		}
+		switch string(body.Attention.Kind()) {
+		case "opened_question":
+			actual, _ := body.Attention.AsOpenedQuestion()
+			var obj *highbay.DesignUpdateAttentionReportBranchOpenedQuestion
+			if actual != nil {
+				obj = decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(actual)
+			}
+			u := out.Attention
+			u.SetOpenedQuestion((*highbay.DesignUpdateAttentionReportBranchOpenedQuestion)(obj))
+			out.Attention = u
+		case "cannot_apply":
+			actual, _ := body.Attention.AsCannotApply()
+			var obj *highbay.DesignUpdateAttentionReportBranchCannotApply
+			if actual != nil {
+				obj = decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(actual)
+			}
+			u := out.Attention
+			u.SetCannotApply((*highbay.DesignUpdateAttentionReportBranchCannotApply)(obj))
+			out.Attention = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeReportDesignUpdateAttentionResult turns a service value into JSON using the field names in the Goa design.
+func EncodeReportDesignUpdateAttentionResult(in *highbay.DesignUpdateAcknowledged) ([]byte, error) {
+	var body *ReportDesignUpdateAttentionResultTransport
+	{
+		body = &ReportDesignUpdateAttentionResultTransport{
+			UpdateID: &in.UpdateID,
+		}
+	}
+	if err := ValidateReportDesignUpdateAttentionResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReportDesignUpdateAttentionResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReportDesignUpdateAttentionResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeReportTestsFinishedPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeReportTestsFinishedPayload(data []byte) (out *highbay.ReportTestsFinishedPayload, err error) {
 	var body *ReportTestsFinishedPayloadTransport
@@ -25877,6 +34186,7 @@ func DecodeReviseChangePayload(data []byte) (out *highbay.ReviseChangePayload, e
 			Prompt:           *body.Prompt,
 			RevisionNote:     *body.RevisionNote,
 			StoryRefreshOpID: body.StoryRefreshOpID,
+			DesignUpdateID:   body.DesignUpdateID,
 		}
 		out.Analysis = decodeReviseChangePayloadCP1RevisionAnalysisTransportToCP1RevisionAnalysis(body.Analysis)
 	}
@@ -25974,6 +34284,9 @@ func EncodeReviseChangeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		}
 		if in.EarlyAgreementReview != nil {
 			body.EarlyAgreementReview = encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
+		}
+		if in.DesignUpdates != nil {
+			body.DesignUpdates = encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport(in.DesignUpdates)
 		}
 	}
 	if err := ValidateReviseChangeResultTransport(body); err != nil {
@@ -26117,6 +34430,78 @@ func EncodeSubmitDesignReviewResult(in *highbay.SubmitDesignReviewResult) ([]byt
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode SubmitDesignReviewResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// DecodeTakeDesignUpdatePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeTakeDesignUpdatePayload(data []byte) (out *highbay.TakeDesignUpdatePayload, err error) {
+	var body *TakeDesignUpdatePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TakeDesignUpdatePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TakeDesignUpdatePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TakeDesignUpdatePayload JSON after first value: %w", err)
+	}
+	if err := ValidateTakeDesignUpdatePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate TakeDesignUpdatePayload JSON: %w", err)
+	}
+	{
+		out = &highbay.TakeDesignUpdatePayload{
+			ChangeID: *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTakeDesignUpdateResult turns a service value into JSON using the field names in the Goa design.
+func EncodeTakeDesignUpdateResult(in *highbay.DesignUpdateAssignment) ([]byte, error) {
+	var body *TakeDesignUpdateResultTransport
+	{
+		body = &TakeDesignUpdateResultTransport{}
+		var workValue TakeDesignUpdateResultDesignUpdateWorkTransport
+		switch string(in.Work.Kind()) {
+		case "idle":
+			actual, _ := in.Work.AsIdle()
+			var obj *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAssignmentIdleToTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(actual)
+			}
+			u := workValue
+			u.SetIdle((*TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAcknowledgedToTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*TakeDesignUpdateResultDesignUpdateAcknowledgedTransport)(obj))
+			workValue = u
+		case "applying":
+			actual, _ := in.Work.AsApplying()
+			var obj *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport
+			if actual != nil {
+				obj = encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(actual)
+			}
+			u := workValue
+			u.SetApplying((*TakeDesignUpdateResultDesignUpdateWorkApplyingTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+	}
+	if err := ValidateTakeDesignUpdateResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TakeDesignUpdateResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TakeDesignUpdateResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -26514,6 +34899,22 @@ func decodeRecordBriefOutcomesPayloadBriefSourceReadTransportToBriefSourceRead(v
 		Locator:  *v.Locator,
 		ReadAt:   v.ReadAt,
 		Observed: *v.Observed,
+	}
+
+	return res
+}
+
+func decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(v *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) *highbay.DesignUpdateAttentionReportBranchCannotApply {
+	res := &highbay.DesignUpdateAttentionReportBranchCannotApply{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+func decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(v *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) *highbay.DesignUpdateAttentionReportBranchOpenedQuestion {
+	res := &highbay.DesignUpdateAttentionReportBranchOpenedQuestion{
+		QuestionID: *v.QuestionID,
 	}
 
 	return res
@@ -27584,6 +35985,174 @@ func encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(v *high
 	return res
 }
 
+func encodeAttentionCannotApplyToApproveMergeResultattentionCannotApplyTransport(v *highbay.AttentionBranchCannotApply) *ApproveMergeResultattentionCannotApplyTransport {
+	res := &ApproveMergeResultattentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeAttentionCannotApplyToConfirmIntentResultattentionCannotApplyTransport(v *highbay.AttentionBranchCannotApply) *ConfirmIntentResultattentionCannotApplyTransport {
+	res := &ConfirmIntentResultattentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeAttentionCannotApplyToDeclineRevisionResultattentionCannotApplyTransport(v *highbay.AttentionBranchCannotApply) *DeclineRevisionResultattentionCannotApplyTransport {
+	res := &DeclineRevisionResultattentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeAttentionCannotApplyToGetChangeResultattentionCannotApplyTransport(v *highbay.AttentionBranchCannotApply) *GetChangeResultattentionCannotApplyTransport {
+	res := &GetChangeResultattentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeAttentionCannotApplyToProposeChangeResultattentionCannotApplyTransport(v *highbay.AttentionBranchCannotApply) *ProposeChangeResultattentionCannotApplyTransport {
+	res := &ProposeChangeResultattentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeAttentionCannotApplyToReviseChangeResultattentionCannotApplyTransport(v *highbay.AttentionBranchCannotApply) *ReviseChangeResultattentionCannotApplyTransport {
+	res := &ReviseChangeResultattentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeAttentionConflictToApproveMergeResultattentionConflictTransport(v *highbay.AttentionBranchConflict) *ApproveMergeResultattentionConflictTransport {
+	res := &ApproveMergeResultattentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+
+func encodeAttentionConflictToConfirmIntentResultattentionConflictTransport(v *highbay.AttentionBranchConflict) *ConfirmIntentResultattentionConflictTransport {
+	res := &ConfirmIntentResultattentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+
+func encodeAttentionConflictToDeclineRevisionResultattentionConflictTransport(v *highbay.AttentionBranchConflict) *DeclineRevisionResultattentionConflictTransport {
+	res := &DeclineRevisionResultattentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+
+func encodeAttentionConflictToGetChangeResultattentionConflictTransport(v *highbay.AttentionBranchConflict) *GetChangeResultattentionConflictTransport {
+	res := &GetChangeResultattentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+
+func encodeAttentionConflictToProposeChangeResultattentionConflictTransport(v *highbay.AttentionBranchConflict) *ProposeChangeResultattentionConflictTransport {
+	res := &ProposeChangeResultattentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+
+func encodeAttentionConflictToReviseChangeResultattentionConflictTransport(v *highbay.AttentionBranchConflict) *ReviseChangeResultattentionConflictTransport {
+	res := &ReviseChangeResultattentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+
+func encodeAttentionOpenedQuestionToApproveMergeResultattentionOpenedQuestionTransport(v *highbay.AttentionBranchOpenedQuestion) *ApproveMergeResultattentionOpenedQuestionTransport {
+	res := &ApproveMergeResultattentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+
+func encodeAttentionOpenedQuestionToConfirmIntentResultattentionOpenedQuestionTransport(v *highbay.AttentionBranchOpenedQuestion) *ConfirmIntentResultattentionOpenedQuestionTransport {
+	res := &ConfirmIntentResultattentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+
+func encodeAttentionOpenedQuestionToDeclineRevisionResultattentionOpenedQuestionTransport(v *highbay.AttentionBranchOpenedQuestion) *DeclineRevisionResultattentionOpenedQuestionTransport {
+	res := &DeclineRevisionResultattentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+
+func encodeAttentionOpenedQuestionToGetChangeResultattentionOpenedQuestionTransport(v *highbay.AttentionBranchOpenedQuestion) *GetChangeResultattentionOpenedQuestionTransport {
+	res := &GetChangeResultattentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+
+func encodeAttentionOpenedQuestionToProposeChangeResultattentionOpenedQuestionTransport(v *highbay.AttentionBranchOpenedQuestion) *ProposeChangeResultattentionOpenedQuestionTransport {
+	res := &ProposeChangeResultattentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+
+func encodeAttentionOpenedQuestionToReviseChangeResultattentionOpenedQuestionTransport(v *highbay.AttentionBranchOpenedQuestion) *ReviseChangeResultattentionOpenedQuestionTransport {
+	res := &ReviseChangeResultattentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+
 func encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *GetBriefResultBriefDesignDirectionTransport {
 	res := &GetBriefResultBriefDesignDirectionTransport{
 		SystemScope: &v.SystemScope,
@@ -28020,6 +36589,1321 @@ func encodeDecisionAnswerStateItemToGetStudioSnapshotResultDecisionAnswerStateIt
 	return res
 }
 
+func encodeDesignUpdateAcknowledgedToTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(v *highbay.DesignUpdateAcknowledged) *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport {
+	res := &TakeDesignUpdateResultDesignUpdateAcknowledgedTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToApproveMergeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ApproveMergeResultDesignUpdateApplyingTransport {
+	res := &ApproveMergeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToConfirmIntentResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ConfirmIntentResultDesignUpdateApplyingTransport {
+	res := &ConfirmIntentResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToDeclineRevisionResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *DeclineRevisionResultDesignUpdateApplyingTransport {
+	res := &DeclineRevisionResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToGetChangeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *GetChangeResultDesignUpdateApplyingTransport {
+	res := &GetChangeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToProposeChangeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ProposeChangeResultDesignUpdateApplyingTransport {
+	res := &ProposeChangeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToReviseChangeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ReviseChangeResultDesignUpdateApplyingTransport {
+	res := &ReviseChangeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateAssignmentIdleToTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(v *highbay.DesignUpdateAssignmentIdle) *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport {
+	res := &TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateAttentionToApproveMergeResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *ApproveMergeResultDesignUpdateAttentionTransport {
+	res := &ApproveMergeResultDesignUpdateAttentionTransport{}
+	var attentionValue ApproveMergeResultattentionTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *ApproveMergeResultattentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToApproveMergeResultattentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*ApproveMergeResultattentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *ApproveMergeResultattentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToApproveMergeResultattentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*ApproveMergeResultattentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *ApproveMergeResultattentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToApproveMergeResultattentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*ApproveMergeResultattentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
+func encodeDesignUpdateAttentionToConfirmIntentResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *ConfirmIntentResultDesignUpdateAttentionTransport {
+	res := &ConfirmIntentResultDesignUpdateAttentionTransport{}
+	var attentionValue ConfirmIntentResultattentionTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *ConfirmIntentResultattentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToConfirmIntentResultattentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*ConfirmIntentResultattentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *ConfirmIntentResultattentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToConfirmIntentResultattentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*ConfirmIntentResultattentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *ConfirmIntentResultattentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToConfirmIntentResultattentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*ConfirmIntentResultattentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
+func encodeDesignUpdateAttentionToDeclineRevisionResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *DeclineRevisionResultDesignUpdateAttentionTransport {
+	res := &DeclineRevisionResultDesignUpdateAttentionTransport{}
+	var attentionValue DeclineRevisionResultattentionTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *DeclineRevisionResultattentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToDeclineRevisionResultattentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*DeclineRevisionResultattentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *DeclineRevisionResultattentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToDeclineRevisionResultattentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*DeclineRevisionResultattentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *DeclineRevisionResultattentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToDeclineRevisionResultattentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*DeclineRevisionResultattentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
+func encodeDesignUpdateAttentionToGetChangeResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *GetChangeResultDesignUpdateAttentionTransport {
+	res := &GetChangeResultDesignUpdateAttentionTransport{}
+	var attentionValue GetChangeResultattentionTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *GetChangeResultattentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToGetChangeResultattentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*GetChangeResultattentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *GetChangeResultattentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToGetChangeResultattentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*GetChangeResultattentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *GetChangeResultattentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToGetChangeResultattentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*GetChangeResultattentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
+func encodeDesignUpdateAttentionToProposeChangeResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *ProposeChangeResultDesignUpdateAttentionTransport {
+	res := &ProposeChangeResultDesignUpdateAttentionTransport{}
+	var attentionValue ProposeChangeResultattentionTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *ProposeChangeResultattentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToProposeChangeResultattentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*ProposeChangeResultattentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *ProposeChangeResultattentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToProposeChangeResultattentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*ProposeChangeResultattentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *ProposeChangeResultattentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToProposeChangeResultattentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*ProposeChangeResultattentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
+func encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *ReviseChangeResultDesignUpdateAttentionTransport {
+	res := &ReviseChangeResultDesignUpdateAttentionTransport{}
+	var attentionValue ReviseChangeResultattentionTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *ReviseChangeResultattentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToReviseChangeResultattentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*ReviseChangeResultattentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *ReviseChangeResultattentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToReviseChangeResultattentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*ReviseChangeResultattentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *ReviseChangeResultattentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToReviseChangeResultattentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*ReviseChangeResultattentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
+func encodeDesignUpdateBaseToApproveMergeResultDesignUpdateBaseTransport(v *highbay.DesignUpdateBase) *ApproveMergeResultDesignUpdateBaseTransport {
+	res := &ApproveMergeResultDesignUpdateBaseTransport{}
+	var fromValue ApproveMergeResultfromTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *ApproveMergeResultfromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToApproveMergeResultfromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*ApproveMergeResultfromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *ApproveMergeResultfromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToApproveMergeResultfromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*ApproveMergeResultfromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignUpdateBaseToConfirmIntentResultDesignUpdateBaseTransport(v *highbay.DesignUpdateBase) *ConfirmIntentResultDesignUpdateBaseTransport {
+	res := &ConfirmIntentResultDesignUpdateBaseTransport{}
+	var fromValue ConfirmIntentResultfromTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *ConfirmIntentResultfromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToConfirmIntentResultfromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*ConfirmIntentResultfromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *ConfirmIntentResultfromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToConfirmIntentResultfromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*ConfirmIntentResultfromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignUpdateBaseToDeclineRevisionResultDesignUpdateBaseTransport(v *highbay.DesignUpdateBase) *DeclineRevisionResultDesignUpdateBaseTransport {
+	res := &DeclineRevisionResultDesignUpdateBaseTransport{}
+	var fromValue DeclineRevisionResultfromTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *DeclineRevisionResultfromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToDeclineRevisionResultfromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*DeclineRevisionResultfromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *DeclineRevisionResultfromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToDeclineRevisionResultfromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*DeclineRevisionResultfromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignUpdateBaseToGetChangeResultDesignUpdateBaseTransport(v *highbay.DesignUpdateBase) *GetChangeResultDesignUpdateBaseTransport {
+	res := &GetChangeResultDesignUpdateBaseTransport{}
+	var fromValue GetChangeResultfromTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *GetChangeResultfromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToGetChangeResultfromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*GetChangeResultfromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *GetChangeResultfromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToGetChangeResultfromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*GetChangeResultfromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignUpdateBaseToProposeChangeResultDesignUpdateBaseTransport(v *highbay.DesignUpdateBase) *ProposeChangeResultDesignUpdateBaseTransport {
+	res := &ProposeChangeResultDesignUpdateBaseTransport{}
+	var fromValue ProposeChangeResultfromTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *ProposeChangeResultfromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToProposeChangeResultfromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*ProposeChangeResultfromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *ProposeChangeResultfromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToProposeChangeResultfromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*ProposeChangeResultfromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignUpdateBaseToReviseChangeResultDesignUpdateBaseTransport(v *highbay.DesignUpdateBase) *ReviseChangeResultDesignUpdateBaseTransport {
+	res := &ReviseChangeResultDesignUpdateBaseTransport{}
+	var fromValue ReviseChangeResultfromTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *ReviseChangeResultfromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToReviseChangeResultfromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*ReviseChangeResultfromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *ReviseChangeResultfromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToReviseChangeResultfromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*ReviseChangeResultfromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToApproveMergeResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *ApproveMergeResultDesignUpdateCancelledTransport {
+	res := &ApproveMergeResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToConfirmIntentResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *ConfirmIntentResultDesignUpdateCancelledTransport {
+	res := &ConfirmIntentResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToDeclineRevisionResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *DeclineRevisionResultDesignUpdateCancelledTransport {
+	res := &DeclineRevisionResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToGetChangeResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *GetChangeResultDesignUpdateCancelledTransport {
+	res := &GetChangeResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToProposeChangeResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *ProposeChangeResultDesignUpdateCancelledTransport {
+	res := &ProposeChangeResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToReviseChangeResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *ReviseChangeResultDesignUpdateCancelledTransport {
+	res := &ReviseChangeResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateItemToApproveMergeResultDesignUpdateItemTransport(v *highbay.DesignUpdateItem) *ApproveMergeResultDesignUpdateItemTransport {
+	res := &ApproveMergeResultDesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToApproveMergeResultDesignUpdateBaseTransport(v.Base)
+	var inputValue ApproveMergeResultinputTransport
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *ApproveMergeResultinputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToApproveMergeResultinputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*ApproveMergeResultinputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *ApproveMergeResultinputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToApproveMergeResultinputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*ApproveMergeResultinputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *ApproveMergeResultinputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToApproveMergeResultinputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*ApproveMergeResultinputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *ApproveMergeResultinputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToApproveMergeResultinputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*ApproveMergeResultinputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue ApproveMergeResultstatusTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *ApproveMergeResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToApproveMergeResultDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*ApproveMergeResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *ApproveMergeResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToApproveMergeResultDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*ApproveMergeResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *ApproveMergeResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToApproveMergeResultDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*ApproveMergeResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *ApproveMergeResultstatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToApproveMergeResultstatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*ApproveMergeResultstatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *ApproveMergeResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToApproveMergeResultDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*ApproveMergeResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *ApproveMergeResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToApproveMergeResultDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*ApproveMergeResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
+func encodeDesignUpdateItemToConfirmIntentResultDesignUpdateItemTransport(v *highbay.DesignUpdateItem) *ConfirmIntentResultDesignUpdateItemTransport {
+	res := &ConfirmIntentResultDesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToConfirmIntentResultDesignUpdateBaseTransport(v.Base)
+	var inputValue ConfirmIntentResultinputTransport
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *ConfirmIntentResultinputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToConfirmIntentResultinputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*ConfirmIntentResultinputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *ConfirmIntentResultinputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToConfirmIntentResultinputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*ConfirmIntentResultinputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *ConfirmIntentResultinputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToConfirmIntentResultinputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*ConfirmIntentResultinputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *ConfirmIntentResultinputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToConfirmIntentResultinputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*ConfirmIntentResultinputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue ConfirmIntentResultstatusTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *ConfirmIntentResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToConfirmIntentResultDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*ConfirmIntentResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *ConfirmIntentResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToConfirmIntentResultDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*ConfirmIntentResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *ConfirmIntentResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToConfirmIntentResultDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*ConfirmIntentResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *ConfirmIntentResultstatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToConfirmIntentResultstatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*ConfirmIntentResultstatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *ConfirmIntentResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToConfirmIntentResultDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*ConfirmIntentResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *ConfirmIntentResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToConfirmIntentResultDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*ConfirmIntentResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
+func encodeDesignUpdateItemToDeclineRevisionResultDesignUpdateItemTransport(v *highbay.DesignUpdateItem) *DeclineRevisionResultDesignUpdateItemTransport {
+	res := &DeclineRevisionResultDesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToDeclineRevisionResultDesignUpdateBaseTransport(v.Base)
+	var inputValue DeclineRevisionResultinputTransport
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *DeclineRevisionResultinputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToDeclineRevisionResultinputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*DeclineRevisionResultinputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *DeclineRevisionResultinputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToDeclineRevisionResultinputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*DeclineRevisionResultinputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *DeclineRevisionResultinputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToDeclineRevisionResultinputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*DeclineRevisionResultinputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *DeclineRevisionResultinputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToDeclineRevisionResultinputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*DeclineRevisionResultinputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue DeclineRevisionResultstatusTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *DeclineRevisionResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToDeclineRevisionResultDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*DeclineRevisionResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *DeclineRevisionResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToDeclineRevisionResultDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*DeclineRevisionResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *DeclineRevisionResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToDeclineRevisionResultDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*DeclineRevisionResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *DeclineRevisionResultstatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToDeclineRevisionResultstatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*DeclineRevisionResultstatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *DeclineRevisionResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToDeclineRevisionResultDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*DeclineRevisionResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *DeclineRevisionResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToDeclineRevisionResultDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*DeclineRevisionResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
+func encodeDesignUpdateItemToGetChangeResultDesignUpdateItemTransport(v *highbay.DesignUpdateItem) *GetChangeResultDesignUpdateItemTransport {
+	res := &GetChangeResultDesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToGetChangeResultDesignUpdateBaseTransport(v.Base)
+	var inputValue GetChangeResultinputTransport
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *GetChangeResultinputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToGetChangeResultinputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*GetChangeResultinputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *GetChangeResultinputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToGetChangeResultinputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*GetChangeResultinputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *GetChangeResultinputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToGetChangeResultinputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*GetChangeResultinputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *GetChangeResultinputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToGetChangeResultinputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*GetChangeResultinputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue GetChangeResultstatusTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *GetChangeResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToGetChangeResultDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*GetChangeResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *GetChangeResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToGetChangeResultDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*GetChangeResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *GetChangeResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToGetChangeResultDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*GetChangeResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *GetChangeResultstatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToGetChangeResultstatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*GetChangeResultstatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *GetChangeResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToGetChangeResultDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*GetChangeResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *GetChangeResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToGetChangeResultDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*GetChangeResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
+func encodeDesignUpdateItemToProposeChangeResultDesignUpdateItemTransport(v *highbay.DesignUpdateItem) *ProposeChangeResultDesignUpdateItemTransport {
+	res := &ProposeChangeResultDesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToProposeChangeResultDesignUpdateBaseTransport(v.Base)
+	var inputValue ProposeChangeResultinputTransport
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *ProposeChangeResultinputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToProposeChangeResultinputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*ProposeChangeResultinputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *ProposeChangeResultinputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToProposeChangeResultinputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*ProposeChangeResultinputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *ProposeChangeResultinputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToProposeChangeResultinputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*ProposeChangeResultinputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *ProposeChangeResultinputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToProposeChangeResultinputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*ProposeChangeResultinputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue ProposeChangeResultstatusTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *ProposeChangeResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToProposeChangeResultDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*ProposeChangeResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *ProposeChangeResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToProposeChangeResultDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*ProposeChangeResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *ProposeChangeResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToProposeChangeResultDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*ProposeChangeResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *ProposeChangeResultstatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToProposeChangeResultstatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*ProposeChangeResultstatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *ProposeChangeResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToProposeChangeResultDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*ProposeChangeResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *ProposeChangeResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToProposeChangeResultDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*ProposeChangeResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
+func encodeDesignUpdateItemToReviseChangeResultDesignUpdateItemTransport(v *highbay.DesignUpdateItem) *ReviseChangeResultDesignUpdateItemTransport {
+	res := &ReviseChangeResultDesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToReviseChangeResultDesignUpdateBaseTransport(v.Base)
+	var inputValue ReviseChangeResultinputTransport
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *ReviseChangeResultinputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToReviseChangeResultinputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*ReviseChangeResultinputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *ReviseChangeResultinputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToReviseChangeResultinputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*ReviseChangeResultinputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *ReviseChangeResultinputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToReviseChangeResultinputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*ReviseChangeResultinputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *ReviseChangeResultinputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToReviseChangeResultinputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*ReviseChangeResultinputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue ReviseChangeResultstatusTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *ReviseChangeResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToReviseChangeResultDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*ReviseChangeResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *ReviseChangeResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToReviseChangeResultDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*ReviseChangeResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *ReviseChangeResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*ReviseChangeResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *ReviseChangeResultstatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToReviseChangeResultstatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*ReviseChangeResultstatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *ReviseChangeResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToReviseChangeResultDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*ReviseChangeResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *ReviseChangeResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToReviseChangeResultDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*ReviseChangeResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToApproveMergeResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *ApproveMergeResultDesignUpdateNotAppliedTransport {
+	res := &ApproveMergeResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToConfirmIntentResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *ConfirmIntentResultDesignUpdateNotAppliedTransport {
+	res := &ConfirmIntentResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToDeclineRevisionResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *DeclineRevisionResultDesignUpdateNotAppliedTransport {
+	res := &DeclineRevisionResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToGetChangeResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *GetChangeResultDesignUpdateNotAppliedTransport {
+	res := &GetChangeResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToProposeChangeResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *ProposeChangeResultDesignUpdateNotAppliedTransport {
+	res := &ProposeChangeResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToReviseChangeResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *ReviseChangeResultDesignUpdateNotAppliedTransport {
+	res := &ReviseChangeResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToApproveMergeResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *ApproveMergeResultDesignUpdatePendingTransport {
+	res := &ApproveMergeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToConfirmIntentResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *ConfirmIntentResultDesignUpdatePendingTransport {
+	res := &ConfirmIntentResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToDeclineRevisionResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *DeclineRevisionResultDesignUpdatePendingTransport {
+	res := &DeclineRevisionResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToGetChangeResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *GetChangeResultDesignUpdatePendingTransport {
+	res := &GetChangeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToProposeChangeResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *ProposeChangeResultDesignUpdatePendingTransport {
+	res := &ProposeChangeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToReviseChangeResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *ReviseChangeResultDesignUpdatePendingTransport {
+	res := &ReviseChangeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(v *highbay.DesignUpdateWorkBranchApplying) *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport {
+	res := &TakeDesignUpdateResultDesignUpdateWorkApplyingTransport{
+		UpdateID:          &v.UpdateID,
+		RequestRevision:   &v.RequestRevision,
+		InputDirectory:    &v.InputDirectory,
+		AcceptedInputPath: &v.AcceptedInputPath,
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToApproveMergeResultDesignUpdatesTransport(v *highbay.DesignUpdates) *ApproveMergeResultDesignUpdatesTransport {
+	res := &ApproveMergeResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*ApproveMergeResultDesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToApproveMergeResultDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToConfirmIntentResultDesignUpdatesTransport(v *highbay.DesignUpdates) *ConfirmIntentResultDesignUpdatesTransport {
+	res := &ConfirmIntentResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*ConfirmIntentResultDesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToConfirmIntentResultDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToDeclineRevisionResultDesignUpdatesTransport(v *highbay.DesignUpdates) *DeclineRevisionResultDesignUpdatesTransport {
+	res := &DeclineRevisionResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*DeclineRevisionResultDesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToDeclineRevisionResultDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToGetChangeResultDesignUpdatesTransport(v *highbay.DesignUpdates) *GetChangeResultDesignUpdatesTransport {
+	res := &GetChangeResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*GetChangeResultDesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToGetChangeResultDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport(v *highbay.DesignUpdates) *ProposeChangeResultDesignUpdatesTransport {
+	res := &ProposeChangeResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*ProposeChangeResultDesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToProposeChangeResultDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport(v *highbay.DesignUpdates) *ReviseChangeResultDesignUpdatesTransport {
+	res := &ReviseChangeResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*ReviseChangeResultDesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToReviseChangeResultDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+
 func encodeDesigningChangeToListChangesResultDesigningChangeTransport(v *highbay.DesigningChange) *ListChangesResultDesigningChangeTransport {
 	res := &ListChangesResultDesigningChangeTransport{
 		ChangeID:        &v.ChangeID,
@@ -28335,6 +38219,312 @@ func encodeExampleItemToReviseChangeResultExampleItemTransport2(v *highbay.Examp
 		InputSummary:     &v.InputSummary,
 		ExpectedOutcome:  &v.ExpectedOutcome,
 		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeFromRevisionToApproveMergeResultfromRevisionTransport(v *highbay.FromBranchRevision) *ApproveMergeResultfromRevisionTransport {
+	res := &ApproveMergeResultfromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeFromRevisionToConfirmIntentResultfromRevisionTransport(v *highbay.FromBranchRevision) *ConfirmIntentResultfromRevisionTransport {
+	res := &ConfirmIntentResultfromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeFromRevisionToDeclineRevisionResultfromRevisionTransport(v *highbay.FromBranchRevision) *DeclineRevisionResultfromRevisionTransport {
+	res := &DeclineRevisionResultfromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeFromRevisionToGetChangeResultfromRevisionTransport(v *highbay.FromBranchRevision) *GetChangeResultfromRevisionTransport {
+	res := &GetChangeResultfromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeFromRevisionToProposeChangeResultfromRevisionTransport(v *highbay.FromBranchRevision) *ProposeChangeResultfromRevisionTransport {
+	res := &ProposeChangeResultfromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeFromRevisionToReviseChangeResultfromRevisionTransport(v *highbay.FromBranchRevision) *ReviseChangeResultfromRevisionTransport {
+	res := &ReviseChangeResultfromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeFromUpdateToApproveMergeResultfromUpdateTransport(v *highbay.FromBranchUpdate) *ApproveMergeResultfromUpdateTransport {
+	res := &ApproveMergeResultfromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeFromUpdateToConfirmIntentResultfromUpdateTransport(v *highbay.FromBranchUpdate) *ConfirmIntentResultfromUpdateTransport {
+	res := &ConfirmIntentResultfromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeFromUpdateToDeclineRevisionResultfromUpdateTransport(v *highbay.FromBranchUpdate) *DeclineRevisionResultfromUpdateTransport {
+	res := &DeclineRevisionResultfromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeFromUpdateToGetChangeResultfromUpdateTransport(v *highbay.FromBranchUpdate) *GetChangeResultfromUpdateTransport {
+	res := &GetChangeResultfromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeFromUpdateToProposeChangeResultfromUpdateTransport(v *highbay.FromBranchUpdate) *ProposeChangeResultfromUpdateTransport {
+	res := &ProposeChangeResultfromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeFromUpdateToReviseChangeResultfromUpdateTransport(v *highbay.FromBranchUpdate) *ReviseChangeResultfromUpdateTransport {
+	res := &ReviseChangeResultfromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeInputAnswerToApproveMergeResultinputAnswerTransport(v *highbay.InputBranchAnswer) *ApproveMergeResultinputAnswerTransport {
+	res := &ApproveMergeResultinputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+		Selection:   &v.Selection,
+	}
+
+	return res
+}
+
+func encodeInputAnswerToConfirmIntentResultinputAnswerTransport(v *highbay.InputBranchAnswer) *ConfirmIntentResultinputAnswerTransport {
+	res := &ConfirmIntentResultinputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+		Selection:   &v.Selection,
+	}
+
+	return res
+}
+
+func encodeInputAnswerToDeclineRevisionResultinputAnswerTransport(v *highbay.InputBranchAnswer) *DeclineRevisionResultinputAnswerTransport {
+	res := &DeclineRevisionResultinputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+		Selection:   &v.Selection,
+	}
+
+	return res
+}
+
+func encodeInputAnswerToGetChangeResultinputAnswerTransport(v *highbay.InputBranchAnswer) *GetChangeResultinputAnswerTransport {
+	res := &GetChangeResultinputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+		Selection:   &v.Selection,
+	}
+
+	return res
+}
+
+func encodeInputAnswerToProposeChangeResultinputAnswerTransport(v *highbay.InputBranchAnswer) *ProposeChangeResultinputAnswerTransport {
+	res := &ProposeChangeResultinputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+		Selection:   &v.Selection,
+	}
+
+	return res
+}
+
+func encodeInputAnswerToReviseChangeResultinputAnswerTransport(v *highbay.InputBranchAnswer) *ReviseChangeResultinputAnswerTransport {
+	res := &ReviseChangeResultinputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+		Selection:   &v.Selection,
+	}
+
+	return res
+}
+
+func encodeInputDocumentEditToApproveMergeResultinputDocumentEditTransport(v *highbay.InputBranchDocumentEdit) *ApproveMergeResultinputDocumentEditTransport {
+	res := &ApproveMergeResultinputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeInputDocumentEditToConfirmIntentResultinputDocumentEditTransport(v *highbay.InputBranchDocumentEdit) *ConfirmIntentResultinputDocumentEditTransport {
+	res := &ConfirmIntentResultinputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeInputDocumentEditToDeclineRevisionResultinputDocumentEditTransport(v *highbay.InputBranchDocumentEdit) *DeclineRevisionResultinputDocumentEditTransport {
+	res := &DeclineRevisionResultinputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeInputDocumentEditToGetChangeResultinputDocumentEditTransport(v *highbay.InputBranchDocumentEdit) *GetChangeResultinputDocumentEditTransport {
+	res := &GetChangeResultinputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeInputDocumentEditToProposeChangeResultinputDocumentEditTransport(v *highbay.InputBranchDocumentEdit) *ProposeChangeResultinputDocumentEditTransport {
+	res := &ProposeChangeResultinputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeInputDocumentEditToReviseChangeResultinputDocumentEditTransport(v *highbay.InputBranchDocumentEdit) *ReviseChangeResultinputDocumentEditTransport {
+	res := &ReviseChangeResultinputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeInputRestoreToApproveMergeResultinputRestoreTransport(v *highbay.InputBranchRestore) *ApproveMergeResultinputRestoreTransport {
+	res := &ApproveMergeResultinputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeInputRestoreToConfirmIntentResultinputRestoreTransport(v *highbay.InputBranchRestore) *ConfirmIntentResultinputRestoreTransport {
+	res := &ConfirmIntentResultinputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeInputRestoreToDeclineRevisionResultinputRestoreTransport(v *highbay.InputBranchRestore) *DeclineRevisionResultinputRestoreTransport {
+	res := &DeclineRevisionResultinputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeInputRestoreToGetChangeResultinputRestoreTransport(v *highbay.InputBranchRestore) *GetChangeResultinputRestoreTransport {
+	res := &GetChangeResultinputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeInputRestoreToProposeChangeResultinputRestoreTransport(v *highbay.InputBranchRestore) *ProposeChangeResultinputRestoreTransport {
+	res := &ProposeChangeResultinputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeInputRestoreToReviseChangeResultinputRestoreTransport(v *highbay.InputBranchRestore) *ReviseChangeResultinputRestoreTransport {
+	res := &ReviseChangeResultinputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeInputUndoToApproveMergeResultinputUndoTransport(v *highbay.InputBranchUndo) *ApproveMergeResultinputUndoTransport {
+	res := &ApproveMergeResultinputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
+func encodeInputUndoToConfirmIntentResultinputUndoTransport(v *highbay.InputBranchUndo) *ConfirmIntentResultinputUndoTransport {
+	res := &ConfirmIntentResultinputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
+func encodeInputUndoToDeclineRevisionResultinputUndoTransport(v *highbay.InputBranchUndo) *DeclineRevisionResultinputUndoTransport {
+	res := &DeclineRevisionResultinputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
+func encodeInputUndoToGetChangeResultinputUndoTransport(v *highbay.InputBranchUndo) *GetChangeResultinputUndoTransport {
+	res := &GetChangeResultinputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
+func encodeInputUndoToProposeChangeResultinputUndoTransport(v *highbay.InputBranchUndo) *ProposeChangeResultinputUndoTransport {
+	res := &ProposeChangeResultinputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
+func encodeInputUndoToReviseChangeResultinputUndoTransport(v *highbay.InputBranchUndo) *ReviseChangeResultinputUndoTransport {
+	res := &ReviseChangeResultinputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
 	}
 
 	return res
@@ -30311,6 +40501,108 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 	return res
 }
 
+func encodeStatusAppliedToApproveMergeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ApproveMergeResultstatusAppliedTransport {
+	res := &ApproveMergeResultstatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+	}
+	res.Changes = make([]*ApproveMergeResultStudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToApproveMergeResultStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStatusAppliedToConfirmIntentResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ConfirmIntentResultstatusAppliedTransport {
+	res := &ConfirmIntentResultstatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+	}
+	res.Changes = make([]*ConfirmIntentResultStudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToConfirmIntentResultStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStatusAppliedToDeclineRevisionResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *DeclineRevisionResultstatusAppliedTransport {
+	res := &DeclineRevisionResultstatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+	}
+	res.Changes = make([]*DeclineRevisionResultStudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToDeclineRevisionResultStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStatusAppliedToGetChangeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *GetChangeResultstatusAppliedTransport {
+	res := &GetChangeResultstatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+	}
+	res.Changes = make([]*GetChangeResultStudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToGetChangeResultStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStatusAppliedToProposeChangeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ProposeChangeResultstatusAppliedTransport {
+	res := &ProposeChangeResultstatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+	}
+	res.Changes = make([]*ProposeChangeResultStudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToProposeChangeResultStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStatusAppliedToReviseChangeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ReviseChangeResultstatusAppliedTransport {
+	res := &ReviseChangeResultstatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+	}
+	res.Changes = make([]*ReviseChangeResultStudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToReviseChangeResultStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+
 func encodeStoryActorItemToApproveMergeResultStoryActorItemTransport(v *highbay.StoryActorItem) *ApproveMergeResultStoryActorItemTransport {
 	res := &ApproveMergeResultStoryActorItemTransport{
 		Key:         &v.Key,
@@ -32112,8 +42404,92 @@ func encodeStudioAreaItemToGetStudioSnapshotResultStudioAreaItemTransport(v *hig
 	return res
 }
 
+func encodeStudioChangeItemToApproveMergeResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *ApproveMergeResultStudioChangeItemTransport {
+	res := &ApproveMergeResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToConfirmIntentResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *ConfirmIntentResultStudioChangeItemTransport {
+	res := &ConfirmIntentResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToDeclineRevisionResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *DeclineRevisionResultStudioChangeItemTransport {
+	res := &DeclineRevisionResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToGetChangeResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *GetChangeResultStudioChangeItemTransport {
+	res := &GetChangeResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
 func encodeStudioChangeItemToGetStudioSnapshotResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *GetStudioSnapshotResultStudioChangeItemTransport {
 	res := &GetStudioSnapshotResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToProposeChangeResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *ProposeChangeResultStudioChangeItemTransport {
+	res := &ProposeChangeResultStudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeStudioChangeItemToReviseChangeResultStudioChangeItemTransport(v *highbay.StudioChangeItem) *ReviseChangeResultStudioChangeItemTransport {
+	res := &ReviseChangeResultStudioChangeItemTransport{
 		Kind:      &v.Kind,
 		Key:       &v.Key,
 		ParentKey: v.ParentKey,

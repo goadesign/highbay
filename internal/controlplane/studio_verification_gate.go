@@ -237,7 +237,7 @@ func formatBoundedPaths(paths []string) string {
 // integrity before VerifyChange or StartLiveTarget builds a Studio candidate:
 //   - forbids committed go.work and go.work.sum at repo root, prefix ancestors,
 //     and anywhere under the module;
-//   - verifies authored 4-layer DesignSource (including docs/design/**) matches
+//   - verifies authored files (including docs/design/**) match
 //     both the agreed saved design and the immutable base generation byte-for-byte
 //     and preserves outside-edit provenance via checkDesignBase;
 //   - verifies every ContractFilesClosure entry (mode + blob OID) matches the
@@ -250,7 +250,7 @@ func formatBoundedPaths(paths []string) string {
 func (c *ControlPlane) checkStudioCandidateContracts(
 	ctx context.Context, workspace string, saved buildFile, candidateCommit string,
 ) (retErr error) {
-	expected, err := decodeDesignSource(saved.DesignSource)
+	expected, err := c.cards.readAuthoredDesign(ctx, saved.DesignCommit)
 	if err != nil {
 		return err
 	}
@@ -332,7 +332,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 		))
 	}
 
-	// 2. Verify authored 4-layer DesignSource matches agreed design and baseCommit,
+	// 2. Verify authored files match the agreed design and baseCommit,
 	// and verify full ContractFilesClosure + authored design raw byte/mode parity.
 	actualCanonical, err := committedDesignAt(work, workspace, repo, prefix, candidateCommit)
 	if err != nil {

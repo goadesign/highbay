@@ -274,7 +274,7 @@ func TestStartBuildChecksTheChangeAgainAfterPreparing(t *testing.T) {
 				revised.card.Status = status
 				revised.card.Prompt = "Record the new limit."
 				revision, err := computeCanonicalRevisionWithDeps(
-					revised.card, revised.owner, revised.designSource, revised.designDeps,
+					revised.card, revised.owner, revised.designCommit, revised.designDeps,
 				)
 				require.NoError(t, err)
 				require.NotEqual(t, card.RequestRevision, revision)
@@ -439,8 +439,9 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 	})
 	require.NoError(t, err)
 	baseline := readBuildFile(t, producer, "chg")
-	_, err = decodeOpenBuild(baseline)
+	savedBuild, err := decodeOpenBuild(baseline)
 	require.NoError(t, err, "the unmodified owner-produced baseline must be valid")
+	design := readDesignFixture(t, producer, savedBuild.DesignCommit)
 	cardJSON, err := os.ReadFile(producer.cards.path(card.ChangeID))
 	require.NoError(t, err)
 	workspace := producer.activeWorkspaceDir
@@ -562,6 +563,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 			build, ok := read.Build.AsStarted()
 			require.True(t, ok)
 			assert.Equal(t, tc.tests, build.TestWriter.Tests.Kind())
+			assert.Equal(t, savedBuild.DesignCommit, saveDesignFixture(t, cp, design))
 			assignment, err := cp.GetTestWriterAssignment(asCaller(studioOwner, CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 			require.NoError(t, err)
 			if needs, ok := assignment.Progress.Tests.AsNeedsChanges(); ok {

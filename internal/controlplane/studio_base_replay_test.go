@@ -103,11 +103,12 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 		t.Run(caseName, func(t *testing.T) {
 			repo := realTempDir(t)
 			saved := codecOpenBuild()
+			manifest := "module example.com/shop\n\ngo 1.27.3\n"
 			productionBuildGit(t, repo, "init")
 			productionBuildGit(t, repo, "config", "user.name", "Base Replay Test")
 			productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
 			writeTree(t, repo, map[string]string{
-				"go.mod":                  saved.GoMod,
+				"go.mod":                  manifest,
 				importguard.InventoryPath: `{"one":{"service_package":"gen/one","generated":[],"clients":[]}}`,
 			})
 			productionBuildGit(t, repo, "add", "go.mod", importguard.InventoryPath)
@@ -134,7 +135,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
 			saved.PendingBaseGen = &pendingBaseGeneration{
 				Generation: 1,
-				GoMod:      saved.GoMod + "// Resolved dependencies\n",
+				GoMod:      manifest + "// Resolved dependencies\n",
 			}
 			cards, err := openCardStore(realTempDir(t))
 			require.NoError(t, err)

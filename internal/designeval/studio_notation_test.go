@@ -62,7 +62,7 @@ func TestStudioC4Notation(t *testing.T) {
 			raw, err := json.Marshal(document)
 			require.NoError(t, err)
 			result := &SystemEvaluation{Outcome: OutcomeSucceeded, ParsedDocs: designdoc.Parse(nil)}
-			require.NoError(t, compileStudio(result, evaluatedDesign{ModelJSON: raw}, nil))
+			require.NoError(t, compileStudio(result, evaluatedDesign{ModelJSON: raw}))
 			got := map[string]string{}
 			for _, issue := range result.Diagnostics {
 				require.NotNil(t, issue.TargetKey)

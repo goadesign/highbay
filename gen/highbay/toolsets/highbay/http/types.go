@@ -111,6 +111,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
 	// BeginChangePayloadTransport is the internal JSON transport type for BeginChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -292,6 +295,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
 	// DeclineRevisionPayloadTransport is the internal JSON transport type for DeclineRevisionPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -391,6 +397,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
 	// DiffPayloadTransport is the internal JSON transport type for DiffPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -668,6 +677,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
 	// GetLiveTargetPayloadTransport is the internal JSON transport type for GetLiveTargetPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -740,8 +752,7 @@ type (
 	GetStudioSnapshotPayloadTransport struct {
 		// Optional Change Card identifier; omit to read repository HEAD.
 		ChangeID *string `json:"change_id,omitempty"`
-		// Optional agreed revision, waiting proposal, or proposal_revision of the
-		// waived review on change_id.
+		// Exact saved revision on change_id. Omit to open the latest revision.
 		RequestRevision *string `json:"request_revision,omitempty"`
 	}
 	// GetStudioSnapshotResultTransport is the internal JSON transport type for GetStudioSnapshotResult.
@@ -1267,6 +1278,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
 	// ReadCheckOutputPayloadTransport is the internal JSON transport type for ReadCheckOutputPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1407,6 +1421,28 @@ type (
 		// naming the dropped change and saying that edits made before then are gone.
 		Message *string `json:"message"`
 	}
+	// ReportDesignUpdateAttentionPayloadTransport is the internal JSON transport type for ReportDesignUpdateAttentionPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReportDesignUpdateAttentionPayloadTransport struct {
+		// Change Card owning the update.
+		ChangeID *string `json:"change_id"`
+		// Saved Design update to act on.
+		UpdateID *string `json:"update_id"`
+		// Revision named by the assignment.
+		RequestRevision *string `json:"request_revision"`
+		// Why the assigned update is waiting for the person.
+		Attention *DesignUpdateAttentionReport `json:"attention"`
+	}
+	// ReportDesignUpdateAttentionResultTransport is the internal JSON transport type for ReportDesignUpdateAttentionResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReportDesignUpdateAttentionResultTransport struct {
+		// Identifier of the saved Design update.
+		UpdateID *string `json:"update_id"`
+	}
 	// ReportTestsFinishedPayloadTransport is the internal JSON transport type for ReportTestsFinishedPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1512,6 +1548,10 @@ type (
 		// list, even with zero Stories. A project with a go.mod refuses an omitted
 		// op_id when that revision has no design. Highbay reads no file.
 		StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
+		// Assigned update_id from take_design_update when this evaluated revision
+		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+		// with it.
+		DesignUpdateID *string `json:"design_update_id,omitempty"`
 		// Your analysis of the revised prompt against the current card and the
 		// target's current design.
 		Analysis *CP1RevisionAnalysisTransport `json:"analysis"`
@@ -1603,6 +1643,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
 	// StartLiveTargetPayloadTransport is the internal JSON transport type for StartLiveTargetPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1672,6 +1715,22 @@ type (
 		SkepticStatus *string `json:"skeptic_status"`
 		// Active findings after carry-forward.
 		Findings []*SkepticFindingItemTransport `json:"findings"`
+	}
+	// TakeDesignUpdatePayloadTransport is the internal JSON transport type for TakeDesignUpdatePayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TakeDesignUpdatePayloadTransport struct {
+		// Change Card with an accepted Design update.
+		ChangeID *string `json:"change_id"`
+	}
+	// TakeDesignUpdateResultTransport is the internal JSON transport type for TakeDesignUpdateResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TakeDesignUpdateResultTransport struct {
+		// Whether the Architect can apply an update now.
+		Work *DesignUpdateWork `json:"work"`
 	}
 	// UpdateDependenciesPayloadTransport is the internal JSON transport type for UpdateDependenciesPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1898,6 +1957,38 @@ type (
 		Name *string `json:"name"`
 		// Absolute path to the saved file.
 		Path *string `json:"path"`
+	}
+	// AttentionCannotApplyTransport is the internal JSON transport type for AttentionCannotApplyTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AttentionCannotApplyTransport struct {
+		// Plain-English reason and the step that can make progress.
+		Reason *string `json:"reason"`
+	}
+	// AttentionConflictTransport is the internal JSON transport type for AttentionConflictTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AttentionConflictTransport struct {
+		// Path of the authored document.
+		Path *string `json:"path"`
+		// Affected heading anchor when the overlap is inside one section.
+		SectionID *string `json:"section_id,omitempty"`
+		// Original lines from which the edits began.
+		BaseText *string `json:"base_text"`
+		// The person's accepted replacement lines.
+		UserText *string `json:"user_text"`
+		// The replacement lines in the newer proposal.
+		ArchitectText *string `json:"architect_text"`
+	}
+	// AttentionOpenedQuestionTransport is the internal JSON transport type for AttentionOpenedQuestionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AttentionOpenedQuestionTransport struct {
+		// Identifier of the question on this change.
+		QuestionID *string `json:"question_id"`
 	}
 	// BriefDesignDirectionTransport is the internal JSON transport type for BriefDesignDirectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2336,6 +2427,121 @@ type (
 		// go.mod.
 		Files map[string]string `json:"files"`
 	}
+	// DesignUpdateAcknowledgedTransport is the internal JSON transport type for DesignUpdateAcknowledgedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateAcknowledgedTransport struct {
+		// Identifier of the saved Design update.
+		UpdateID *string `json:"update_id"`
+	}
+	// DesignUpdateApplyingTransport is the internal JSON transport type for DesignUpdateApplyingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateApplyingTransport struct {
+	}
+	// DesignUpdateAssignmentIdleTransport is the internal JSON transport type for DesignUpdateAssignmentIdleTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateAssignmentIdleTransport struct {
+	}
+	// DesignUpdateAttentionReportCannotApplyTransport is the internal JSON transport type for DesignUpdateAttentionReportCannotApplyTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateAttentionReportCannotApplyTransport struct {
+		// Reason and what the person can do next.
+		Reason *string `json:"reason"`
+	}
+	// DesignUpdateAttentionReportOpenedQuestionTransport is the internal JSON transport type for DesignUpdateAttentionReportOpenedQuestionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateAttentionReportOpenedQuestionTransport struct {
+		// Decision key on the current proposal.
+		QuestionID *string `json:"question_id"`
+	}
+	// DesignUpdateAttentionTransport is the internal JSON transport type for DesignUpdateAttentionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateAttentionTransport struct {
+		// The reason the queue is waiting for a specific response.
+		Attention *Attention `json:"attention"`
+	}
+	// DesignUpdateBaseTransport is the internal JSON transport type for DesignUpdateBaseTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateBaseTransport struct {
+		// Select the recorded source of the original text.
+		From *From `json:"from"`
+	}
+	// DesignUpdateCancelledTransport is the internal JSON transport type for DesignUpdateCancelledTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateCancelledTransport struct {
+	}
+	// DesignUpdateItemTransport is the internal JSON transport type for DesignUpdateItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateItemTransport struct {
+		// Identifier issued when Highbay saved the input.
+		UpdateID *string `json:"update_id"`
+		// Time Highbay saved the input.
+		AcceptedAt *string `json:"accepted_at"`
+		// Where the accepted input came from.
+		Source *string `json:"source"`
+		// Saved text or revision which the input started from.
+		Base *DesignUpdateBaseTransport `json:"base"`
+		// The exact request Highbay accepted from the person.
+		Input *Input `json:"input"`
+		// The current outcome of the input.
+		Status *Status `json:"status"`
+	}
+	// DesignUpdateNotAppliedTransport is the internal JSON transport type for DesignUpdateNotAppliedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateNotAppliedTransport struct {
+	}
+	// DesignUpdatePendingTransport is the internal JSON transport type for DesignUpdatePendingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdatePendingTransport struct {
+	}
+	// DesignUpdateWorkApplyingTransport is the internal JSON transport type for DesignUpdateWorkApplyingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateWorkApplyingTransport struct {
+		// Identifier of the accepted update to apply.
+		UpdateID *string `json:"update_id"`
+		// Current revision on which to prepare the result.
+		RequestRevision *string `json:"request_revision"`
+		// Local, private folder containing the prepared source to apply in the
+		// Architect's draft.
+		InputDirectory *string `json:"input_directory"`
+		// Local JSON file with the person's exact accepted input.
+		AcceptedInputPath *string `json:"accepted_input_path"`
+	}
+	// DesignUpdatesTransport is the internal JSON transport type for DesignUpdatesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdatesTransport struct {
+		// Saved edits and their current outcomes.
+		Items []*DesignUpdateItemTransport `json:"items"`
+		// Number of pending and applying updates.
+		PendingCount *int `json:"pending_count"`
+		// Number of updates waiting for input from the person.
+		AttentionCount *int `json:"attention_count"`
+	}
 	// DesigningChangeTransport is the internal JSON transport type for DesigningChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2405,6 +2611,60 @@ type (
 		ExpectedOutcome *string `json:"expected_outcome"`
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind *string `json:"verification_kind"`
+	}
+	// FromRevisionTransport is the internal JSON transport type for FromRevisionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	FromRevisionTransport struct {
+		// Exact Change Card revision.
+		RequestRevision *string `json:"request_revision"`
+	}
+	// FromUpdateTransport is the internal JSON transport type for FromUpdateTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	FromUpdateTransport struct {
+		// Identifier of the accepted edit.
+		UpdateID *string `json:"update_id"`
+	}
+	// InputAnswerTransport is the internal JSON transport type for InputAnswerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	InputAnswerTransport struct {
+		// Decision whose answer will change.
+		DecisionKey *string `json:"decision_key"`
+		// The person's exact answer.
+		Answer *string `json:"answer"`
+		// Whether the person selected an option or entered words.
+		Selection *string `json:"selection"`
+	}
+	// InputDocumentEditTransport is the internal JSON transport type for InputDocumentEditTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	InputDocumentEditTransport struct {
+		// Repository-relative path of the authored Markdown document.
+		Path *string `json:"path"`
+		// Full accepted Markdown, including an outside edit to a generated block.
+		Markdown *string `json:"markdown"`
+	}
+	// InputRestoreTransport is the internal JSON transport type for InputRestoreTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	InputRestoreTransport struct {
+		// Revision with the design to restore.
+		TargetRevision *string `json:"target_revision"`
+	}
+	// InputUndoTransport is the internal JSON transport type for InputUndoTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	InputUndoTransport struct {
+		// Applied update to reverse.
+		TargetUpdateID *string `json:"target_update_id"`
 	}
 	// LatestVerificationItemTransport is the internal JSON transport type for LatestVerificationItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2845,6 +3105,20 @@ type (
 		// merged or dropped.
 		Taking *BuildTaking `json:"taking"`
 	}
+	// StatusAppliedTransport is the internal JSON transport type for StatusAppliedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StatusAppliedTransport struct {
+		// New proposal produced by this update.
+		RequestRevision *string `json:"request_revision"`
+		// Changed design targets beyond the person's edited words. Empty for
+		// wording-only changes.
+		Changes []*StudioChangeItemTransport `json:"changes"`
+		// Whether the resulting authored document differs from the prepared merge of
+		// the person's edit.
+		Reworded *bool `json:"reworded"`
+	}
 	// StoryActorItemTransport is the internal JSON transport type for StoryActorItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2929,8 +3203,8 @@ type (
 	StudioAgreementBlockerItemTransport struct {
 		// Blocker category.
 		Kind *string `json:"kind"`
-		// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-		// applicable.
+		// Design update ID, decision key, Skeptic finding ID, service key, or
+		// diagnostic target key when applicable.
 		TargetKey *string `json:"target_key,omitempty"`
 		// Plain-English explanation of what needs attention before Agreement.
 		Message *string `json:"message"`
@@ -2944,11 +3218,11 @@ type (
 		// blockers holds only skeptic_running (Agree without review enabled); blocked
 		// when any other blocker is present.
 		State *string `json:"state"`
-		// Conditions ordered by priority: user choices first (decision, review_note),
-		// then evaluation state (evaluation_failed, evaluation_not_run), then team
-		// obligations (defect, diagnostic, missing_specification,
-		// missing_flow_or_example), and skeptic_running last (only when no other
-		// blocker exists).
+		// Conditions ordered by priority: unfinished Design updates, user choices
+		// (decision, review_note), evaluation state (evaluation_failed,
+		// evaluation_not_run), team obligations (defect, diagnostic,
+		// missing_specification, missing_flow_or_example), and skeptic_running only
+		// when no other blocker exists.
 		Blockers []*StudioAgreementBlockerItemTransport `json:"blockers"`
 	}
 	// StudioAreaItemTransport is the internal JSON transport type for StudioAreaItemTransport.

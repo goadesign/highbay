@@ -52,6 +52,8 @@ type (
 		) (*genhighbay.TeamMessage, error)
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
 		WakeArchitect(context.Context, string) error
+		// WakeDesignUpdate tells the Architect which change has a pending Design update.
+		WakeDesignUpdate(context.Context, string) error
 		// PrepareAgentChoices validates preferences against installed clients.
 		// The returned write saves them without probing processes or reading
 		// assignments, so the caller can commit them under the change lock.

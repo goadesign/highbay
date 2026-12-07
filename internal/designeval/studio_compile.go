@@ -38,7 +38,7 @@ type (
 
 // compileStudio connects the compiler output to one Studio result. It reads
 // Markdown through designdoc after building the inventory used by its anchors.
-func compileStudio(out *SystemEvaluation, design evaluatedDesign, authored map[string]string) error {
+func compileStudio(out *SystemEvaluation, design evaluatedDesign) error {
 	c := studioCompiler{
 		out:      out,
 		services: make(map[string]*genhighbay.StudioServiceContractItem, len(design.Services)),
@@ -71,7 +71,7 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign, authored map[s
 	if err := c.finishContainerSnapshots(design.Services); err != nil {
 		return err
 	}
-	c.bindDocs(authored)
+	c.bindDocs()
 	if len(out.Diagnostics) > 0 {
 		out.Outcome = OutcomeSucceededWithDiagnostics
 	}

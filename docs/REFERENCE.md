@@ -1599,7 +1599,7 @@ Builders use it to see the same design.
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
-| `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with the views this snapshot can open, the authored views' saved layout (the repository's `diagram/layout.json` with saved layouts merged in), and whether the repository HEAD snapshot has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
+| `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
@@ -1608,7 +1608,22 @@ Builders use it to see the same design.
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `conflict` (`409`) | `request_revision` does not identify the current revision, waiting proposal, or accepted proposal whose review was waived. |
+| `conflict` (`409`) | `request_revision` does not identify a saved design for the change. |
+
+#### `export_agreed_design_view`
+
+The project owner sends `POST /studio/diagram/export` with the `change_id`,
+the agreed `request_revision`, a `view_key` from its snapshot, and
+`presentation` set to `spatial` or `sequence`. Highbay returns the standalone
+document in `svg`. Spatial exports use the saved arrangement. Sequence
+exports require a flow or branch view.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | No card has this `change_id`. |
+| `conflict` (`409`) | The revision does not identify an agreed design. |
+| `unprocessable` (`422`) | The requested view or presentation is unavailable on the agreement. |
+| `unavailable` (`503`) | The renderer could not complete the picture. Chrome or Chromium must be available to the server. The design source can still be opened. |
 
 #### `answer_decision`
 
@@ -1616,26 +1631,40 @@ Builders use it to see the same design.
 `change_id`, `request_revision` on screen, `decision_key`, and one answer.
 
 - `{"type":"selected_option","value":"Require approval"}` selects the option
-  with that exact label on the proposal and records its declared commitment.
-- `{"type":"custom_answer","value":"Only the requester can approve"}` sends the
-  person's own words to the Architect. The Architect offers a finalized option
-  with its commitment for the person to confirm. Selecting an exploratory
-  option also asks the Architect to prepare a choice.
+  with that exact label on the revision and authorizes its declared commitment.
+- `{"type":"custom_answer","value":"Only the requester can approve"}` saves the
+  person's words for the Architect. The Architect can prepare a finalized
+  option for the person to confirm.
 
-The operation returns the saved proposal's `StudioSnapshotResult`. An option
-that the draft already implements is confirmed immediately. If the option
-declares structural changes, the Architect revises the design and Highbay
-verifies the changes before Agreement. A new revision retains the answer as
-long as it offers the same commitment under the same Decision key. When the
-commitment changes, the person chooses again. A delivery failure leaves the
-answer saved.
+The operation returns the addressed design snapshot. An option that a proposal
+already implements can confirm immediately. Choices that need design changes
+join the Design updates queue. A reply to a Decision blocking an assigned edit
+resumes that edit. A changed answer on an agreement can shape a new proposal
+while the original agreement remains readable. Highbay verifies an authorized
+option's structural changes before Agreement. When a new proposal changes the
+commitment, the person chooses again.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `conflict` (`409`) | `request_revision` no longer identifies the current proposal, or the change is agreed with no proposal waiting. |
+| `conflict` (`409`) | `request_revision` no longer identifies the current design. |
 | `unprocessable` (`422`) | The label selects no option, or it selects a finalized option that has no declared commitment. |
+
+#### Design updates
+
+The owner's `get_change` result includes the saved edits in acceptance order
+with their current outcomes. A browser save names the exact revision or
+accepted update whose words it edited. Retrying the same save returns the
+original update. An outside editor copy keeps its own base, even if the person
+opens a fresh copy after accepting newer words.
+
+The Architect calls `take_design_update` and receives the prepared source,
+accepted input and exact assignment. It evaluates the result with
+`refresh_story` and publishes through `revise_change` with the assignment's
+`update_id` as `design_update_id`. When an existing Decision or a constraint
+blocks the edit, `report_design_update_attention` keeps that update at the
+head of the queue until the person responds or cancels it.
 
 #### `submit_design_review`
 

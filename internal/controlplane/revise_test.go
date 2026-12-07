@@ -322,7 +322,8 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	wsDir := t.TempDir()
 	writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design // refunds\n"))
 
-	seedCP := newControlPlane(t, Options{WorkspaceDir: wsDir})
+	cardsDir := t.TempDir()
+	seedCP := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir})
 	opID := seedStoryRefreshForTest(t, seedCP, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 	proposed, err := proposeWithBriefFixture(t, seedCP, alice, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-story-saved",
@@ -346,14 +347,14 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	require.NoError(t, err)
 	savedBytes, err := os.ReadFile(seedCP.cards.path("chg-story-saved"))
 	require.NoError(t, err)
+	require.NoError(t, seedCP.Close())
 
 	// Modify workspace design/design.go on disk after the card was saved so we
 	// prove confirm_intent and revise_change (without story_refresh_op_id)
 	// carry over the saved Stories and saved design_source together without
 	// re-reading or re-evaluating the workspace.
 	writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design // workspace moved on without refreshing\n"))
-	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
-	require.NoError(t, os.WriteFile(cp.cards.path("chg-story-saved"), savedBytes, 0o600))
+	cp := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir})
 
 	loaded, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-story-saved"})
 	require.NoError(t, err)
@@ -402,9 +403,9 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.NotNil(t, stored.proposed)
-	assert.Equal(t, `{"design/design.go":"package design // refunds\n"}`, stored.proposed.designSource, "saved design_source carries over with the agreed Story")
+	assert.Equal(t, "package design // refunds\n", authoredDesignFixture(t, cp, stored.proposed.designCommit)["design/design.go"], "saved design carries over with the agreed Story")
 	assert.Equal(t, sampleAdoptedStories(), stored.proposed.stories)
-	assert.Equal(t, stored.designSource, stored.proposed.designSource, "the confirmed revision keeps its own design source")
+	assert.Equal(t, stored.designCommit, stored.proposed.designCommit, "the confirmed revision keeps its own design source")
 
 	// Modifying any Story field on disk invalidates the saved request_revision.
 	tampered := strings.Replace(string(savedBytes), "Store credit is issued immediately", "Cash refund is issued immediately", 1)
@@ -438,6 +439,8 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	require.Len(t, card.Stories, 1)
 	assert.Len(t, card.Stories[0].Actors, 2)
 	assert.Empty(t, card.Stories[0].Flows)
+	beforeClose, err := first.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
 	require.NoError(t, first.Close())
 
 	// A later workspace edit cannot change the adopted actor-only Story/source pair.
@@ -445,7 +448,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	reopened := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: workspace})
 	loaded, err := reopened.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
-	assert.Equal(t, card, loaded)
+	assert.Equal(t, beforeClose, loaded)
 	priorID := loaded.Examples[0].ID
 	example := analysis.Examples[0]
 	revised, err := reopened.ReviseChange(alice, &genhighbay.ReviseChangePayload{
@@ -467,7 +470,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, stories, record.stories)
-	assert.Contains(t, record.designSource, "actor draft")
+	assert.Contains(t, authoredDesignFixture(t, reopened, record.designCommit)["design/design.go"], "actor draft")
 }
 
 // TestAdoptStoryRefreshOnProposeAndRevise verifies Story adoption across Go
@@ -521,9 +524,7 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	storedHTTP, ok, err := cp.cards.load("chg-http")
 	require.NoError(t, err)
 	require.True(t, ok)
-	wantDesignSrc, err := encodeDesignSource(map[string]string{"design/design.go": "package design // v1\n"})
-	require.NoError(t, err)
-	assert.Equal(t, wantDesignSrc, storedHTTP.designSource)
+	assert.Equal(t, map[string]string{"design/design.go": "package design // v1\n"}, authoredDesignFixture(t, cp, storedHTTP.designCommit))
 
 	// MCP adopts the same input on an independent project and control plane.
 	// The transport comparison shares neither draft files nor provenance owners.
@@ -846,8 +847,6 @@ func seedStoryRefreshForTest(
 	files, madeFrom, err := cp.readDraftSnapshot(context.Background(), wsDir, wsDev, wsIno)
 	require.NoError(t, err)
 	digest := designeval.SnapshotDigest(files)
-	designSource, err := designSourceFromModuleSnapshot(files)
-	require.NoError(t, err)
 	opID, err := newStoryRefreshOpID()
 	require.NoError(t, err)
 
@@ -868,8 +867,7 @@ func seedStoryRefreshForTest(
 		snapshotDigest: digest,
 		stories:        cloneStorySummaries(stories),
 		diagnostic:     diagnostic,
-		designSource:   designSource,
-		goMod:          files["go.mod"],
+		files:          files,
 		architecture:   &savedArchitecture{DesignDigest: digest},
 		madeFrom:       &madeFromSnapshot{Start: madeFrom.Start, Entries: madeFrom.Entries},
 		listWrite:      madeFrom.Write,

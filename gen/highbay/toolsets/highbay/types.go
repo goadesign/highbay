@@ -105,6 +105,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
 	}
 	// BeginChangePayload defines the JSON payload for the highbay.begin_change tool.
 	BeginChangePayload = struct {
@@ -262,6 +265,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
 	}
 	// DeclineRevisionPayload defines the JSON payload for the highbay.decline_revision tool.
 	DeclineRevisionPayload = struct {
@@ -355,6 +361,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
 	}
 	// DiffPayload defines the JSON payload for the highbay.diff tool.
 	DiffPayload = struct {
@@ -590,6 +599,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
 	}
 	// GetLiveTargetPayload defines the JSON payload for the highbay.get_live_target tool.
 	GetLiveTargetPayload = struct {
@@ -647,8 +659,7 @@ type (
 	GetStudioSnapshotPayload = struct {
 		// Optional Change Card identifier; omit to read repository HEAD.
 		ChangeID *string
-		// Optional agreed revision, waiting proposal, or proposal_revision of the
-		// waived review on change_id.
+		// Exact saved revision on change_id. Omit to open the latest revision.
 		RequestRevision *string
 	}
 	// GetStudioSnapshotResult defines the JSON result for the highbay.get_studio_snapshot tool.
@@ -1105,6 +1116,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
 	}
 	// ReadCheckOutputPayload defines the JSON payload for the highbay.read_check_output tool.
 	ReadCheckOutputPayload = struct {
@@ -1221,6 +1235,22 @@ type (
 		// naming the dropped change and saying that edits made before then are gone.
 		Message string
 	}
+	// ReportDesignUpdateAttentionPayload defines the JSON payload for the highbay.report_design_update_attention tool.
+	ReportDesignUpdateAttentionPayload = struct {
+		// Change Card owning the update.
+		ChangeID string
+		// Saved Design update to act on.
+		UpdateID string
+		// Revision named by the assignment.
+		RequestRevision string
+		// Why the assigned update is waiting for the person.
+		Attention DesignUpdateAttentionReport
+	}
+	// ReportDesignUpdateAttentionResult defines the JSON result for the highbay.report_design_update_attention tool.
+	ReportDesignUpdateAttentionResult = struct {
+		// Identifier of the saved Design update.
+		UpdateID string
+	}
 	// ReportTestsFinishedPayload defines the JSON payload for the highbay.report_tests_finished tool.
 	ReportTestsFinishedPayload = struct {
 		// Change Card identifier from your test assignment.
@@ -1311,6 +1341,10 @@ type (
 		// list, even with zero Stories. A project with a go.mod refuses an omitted
 		// op_id when that revision has no design. Highbay reads no file.
 		StoryRefreshOpID *string
+		// Assigned update_id from take_design_update when this evaluated revision
+		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+		// with it.
+		DesignUpdateID *string
 		// Your analysis of the revised prompt against the current card and the
 		// target's current design.
 		Analysis *CP1RevisionAnalysis
@@ -1399,6 +1433,9 @@ type (
 		// The accepted proposal's waived review. When reported is false, the Skeptic
 		// reads and reports on proposal_revision even if another proposal is waiting.
 		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
 	}
 	// StartLiveTargetPayload defines the JSON payload for the highbay.start_live_target tool.
 	StartLiveTargetPayload = struct {
@@ -1450,6 +1487,16 @@ type (
 		SkepticStatus string
 		// Active findings after carry-forward.
 		Findings []*SkepticFindingItem
+	}
+	// TakeDesignUpdatePayload defines the JSON payload for the highbay.take_design_update tool.
+	TakeDesignUpdatePayload = struct {
+		// Change Card with an accepted Design update.
+		ChangeID string
+	}
+	// TakeDesignUpdateResult defines the JSON result for the highbay.take_design_update tool.
+	TakeDesignUpdateResult = struct {
+		// Whether the Architect can apply an update now.
+		Work DesignUpdateWork
 	}
 	// UpdateDependenciesPayload defines the JSON payload for the highbay.update_dependencies tool.
 	UpdateDependenciesPayload = struct {
@@ -1631,6 +1678,29 @@ type (
 		Name string
 		// Absolute path to the saved file.
 		Path string
+	}
+	// AttentionCannotApply is a nested type used by the generated JSON contract.
+	AttentionCannotApply = struct {
+		// Plain-English reason and the step that can make progress.
+		Reason string
+	}
+	// AttentionConflict is a nested type used by the generated JSON contract.
+	AttentionConflict = struct {
+		// Path of the authored document.
+		Path string
+		// Affected heading anchor when the overlap is inside one section.
+		SectionID *string
+		// Original lines from which the edits began.
+		BaseText string
+		// The person's accepted replacement lines.
+		UserText string
+		// The replacement lines in the newer proposal.
+		ArchitectText string
+	}
+	// AttentionOpenedQuestion is a nested type used by the generated JSON contract.
+	AttentionOpenedQuestion = struct {
+		// Identifier of the question on this change.
+		QuestionID string
 	}
 	// BriefDesignDirection is a nested type used by the generated JSON contract.
 	BriefDesignDirection = struct {
@@ -1997,6 +2067,82 @@ type (
 		// go.mod.
 		Files map[string]string
 	}
+	// DesignUpdateAcknowledged is a nested type used by the generated JSON contract.
+	DesignUpdateAcknowledged = struct {
+		// Identifier of the saved Design update.
+		UpdateID string
+	}
+	// DesignUpdateApplying is a nested type used by the generated JSON contract.
+	DesignUpdateApplying = struct {
+	}
+	// DesignUpdateAssignmentIdle is a nested type used by the generated JSON contract.
+	DesignUpdateAssignmentIdle = struct {
+	}
+	// DesignUpdateAttention is a nested type used by the generated JSON contract.
+	DesignUpdateAttention = struct {
+		// The reason the queue is waiting for a specific response.
+		Attention Attention
+	}
+	// DesignUpdateAttentionReportCannotApply is a nested type used by the generated JSON contract.
+	DesignUpdateAttentionReportCannotApply = struct {
+		// Reason and what the person can do next.
+		Reason string
+	}
+	// DesignUpdateAttentionReportOpenedQuestion is a nested type used by the generated JSON contract.
+	DesignUpdateAttentionReportOpenedQuestion = struct {
+		// Decision key on the current proposal.
+		QuestionID string
+	}
+	// DesignUpdateBase is a nested type used by the generated JSON contract.
+	DesignUpdateBase = struct {
+		// Select the recorded source of the original text.
+		From From
+	}
+	// DesignUpdateCancelled is a nested type used by the generated JSON contract.
+	DesignUpdateCancelled = struct {
+	}
+	// DesignUpdateItem is a nested type used by the generated JSON contract.
+	DesignUpdateItem = struct {
+		// Identifier issued when Highbay saved the input.
+		UpdateID string
+		// Time Highbay saved the input.
+		AcceptedAt string
+		// Where the accepted input came from.
+		Source string
+		// Saved text or revision which the input started from.
+		Base *DesignUpdateBase
+		// The exact request Highbay accepted from the person.
+		Input Input
+		// The current outcome of the input.
+		Status Status
+	}
+	// DesignUpdateNotApplied is a nested type used by the generated JSON contract.
+	DesignUpdateNotApplied = struct {
+	}
+	// DesignUpdatePending is a nested type used by the generated JSON contract.
+	DesignUpdatePending = struct {
+	}
+	// DesignUpdateWorkApplying is a nested type used by the generated JSON contract.
+	DesignUpdateWorkApplying = struct {
+		// Identifier of the accepted update to apply.
+		UpdateID string
+		// Current revision on which to prepare the result.
+		RequestRevision string
+		// Local, private folder containing the prepared source to apply in the
+		// Architect's draft.
+		InputDirectory string
+		// Local JSON file with the person's exact accepted input.
+		AcceptedInputPath string
+	}
+	// DesignUpdates is a nested type used by the generated JSON contract.
+	DesignUpdates = struct {
+		// Saved edits and their current outcomes.
+		Items []*DesignUpdateItem
+		// Number of pending and applying updates.
+		PendingCount int
+		// Number of updates waiting for input from the person.
+		AttentionCount int
+	}
 	// DesigningChange is a nested type used by the generated JSON contract.
 	DesigningChange = struct {
 		// The change to open, or to name in get_brief before making its first proposal.
@@ -2054,6 +2200,42 @@ type (
 		ExpectedOutcome string
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind string
+	}
+	// FromRevision is a nested type used by the generated JSON contract.
+	FromRevision = struct {
+		// Exact Change Card revision.
+		RequestRevision string
+	}
+	// FromUpdate is a nested type used by the generated JSON contract.
+	FromUpdate = struct {
+		// Identifier of the accepted edit.
+		UpdateID string
+	}
+	// InputAnswer is a nested type used by the generated JSON contract.
+	InputAnswer = struct {
+		// Decision whose answer will change.
+		DecisionKey string
+		// The person's exact answer.
+		Answer string
+		// Whether the person selected an option or entered words.
+		Selection string
+	}
+	// InputDocumentEdit is a nested type used by the generated JSON contract.
+	InputDocumentEdit = struct {
+		// Repository-relative path of the authored Markdown document.
+		Path string
+		// Full accepted Markdown, including an outside edit to a generated block.
+		Markdown string
+	}
+	// InputRestore is a nested type used by the generated JSON contract.
+	InputRestore = struct {
+		// Revision with the design to restore.
+		TargetRevision string
+	}
+	// InputUndo is a nested type used by the generated JSON contract.
+	InputUndo = struct {
+		// Applied update to reverse.
+		TargetUpdateID string
 	}
 	// LatestVerificationItem is a nested type used by the generated JSON contract.
 	LatestVerificationItem = struct {
@@ -2407,6 +2589,17 @@ type (
 		// merged or dropped.
 		Taking BuildTaking
 	}
+	// StatusApplied is a nested type used by the generated JSON contract.
+	StatusApplied = struct {
+		// New proposal produced by this update.
+		RequestRevision string
+		// Changed design targets beyond the person's edited words. Empty for
+		// wording-only changes.
+		Changes []*StudioChangeItem
+		// Whether the resulting authored document differs from the prepared merge of
+		// the person's edit.
+		Reworded bool
+	}
 	// StoryActorItem is a nested type used by the generated JSON contract.
 	StoryActorItem = struct {
 		// Story-scoped actor key.
@@ -2473,8 +2666,8 @@ type (
 	StudioAgreementBlockerItem = struct {
 		// Blocker category.
 		Kind string
-		// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-		// applicable.
+		// Design update ID, decision key, Skeptic finding ID, service key, or
+		// diagnostic target key when applicable.
 		TargetKey *string
 		// Plain-English explanation of what needs attention before Agreement.
 		Message string
@@ -2485,11 +2678,11 @@ type (
 		// blockers holds only skeptic_running (Agree without review enabled); blocked
 		// when any other blocker is present.
 		State string
-		// Conditions ordered by priority: user choices first (decision, review_note),
-		// then evaluation state (evaluation_failed, evaluation_not_run), then team
-		// obligations (defect, diagnostic, missing_specification,
-		// missing_flow_or_example), and skeptic_running last (only when no other
-		// blocker exists).
+		// Conditions ordered by priority: unfinished Design updates, user choices
+		// (decision, review_note), evaluation state (evaluation_failed,
+		// evaluation_not_run), team obligations (defect, diagnostic,
+		// missing_specification, missing_flow_or_example), and skeptic_running only
+		// when no other blocker exists.
 		Blockers []*StudioAgreementBlockerItem
 	}
 	// StudioAreaItem is a nested type used by the generated JSON contract.

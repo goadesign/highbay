@@ -60,8 +60,20 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 	for _, record := range state.records {
 		card := record.card
 		row := &genhighbay.WorkspaceChange{ChangeID: card.ChangeID, Summary: card.Summary}
-		if proposed := record.latest(); proposed.card.Status == StatusNeedsConfirmation {
-			appendProposalRequests(overview, proposed, record.answers)
+		for _, update := range record.designUpdates {
+			if update.Item.Status.Kind() != genhighbay.StatusKindNeedsAttention {
+				continue
+			}
+			latest := record.latest().card
+			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
+					ChangeID: card.ChangeID, RequestRevision: latest.RequestRevision,
+					Summary: latest.Summary, UpdateID: update.Item.UpdateID,
+				}),
+			})
+		}
+		if record.latest().card.Status == StatusNeedsConfirmation {
+			appendProposalRequests(overview, record)
 		}
 		switch {
 		case list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID:
@@ -146,18 +158,41 @@ func addWorkspaceBuild(
 }
 
 // appendProposalRequests invites the user to review the saved proposal once
-// open defects have passed recheck. Unanswered questions remain actionable
-// while the team works on repairs.
-func appendProposalRequests(overview *genhighbay.WorkspaceOverview, revision storedRevision, draft *answerDraft) {
+// open defects have passed recheck and the Design update queue has finished.
+// Unanswered questions remain actionable while the team works on repairs.
+func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record storedChangeCard) {
+	revision := record.latest()
 	card := revision.card
-	if !slices.ContainsFunc(revision.skepticFindings, openDefect) {
+	first := record.firstUnfinishedDesignUpdate()
+	if first == nil && !slices.ContainsFunc(revision.skepticFindings, openDefect) {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
 			Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
 			}),
 		})
 	}
+	// A queued choice already records the user's response. An update's open
+	// question has its own request in Needs you.
+	handled := make(map[string]bool)
+	for _, update := range record.designUpdates {
+		switch update.Item.Status.Kind() {
+		case genhighbay.StatusKindPending, genhighbay.StatusKindApplying, genhighbay.StatusKindNeedsAttention:
+		default:
+			continue
+		}
+		for _, answer := range answersForUpdate(update) {
+			handled[answer.Choice.DecisionKey] = true
+		}
+		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
+			if question, ok := waiting.Attention.AsOpenedQuestion(); ok {
+				handled[question.QuestionID] = true
+			}
+		}
+	}
 	question := func(key, prompt string) {
+		if handled[key] {
+			return
+		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
 			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
@@ -173,7 +208,7 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, revision sto
 			question(decision.Key, decision.Prompt)
 		}
 	}
-	accepted, pending := draft.views(card.Ambiguities)
+	accepted, pending := record.answers.views(card.Ambiguities)
 	for _, ambiguity := range card.Ambiguities {
 		if _, answered := accepted[ambiguity.ID]; answered {
 			continue

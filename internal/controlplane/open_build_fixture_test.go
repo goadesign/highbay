@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -88,11 +87,9 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 	require.NoError(t, err)
 	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	record := loadMetadataRecord(t, cp, changeID)
-	files := map[string]string{}
-	if record.designSource != "" {
-		require.NoError(t, json.Unmarshal([]byte(record.designSource), &files))
-	} else {
-		files["design/build_fixture.go"] = buildStorySource(t, record.stories)
+	files := authoredDesignFixture(t, cp, record.designCommit)
+	if len(files) == 0 {
+		files = map[string]string{"design/build_fixture.go": buildStorySource(t, record.stories)}
 	}
 	entries := make(map[string][]madeFromVersion, len(files))
 	_, committed, err := committedDraftDesign(t.Context(), workspace)
@@ -133,9 +130,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 			entries[path] = append(entries[path], madeFromVersion{Version: version, Entered: 1})
 		}
 	}
-	record.designSource, err = encodeDesignSource(files)
-	require.NoError(t, err)
-	record.goMod = string(module)
+	record.designCommit = saveDesignFixture(t, cp, snapshot)
 	record.madeFrom = &madeFromSnapshot{
 		Start: madeFromStart{Write: 1, ProjectCommit: base, FolderVersions: original}, Entries: entries,
 	}
@@ -143,7 +138,7 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 		record.architecture = &savedArchitecture{}
 	}
 	record.architecture.DesignDigest = designeval.SnapshotDigest(snapshot)
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 	require.NoError(t, err)
 	saveMetadataRecord(t, cp, record)
 	return record.card
@@ -161,8 +156,8 @@ func fixtureOpenBuild(
 	return buildFile{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, StartedAt: time.Now().UTC(),
 		Number: 1, Base: productionBuildGit(t, workspace, "rev-parse", "HEAD"),
-		GoMod: record.goMod, MadeFrom: *record.madeFrom, Roles: roles,
-		Stories: cloneStorySummaries(record.stories), DesignSource: record.designSource,
+		MadeFrom: *record.madeFrom, Roles: roles,
+		Stories: cloneStorySummaries(record.stories), DesignCommit: record.designCommit,
 		Answers: confirmedAnswers(card), Examples: card.Examples, PreservedBehaviors: card.PreservedBehaviors,
 		TestWriter: testWriterAssignment{State: testsAssigned},
 	}

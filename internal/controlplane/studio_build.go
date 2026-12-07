@@ -18,6 +18,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -363,10 +364,11 @@ func (c *ControlPlane) startStudioBuild(
 	number int,
 	releaseTurns func(),
 ) (*genhighbay.StartBuildResult, error) {
-	agreedDesign, err := decodeDesignSource(record.designSource)
+	agreedFiles, err := c.cards.readDesignCommit(work, record.designCommit)
 	if err != nil {
-		return nil, failGenerateFault(span, "the agreed revision's saved design could not be decoded", err)
+		return nil, failGenerateFault(span, "the agreed revision's saved design could not be read", err)
 	}
+	agreedDesign, agreedManifests := splitAuthoredAndManifests(agreedFiles)
 	stageRootDir, err := os.MkdirTemp(c.cards.dir, "studio-base-*")
 	if err != nil {
 		return nil, recordBuildError(span, fmt.Errorf("create Studio base staging directory: %w", err), "stage studio base")
@@ -427,9 +429,18 @@ func (c *ControlPlane) startStudioBuild(
 		))
 	}
 
+	if agreedSum := agreedManifests["go.sum"]; agreedSum != "" {
+		// Code generation runs with -mod=readonly. Keep sums from the
+		// checkout and add the ones required by the evaluated design.
+		lines := strings.FieldsFunc(beforeManifests["go.sum"]+"\n"+agreedSum, func(r rune) bool {
+			return r == '\n'
+		})
+		slices.Sort(lines)
+		agreedManifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
+	}
 	g0Commit, genErr := c.synthesizeStudioBaseZero(
 		work, repo, prefix, base, stageRootDir, stageModuleDir, stageRoot,
-		agreedDesign, record.goMod, record.systemEval, number,
+		agreedDesign, agreedManifests, record.systemEval, number,
 	)
 	if closeErr := stageRoot.Close(); closeErr != nil && genErr == nil {
 		genErr = closeErr
@@ -575,11 +586,10 @@ func (c *ControlPlane) startStudioBuild(
 		StartedAt:          time.Now().UTC(),
 		Number:             number,
 		Base:               base,
-		GoMod:              rechecked.goMod,
 		MadeFrom:           *rechecked.madeFrom,
 		Roles:              roles,
 		Stories:            cloneStorySummaries(rechecked.stories),
-		DesignSource:       rechecked.designSource,
+		DesignCommit:       rechecked.designCommit,
 		TestWriter:         testWriterAssignment{State: testsAssigned},
 		Answers:            confirmedAnswers(rechecked.card),
 		Examples:           append([]*genhighbay.ExampleItem{}, rechecked.card.Examples...),
@@ -721,8 +731,8 @@ func (c *ControlPlane) startStudioBuild(
 	return result, nil
 }
 
-// synthesizeStudioBaseZero writes the agreed 4-layer DesignSource, runs code
-// generation + genpublish, scaffolds initial service.go stubs for brand-new
+// synthesizeStudioBaseZero writes the agreed design and the build's module
+// manifests, generates code, scaffolds initial service.go stubs for brand-new
 // services, and creates the g0 commit object with parent baseCommit (which
 // startStudioBuild publishes to refs/heads/highbay/base-<n>-g0 after saving
 // buildFile). The eval/ test suite is prepared later by testwriter.Checker.Prepare
@@ -731,17 +741,18 @@ func (c *ControlPlane) synthesizeStudioBaseZero(
 	ctx context.Context,
 	repo, prefix, baseCommit, stageRootDir, stageModuleDir string,
 	stageRoot *os.Root,
-	agreedDesign map[string]string,
-	agreedGoMod string,
+	agreedDesign, agreedManifests map[string]string,
 	sysEval *designeval.SystemEvaluation,
 	buildNumber int,
 ) (string, error) {
 	if err := writeBuildDesign(ctx, stageRoot, agreedDesign); err != nil {
 		return "", fmt.Errorf("write agreed 4-layer design into g0 staging tree: %w", err)
 	}
-	if agreedGoMod != "" {
-		if err := os.WriteFile(filepath.Join(stageModuleDir, "go.mod"), []byte(agreedGoMod), 0o600); err != nil {
-			return "", fmt.Errorf("write agreed go.mod into g0 staging tree: %w", err)
+	for _, name := range []string{"go.mod", "go.sum"} {
+		if content, exists := agreedManifests[name]; exists {
+			if err := os.WriteFile(filepath.Join(stageModuleDir, name), []byte(content), 0o600); err != nil {
+				return "", fmt.Errorf("write agreed %s into g0 staging tree: %w", name, err)
+			}
 		}
 	}
 	files, err := designeval.ReadModuleSnapshotFromRoot(stageModuleDir, stageRoot)

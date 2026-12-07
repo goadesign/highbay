@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -55,6 +56,8 @@ type (
 	cardStore struct {
 		// dir holds one <hex sha256(change_id)>.json file per card.
 		dir string
+		// designInitMu serializes the first creation of the design repository.
+		designInitMu sync.Mutex
 		// lock is the open lock file whose flock keeps other processes out.
 		// close sets it to nil; the store then refuses to read or write, so
 		// a request still running when the lock is released cannot write to
@@ -125,27 +128,25 @@ type (
 		Card *savedCard `json:"card"`
 		// Owner is the authenticated principal that created the card.
 		Owner string `json:"owner"`
-		// DesignSource is the Goa design source inspected at CP1.
-		DesignSource string `json:"design_source"`
+		// DesignCommit is the private Git commit containing the evaluated design.
+		DesignCommit string `json:"design_commit,omitempty"`
 		// DesignDeps maps each loaded design module to "<version_or_replace>#<sum>",
 		// included in request_revision when non-empty.
 		DesignDeps map[string]string `json:"design_deps,omitempty"`
 		// Stories holds the evaluated domain Stories adopted for this card
 		// revision in declaration order.
 		Stories []designeval.StorySummary `json:"stories"`
-		// Architecture is the evaluated topology, absent together with GoMod
+		// Architecture is the evaluated topology, absent together with DesignCommit
 		// and MadeFrom on cards written before snapshot metadata was recorded.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
 		// SystemEval holds the evaluated 4-layer SystemEvaluation snapshot.
 		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
-		// GoMod is the module text evaluated with this revision.
-		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
 		// BaselineCommit identifies the repository commit read when evaluating the draft's baseline.
 		BaselineCommit string `json:"baseline_commit,omitempty"`
-		// BaselineDesignSource holds the committed 4-layer DesignSource at BaselineCommit, empty for a new system.
-		BaselineDesignSource string `json:"baseline_design_source,omitempty"`
+		// BaselineDesignCommit names the saved design from BaselineCommit, empty for a new system.
+		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
 		// BaselineEval holds the evaluated 4-layer SystemEvaluation at BaselineCommit when available.
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of the revision in force.
@@ -175,6 +176,14 @@ type (
 		DraftSeq uint64 `json:"draft_seq,omitempty"`
 		// DiagramLayouts maps C4 view_key to saved ViewLayout JSON objects.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
+		// AgreedDiagramLayout is the complete arrangement captured with the agreement.
+		AgreedDiagramLayout json.RawMessage `json:"agreed_diagram_layout,omitempty"`
+		// DesignUpdates records accepted edits and their current status.
+		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
+		// DesignHistory pins prior IDs to their evaluated designs.
+		DesignHistory map[string]savedHistoricalDesign `json:"design_history,omitempty"`
+		// EditableDocuments records the accepted base of each editor copy.
+		EditableDocuments map[string]editableDesignCopy `json:"editable_documents,omitempty"`
 		// SavedAt is when save last wrote the file. It sits outside Card so
 		// request_revision never covers it: saving the same content again
 		// keeps the revision and moves only this time.
@@ -197,31 +206,28 @@ type (
 		Answers map[string]string `json:"answers"`
 	}
 
-	// proposedFile is the saved form of a proposed revision: the revision with
-	// the design source and Stories it was made from.
+	// proposedFile saves the evaluated facts and design of a waiting or historical revision.
 	proposedFile struct {
-		// Card is the proposed revision, in needs_confirmation status.
+		// Card is the revision the person read.
 		Card *savedCard `json:"card"`
-		// DesignSource is the Goa design source the proposal was made from.
-		DesignSource string `json:"design_source"`
+		// DesignCommit is the private Git commit containing the proposal's evaluated design.
+		DesignCommit string `json:"design_commit,omitempty"`
 		// DesignDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		DesignDeps map[string]string `json:"design_deps,omitempty"`
 		// Stories holds the proposal's evaluated domain Stories.
 		Stories []designeval.StorySummary `json:"stories"`
-		// Architecture is the evaluated topology, absent together with GoMod
+		// Architecture is the evaluated topology, absent together with DesignCommit
 		// and MadeFrom on cards written before snapshot metadata was recorded.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
 		// SystemEval holds the proposal's evaluated 4-layer SystemEvaluation snapshot.
 		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
-		// GoMod is the module text evaluated with this revision.
-		GoMod string `json:"go_mod,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
 		// BaselineCommit is saved here only when the proposal uses a different
 		// project commit from the revision in force.
 		BaselineCommit string `json:"baseline_commit,omitempty"`
-		// BaselineDesignSource holds the proposal's own committed DesignSource when BaselineCommit differs.
-		BaselineDesignSource string `json:"baseline_design_source,omitempty"`
+		// BaselineDesignCommit names the proposal's saved design when its project baseline differs.
+		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
 		// BaselineEval holds the proposal's own committed SystemEvaluation when BaselineCommit differs.
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// SkepticStatus records the Skeptic review state of this proposed revision.
@@ -360,15 +366,15 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 			f.RevisionTargets = nil
 		}
 	}
+	if err := validateRevisionMetadata(f.Architecture, f.DesignCommit, f.MadeFrom); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q metadata: %w", label, err)
+	}
 	card, stories, err := decodeRevision(
-		label, f.Owner, f.Card, f.DesignSource, f.DesignDeps, f.Stories,
+		label, f.Owner, f.Card, f.DesignCommit, f.DesignDeps, f.Stories,
 		f.SkepticStatus, f.SkepticFindings,
 	)
 	if err != nil {
 		return storedChangeCard{}, err
-	}
-	if err := validateRevisionMetadata(f.Architecture, f.GoMod, f.MadeFrom); err != nil {
-		return storedChangeCard{}, fmt.Errorf("change card %q metadata: %w", label, err)
 	}
 	if !baselineCommitMatchesDraft(f.BaselineCommit, f.MadeFrom) {
 		return storedChangeCard{}, fmt.Errorf("change card %q baseline commit does not match its draft", label)
@@ -376,18 +382,20 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if f.SavedAt.IsZero() {
 		return storedChangeCard{}, fmt.Errorf("change card %q has no saved time", label)
 	}
+	if err := validateSavedDesignUpdates(f); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
+	}
 	record := storedChangeCard{
 		card:                    card,
 		owner:                   f.Owner,
-		designSource:            f.DesignSource,
+		designCommit:            f.DesignCommit,
 		designDeps:              maps.Clone(f.DesignDeps),
 		stories:                 stories,
 		architecture:            f.Architecture,
 		systemEval:              f.SystemEval,
-		goMod:                   f.GoMod,
 		madeFrom:                f.MadeFrom,
 		baselineCommit:          f.BaselineCommit,
-		baselineDesignSource:    f.BaselineDesignSource,
+		baselineDesignCommit:    f.BaselineDesignCommit,
 		baselineEval:            f.BaselineEval,
 		skepticStatus:           f.SkepticStatus,
 		skepticPass:             f.SkepticPass,
@@ -401,6 +409,10 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		revisionOrder:           slices.Clone(f.RevisionOrder),
 		draftSeq:                f.DraftSeq,
 		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
+		agreedLayoutJSON:        string(f.AgreedDiagramLayout),
+		designUpdates:           f.DesignUpdates,
+		designHistory:           f.DesignHistory,
+		editableDocuments:       f.EditableDocuments,
 		savedAt:                 f.SavedAt,
 	}
 	if f.Proposed == nil {
@@ -423,8 +435,11 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 			record.revisionTargets = nil
 		}
 	}
+	if err := validateRevisionMetadata(f.Proposed.Architecture, f.Proposed.DesignCommit, f.Proposed.MadeFrom); err != nil {
+		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
+	}
 	proposal, proposalStories, err := decodeRevision(
-		label, f.Owner, f.Proposed.Card, f.Proposed.DesignSource, f.Proposed.DesignDeps,
+		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DesignDeps,
 		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings,
 	)
 	if err != nil {
@@ -434,30 +449,26 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		proposal.ConfirmedBy != nil || proposal.Approval != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision that is not awaiting confirmation", label)
 	}
-	if err := validateRevisionMetadata(f.Proposed.Architecture, f.Proposed.GoMod, f.Proposed.MadeFrom); err != nil {
-		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
-	}
 	if !baselineCommitMatchesDraft(f.Proposed.BaselineCommit, f.Proposed.MadeFrom) {
 		return storedChangeCard{}, fmt.Errorf("proposed revision of %q baseline commit does not match its draft", label)
 	}
 	baselineCommit := f.Proposed.BaselineCommit
-	baselineSource, baselineEval := f.Proposed.BaselineDesignSource, f.Proposed.BaselineEval
+	baselineSource, baselineEval := f.Proposed.BaselineDesignCommit, f.Proposed.BaselineEval
 	if baselineCommit == "" && record.baselineCommit != "" &&
 		baselineCommitMatchesDraft(record.baselineCommit, f.Proposed.MadeFrom) {
 		baselineCommit = record.baselineCommit
-		baselineSource, baselineEval = record.baselineDesignSource, record.baselineEval
+		baselineSource, baselineEval = record.baselineDesignCommit, record.baselineEval
 	}
 	record.proposed = &storedRevision{
 		card:                 proposal,
-		designSource:         f.Proposed.DesignSource,
+		designCommit:         f.Proposed.DesignCommit,
 		designDeps:           maps.Clone(f.Proposed.DesignDeps),
 		stories:              proposalStories,
 		architecture:         f.Proposed.Architecture,
 		systemEval:           f.Proposed.SystemEval,
-		goMod:                f.Proposed.GoMod,
 		madeFrom:             f.Proposed.MadeFrom,
 		baselineCommit:       baselineCommit,
-		baselineDesignSource: baselineSource,
+		baselineDesignCommit: baselineSource,
 		baselineEval:         baselineEval,
 		skepticStatus:        f.Proposed.SkepticStatus,
 		skepticPass:          f.Proposed.SkepticPass,
@@ -500,11 +511,11 @@ func withSavedAnswerDraft(
 
 // decodeRevision turns one saved revision into its Change Card and Stories,
 // checking its status and that it matches its own request_revision, which is
-// the digest of its content, owner, design source, and any transitive DesignDeps.
+// the digest of its content, owner, design commit, and any transitive DesignDeps.
 func decodeRevision(
 	label, owner string,
 	saved *savedCard,
-	designSource string,
+	designCommit string,
 	designDeps map[string]string,
 	savedStories []designeval.StorySummary,
 	skepticStatus string,
@@ -539,7 +550,7 @@ func decodeRevision(
 	if card.Status != StatusNeedsConfirmation && card.Status != StatusConfirmed {
 		return nil, nil, fmt.Errorf("change card %q has unknown status %q", label, card.Status)
 	}
-	rev, err := computeCanonicalRevisionWithDeps(card, owner, designSource, designDeps)
+	rev, err := computeCanonicalRevisionWithDeps(card, owner, designCommit, designDeps)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -563,14 +574,14 @@ func (s *cardStore) save(record storedChangeCard) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
-	if err := validateRevisionMetadata(record.architecture, record.goMod, record.madeFrom); err != nil {
+	if err := validateRevisionMetadata(record.architecture, record.designCommit, record.madeFrom); err != nil {
 		return fmt.Errorf("change card %q metadata: %w", record.card.ChangeID, err)
 	}
 	if !baselineCommitMatchesDraft(record.baselineCommit, record.madeFrom) {
 		return fmt.Errorf("change card %q baseline commit does not match its draft", record.card.ChangeID)
 	}
 	if p := record.proposed; p != nil {
-		if err := validateRevisionMetadata(p.architecture, p.goMod, p.madeFrom); err != nil {
+		if err := validateRevisionMetadata(p.architecture, p.designCommit, p.madeFrom); err != nil {
 			return fmt.Errorf("proposed revision metadata: %w", err)
 		}
 		if !baselineCommitMatchesDraft(p.baselineCommit, p.madeFrom) {
@@ -580,15 +591,14 @@ func (s *cardStore) save(record storedChangeCard) error {
 	file := cardFile{
 		Card:                    savedCardOf(record.card),
 		Owner:                   record.owner,
-		DesignSource:            record.designSource,
+		DesignCommit:            record.designCommit,
 		DesignDeps:              maps.Clone(record.designDeps),
 		Stories:                 persistedStories(record.card, record.stories),
 		Architecture:            record.architecture,
 		SystemEval:              record.systemEval,
-		GoMod:                   record.goMod,
 		MadeFrom:                record.madeFrom,
 		BaselineCommit:          record.baselineCommit,
-		BaselineDesignSource:    record.baselineDesignSource,
+		BaselineDesignCommit:    record.baselineDesignCommit,
 		BaselineEval:            record.baselineEval,
 		SkepticStatus:           record.skepticStatus,
 		SkepticPass:             record.skepticPass,
@@ -602,30 +612,18 @@ func (s *cardStore) save(record storedChangeCard) error {
 		RevisionOrder:           slices.Clone(record.revisionOrder),
 		DraftSeq:                record.draftSeq,
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
+		AgreedDiagramLayout:     json.RawMessage(record.agreedLayoutJSON),
+		DesignUpdates:           record.designUpdates,
+		DesignHistory:           record.designHistory,
+		EditableDocuments:       record.editableDocuments,
 		SavedAt:                 time.Now().UTC(),
 	}
 	if p := record.proposed; p != nil {
-		file.Proposed = &proposedFile{
-			Card:                savedCardOf(p.card),
-			DesignSource:        p.designSource,
-			DesignDeps:          maps.Clone(p.designDeps),
-			Stories:             persistedStories(p.card, p.stories),
-			Architecture:        p.architecture,
-			SystemEval:          p.systemEval,
-			GoMod:               p.goMod,
-			MadeFrom:            p.madeFrom,
-			SkepticStatus:       p.skepticStatus,
-			SkepticPass:         p.skepticPass,
-			SkepticFindings:     cloneSkepticFindings(p.skepticFindings),
-			DecisionAnswers:     cloneDecisionAnswers(p.decisionAnswers),
-			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),
-			VerifiedTransitions: slices.Clone(p.verifiedTransitions),
-			DraftSeq:            p.draftSeq,
-		}
-		if p.baselineCommit != record.baselineCommit {
-			file.Proposed.BaselineCommit = p.baselineCommit
-			file.Proposed.BaselineDesignSource = p.baselineDesignSource
-			file.Proposed.BaselineEval = p.baselineEval
+		file.Proposed = revisionFileOf(*p)
+		if p.baselineCommit == record.baselineCommit {
+			file.Proposed.BaselineCommit = ""
+			file.Proposed.BaselineDesignCommit = ""
+			file.Proposed.BaselineEval = nil
 		}
 	}
 	if a := record.answers; a != nil {
@@ -656,6 +654,29 @@ func (s *cardStore) save(record storedChangeCard) error {
 		return fmt.Errorf("change card %q is saved but may not survive a crash: %w", record.card.ChangeID, err)
 	}
 	return nil
+}
+
+// revisionFileOf stores the evaluated metadata beside a revision's commit.
+func revisionFileOf(r storedRevision) *proposedFile {
+	return &proposedFile{
+		Card:                 savedCardOf(r.card),
+		DesignCommit:         r.designCommit,
+		DesignDeps:           r.designDeps,
+		Stories:              persistedStories(r.card, r.stories),
+		Architecture:         r.architecture,
+		SystemEval:           r.systemEval,
+		MadeFrom:             r.madeFrom,
+		BaselineCommit:       r.baselineCommit,
+		BaselineDesignCommit: r.baselineDesignCommit,
+		BaselineEval:         r.baselineEval,
+		SkepticStatus:        r.skepticStatus,
+		SkepticPass:          r.skepticPass,
+		SkepticFindings:      r.skepticFindings,
+		DecisionAnswers:      r.decisionAnswers,
+		PendingOptionChecks:  r.pendingOptionChecks,
+		VerifiedTransitions:  r.verifiedTransitions,
+		DraftSeq:             r.draftSeq,
+	}
 }
 
 // path names changeID's card file. Hashing the ID keeps any change_id inside
@@ -781,19 +802,19 @@ func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
 }
 
 // hasWorkspaceCardsWithFiles reports whether any saved change in s captured
-// existing workspace design files (a non-empty design_source), which decides
+// existing workspace design files (a non-empty design_commit), which decides
 // whether init_project may still lay down a fresh workspace. A waiting
 // proposal counts like the revision in force: adopting it binds the change to
 // the files it recorded. Changes proposed in an empty workspace before
-// init_project have an empty design_source and do not block initialization.
+// init_project have an empty design_commit and do not block initialization.
 func (s *cardStore) hasWorkspaceCardsWithFiles() (bool, error) {
 	records, err := s.all()
 	if err != nil {
 		return false, err
 	}
 	for _, rec := range records {
-		if strings.TrimSpace(rec.designSource) != "" ||
-			(rec.proposed != nil && strings.TrimSpace(rec.proposed.designSource) != "") {
+		if strings.TrimSpace(rec.designCommit) != "" ||
+			(rec.proposed != nil && strings.TrimSpace(rec.proposed.designCommit) != "") {
 			return true, nil
 		}
 	}

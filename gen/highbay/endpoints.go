@@ -85,10 +85,19 @@ type Endpoints struct {
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
 	AnswerDecision              goa.Endpoint
+	ExportAgreedDesignView      goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
 	RecordDissentResponse       goa.Endpoint
 	SaveDiagramLayout           goa.Endpoint
 	WriteBaselineLayout         goa.Endpoint
+	SubmitDesignUpdate          goa.Endpoint
+	OpenDesignDocument          goa.Endpoint
+	CancelDesignUpdate          goa.Endpoint
+	ResolveDesignUpdate         goa.Endpoint
+	UndoDesignUpdate            goa.Endpoint
+	RestoreDesignRevision       goa.Endpoint
+	TakeDesignUpdate            goa.Endpoint
+	ReportDesignUpdateAttention goa.Endpoint
 }
 
 // AttachRoleTerminalEndpointInput holds both the payload and the server stream
@@ -174,10 +183,19 @@ func NewEndpoints(s Service) *Endpoints {
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		AnswerDecision:              NewAnswerDecisionEndpoint(s),
+		ExportAgreedDesignView:      NewExportAgreedDesignViewEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
 		RecordDissentResponse:       NewRecordDissentResponseEndpoint(s),
 		SaveDiagramLayout:           NewSaveDiagramLayoutEndpoint(s),
 		WriteBaselineLayout:         NewWriteBaselineLayoutEndpoint(s),
+		SubmitDesignUpdate:          NewSubmitDesignUpdateEndpoint(s),
+		OpenDesignDocument:          NewOpenDesignDocumentEndpoint(s),
+		CancelDesignUpdate:          NewCancelDesignUpdateEndpoint(s),
+		ResolveDesignUpdate:         NewResolveDesignUpdateEndpoint(s),
+		UndoDesignUpdate:            NewUndoDesignUpdateEndpoint(s),
+		RestoreDesignRevision:       NewRestoreDesignRevisionEndpoint(s),
+		TakeDesignUpdate:            NewTakeDesignUpdateEndpoint(s),
+		ReportDesignUpdateAttention: NewReportDesignUpdateAttentionEndpoint(s),
 	}
 }
 
@@ -253,10 +271,19 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.AnswerDecision = m(e.AnswerDecision)
+	e.ExportAgreedDesignView = m(e.ExportAgreedDesignView)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
 	e.RecordDissentResponse = m(e.RecordDissentResponse)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
 	e.WriteBaselineLayout = m(e.WriteBaselineLayout)
+	e.SubmitDesignUpdate = m(e.SubmitDesignUpdate)
+	e.OpenDesignDocument = m(e.OpenDesignDocument)
+	e.CancelDesignUpdate = m(e.CancelDesignUpdate)
+	e.ResolveDesignUpdate = m(e.ResolveDesignUpdate)
+	e.UndoDesignUpdate = m(e.UndoDesignUpdate)
+	e.RestoreDesignRevision = m(e.RestoreDesignRevision)
+	e.TakeDesignUpdate = m(e.TakeDesignUpdate)
+	e.ReportDesignUpdateAttention = m(e.ReportDesignUpdateAttention)
 }
 
 // NewGoldenPathEndpoint returns an endpoint function that calls the method
@@ -871,6 +898,15 @@ func NewAnswerDecisionEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewExportAgreedDesignViewEndpoint returns an endpoint function that calls
+// the method "export_agreed_design_view" of service "highbay".
+func NewExportAgreedDesignViewEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ExportAgreedDesignViewPayload)
+		return s.ExportAgreedDesignView(ctx, p)
+	}
+}
+
 // NewSubmitDesignReviewEndpoint returns an endpoint function that calls the
 // method "submit_design_review" of service "highbay".
 func NewSubmitDesignReviewEndpoint(s Service) goa.Endpoint {
@@ -903,5 +939,77 @@ func NewSaveDiagramLayoutEndpoint(s Service) goa.Endpoint {
 func NewWriteBaselineLayoutEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.WriteBaselineLayout(ctx)
+	}
+}
+
+// NewSubmitDesignUpdateEndpoint returns an endpoint function that calls the
+// method "submit_design_update" of service "highbay".
+func NewSubmitDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SubmitDesignUpdatePayload)
+		return s.SubmitDesignUpdate(ctx, p)
+	}
+}
+
+// NewOpenDesignDocumentEndpoint returns an endpoint function that calls the
+// method "open_design_document" of service "highbay".
+func NewOpenDesignDocumentEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*OpenDesignDocumentPayload)
+		return s.OpenDesignDocument(ctx, p)
+	}
+}
+
+// NewCancelDesignUpdateEndpoint returns an endpoint function that calls the
+// method "cancel_design_update" of service "highbay".
+func NewCancelDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CancelDesignUpdatePayload)
+		return s.CancelDesignUpdate(ctx, p)
+	}
+}
+
+// NewResolveDesignUpdateEndpoint returns an endpoint function that calls the
+// method "resolve_design_update" of service "highbay".
+func NewResolveDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ResolveDesignUpdatePayload)
+		return s.ResolveDesignUpdate(ctx, p)
+	}
+}
+
+// NewUndoDesignUpdateEndpoint returns an endpoint function that calls the
+// method "undo_design_update" of service "highbay".
+func NewUndoDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UndoDesignUpdatePayload)
+		return s.UndoDesignUpdate(ctx, p)
+	}
+}
+
+// NewRestoreDesignRevisionEndpoint returns an endpoint function that calls the
+// method "restore_design_revision" of service "highbay".
+func NewRestoreDesignRevisionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RestoreDesignRevisionPayload)
+		return s.RestoreDesignRevision(ctx, p)
+	}
+}
+
+// NewTakeDesignUpdateEndpoint returns an endpoint function that calls the
+// method "take_design_update" of service "highbay".
+func NewTakeDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*TakeDesignUpdatePayload)
+		return s.TakeDesignUpdate(ctx, p)
+	}
+}
+
+// NewReportDesignUpdateAttentionEndpoint returns an endpoint function that
+// calls the method "report_design_update_attention" of service "highbay".
+func NewReportDesignUpdateAttentionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ReportDesignUpdateAttentionPayload)
+		return s.ReportDesignUpdateAttention(ctx, p)
 	}
 }

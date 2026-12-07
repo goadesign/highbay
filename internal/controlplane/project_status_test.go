@@ -89,9 +89,9 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	build := buildFile{
 		ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision, StartedAt: startedAt,
 		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderOnly,
-		GoMod:      "module example.com/refunds\n\ngo 1.27.3\n",
-		MadeFrom:   madeFromSnapshot{Start: madeFromStart{Write: 1}},
-		TestWriter: testWriterAssignment{State: testsAssigned},
+		DesignCommit: strings.Repeat("d", 40),
+		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
+		TestWriter:   testWriterAssignment{State: testsAssigned},
 	}
 	require.NoError(t, cards.saveOpenBuild(build))
 	writeListedRun(t, runsDir, owner, confirmed, strings.Repeat("1", 32), startedAt.Add(-time.Second), true)

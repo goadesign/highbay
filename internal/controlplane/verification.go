@@ -137,7 +137,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 			if held.file.StudioBuild {
 				err = c.checkStudioCandidateContracts(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
 			} else {
-				err = checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
+				err = c.checkCandidateDesign(ctx, c.activeWorkspaceDir, held.file, p.CandidateCommit)
 			}
 		}
 	}

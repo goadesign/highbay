@@ -17,6 +17,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -92,125 +93,123 @@ const (
 	decisionStatusSuperseded = "superseded"
 )
 
-// AnswerDecision records the person's answer to one Decision on the proposal
-// they saw. It notifies the Architect when there is work to do and returns the
-// saved proposal state. A stale proposal is refused before any state changes.
+// AnswerDecision saves a choice made on the current revision. Choices that
+// need design work are accepted into the same queue as document edits.
 func (c *ControlPlane) AnswerDecision(
-	ctx context.Context,
-	p *genhighbay.AnswerDecisionPayload,
+	ctx context.Context, p *genhighbay.AnswerDecisionPayload,
 ) (*genhighbay.StudioSnapshotResult, error) {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
+	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
+	principal, _ := PrincipalFromContext(ctx)
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.answer_decision")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("highbay.change_id", p.ChangeID),
 		attribute.String("highbay.decision_key", p.DecisionKey),
 	)
+	if err := c.saveDecisionChoice(ctx, principal, p); err != nil {
+		return nil, err
+	}
+	return c.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &p.ChangeID, RequestRevision: &p.RequestRevision,
+	})
+}
 
-	// Serialize answer persistence with message delivery to the Architect:
-	// persist the revision-bound Decision answer under c.mu BEFORE sending any
-	// team message so a concurrent revision can never leave a delivered
-	// instruction whose answer failed checkLatestRevision.
-	c.answerSends.Lock()
-	defer c.answerSends.Unlock()
-
+// saveDecisionChoice checks the saved revision and accepts or records the
+// answer under the card lock. The queue wakes the Architect after persistence.
+func (c *ControlPlane) saveDecisionChoice(
+	ctx context.Context, principal Principal, p *genhighbay.AnswerDecisionPayload,
+) error {
 	c.mu.Lock()
-	current, exists, err := c.cards.load(p.ChangeID)
+	defer c.mu.Unlock()
+	record, err := c.ownedCard(principal, p.ChangeID)
 	if err != nil {
-		c.mu.Unlock()
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "load change card")
-		return nil, err
+		return err
 	}
-	if !exists {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
+	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
+		return err
 	}
-	if current.owner != principal.ID {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
-	}
-	if err := checkLatestRevision(current, p.RequestRevision); err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
-	if current.proposed == nil && current.card.Status == StatusConfirmed {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New(
-			"this Change Card revision is already confirmed; ask the Architect to propose a new revision before changing decisions",
-		))
-	}
-	latest := current.latest()
+	latest := record.latest()
 	if latest.systemEval == nil {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated System Studio decisions", p.ChangeID))
+		return genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated System Studio decisions", p.ChangeID))
 	}
 	decision := findDecision(latest.systemEval.Decisions, p.DecisionKey)
 	if decision == nil {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", p.DecisionKey, p.ChangeID))
+		return genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", p.DecisionKey, p.ChangeID))
 	}
-
 	item, pendingCheck, err := prepareDecisionAnswer(latest, decision, p.Answer)
 	if err != nil {
-		c.mu.Unlock()
-		return nil, err
+		return err
 	}
-	verified := latest.verifiedTransitions
-	priorAnswer := findRecordedDecisionAnswer(latest.decisionAnswers, item.DecisionKey)
-	if priorAnswer == nil || derefStr(priorAnswer.Commitment) != derefStr(item.Commitment) {
-		verified = removeDecisionTransition(slices.Clone(verified), p.DecisionKey)
-	}
-	if current.proposed != nil {
-		current.proposed.decisionAnswers = upsertDecisionAnswer(current.proposed.decisionAnswers, item)
-		current.proposed.pendingOptionChecks = setPendingOptionCheck(current.proposed.pendingOptionChecks, p.DecisionKey, pendingCheck)
-		current.proposed.verifiedTransitions = verified
-	} else {
-		current.decisionAnswers = upsertDecisionAnswer(current.decisionAnswers, item)
-		current.pendingOptionChecks = setPendingOptionCheck(current.pendingOptionChecks, p.DecisionKey, pendingCheck)
-		current.verifiedTransitions = verified
-	}
-	if err := c.cards.save(current); err != nil {
-		c.mu.Unlock()
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "save decision answer")
-		return nil, err
-	}
-	latestRev := latest.card.RequestRevision
-	decisionPrompt := decision.Prompt
-	decisionKey := decision.Key
-	c.mu.Unlock()
-
-	if item.Status == decisionStatusPendingArchitect || item.Status == decisionStatusDraft {
-		msgText := fmt.Sprintf(
-			"Decision %q (%s): apply answer %q in the system design draft, run refresh_story, and call revise_change.",
-			decisionKey, decisionPrompt, item.Answer,
-		)
-		var ctxUnion genhighbay.Context
-		ctxUnion.SetRefineChange(&genhighbay.RefineChangeContext{
-			ChangeID:        p.ChangeID,
-			RequestRevision: latestRev,
-		})
-		if _, err := postTeamMessage(ctx, team, &genhighbay.SendTeamMessagePayload{
-			To:      "guide",
-			Text:    msgText,
-			Context: ctxUnion,
-		}, nil); err != nil {
-			return nil, err
+	unchanged := sameDecisionChoice(findRecordedDecisionAnswer(latest.decisionAnswers, p.DecisionKey), item)
+	needsUpdate := !unchanged && (latest.card.Status == StatusConfirmed || item.Status != decisionStatusConfirmed)
+	if first := record.firstUnfinishedDesignUpdate(); first != nil && first.Item.Status.Kind() == genhighbay.StatusKindApplying {
+		for _, accepted := range answersForUpdate(*first) {
+			if accepted.Choice.DecisionKey == p.DecisionKey {
+				needsUpdate = true
+			}
 		}
 	}
+	choice := &genhighbay.InputBranchAnswer{
+		DecisionKey: p.DecisionKey, Answer: item.Answer, Selection: string(p.Answer.Kind()),
+	}
+	queued, err := c.acceptDecisionUpdate(ctx, &record, choice, needsUpdate)
+	if err != nil {
+		return err
+	}
+	immediate := !needsUpdate && !unchanged && latest.card.Status != StatusConfirmed
+	if immediate {
+		record.setProposalDecision(item, pendingCheck)
+	}
+	if !queued && !immediate {
+		return nil
+	}
+	if err := c.cards.save(record); err != nil {
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "save decision answer")
+		return err
+	}
+	if queued {
+		c.signalDesignUpdate()
+	}
+	return nil
+}
 
-	return c.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
-		ChangeID:        &p.ChangeID,
-		RequestRevision: &latestRev,
-	})
+// sameDecisionChoice identifies a replay of a choice already on the revision.
+func sameDecisionChoice(previous, next *genhighbay.DecisionAnswerStateItem) bool {
+	return previous != nil && previous.Status == next.Status && previous.Answer == next.Answer &&
+		derefStr(previous.Commitment) == derefStr(next.Commitment)
+}
+
+// setProposalDecision updates only the unconfirmed revision's answer and
+// preserves verification evidence for the same commitment.
+func (record *storedChangeCard) setProposalDecision(
+	answer *genhighbay.DecisionAnswerStateItem, check *pendingDecisionOptionCheck,
+) {
+	if record.proposed != nil {
+		setRevisionDecision(record.proposed, answer, check)
+		return
+	}
+	revision := record.revisionInForce()
+	setRevisionDecision(&revision, answer, check)
+	record.decisionAnswers = revision.decisionAnswers
+	record.pendingOptionChecks = revision.pendingOptionChecks
+	record.verifiedTransitions = revision.verifiedTransitions
+}
+
+// setRevisionDecision replaces the choice and discards verification of a
+// different commitment.
+func setRevisionDecision(
+	revision *storedRevision, answer *genhighbay.DecisionAnswerStateItem, check *pendingDecisionOptionCheck,
+) {
+	prior := findRecordedDecisionAnswer(revision.decisionAnswers, answer.DecisionKey)
+	if prior == nil || derefStr(prior.Commitment) != derefStr(answer.Commitment) {
+		revision.verifiedTransitions = removeDecisionTransition(slices.Clone(revision.verifiedTransitions), answer.DecisionKey)
+	}
+	revision.decisionAnswers = upsertDecisionAnswer(revision.decisionAnswers, answer)
+	revision.pendingOptionChecks = setPendingOptionCheck(revision.pendingOptionChecks, answer.DecisionKey, check)
 }
 
 // SubmitDesignReview saves the Skeptic's observations on the inspected
@@ -520,7 +519,7 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		next.skepticStatus = skepticStatusDidNotRun
 	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval) ||
 		refreshed && (skepticTriggerChanged(prior.systemEval, next.systemEval) ||
-			((prior.designSource != next.designSource || !maps.Equal(prior.designDeps, next.designDeps)) &&
+			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
 				slices.ContainsFunc(next.skepticFindings, openDefect))):
 		next.skepticStatus = skepticStatusPending
 		next.skepticPass = savedSkepticPass{DraftSeq: next.draftSeq}

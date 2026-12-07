@@ -1,0 +1,479 @@
+// This file prepares each accepted Design update for the project's Architect.
+package controlplane
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/renameat"
+	"go.opentelemetry.io/otel/codes"
+	"golang.org/x/sys/unix"
+)
+
+// designUpdateInputs contains private working inputs which the Architect copies
+// into its usual draft. It does not share the person's editable files.
+const designUpdateInputs = "design-update-inputs"
+
+// TakeDesignUpdate assigns the oldest unfinished input and prepares its text
+// against the current proposal. A retry for the same assignment keeps its input.
+func (c *ControlPlane) TakeDesignUpdate(
+	ctx context.Context, p *genhighbay.TakeDesignUpdatePayload,
+) (_ *genhighbay.DesignUpdateAssignment, retErr error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, errors.New("authenticated principal is required")
+	}
+	c.mu.RLock()
+	record, err := c.ownedCard(principal, p.ChangeID)
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	update := record.firstUnfinishedDesignUpdate()
+	if update == nil {
+		return &genhighbay.DesignUpdateAssignment{Work: genhighbay.NewDesignUpdateWorkIdle(&genhighbay.DesignUpdateAssignmentIdle{})}, nil
+	}
+	if update.Item.Status.Kind() == genhighbay.StatusKindNeedsAttention {
+		return waitingDesignUpdate(update.Item.UpdateID), nil
+	}
+	revision := record.latest().card.RequestRevision
+	directory := c.cards.designUpdateInputPath(p.ChangeID, update.Item.UpdateID, revision)
+	if update.Item.Status.Kind() == genhighbay.StatusKindApplying {
+		if update.AppliedFrom != revision {
+			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
+		}
+		return assignedDesignUpdate(update.Item.UpdateID, revision, directory), nil
+	}
+	files, conflict, err := c.prepareDesignUpdate(ctx, record, *update)
+	if err != nil {
+		return nil, err
+	}
+	var prepared string
+	if conflict == nil {
+		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { retErr = errors.Join(retErr, os.RemoveAll(prepared)) }()
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	current, err := c.ownedCard(principal, p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	first := current.firstUnfinishedDesignUpdate()
+	if first == nil || first.Item.UpdateID != update.Item.UpdateID ||
+		current.latest().card.RequestRevision != revision || first.Item.Status.Kind() != genhighbay.StatusKindPending ||
+		!sameDesignUpdatePreparation(update, first) {
+		return nil, genhighbay.MakeConflict(errors.New("the Design update or current proposal changed while it was being prepared"))
+	}
+	if conflict != nil {
+		first.ResolveAgainst = revision
+		first.Item.Status = genhighbay.NewStatusNeedsAttention(&genhighbay.DesignUpdateAttention{
+			Attention: genhighbay.NewAttentionConflict(conflict),
+		})
+		if err := c.cards.save(current); err != nil {
+			return nil, err
+		}
+		return waitingDesignUpdate(first.Item.UpdateID), nil
+	}
+	// A pending row can still have scratch from a previous process or from
+	// an assignment that asked a question. This claim owns the next source.
+	if err := c.cards.removeDesignUpdateInputs(directory); err != nil {
+		return nil, err
+	}
+	if err := c.cards.publishDesignUpdateInputs(prepared, directory); err != nil {
+		return nil, err
+	}
+	first.AppliedFrom = revision
+	first.Item.Status = genhighbay.NewStatusApplying(&genhighbay.DesignUpdateApplying{})
+	if err := c.cards.save(current); err != nil {
+		return nil, err
+	}
+	return assignedDesignUpdate(first.Item.UpdateID, revision, directory), nil
+}
+
+// ReportDesignUpdateAttention records why the assigned update cannot advance.
+func (c *ControlPlane) ReportDesignUpdateAttention(
+	ctx context.Context, p *genhighbay.ReportDesignUpdateAttentionPayload,
+) (*genhighbay.DesignUpdateAcknowledged, error) {
+	if err := p.Attention.Validate(); err != nil {
+		return nil, genhighbay.MakeUnprocessable(err)
+	}
+	var attention genhighbay.Attention
+	if question, ok := p.Attention.AsOpenedQuestion(); ok {
+		attention = genhighbay.NewAttentionOpenedQuestion(&genhighbay.AttentionBranchOpenedQuestion{QuestionID: question.QuestionID})
+	} else {
+		refusal, _ := p.Attention.AsCannotApply()
+		attention = genhighbay.NewAttentionCannotApply(&genhighbay.AttentionBranchCannotApply{Reason: refusal.Reason})
+	}
+	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision storedRevision) error {
+		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
+			update.Item.Status.Kind() != genhighbay.StatusKindApplying {
+			return genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
+		}
+		if question, ok := attention.AsOpenedQuestion(); ok &&
+			(revision.systemEval == nil || findDecision(revision.systemEval.Decisions, question.QuestionID) == nil) {
+			return genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
+		}
+		update.Item.Status = genhighbay.NewStatusNeedsAttention(&genhighbay.DesignUpdateAttention{Attention: attention})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.DesignUpdateAcknowledged{UpdateID: update.UpdateID}, nil
+}
+
+// prepareDesignUpdate applies mechanical edits and reports overlaps before
+// the Architect works on semantics. Outside edits to generated blocks stay
+// in the accepted input file and leave the rendered blocks intact.
+func (c *ControlPlane) prepareDesignUpdate(
+	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
+) (map[string]string, *genhighbay.AttentionBranchConflict, error) {
+	latest := record.latest()
+	if restore, ok := update.Item.Input.AsRestore(); ok {
+		files, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
+		return files, nil, err
+	}
+	files, err := c.cards.readDesignCommit(ctx, latest.designCommit)
+	if err != nil {
+		return nil, nil, err
+	}
+	if edit, ok := update.Item.Input.AsDocumentEdit(); ok {
+		_, conflict, err := c.prepareDesignDocument(ctx, record, update, edit, files, latest.card.RequestRevision)
+		return files, conflict, err
+	}
+	useEdit := update.ResolveAgainst == latest.card.RequestRevision
+	if undo, ok := update.Item.Input.AsUndo(); ok {
+		item := record.designUpdate(undo.TargetUpdateID)
+		applied, _ := item.Item.Status.AsApplied()
+		before, err := c.cards.readDesignCommit(ctx, record.designAtRevision(item.AppliedFrom))
+		if err != nil {
+			return nil, nil, err
+		}
+		after, err := c.cards.readDesignCommit(ctx, record.designAtRevision(applied.RequestRevision))
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, path := range designPaths(nil, before, after) {
+			previous, hadPrevious := before[path]
+			base, hadBase := after[path]
+			if hadPrevious == hadBase && previous == base {
+				continue
+			}
+			current, exists := files[path]
+			conflict, err := applyDesignTextChange(ctx, files, path, base, previous, hadPrevious, current, exists, useEdit)
+			if err != nil || conflict != nil {
+				return nil, conflict, err
+			}
+		}
+	}
+	return files, nil, nil
+}
+
+// prepareDesignDocument applies the edit to the proposal's authored files.
+// An outside save that touches generated sections needs the Architect to
+// interpret the accepted input, so it has no prepared wording to compare.
+func (c *ControlPlane) prepareDesignDocument(
+	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
+	edit *genhighbay.InputBranchDocumentEdit, files map[string]string, revision string,
+) (bool, *genhighbay.AttentionBranchConflict, error) {
+	base, err := c.designUpdateMarkdown(ctx, record, update.Item.Base, edit.Path)
+	if err != nil {
+		return false, nil, err
+	}
+	if update.Item.Source == "outside_file" && !slices.Equal(generatedMarkdownBlocks(base), generatedMarkdownBlocks(edit.Markdown)) {
+		return false, nil, nil
+	}
+	current, exists := files[edit.Path]
+	useEdit := update.ResolveAgainst == revision
+	conflict, err := applyDesignTextChange(ctx, files, edit.Path, base, edit.Markdown, true, current, exists, useEdit)
+	return conflict == nil && err == nil, conflict, err
+}
+
+// applyDesignTextChange applies one text edit and leaves overlaps for the owner.
+func applyDesignTextChange(
+	ctx context.Context, files map[string]string, path, base, edit string, keepEdit bool,
+	current string, exists, useEdit bool,
+) (*genhighbay.AttentionBranchConflict, error) {
+	if current == base || current == edit || useEdit && (!exists || !keepEdit) {
+		if keepEdit {
+			files[path] = edit
+		} else {
+			delete(files, path)
+		}
+		return nil, nil
+	}
+	if exists && keepEdit {
+		if useEdit {
+			merged, err := designversion.MergeFileKeepingDraft(ctx, edit, base, current)
+			if err != nil {
+				return nil, err
+			}
+			files[path] = merged
+			return nil, nil
+		}
+		merged, conflict, err := designversion.MergeFile(ctx, edit, base, current)
+		if err != nil {
+			return nil, err
+		}
+		if !conflict {
+			files[path] = merged
+			return nil, nil
+		}
+	}
+	return &genhighbay.AttentionBranchConflict{Path: path, BaseText: base, UserText: edit, ArchitectText: current}, nil
+}
+
+// designUpdateInputPath identifies one update prepared against one proposal.
+func (s *cardStore) designUpdateInputPath(changeID, updateID, revision string) string {
+	key := sha256.Sum256([]byte(changeID + "\x00" + updateID + "\x00" + revision))
+	return filepath.Join(s.dir, designUpdateInputs, fmt.Sprintf("%x", key))
+}
+
+// stageDesignUpdateInputs builds a complete source tree before it becomes visible.
+func (s *cardStore) stageDesignUpdateInputs(
+	ctx context.Context, update savedDesignUpdate, files map[string]string,
+) (_ string, retErr error) {
+	directory, err := os.MkdirTemp(s.dir, ".design-update-*")
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if retErr != nil {
+			retErr = errors.Join(retErr, os.RemoveAll(directory))
+		}
+	}()
+	input, err := json.MarshalIndent(struct {
+		genhighbay.DesignUpdateItem
+		AnswerToOpenQuestion *savedDesignAnswer `json:"answer_to_open_question,omitempty"`
+	}{
+		DesignUpdateItem:     update.Item,
+		AnswerToOpenQuestion: update.QuestionAnswer,
+	}, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(directory, "update.json"), input, 0o600); err != nil {
+		return "", err
+	}
+	source := filepath.Join(directory, "source")
+	if err := os.Mkdir(source, 0o700); err != nil {
+		return "", err
+	}
+	root, err := os.OpenRoot(source)
+	if err != nil {
+		return "", err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	authored, manifests := splitAuthoredAndManifests(files)
+	if err := writeBuildDesign(ctx, root, authored); err != nil {
+		return "", err
+	}
+	for path, text := range manifests {
+		if err := root.WriteFile(path, []byte(text), 0o600); err != nil {
+			return "", err
+		}
+	}
+	stage, err := os.Open(directory)
+	if err != nil {
+		return "", err
+	}
+	defer func() { retErr = errors.Join(retErr, stage.Close()) }()
+	var stat unix.Stat_t
+	if err := unix.Fstat(int(stage.Fd()), &stat); err != nil {
+		return "", err
+	}
+	if err := syncDirTreeFD(int(stage.Fd()), uint64(stat.Dev)); err != nil {
+		return "", err
+	}
+	return directory, nil
+}
+
+// publishDesignUpdateInputs installs the prepared source without overwriting
+// any other directory. The card lock protects the assignment claim.
+func (s *cardStore) publishDesignUpdateInputs(prepared, path string) (retErr error) {
+	root, err := os.OpenRoot(s.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	if err := root.MkdirAll(designUpdateInputs, 0o700); err != nil {
+		return err
+	}
+	stages, err := root.Open(".")
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, stages.Close()) }()
+	targets, err := root.Open(designUpdateInputs)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, targets.Close()) }()
+	err = renameat.NoReplace(int(stages.Fd()), filepath.Base(prepared), int(targets.Fd()), filepath.Base(path))
+	if err != nil {
+		return err
+	}
+	return errors.Join(targets.Sync(), stages.Sync())
+}
+
+// removeDesignUpdateInputs removes one server-owned assignment input. Paths
+// issued to the person's editor belong to a different directory.
+func (s *cardStore) removeDesignUpdateInputs(directory string) (retErr error) {
+	key := filepath.Base(directory)
+	if !cardFileDigestPattern.MatchString(key) || filepath.Dir(directory) != filepath.Join(s.dir, designUpdateInputs) {
+		return errors.New("invalid design update input directory")
+	}
+	root, err := os.OpenRoot(s.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	return root.RemoveAll(filepath.Join(designUpdateInputs, key))
+}
+
+// retireDesignUpdateInputs releases an assignment that was finished in the
+// saved card. The caller holds the card lock so no newer claim uses the path.
+func (c *ControlPlane) retireDesignUpdateInputs(ctx context.Context, changeID string, update *savedDesignUpdate) {
+	if update.AppliedFrom == "" {
+		return
+	}
+	directory := c.cards.designUpdateInputPath(changeID, update.Item.UpdateID, update.AppliedFrom)
+	if err := c.cards.removeDesignUpdateInputs(directory); err != nil {
+		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.retire_design_update_input")
+		defer span.End()
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "retire design update input")
+	}
+}
+
+// recoverDesignUpdateInputs removes assignment directories left after a
+// crash. Only saved applying rows still own a directory at server startup.
+func (s *cardStore) recoverDesignUpdateInputs() (retErr error) {
+	root, err := os.OpenRoot(s.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	entries, err := fs.ReadDir(root.FS(), designUpdateInputs)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	records, unreadable, err := s.scan()
+	if err != nil {
+		return err
+	}
+	if len(unreadable) > 0 {
+		return errors.New("a Change Card could not be read to recover assigned design files")
+	}
+	active := make(map[string]bool)
+	for _, record := range records {
+		update := record.firstUnfinishedDesignUpdate()
+		if update != nil && update.Item.Status.Kind() == genhighbay.StatusKindApplying {
+			path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
+			active[filepath.Base(path)] = true
+		}
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || !cardFileDigestPattern.MatchString(name) || active[name] {
+			continue
+		}
+		if err := root.RemoveAll(filepath.Join(designUpdateInputs, name)); err != nil {
+			return fmt.Errorf("remove expired design update input: %w", err)
+		}
+	}
+	return nil
+}
+
+// waitingDesignUpdate names a row needing the person and keeps its text local.
+func waitingDesignUpdate(updateID string) *genhighbay.DesignUpdateAssignment {
+	return &genhighbay.DesignUpdateAssignment{
+		Work: genhighbay.NewDesignUpdateWorkWaiting(&genhighbay.DesignUpdateAcknowledged{UpdateID: updateID}),
+	}
+}
+
+// assignedDesignUpdate tells the Architect where to read the prepared source and request.
+func assignedDesignUpdate(updateID, revision, directory string) *genhighbay.DesignUpdateAssignment {
+	return &genhighbay.DesignUpdateAssignment{Work: genhighbay.NewDesignUpdateWorkApplying(&genhighbay.DesignUpdateWorkBranchApplying{
+		UpdateID: updateID, RequestRevision: revision,
+		InputDirectory: filepath.Join(directory, "source"), AcceptedInputPath: filepath.Join(directory, "update.json"),
+	})}
+}
+
+// signalDesignUpdate asks the server worker to deliver a newly ready edit.
+func (c *ControlPlane) signalDesignUpdate() {
+	select {
+	case c.designUpdateWake <- struct{}{}:
+	default:
+	}
+}
+
+// deliverDesignUpdates wakes the Architect for the first pending edit of each
+// change. A failed delivery leaves the item pending and schedules another pass.
+func (c *ControlPlane) deliverDesignUpdates(ctx context.Context) bool {
+	c.mu.RLock()
+	records, _, err := c.cards.scan()
+	c.mu.RUnlock()
+	if err != nil {
+		c.recordEditableDesignFailure(ctx, err)
+		return ctx.Err() == nil
+	}
+	retry := false
+	for _, record := range records {
+		first := record.firstUnfinishedDesignUpdate()
+		if first == nil || first.Notified || first.Item.Status.Kind() != genhighbay.StatusKindPending {
+			continue
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		if err := c.deliverDesignUpdate(ctx, record.card.ChangeID, first.Item.UpdateID); err != nil {
+			retry = true
+		}
+	}
+	return retry
+}
+
+// deliverDesignUpdate saves delivery of a pointer after the channel accepts it.
+// An Architect who claimed the row during delivery already has the work.
+func (c *ControlPlane) deliverDesignUpdate(ctx context.Context, changeID, updateID string) (retErr error) {
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.deliver_design_update")
+	defer span.End()
+	defer func() {
+		if retErr != nil && ctx.Err() == nil {
+			span.RecordError(retErr)
+			span.SetStatus(codes.Error, "deliver Design update")
+		}
+	}()
+	if err := c.team.Service.WakeDesignUpdate(ctx, changeID); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	record, found, err := c.cards.load(changeID)
+	if err != nil || !found {
+		return err
+	}
+	first := record.firstUnfinishedDesignUpdate()
+	if first == nil || first.Item.UpdateID != updateID || first.Item.Status.Kind() != genhighbay.StatusKindPending {
+		return nil
+	}
+	first.Notified = true
+	return c.cards.save(record)
+}

@@ -613,6 +613,229 @@ func (u *ApprovalTestSource) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Attention holds exactly one of its branch values.
+type Attention struct {
+	kind           AttentionKind
+	conflict       *AttentionBranchConflict
+	openedQuestion *AttentionBranchOpenedQuestion
+	cannotApply    *AttentionBranchCannotApply
+}
+
+// AttentionKind records which Attention branch is selected.
+type AttentionKind string
+
+const (
+	// AttentionKindConflict identifies the conflict branch.
+	AttentionKindConflict AttentionKind = "conflict"
+	// AttentionKindOpenedQuestion identifies the opened_question branch.
+	AttentionKindOpenedQuestion AttentionKind = "opened_question"
+	// AttentionKindCannotApply identifies the cannot_apply branch.
+	AttentionKindCannotApply AttentionKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u Attention) Kind() AttentionKind {
+	return u.kind
+}
+
+// NewAttentionConflict constructs Attention with the conflict branch set.
+func NewAttentionConflict(v *AttentionBranchConflict) Attention {
+	return Attention{
+		kind:     AttentionKindConflict,
+		conflict: v,
+	}
+}
+
+// AsConflict returns the value when the conflict branch is selected.
+func (u Attention) AsConflict() (_ *AttentionBranchConflict, ok bool) {
+	if u.kind != AttentionKindConflict {
+		return
+	}
+	return u.conflict, true
+}
+
+// SetConflict selects the conflict branch and stores v.
+func (u *Attention) SetConflict(v *AttentionBranchConflict) {
+	*u = Attention{
+		kind:     AttentionKindConflict,
+		conflict: v,
+	}
+}
+
+// NewAttentionOpenedQuestion constructs Attention with the opened_question branch set.
+func NewAttentionOpenedQuestion(v *AttentionBranchOpenedQuestion) Attention {
+	return Attention{
+		kind:           AttentionKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u Attention) AsOpenedQuestion() (_ *AttentionBranchOpenedQuestion, ok bool) {
+	if u.kind != AttentionKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *Attention) SetOpenedQuestion(v *AttentionBranchOpenedQuestion) {
+	*u = Attention{
+		kind:           AttentionKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewAttentionCannotApply constructs Attention with the cannot_apply branch set.
+func NewAttentionCannotApply(v *AttentionBranchCannotApply) Attention {
+	return Attention{
+		kind:        AttentionKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u Attention) AsCannotApply() (_ *AttentionBranchCannotApply, ok bool) {
+	if u.kind != AttentionKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *Attention) SetCannotApply(v *AttentionBranchCannotApply) {
+	*u = Attention{
+		kind:        AttentionKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u Attention) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u Attention) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(AttentionKindConflict),
+			string(AttentionKindOpenedQuestion),
+			string(AttentionKindCannotApply),
+		})
+	case AttentionKindConflict:
+		if u.conflict == nil {
+			return nil, goa.MissingFieldError("value", "Attention")
+		}
+		return u.conflict, nil
+	case AttentionKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "Attention")
+		}
+		return u.openedQuestion, nil
+	case AttentionKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "Attention")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(AttentionKindConflict),
+			string(AttentionKindOpenedQuestion),
+			string(AttentionKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u Attention) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("Attention branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *Attention) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "Attention")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(AttentionKindConflict):
+		var v *AttentionBranchConflict
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConflict(v)
+	case string(AttentionKindOpenedQuestion):
+		var v *AttentionBranchOpenedQuestion
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpenedQuestion(v)
+	case string(AttentionKindCannotApply):
+		var v *AttentionBranchCannotApply
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCannotApply(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "Attention")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(AttentionKindConflict),
+			string(AttentionKindOpenedQuestion),
+			string(AttentionKindCannotApply),
+		})
+	}
+	return nil
+}
+
 // Build holds exactly one of its branch values.
 type Build struct {
 	kind       BuildKind
@@ -1968,6 +2191,857 @@ func (u *Context) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DesignUpdateAttentionReport holds exactly one of its branch values.
+type DesignUpdateAttentionReport struct {
+	kind           DesignUpdateAttentionReportKind
+	openedQuestion *DesignUpdateAttentionReportBranchOpenedQuestion
+	cannotApply    *DesignUpdateAttentionReportBranchCannotApply
+}
+
+// DesignUpdateAttentionReportKind records which DesignUpdateAttentionReport branch is selected.
+type DesignUpdateAttentionReportKind string
+
+const (
+	// DesignUpdateAttentionReportKindOpenedQuestion identifies the opened_question branch.
+	DesignUpdateAttentionReportKindOpenedQuestion DesignUpdateAttentionReportKind = "opened_question"
+	// DesignUpdateAttentionReportKindCannotApply identifies the cannot_apply branch.
+	DesignUpdateAttentionReportKindCannotApply DesignUpdateAttentionReportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateAttentionReport) Kind() DesignUpdateAttentionReportKind {
+	return u.kind
+}
+
+// NewDesignUpdateAttentionReportOpenedQuestion constructs DesignUpdateAttentionReport with the opened_question branch set.
+func NewDesignUpdateAttentionReportOpenedQuestion(v *DesignUpdateAttentionReportBranchOpenedQuestion) DesignUpdateAttentionReport {
+	return DesignUpdateAttentionReport{
+		kind:           DesignUpdateAttentionReportKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u DesignUpdateAttentionReport) AsOpenedQuestion() (_ *DesignUpdateAttentionReportBranchOpenedQuestion, ok bool) {
+	if u.kind != DesignUpdateAttentionReportKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *DesignUpdateAttentionReport) SetOpenedQuestion(v *DesignUpdateAttentionReportBranchOpenedQuestion) {
+	*u = DesignUpdateAttentionReport{
+		kind:           DesignUpdateAttentionReportKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewDesignUpdateAttentionReportCannotApply constructs DesignUpdateAttentionReport with the cannot_apply branch set.
+func NewDesignUpdateAttentionReportCannotApply(v *DesignUpdateAttentionReportBranchCannotApply) DesignUpdateAttentionReport {
+	return DesignUpdateAttentionReport{
+		kind:        DesignUpdateAttentionReportKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u DesignUpdateAttentionReport) AsCannotApply() (_ *DesignUpdateAttentionReportBranchCannotApply, ok bool) {
+	if u.kind != DesignUpdateAttentionReportKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *DesignUpdateAttentionReport) SetCannotApply(v *DesignUpdateAttentionReportBranchCannotApply) {
+	*u = DesignUpdateAttentionReport{
+		kind:        DesignUpdateAttentionReportKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateAttentionReport) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateAttentionReport) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateAttentionReportKindOpenedQuestion),
+			string(DesignUpdateAttentionReportKindCannotApply),
+		})
+	case DesignUpdateAttentionReportKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReport")
+		}
+		return u.openedQuestion, nil
+	case DesignUpdateAttentionReportKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReport")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateAttentionReportKindOpenedQuestion),
+			string(DesignUpdateAttentionReportKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateAttentionReport) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignUpdateAttentionReport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateAttentionReport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignUpdateAttentionReport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateAttentionReportKindOpenedQuestion):
+		var v *DesignUpdateAttentionReportBranchOpenedQuestion
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpenedQuestion(v)
+	case string(DesignUpdateAttentionReportKindCannotApply):
+		var v *DesignUpdateAttentionReportBranchCannotApply
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCannotApply(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignUpdateAttentionReport")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignUpdateAttentionReportKindOpenedQuestion),
+			string(DesignUpdateAttentionReportKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateWork holds exactly one of its branch values.
+type DesignUpdateWork struct {
+	kind     DesignUpdateWorkKind
+	idle     *DesignUpdateAssignmentIdle
+	waiting  *DesignUpdateAcknowledged
+	applying *DesignUpdateWorkBranchApplying
+}
+
+// DesignUpdateWorkKind records which DesignUpdateWork branch is selected.
+type DesignUpdateWorkKind string
+
+const (
+	// DesignUpdateWorkKindIdle identifies the idle branch.
+	DesignUpdateWorkKindIdle DesignUpdateWorkKind = "idle"
+	// DesignUpdateWorkKindWaiting identifies the waiting branch.
+	DesignUpdateWorkKindWaiting DesignUpdateWorkKind = "waiting"
+	// DesignUpdateWorkKindApplying identifies the applying branch.
+	DesignUpdateWorkKindApplying DesignUpdateWorkKind = "applying"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateWork) Kind() DesignUpdateWorkKind {
+	return u.kind
+}
+
+// NewDesignUpdateWorkIdle constructs DesignUpdateWork with the idle branch set.
+func NewDesignUpdateWorkIdle(v *DesignUpdateAssignmentIdle) DesignUpdateWork {
+	return DesignUpdateWork{
+		kind: DesignUpdateWorkKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u DesignUpdateWork) AsIdle() (_ *DesignUpdateAssignmentIdle, ok bool) {
+	if u.kind != DesignUpdateWorkKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *DesignUpdateWork) SetIdle(v *DesignUpdateAssignmentIdle) {
+	*u = DesignUpdateWork{
+		kind: DesignUpdateWorkKindIdle,
+		idle: v,
+	}
+}
+
+// NewDesignUpdateWorkWaiting constructs DesignUpdateWork with the waiting branch set.
+func NewDesignUpdateWorkWaiting(v *DesignUpdateAcknowledged) DesignUpdateWork {
+	return DesignUpdateWork{
+		kind:    DesignUpdateWorkKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u DesignUpdateWork) AsWaiting() (_ *DesignUpdateAcknowledged, ok bool) {
+	if u.kind != DesignUpdateWorkKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *DesignUpdateWork) SetWaiting(v *DesignUpdateAcknowledged) {
+	*u = DesignUpdateWork{
+		kind:    DesignUpdateWorkKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewDesignUpdateWorkApplying constructs DesignUpdateWork with the applying branch set.
+func NewDesignUpdateWorkApplying(v *DesignUpdateWorkBranchApplying) DesignUpdateWork {
+	return DesignUpdateWork{
+		kind:     DesignUpdateWorkKindApplying,
+		applying: v,
+	}
+}
+
+// AsApplying returns the value when the applying branch is selected.
+func (u DesignUpdateWork) AsApplying() (_ *DesignUpdateWorkBranchApplying, ok bool) {
+	if u.kind != DesignUpdateWorkKindApplying {
+		return
+	}
+	return u.applying, true
+}
+
+// SetApplying selects the applying branch and stores v.
+func (u *DesignUpdateWork) SetApplying(v *DesignUpdateWorkBranchApplying) {
+	*u = DesignUpdateWork{
+		kind:     DesignUpdateWorkKindApplying,
+		applying: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateWork) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateWork) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(DesignUpdateWorkKindIdle),
+			string(DesignUpdateWorkKindWaiting),
+			string(DesignUpdateWorkKindApplying),
+		})
+	case DesignUpdateWorkKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateWork")
+		}
+		return u.idle, nil
+	case DesignUpdateWorkKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateWork")
+		}
+		return u.waiting, nil
+	case DesignUpdateWorkKindApplying:
+		if u.applying == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateWork")
+		}
+		return u.applying, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(DesignUpdateWorkKindIdle),
+			string(DesignUpdateWorkKindWaiting),
+			string(DesignUpdateWorkKindApplying),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateWork) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("DesignUpdateWork branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateWork) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "DesignUpdateWork")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateWorkKindIdle):
+		var v *DesignUpdateAssignmentIdle
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
+	case string(DesignUpdateWorkKindWaiting):
+		var v *DesignUpdateAcknowledged
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(DesignUpdateWorkKindApplying):
+		var v *DesignUpdateWorkBranchApplying
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplying(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "DesignUpdateWork")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(DesignUpdateWorkKindIdle),
+			string(DesignUpdateWorkKindWaiting),
+			string(DesignUpdateWorkKindApplying),
+		})
+	}
+	return nil
+}
+
+// From holds exactly one of its branch values.
+type From struct {
+	kind     FromKind
+	revision *FromBranchRevision
+	update   *FromBranchUpdate
+}
+
+// FromKind records which From branch is selected.
+type FromKind string
+
+const (
+	// FromKindRevision identifies the revision branch.
+	FromKindRevision FromKind = "revision"
+	// FromKindUpdate identifies the update branch.
+	FromKindUpdate FromKind = "update"
+)
+
+// Kind returns the selected branch.
+func (u From) Kind() FromKind {
+	return u.kind
+}
+
+// NewFromRevision constructs From with the revision branch set.
+func NewFromRevision(v *FromBranchRevision) From {
+	return From{
+		kind:     FromKindRevision,
+		revision: v,
+	}
+}
+
+// AsRevision returns the value when the revision branch is selected.
+func (u From) AsRevision() (_ *FromBranchRevision, ok bool) {
+	if u.kind != FromKindRevision {
+		return
+	}
+	return u.revision, true
+}
+
+// SetRevision selects the revision branch and stores v.
+func (u *From) SetRevision(v *FromBranchRevision) {
+	*u = From{
+		kind:     FromKindRevision,
+		revision: v,
+	}
+}
+
+// NewFromUpdate constructs From with the update branch set.
+func NewFromUpdate(v *FromBranchUpdate) From {
+	return From{
+		kind:   FromKindUpdate,
+		update: v,
+	}
+}
+
+// AsUpdate returns the value when the update branch is selected.
+func (u From) AsUpdate() (_ *FromBranchUpdate, ok bool) {
+	if u.kind != FromKindUpdate {
+		return
+	}
+	return u.update, true
+}
+
+// SetUpdate selects the update branch and stores v.
+func (u *From) SetUpdate(v *FromBranchUpdate) {
+	*u = From{
+		kind:   FromKindUpdate,
+		update: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u From) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u From) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(FromKindRevision),
+			string(FromKindUpdate),
+		})
+	case FromKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "From")
+		}
+		return u.revision, nil
+	case FromKindUpdate:
+		if u.update == nil {
+			return nil, goa.MissingFieldError("value", "From")
+		}
+		return u.update, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(FromKindRevision),
+			string(FromKindUpdate),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u From) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("From branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *From) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "From")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(FromKindRevision):
+		var v *FromBranchRevision
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(FromKindUpdate):
+		var v *FromBranchUpdate
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUpdate(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "From")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(FromKindRevision),
+			string(FromKindUpdate),
+		})
+	}
+	return nil
+}
+
+// Input holds exactly one of its branch values.
+type Input struct {
+	kind         InputKind
+	documentEdit *InputBranchDocumentEdit
+	answer       *InputBranchAnswer
+	restore      *InputBranchRestore
+	undo         *InputBranchUndo
+}
+
+// InputKind records which Input branch is selected.
+type InputKind string
+
+const (
+	// InputKindDocumentEdit identifies the document_edit branch.
+	InputKindDocumentEdit InputKind = "document_edit"
+	// InputKindAnswer identifies the answer branch.
+	InputKindAnswer InputKind = "answer"
+	// InputKindRestore identifies the restore branch.
+	InputKindRestore InputKind = "restore"
+	// InputKindUndo identifies the undo branch.
+	InputKindUndo InputKind = "undo"
+)
+
+// Kind returns the selected branch.
+func (u Input) Kind() InputKind {
+	return u.kind
+}
+
+// NewInputDocumentEdit constructs Input with the document_edit branch set.
+func NewInputDocumentEdit(v *InputBranchDocumentEdit) Input {
+	return Input{
+		kind:         InputKindDocumentEdit,
+		documentEdit: v,
+	}
+}
+
+// AsDocumentEdit returns the value when the document_edit branch is selected.
+func (u Input) AsDocumentEdit() (_ *InputBranchDocumentEdit, ok bool) {
+	if u.kind != InputKindDocumentEdit {
+		return
+	}
+	return u.documentEdit, true
+}
+
+// SetDocumentEdit selects the document_edit branch and stores v.
+func (u *Input) SetDocumentEdit(v *InputBranchDocumentEdit) {
+	*u = Input{
+		kind:         InputKindDocumentEdit,
+		documentEdit: v,
+	}
+}
+
+// NewInputAnswer constructs Input with the answer branch set.
+func NewInputAnswer(v *InputBranchAnswer) Input {
+	return Input{
+		kind:   InputKindAnswer,
+		answer: v,
+	}
+}
+
+// AsAnswer returns the value when the answer branch is selected.
+func (u Input) AsAnswer() (_ *InputBranchAnswer, ok bool) {
+	if u.kind != InputKindAnswer {
+		return
+	}
+	return u.answer, true
+}
+
+// SetAnswer selects the answer branch and stores v.
+func (u *Input) SetAnswer(v *InputBranchAnswer) {
+	*u = Input{
+		kind:   InputKindAnswer,
+		answer: v,
+	}
+}
+
+// NewInputRestore constructs Input with the restore branch set.
+func NewInputRestore(v *InputBranchRestore) Input {
+	return Input{
+		kind:    InputKindRestore,
+		restore: v,
+	}
+}
+
+// AsRestore returns the value when the restore branch is selected.
+func (u Input) AsRestore() (_ *InputBranchRestore, ok bool) {
+	if u.kind != InputKindRestore {
+		return
+	}
+	return u.restore, true
+}
+
+// SetRestore selects the restore branch and stores v.
+func (u *Input) SetRestore(v *InputBranchRestore) {
+	*u = Input{
+		kind:    InputKindRestore,
+		restore: v,
+	}
+}
+
+// NewInputUndo constructs Input with the undo branch set.
+func NewInputUndo(v *InputBranchUndo) Input {
+	return Input{
+		kind: InputKindUndo,
+		undo: v,
+	}
+}
+
+// AsUndo returns the value when the undo branch is selected.
+func (u Input) AsUndo() (_ *InputBranchUndo, ok bool) {
+	if u.kind != InputKindUndo {
+		return
+	}
+	return u.undo, true
+}
+
+// SetUndo selects the undo branch and stores v.
+func (u *Input) SetUndo(v *InputBranchUndo) {
+	*u = Input{
+		kind: InputKindUndo,
+		undo: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u Input) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u Input) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(InputKindDocumentEdit),
+			string(InputKindAnswer),
+			string(InputKindRestore),
+			string(InputKindUndo),
+		})
+	case InputKindDocumentEdit:
+		if u.documentEdit == nil {
+			return nil, goa.MissingFieldError("value", "Input")
+		}
+		return u.documentEdit, nil
+	case InputKindAnswer:
+		if u.answer == nil {
+			return nil, goa.MissingFieldError("value", "Input")
+		}
+		return u.answer, nil
+	case InputKindRestore:
+		if u.restore == nil {
+			return nil, goa.MissingFieldError("value", "Input")
+		}
+		return u.restore, nil
+	case InputKindUndo:
+		if u.undo == nil {
+			return nil, goa.MissingFieldError("value", "Input")
+		}
+		return u.undo, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(InputKindDocumentEdit),
+			string(InputKindAnswer),
+			string(InputKindRestore),
+			string(InputKindUndo),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u Input) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("Input branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *Input) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "Input")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(InputKindDocumentEdit):
+		var v *InputBranchDocumentEdit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDocumentEdit(v)
+	case string(InputKindAnswer):
+		var v *InputBranchAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAnswer(v)
+	case string(InputKindRestore):
+		var v *InputBranchRestore
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestore(v)
+	case string(InputKindUndo):
+		var v *InputBranchUndo
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUndo(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "Input")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(InputKindDocumentEdit),
+			string(InputKindAnswer),
+			string(InputKindRestore),
+			string(InputKindUndo),
+		})
+	}
+	return nil
+}
+
 // LiveTarget holds exactly one of its branch values.
 type LiveTarget struct {
 	kind                LiveTargetKind
@@ -2872,6 +3946,352 @@ func (u *State) UnmarshalJSON(data []byte) error {
 			string(StateKindRunning),
 			string(StateKindCompleted),
 			string(StateKindNotCompleted),
+		})
+	}
+	return nil
+}
+
+// Status holds exactly one of its branch values.
+type Status struct {
+	kind           StatusKind
+	pending        *DesignUpdatePending
+	applying       *DesignUpdateApplying
+	needsAttention *DesignUpdateAttention
+	applied        *StatusBranchApplied
+	notApplied     *DesignUpdateNotApplied
+	cancelled      *DesignUpdateCancelled
+}
+
+// StatusKind records which Status branch is selected.
+type StatusKind string
+
+const (
+	// StatusKindPending identifies the pending branch.
+	StatusKindPending StatusKind = "pending"
+	// StatusKindApplying identifies the applying branch.
+	StatusKindApplying StatusKind = "applying"
+	// StatusKindNeedsAttention identifies the needs_attention branch.
+	StatusKindNeedsAttention StatusKind = "needs_attention"
+	// StatusKindApplied identifies the applied branch.
+	StatusKindApplied StatusKind = "applied"
+	// StatusKindNotApplied identifies the not_applied branch.
+	StatusKindNotApplied StatusKind = "not_applied"
+	// StatusKindCancelled identifies the cancelled branch.
+	StatusKindCancelled StatusKind = "cancelled"
+)
+
+// Kind returns the selected branch.
+func (u Status) Kind() StatusKind {
+	return u.kind
+}
+
+// NewStatusPending constructs Status with the pending branch set.
+func NewStatusPending(v *DesignUpdatePending) Status {
+	return Status{
+		kind:    StatusKindPending,
+		pending: v,
+	}
+}
+
+// AsPending returns the value when the pending branch is selected.
+func (u Status) AsPending() (_ *DesignUpdatePending, ok bool) {
+	if u.kind != StatusKindPending {
+		return
+	}
+	return u.pending, true
+}
+
+// SetPending selects the pending branch and stores v.
+func (u *Status) SetPending(v *DesignUpdatePending) {
+	*u = Status{
+		kind:    StatusKindPending,
+		pending: v,
+	}
+}
+
+// NewStatusApplying constructs Status with the applying branch set.
+func NewStatusApplying(v *DesignUpdateApplying) Status {
+	return Status{
+		kind:     StatusKindApplying,
+		applying: v,
+	}
+}
+
+// AsApplying returns the value when the applying branch is selected.
+func (u Status) AsApplying() (_ *DesignUpdateApplying, ok bool) {
+	if u.kind != StatusKindApplying {
+		return
+	}
+	return u.applying, true
+}
+
+// SetApplying selects the applying branch and stores v.
+func (u *Status) SetApplying(v *DesignUpdateApplying) {
+	*u = Status{
+		kind:     StatusKindApplying,
+		applying: v,
+	}
+}
+
+// NewStatusNeedsAttention constructs Status with the needs_attention branch set.
+func NewStatusNeedsAttention(v *DesignUpdateAttention) Status {
+	return Status{
+		kind:           StatusKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// AsNeedsAttention returns the value when the needs_attention branch is selected.
+func (u Status) AsNeedsAttention() (_ *DesignUpdateAttention, ok bool) {
+	if u.kind != StatusKindNeedsAttention {
+		return
+	}
+	return u.needsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch and stores v.
+func (u *Status) SetNeedsAttention(v *DesignUpdateAttention) {
+	*u = Status{
+		kind:           StatusKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// NewStatusApplied constructs Status with the applied branch set.
+func NewStatusApplied(v *StatusBranchApplied) Status {
+	return Status{
+		kind:    StatusKindApplied,
+		applied: v,
+	}
+}
+
+// AsApplied returns the value when the applied branch is selected.
+func (u Status) AsApplied() (_ *StatusBranchApplied, ok bool) {
+	if u.kind != StatusKindApplied {
+		return
+	}
+	return u.applied, true
+}
+
+// SetApplied selects the applied branch and stores v.
+func (u *Status) SetApplied(v *StatusBranchApplied) {
+	*u = Status{
+		kind:    StatusKindApplied,
+		applied: v,
+	}
+}
+
+// NewStatusNotApplied constructs Status with the not_applied branch set.
+func NewStatusNotApplied(v *DesignUpdateNotApplied) Status {
+	return Status{
+		kind:       StatusKindNotApplied,
+		notApplied: v,
+	}
+}
+
+// AsNotApplied returns the value when the not_applied branch is selected.
+func (u Status) AsNotApplied() (_ *DesignUpdateNotApplied, ok bool) {
+	if u.kind != StatusKindNotApplied {
+		return
+	}
+	return u.notApplied, true
+}
+
+// SetNotApplied selects the not_applied branch and stores v.
+func (u *Status) SetNotApplied(v *DesignUpdateNotApplied) {
+	*u = Status{
+		kind:       StatusKindNotApplied,
+		notApplied: v,
+	}
+}
+
+// NewStatusCancelled constructs Status with the cancelled branch set.
+func NewStatusCancelled(v *DesignUpdateCancelled) Status {
+	return Status{
+		kind:      StatusKindCancelled,
+		cancelled: v,
+	}
+}
+
+// AsCancelled returns the value when the cancelled branch is selected.
+func (u Status) AsCancelled() (_ *DesignUpdateCancelled, ok bool) {
+	if u.kind != StatusKindCancelled {
+		return
+	}
+	return u.cancelled, true
+}
+
+// SetCancelled selects the cancelled branch and stores v.
+func (u *Status) SetCancelled(v *DesignUpdateCancelled) {
+	*u = Status{
+		kind:      StatusKindCancelled,
+		cancelled: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u Status) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u Status) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(StatusKindPending),
+			string(StatusKindApplying),
+			string(StatusKindNeedsAttention),
+			string(StatusKindApplied),
+			string(StatusKindNotApplied),
+			string(StatusKindCancelled),
+		})
+	case StatusKindPending:
+		if u.pending == nil {
+			return nil, goa.MissingFieldError("value", "Status")
+		}
+		return u.pending, nil
+	case StatusKindApplying:
+		if u.applying == nil {
+			return nil, goa.MissingFieldError("value", "Status")
+		}
+		return u.applying, nil
+	case StatusKindNeedsAttention:
+		if u.needsAttention == nil {
+			return nil, goa.MissingFieldError("value", "Status")
+		}
+		return u.needsAttention, nil
+	case StatusKindApplied:
+		if u.applied == nil {
+			return nil, goa.MissingFieldError("value", "Status")
+		}
+		return u.applied, nil
+	case StatusKindNotApplied:
+		if u.notApplied == nil {
+			return nil, goa.MissingFieldError("value", "Status")
+		}
+		return u.notApplied, nil
+	case StatusKindCancelled:
+		if u.cancelled == nil {
+			return nil, goa.MissingFieldError("value", "Status")
+		}
+		return u.cancelled, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(StatusKindPending),
+			string(StatusKindApplying),
+			string(StatusKindNeedsAttention),
+			string(StatusKindApplied),
+			string(StatusKindNotApplied),
+			string(StatusKindCancelled),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u Status) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("Status branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *Status) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "Status")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(StatusKindPending):
+		var v *DesignUpdatePending
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPending(v)
+	case string(StatusKindApplying):
+		var v *DesignUpdateApplying
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplying(v)
+	case string(StatusKindNeedsAttention):
+		var v *DesignUpdateAttention
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsAttention(v)
+	case string(StatusKindApplied):
+		var v *StatusBranchApplied
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplied(v)
+	case string(StatusKindNotApplied):
+		var v *DesignUpdateNotApplied
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNotApplied(v)
+	case string(StatusKindCancelled):
+		var v *DesignUpdateCancelled
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCancelled(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "Status")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(StatusKindPending),
+			string(StatusKindApplying),
+			string(StatusKindNeedsAttention),
+			string(StatusKindApplied),
+			string(StatusKindNotApplied),
+			string(StatusKindCancelled),
 		})
 	}
 	return nil
@@ -4111,11 +5531,12 @@ func (u *Tests) UnmarshalJSON(data []byte) error {
 
 // WorkspaceRequest holds exactly one of its branch values.
 type WorkspaceRequest struct {
-	kind     WorkspaceRequestKind
-	proposal *WorkspaceProposal
-	question *WorkspaceQuestion
-	agent    *WorkspaceAgentRequest
-	verdict  *WorkspaceVerdict
+	kind         WorkspaceRequestKind
+	proposal     *WorkspaceProposal
+	question     *WorkspaceQuestion
+	designUpdate *WorkspaceDesignUpdate
+	agent        *WorkspaceAgentRequest
+	verdict      *WorkspaceVerdict
 }
 
 // WorkspaceRequestKind records which WorkspaceRequest branch is selected.
@@ -4126,6 +5547,8 @@ const (
 	WorkspaceRequestKindProposal WorkspaceRequestKind = "proposal"
 	// WorkspaceRequestKindQuestion identifies the question branch.
 	WorkspaceRequestKindQuestion WorkspaceRequestKind = "question"
+	// WorkspaceRequestKindDesignUpdate identifies the design_update branch.
+	WorkspaceRequestKindDesignUpdate WorkspaceRequestKind = "design_update"
 	// WorkspaceRequestKindAgent identifies the agent branch.
 	WorkspaceRequestKindAgent WorkspaceRequestKind = "agent"
 	// WorkspaceRequestKindVerdict identifies the verdict branch.
@@ -4182,6 +5605,30 @@ func (u *WorkspaceRequest) SetQuestion(v *WorkspaceQuestion) {
 	*u = WorkspaceRequest{
 		kind:     WorkspaceRequestKindQuestion,
 		question: v,
+	}
+}
+
+// NewWorkspaceRequestDesignUpdate constructs WorkspaceRequest with the design_update branch set.
+func NewWorkspaceRequestDesignUpdate(v *WorkspaceDesignUpdate) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:         WorkspaceRequestKindDesignUpdate,
+		designUpdate: v,
+	}
+}
+
+// AsDesignUpdate returns the value when the design_update branch is selected.
+func (u WorkspaceRequest) AsDesignUpdate() (_ *WorkspaceDesignUpdate, ok bool) {
+	if u.kind != WorkspaceRequestKindDesignUpdate {
+		return
+	}
+	return u.designUpdate, true
+}
+
+// SetDesignUpdate selects the design_update branch and stores v.
+func (u *WorkspaceRequest) SetDesignUpdate(v *WorkspaceDesignUpdate) {
+	*u = WorkspaceRequest{
+		kind:         WorkspaceRequestKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
@@ -4247,6 +5694,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceRequestKindProposal),
 			string(WorkspaceRequestKindQuestion),
+			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
 			string(WorkspaceRequestKindVerdict),
 		})
@@ -4260,6 +5708,11 @@ func (u WorkspaceRequest) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
 		return u.question, nil
+	case WorkspaceRequestKindDesignUpdate:
+		if u.designUpdate == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.designUpdate, nil
 	case WorkspaceRequestKindAgent:
 		if u.agent == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
@@ -4274,6 +5727,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestKindProposal),
 			string(WorkspaceRequestKindQuestion),
+			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
 			string(WorkspaceRequestKindVerdict),
 		})
@@ -4323,6 +5777,12 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetQuestion(v)
+	case string(WorkspaceRequestKindDesignUpdate):
+		var v *WorkspaceDesignUpdate
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignUpdate(v)
 	case string(WorkspaceRequestKindAgent):
 		var v *WorkspaceAgentRequest
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -4342,6 +5802,7 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceRequestKindProposal),
 			string(WorkspaceRequestKindQuestion),
+			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
 			string(WorkspaceRequestKindVerdict),
 		})

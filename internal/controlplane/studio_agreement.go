@@ -7,7 +7,6 @@ package controlplane
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -17,6 +16,20 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 )
+
+// studioBaseline is the design a proposal is compared against for Agreement.
+type studioBaseline struct {
+	// comparedWith identifies the baseline kind shown with the comparison.
+	comparedWith string
+	// projectCommit identifies the project baseline when it has a commit.
+	projectCommit string
+	// evaluation and designCommit supply the baseline's facts and authored files.
+	evaluation   *designeval.SystemEvaluation
+	designCommit string
+	// recoversDroppedAgreement allows the same agreement to keep its identity
+	// after a fresh evaluation against the project following a drop.
+	recoversDroppedAgreement bool
+}
 
 // validateStudioAgreementGate enforces the 4-layer System Studio Agreement
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
@@ -30,7 +43,7 @@ import (
 func validateStudioAgreementGate(
 	base storedRevision,
 	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored map[string]string,
+	baselineAuthored, afterAuthored map[string]string,
 	opState, opDiag string,
 	waiveSkeptic bool,
 ) (string, error) {
@@ -65,7 +78,7 @@ func validateStudioAgreementGate(
 
 	refreshState, allDiagnostics := effectiveProposalRefreshState(
 		base.systemEval,
-		base.designSource != "",
+		base.designCommit != "",
 		opState,
 		opDiag,
 	)
@@ -73,9 +86,11 @@ func validateStudioAgreementGate(
 		base,
 		baselineEval,
 		baselineAuthored,
+		afterAuthored,
 		refreshState,
 		allDiagnostics,
 		status,
+		nil,
 	)
 	switch readiness.State {
 	case "blocked":
@@ -100,14 +115,14 @@ func validateStudioAgreementGate(
 // operation so GetStudioSnapshot and ConfirmIntent evaluate identical state.
 func effectiveProposalRefreshState(
 	eval *designeval.SystemEvaluation,
-	hasDesignSource bool,
+	hasEvaluatedDesign bool,
 	opState, opDiag string,
 ) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnosticItem) {
 	refreshState = storyRefreshStateNone
 	if eval != nil {
 		refreshState = cmp.Or(eval.Outcome, storyRefreshStateSucceeded)
 		allDiagnostics = slices.Clone(eval.Diagnostics)
-	} else if hasDesignSource {
+	} else if hasEvaluatedDesign {
 		refreshState = storyRefreshStateSucceeded
 	}
 	switch opState {
@@ -126,20 +141,24 @@ func effectiveProposalRefreshState(
 }
 
 // computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
-// for a proposed revision, ordering blockers by priority: user choices first
-// (decision, review_note), then evaluation state (evaluation_failed,
+// for a proposed revision, ordering blockers by priority: unfinished Design
+// updates, user choices (decision, review_note), evaluation state (evaluation_failed,
 // evaluation_not_run), then team obligations (defect, diagnostic,
 // missing_specification, missing_flow_or_example), and skeptic_running last
 // only when no other blocker exists.
 func computeStudioAgreementReadiness(
 	base storedRevision,
 	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored map[string]string,
+	baselineAuthored, afterAuthored map[string]string,
 	refreshState string,
 	allDiagnostics []*genhighbay.StudioDesignDiagnosticItem,
 	skepticStatus string,
+	updateBlocker *genhighbay.StudioAgreementBlockerItem,
 ) *genhighbay.StudioAgreementReadiness {
 	blockers := []*genhighbay.StudioAgreementBlockerItem{}
+	if updateBlocker != nil {
+		blockers = append(blockers, updateBlocker)
+	}
 	decisions, answersByKey, unfinishedFlows := decisionsForAgreement(base)
 
 	// 1. User decisions on finished Flows.
@@ -283,7 +302,7 @@ func computeStudioAgreementReadiness(
 		}
 
 		// 7. Finished Flow / Day-2 service Example requirement.
-		if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, base.designSource); err != nil {
+		if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, afterAuthored); err != nil {
 			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
 				Kind:    "missing_flow_or_example",
 				Message: err.Error(),
@@ -429,7 +448,7 @@ func checkStudioFlowOrExampleChange(
 	baselineEval *designeval.SystemEvaluation,
 	baselineAuthored map[string]string,
 	afterEval *designeval.SystemEvaluation,
-	afterDesignSource string,
+	afterAuthored map[string]string,
 ) error {
 	if len(afterEval.ServiceContracts) == 0 {
 		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
@@ -454,13 +473,6 @@ func checkStudioFlowOrExampleChange(
 		}
 	}
 
-	var afterAuthored map[string]string
-	if afterDesignSource != "" {
-		var decoded map[string]string
-		if err := json.Unmarshal([]byte(afterDesignSource), &decoded); err == nil {
-			afterAuthored = decoded
-		}
-	}
 	changedServices := designeval.AffectedServices(baselineEval, afterEval, baselineAuthored, afterAuthored)
 	if len(changedServices) == 0 {
 		for key, afterFlow := range completeAfter {
@@ -730,48 +742,57 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 
 // studioComparisonBaseline selects the comparison mode ("none", "base_commit",
 // or "confirmed_revision"), optional 40-hex base commit SHA, and baseline
-// SystemEvaluation + DesignSource for targetRev under c.mu so GetStudioSnapshot
+// SystemEvaluation and design commit for targetRev under c.mu so GetStudioSnapshot
 // and ConfirmIntent evaluate Agreement and StudioChanges against one baseline.
 func (c *ControlPlane) studioComparisonBaseline(
+	ctx context.Context,
 	record storedChangeCard,
 	targetRev storedRevision,
 	adopting bool,
-) (
-	comparedWith, baseCommit string,
-	baseEval *designeval.SystemEvaluation,
-	baseDesignSource string,
-	err error,
-) {
+) (studioBaseline, error) {
 	if adopting && record.systemEval != nil {
 		// Recovery compares an unchanged agreed design with the commit the new
 		// draft came from. Without a usable baseline, it still compares against
 		// the confirmed revision in force.
-		usableBaseline := targetRev.baselineDesignSource == "" ||
+		usableBaseline := targetRev.baselineDesignCommit == "" ||
 			(targetRev.baselineEval != nil && targetRev.baselineEval.Outcome != designeval.OutcomeFailed)
 		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.Dropped != nil &&
 			targetRev.baselineCommit != "" && usableBaseline &&
-			record.designSource == targetRev.designSource && record.goMod == targetRev.goMod &&
 			maps.Equal(record.designDeps, targetRev.designDeps) {
 			provenance, _, err := c.cards.loadMadeFrom()
 			if err != nil {
-				return "", "", nil, "", err
+				return studioBaseline{}, err
 			}
 			if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
-				if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
-					return "base_commit", targetRev.baselineCommit, targetRev.baselineEval, targetRev.baselineDesignSource, nil
+				// A refreshed checksum file does not change the authored design,
+				// its module requirements, or the separately checked design graph.
+				paths, err := c.cards.changedDesignCommitPaths(ctx, record.designCommit, targetRev.designCommit)
+				if err != nil {
+					return studioBaseline{}, err
 				}
-				return "none", "", targetRev.baselineEval, targetRev.baselineDesignSource, nil
+				if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
+					baseline := studioBaseline{
+						comparedWith: "none", evaluation: targetRev.baselineEval,
+						designCommit: targetRev.baselineDesignCommit, recoversDroppedAgreement: true,
+					}
+					if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
+						baseline.comparedWith, baseline.projectCommit = "base_commit", targetRev.baselineCommit
+					}
+					return baseline, nil
+				}
 			}
 		}
-		return "confirmed_revision", "", record.systemEval, record.designSource, nil
+		return studioBaseline{
+			comparedWith: "confirmed_revision", evaluation: record.systemEval, designCommit: record.designCommit,
+		}, nil
 	}
 
 	eval := targetRev.baselineEval
-	src := targetRev.baselineDesignSource
+	src := targetRev.baselineDesignCommit
 	commit := targetRev.baselineCommit
 	if eval == nil && targetRev.madeFrom == nil && record.baselineEval != nil {
 		eval = record.baselineEval
-		src = record.baselineDesignSource
+		src = record.baselineDesignCommit
 		commit = record.baselineCommit
 	}
 	if commit == "" && eval != nil {
@@ -782,28 +803,28 @@ func (c *ControlPlane) studioComparisonBaseline(
 		}
 	}
 	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
-		return "none", "", nil, "", nil
+		return studioBaseline{comparedWith: "none"}, nil
 	}
 	if commitIDPattern.MatchString(commit) {
-		return "base_commit", commit, eval, src, nil
+		return studioBaseline{comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
 	}
-	return "none", "", eval, src, nil
+	return studioBaseline{comparedWith: "none", evaluation: eval, designCommit: src}, nil
 }
 
 // studioAgreementBaseline selects the design to compare against for Agreement.
 // The caller holds c.mu, so the card and any Drop come from the same state.
 func (c *ControlPlane) studioAgreementBaseline(
-	record storedChangeCard, base storedRevision, adopting bool,
-) (*designeval.SystemEvaluation, map[string]string, error) {
+	ctx context.Context, record storedChangeCard, base storedRevision, adopting bool,
+) (studioBaseline, map[string]string, error) {
 	if !adopting && record.card.Status == StatusConfirmed {
-		return nil, nil, nil
+		return studioBaseline{}, nil, nil
 	}
-	_, _, baseEval, baseSrc, err := c.studioComparisonBaseline(record, base, adopting)
-	if err != nil || baseEval == nil {
-		return nil, nil, err
+	baseline, err := c.studioComparisonBaseline(ctx, record, base, adopting)
+	if err != nil || baseline.evaluation == nil {
+		return baseline, nil, err
 	}
-	authored, err := decodeDesignSource(baseSrc)
-	return baseEval, authored, err
+	authored, err := c.cards.readAuthoredDesign(ctx, baseline.designCommit)
+	return baseline, authored, err
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design
@@ -813,53 +834,57 @@ func (c *ControlPlane) studioAgreementBaseline(
 func (c *ControlPlane) evaluateProjectCommitBaseline(
 	ctx context.Context,
 	commit string,
-) (*designeval.SystemEvaluation, string, error) {
+) (*designeval.SystemEvaluation, preparedDesignCommit, error) {
 	if commit == "" {
-		return nil, "", nil
+		return nil, preparedDesignCommit{}, nil
 	}
 	wsDir, _, _ := c.currentWorkspaceTarget()
 	if wsDir == "" {
-		return nil, "", nil
+		return nil, preparedDesignCommit{}, nil
 	}
 	repo, prefix, _, err := currentProjectCommit(ctx, wsDir)
 	if err != nil {
-		return nil, "", err
+		return nil, preparedDesignCommit{}, err
 	}
 	if repo == "" {
-		return nil, "", nil
+		return nil, preparedDesignCommit{}, nil
 	}
 	authored, err := committedDesignAt(ctx, wsDir, repo, prefix, commit)
 	if err != nil {
-		return nil, "", err
+		return nil, preparedDesignCommit{}, err
 	}
 	if len(authored) == 0 {
-		return nil, "", nil
-	}
-	encodedAuthored, err := designSourceFromModuleSnapshot(authored)
-	if err != nil {
-		return nil, "", err
+		return nil, preparedDesignCommit{}, nil
 	}
 	goModBytes, hasMod, err := readGitBlob(ctx, repo, commit, prefix+"go.mod")
 	if err != nil {
-		return nil, "", err
+		return nil, preparedDesignCommit{}, err
 	}
 	goSumBytes, hasSum, err := readGitBlob(ctx, repo, commit, prefix+"go.sum")
 	if err != nil {
-		return nil, "", err
+		return nil, preparedDesignCommit{}, err
 	}
-	if !hasMod || !hasSum {
-		return nil, encodedAuthored, nil
+	manifests := make(map[string]string, 2)
+	if hasMod {
+		manifests["go.mod"] = string(goModBytes)
 	}
-	manifests := map[string]string{
-		"go.mod": string(goModBytes),
-		"go.sum": string(goSumBytes),
+	if hasSum {
+		manifests["go.sum"] = string(goSumBytes)
 	}
-	eval, err := c.evaluator.EvaluateSystem(ctx, authored, manifests)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, "", ctx.Err()
+	var eval *designeval.SystemEvaluation
+	if hasMod && hasSum {
+		eval, err = c.evaluator.EvaluateSystem(ctx, authored, manifests)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, preparedDesignCommit{}, ctx.Err()
+			}
+			eval = nil
 		}
-		return nil, encodedAuthored, nil
 	}
-	return eval, encodedAuthored, nil
+	maps.Copy(authored, manifests)
+	prepared, err := c.cards.prepareDesignCommit(ctx, authored)
+	if err != nil {
+		return nil, preparedDesignCommit{}, err
+	}
+	return eval, prepared, nil
 }

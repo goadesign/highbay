@@ -247,6 +247,9 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true, "approve_and_merge": true,
 					"set_build_queue": true, "set_build_paused": true,
 					"answer_decision": true, "save_diagram_layout": true, "write_baseline_layout": true,
+					"export_agreed_design_view": true, "submit_design_update": true, "open_design_document": true,
+					"cancel_design_update": true, "resolve_design_update": true, "undo_design_update": true,
+					"restore_design_revision": true,
 				}
 				for _, name := range genhighbay.MethodNames {
 					if !httpOrResourceOnly[name] {
@@ -600,7 +603,16 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"report_tests_finished", "POST", "/assignments/test-writer/change/finished", fmt.Sprintf(`{"request_revision":%q,"coverage_statements":[]}`, revision)},
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
+		{"export_agreed_design_view", "POST", "/studio/diagram/export", fmt.Sprintf(`{"change_id":"change","request_revision":%q,"view_key":"containers","presentation":"spatial"}`, revision)},
 		{"answer_decision", "POST", "/changes/change/decisions/answer", fmt.Sprintf(`{"request_revision":%q,"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}`, revision)},
+		{"submit_design_update", "POST", "/changes/change/design-updates", fmt.Sprintf(`{"base":{"from":{"kind":"revision","request_revision":%q}},"path":"docs/design/shop.md","markdown":"refused-value","idempotency_key":"edit"}`, revision)},
+		{"open_design_document", "POST", "/changes/change/design-document/open", fmt.Sprintf(`{"request_revision":%q,"path":"docs/design/shop.md"}`, revision)},
+		{"cancel_design_update", "POST", "/changes/change/design-updates/update-1/cancel", ""},
+		{"resolve_design_update", "POST", "/changes/change/design-updates/update-1/resolve", `{"resolution":"use_user_edit"}`},
+		{"undo_design_update", "POST", "/changes/change/design-updates/update-1/undo", `{"idempotency_key":"undo"}`},
+		{"restore_design_revision", "POST", "/changes/change/design-updates/restore", fmt.Sprintf(`{"base_revision":%q,"target_revision":"prior","idempotency_key":"restore"}`, revision)},
+		{"take_design_update", "POST", "/changes/change/design-updates/take", ""},
+		{"report_design_update_attention", "POST", "/changes/change/design-updates/update-1/attention", fmt.Sprintf(`{"request_revision":%q,"attention":{"kind":"cannot_apply","reason":"refused-value"}}`, revision)},
 		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[],"rechecks":[]}`, revision)},
 		{"record_dissent_response", "POST", "/changes/change/design-review/finding_1/response", fmt.Sprintf(`{"request_revision":%q,"reason":"The design meets the brief."}`, revision)},
 		{"save_diagram_layout", "POST", "/studio/layout", `{"view_key":"containers","view_layout_json":"{}"}`},
