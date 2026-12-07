@@ -1989,10 +1989,10 @@ type (
 		// Describe what changes for the user in one or two short sentences. Ground the
 		// summary in what they asked for and the options the draft already implements.
 		Summary string
-		// For a project without a system design, the open choices only the person can
-		// make, as described in highbay://golden-path. In a system design, record
-		// those choices as Story Decisions and send an empty list. Send an empty list
-		// when nothing is open.
+		// For a project without a system design, include the open choices only the
+		// person can make under highbay://golden-path. In a system design, define each
+		// open choice as a Decision in the Story and send an empty list. Send an empty
+		// list when nothing is open.
 		Ambiguities []*CP1AnalysisAmbiguity
 		// Concrete acceptance examples in plain domain terms, never placeholder text,
 		// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -2056,8 +2056,8 @@ type (
 		// draft already implements.
 		Summary string
 		// For a project without a system design, keep and update the person's open
-		// choices under the Golden Path rules. In a system design, record their
-		// choices as Story Decisions and send an empty list.
+		// choices under highbay://golden-path. In a system design, define each open
+		// choice as a Decision in the Story and send an empty list.
 		Ambiguities []*CP1AnalysisAmbiguity
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
 		// current example you keep or edit; omit it for new ones. For System Studio

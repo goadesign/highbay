@@ -1437,17 +1437,19 @@ type C4Edge struct {
 }
 
 // Product-level Change Card shown to the person before code is written. Write
-// each field in everyday product language. Follow highbay://golden-path for
-// which choices to ask the person, what to record as assumptions, and what the
-// team resolves. Highbay checks the structure and cross-field rules.
+// each field in everyday product language. Keep Highbay runner flags and
+// repository file paths out of Change Card fields. Follow
+// highbay://golden-path for which choices to ask the person, what to record as
+// assumptions, and what the team resolves. Highbay checks the structure and
+// cross-field rules.
 type CP1Analysis struct {
 	// Describe what changes for the user in one or two short sentences. Ground the
 	// summary in what they asked for and the options the draft already implements.
 	Summary string
-	// For a project without a system design, the open choices only the person can
-	// make, as described in highbay://golden-path. In a system design, record
-	// those choices as Story Decisions and send an empty list. Send an empty list
-	// when nothing is open.
+	// For a project without a system design, include the open choices only the
+	// person can make under highbay://golden-path. In a system design, define each
+	// open choice as a Decision in the Story and send an empty list. Send an empty
+	// list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguity
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -1511,11 +1513,12 @@ type CP1AnalysisExample struct {
 	VerificationKind string
 }
 
-// Updated Change Card the person reviews against the agreed request and
-// design. Follow highbay://golden-path for what to ask and how to write it.
-// For a project without a system design, keep each question that still applies
-// and repeat its text exactly so its answer carries over. A question in
-// pending_answers must keep the person's exact answer in options and as
+// Update to the current Change Card reflecting the revised request and draft
+// design. Keep Highbay runner flags and repository file paths out of Change
+// Card fields. Follow highbay://golden-path for what to ask and how to write
+// it. For a project without a system design, keep each question that still
+// applies and repeat its text exactly so its answer carries over. A question
+// in pending_answers must keep the person's exact answer in options and as
 // draft_option. A question in draft_answers must still accept that answer if
 // you keep it. Keep each confirmed answer unless the revised request or design
 // changes it. When you drop a question whose answer still applies, state that
@@ -1528,8 +1531,8 @@ type CP1RevisionAnalysis struct {
 	// draft already implements.
 	Summary string
 	// For a project without a system design, keep and update the person's open
-	// choices under the Golden Path rules. In a system design, record their
-	// choices as Story Decisions and send an empty list.
+	// choices under highbay://golden-path. In a system design, define each open
+	// choice as a Decision in the Story and send an empty list.
 	Ambiguities []*CP1AnalysisAmbiguity
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones. For System Studio
@@ -7817,10 +7820,10 @@ type jsonCP1AnalysisTransport struct {
 	// Describe what changes for the user in one or two short sentences. Ground the
 	// summary in what they asked for and the options the draft already implements.
 	Summary *string `json:"summary"`
-	// For a project without a system design, the open choices only the person can
-	// make, as described in highbay://golden-path. In a system design, record
-	// those choices as Story Decisions and send an empty list. Send an empty list
-	// when nothing is open.
+	// For a project without a system design, include the open choices only the
+	// person can make under highbay://golden-path. In a system design, define each
+	// open choice as a Decision in the Story and send an empty list. Send an empty
+	// list when nothing is open.
 	Ambiguities []*jsonCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -7955,8 +7958,8 @@ type jsonCP1RevisionAnalysisTransport struct {
 	// draft already implements.
 	Summary *string `json:"summary"`
 	// For a project without a system design, keep and update the person's open
-	// choices under the Golden Path rules. In a system design, record their
-	// choices as Story Decisions and send an empty list.
+	// choices under highbay://golden-path. In a system design, define each open
+	// choice as a Decision in the Story and send an empty list.
 	Ambiguities []*jsonCP1AnalysisAmbiguityTransport `json:"ambiguities"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones. For System Studio
@@ -73127,7 +73130,7 @@ func validateCP1AnalysisJSONValue(path string, value any, description string) er
 		case "ambiguities":
 			if err := validateCP1AnalysisJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "For a project without a system design, the open choices only the person can make, as described in highbay://golden-path. In a system design, record those choices as Story Decisions and send an empty list. Send an empty list when nothing is open.",
+				typed[key], "For a project without a system design, include the open choices only the person can make under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
@@ -73403,7 +73406,7 @@ func validateCP1RevisionAnalysisJSONValue(path string, value any, description st
 		case "ambiguities":
 			if err := validateCP1RevisionAnalysisJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "For a project without a system design, keep and update the person's open choices under the Golden Path rules. In a system design, record their choices as Story Decisions and send an empty list.",
+				typed[key], "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
 			); err != nil {
 				return err
 			}

@@ -47864,7 +47864,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: For a project without a system design, the open choices only the person can make, as described in highbay://golden-path. In a system design, record those choices as Story Decisions and send an empty list. Send an empty list when nothing is open.
+                    description: For a project without a system design, include the open choices only the person can make under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list. Send an empty list when nothing is open.
                     example:
                         - draft_option: "\U00031313"
                           explanation: 3dy
@@ -47934,7 +47934,7 @@ components:
                     example: 9qn
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     maxLength: 280
-            description: Product-level Change Card shown to the person before code is written. Write each field in everyday product language. Follow highbay://golden-path for which choices to ask the person, what to record as assumptions, and what the team resolves. Highbay checks the structure and cross-field rules.
+            description: Product-level Change Card shown to the person before code is written. Write each field in everyday product language. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for which choices to ask the person, what to record as assumptions, and what the team resolves. Highbay checks the structure and cross-field rules.
             example:
                 ambiguities:
                     - draft_option: "\U00031313"
@@ -48079,7 +48079,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: For a project without a system design, keep and update the person's open choices under the Golden Path rules. In a system design, record their choices as Story Decisions and send an empty list.
+                    description: For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.
                     example:
                         - draft_option: "\U00031313"
                           explanation: 3dy
@@ -48143,7 +48143,7 @@ components:
                     example: ku0
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     maxLength: 280
-            description: Updated Change Card the person reviews against the agreed request and design. Follow highbay://golden-path for what to ask and how to write it. For a project without a system design, keep each question that still applies and repeat its text exactly so its answer carries over. A question in pending_answers must keep the person's exact answer in options and as draft_option. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.
+            description: Update to the current Change Card reflecting the revised request and draft design. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for what to ask and how to write it. For a project without a system design, keep each question that still applies and repeat its text exactly so its answer carries over. A question in pending_answers must keep the person's exact answer in options and as draft_option. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.
             example:
                 ambiguities:
                     - draft_option: "\U00031313"

@@ -82,13 +82,14 @@ var CP1RevisionAnalysisExample = Type("CP1RevisionAnalysisExample", func() {
 // CP1Analysis is the caller's analysis of a new feature request.
 var CP1Analysis = Type("CP1Analysis", func() {
 	Description("Product-level Change Card shown to the person before code is written. Write each field in everyday product language. " +
+		"Keep Highbay runner flags and repository file paths out of Change Card fields. " +
 		"Follow highbay://golden-path for which choices to ask the person, what to record as assumptions, and what the team resolves. " +
 		"Highbay checks the structure and cross-field rules.")
 	Attribute("summary", String, "Describe what changes for the user in one or two short sentences. Ground the summary in what they asked for and the options the draft already implements.", func() {
 		Pattern(nonBlank)
 		MaxLength(280)
 	})
-	Attribute("ambiguities", ArrayOfRequired(CP1AnalysisAmbiguity), "For a project without a system design, the open choices only the person can make, as described in highbay://golden-path. In a system design, record those choices as Story Decisions and send an empty list. Send an empty list when nothing is open.")
+	Attribute("ambiguities", ArrayOfRequired(CP1AnalysisAmbiguity), "For a project without a system design, include the open choices only the person can make under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list. Send an empty list when nothing is open.")
 	Attribute("examples", ArrayOfRequired(CP1AnalysisExample), "Concrete acceptance examples in plain domain terms, never placeholder text, unstated capabilities, or leftovers of Highbay's worked example; each becomes a check the change must pass. For System Studio proposals whose concrete examples live on evaluated Story Flows, pass an empty list ([]). Non-Studio proposals require at least one example.")
 	Attribute("preserved_behaviors", ArrayOfRequired(String, func() {
 		Pattern(nonBlank)
@@ -99,7 +100,9 @@ var CP1Analysis = Type("CP1Analysis", func() {
 // CP1RevisionAnalysis is the caller's analysis of a revised feature request
 // against the current Change Card.
 var CP1RevisionAnalysis = Type("CP1RevisionAnalysis", func() {
-	Description("Updated Change Card the person reviews against the agreed request and design. Follow highbay://golden-path for what to ask and how to write it. " +
+	Description("Update to the current Change Card reflecting the revised request and draft design. " +
+		"Keep Highbay runner flags and repository file paths out of Change Card fields. " +
+		"Follow highbay://golden-path for what to ask and how to write it. " +
 		"For a project without a system design, keep each question that still applies and repeat its text exactly so its answer carries over. " +
 		"A question in pending_answers must keep the person's exact answer in options and as draft_option. A question in draft_answers must still accept that answer if you keep it. " +
 		"Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. " +
@@ -108,7 +111,7 @@ var CP1RevisionAnalysis = Type("CP1RevisionAnalysis", func() {
 		Pattern(nonBlank)
 		MaxLength(280)
 	})
-	Attribute("ambiguities", ArrayOfRequired(CP1AnalysisAmbiguity), "For a project without a system design, keep and update the person's open choices under the Golden Path rules. In a system design, record their choices as Story Decisions and send an empty list.")
+	Attribute("ambiguities", ArrayOfRequired(CP1AnalysisAmbiguity), "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.")
 	Attribute("examples", ArrayOfRequired(CP1RevisionAnalysisExample), "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.")
 	Attribute("removed_example_ids", ArrayOfRequired(String, func() {
 		MinLength(1)
