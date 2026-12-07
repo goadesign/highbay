@@ -971,6 +971,7 @@ all act for that owner.
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
 | [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`get_brief`](#get_brief) |  | ✓ | | | | | MCP tool and HTTP |
+| [`record_brief_outcomes`](#record_brief_outcomes) |  | ✓ | | | | | MCP tool and HTTP |
 | [`propose_change`](#propose_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`revise_change`](#revise_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
@@ -1140,8 +1141,9 @@ accepted brief for that owner.
 
 #### `read_submitted_brief`
 
-`GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief
-and any recorded Architect read time. This read does not mark the brief as
+`GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
+the Architect's first read time, and any outcomes and private source notes it
+recorded. This read does not mark the brief as
 opened. Returns `not_found` if the caller has no such brief.
 
 #### `send_brief_to_architect`
@@ -1165,6 +1167,21 @@ reuse that ID while the brief has no proposal.
 Opens the saved words and local paths of the attached files. The first
 successful read records when the Architect opened the brief. A missing or
 unowned brief returns `not_found`.
+
+#### `record_brief_outcomes`
+
+`PUT /changes/briefs/{change_id}/outcomes` or MCP tool `record_brief_outcomes`,
+the Architect. Save what the design should cover while the first proposal is
+being drafted. Send the full scope and outcomes and the last saved report's
+`previous_revision`. Use zero for the first report. An identical retry returns
+the current report. Changing a report with an older revision or after the first
+proposal returns `conflict`. The person's brief and files remain available.
+The project's private report can include source reads. The evaluated design
+document carries the facts the proposal relies on. Use repository-relative
+paths or shared URLs in design-document links. `refresh_story` refuses links to
+local files. `propose_change` and `revise_change` refuse design documents that
+include a machine-local path recorded with the brief and identify the document
+to edit.
 
 #### `list_changes`
 

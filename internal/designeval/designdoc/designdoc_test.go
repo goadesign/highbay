@@ -10,6 +10,34 @@ import (
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
 )
 
+// TestDesignDocumentsUsePortableLinkTargets distinguishes paths used as
+// destinations from paths the author names in prose or code.
+func TestDesignDocumentsUsePortableLinkTargets(t *testing.T) {
+	t.Parallel()
+	const document = "docs/design/boundary/report.md"
+	for name, content := range map[string]string{
+		"absolute target":   "[Contract](/local/contracts/arrivals.yaml)",
+		"home target":       "[Contract](~/contracts/arrivals.yaml)",
+		"file autolink":     "<file:///local/contracts/arrivals.yaml>",
+		"absolute image":    "![Sequence](/local/sequence.svg)",
+		"drive target":      `[Contract](C:\contracts\arrivals.yaml)`,
+		"escapes repo":      "[Contract](../../../../other/contracts/arrivals.yaml)",
+		"escaped separator": "[Contract](%2Flocal/contracts/arrivals.yaml)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			docs := designdoc.Parse(map[string]string{document: content})
+			err := docs.ValidatePortableLinks()
+			require.ErrorContains(t, err, document+" links to a local file")
+			assert.NotContains(t, err.Error(), content)
+		})
+	}
+	docs := designdoc.Parse(map[string]string{document: "The API accepts `/v1/arrivals`. " +
+		"The backup service copies `/home/<user>`. See [contract](../../reference/arrivals.md) " +
+		"and [example](https://example.com/v1/arrivals)."})
+	assert.NoError(t, docs.ValidatePortableLinks())
+}
+
 func TestParseAndValidateModularDesignDocs(t *testing.T) {
 	files := map[string]string{
 		"docs/design/index.md": `# Orders Platform Design

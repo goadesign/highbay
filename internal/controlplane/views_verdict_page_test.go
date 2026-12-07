@@ -126,21 +126,25 @@ if (input.nextRevision) {
   expect(query.get("change") === input.change && query.get("revision") === input.nextRevision,
     "the review must link to the exact waiting proposal");
   next.click();
-  await until(() => review() === null && page.win.location.search === next.search, "the proposal did not displace the verdict");
+  await until(() => page.text("main h1") === "Explain where the rollback approval is checked." &&
+    review() === null && page.win.location.search === next.search, "the addressed proposal did not open from the verdict");
   page.win.history.back();
   await until(() => review()?.textContent.includes(input.want), "back did not recover the same verdict");
 }
 const original = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.agreedRevision + '"]');
 expect(original?.textContent.trim() === "Read what you agreed to", "the verified result lost the link to the agreement");
 original.click();
-await until(() => page.text("main h1") === "Design agreed." && page.$(".brief-original"), "the old agreement did not reopen");
-expect(page.text("main").includes(input.agreedSummary), "the page did not show what the user agreed to");
+await until(() => page.text("main h1") === input.agreedSummary && page.$(".brief-original"), "the old agreement did not reopen");
 page.win.history.back();
 await until(() => review()?.textContent.includes(input.want), "back did not recover the verification result");
 page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=another-run");
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
 await until(() => page.text("main h1") === "This result is no longer awaiting review.", "an old verdict address opened a different run");
 expect(review() === null, "the old verdict showed evidence from the other run");
+page.win.history.pushState(null, "", "/views?change=" + input.change);
+page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
+await until(() => page.text("main h1") === (input.nextRevision ? "Explain where the rollback approval is checked." : "Verification passed."),
+  "the bare change address did not open the latest proposal or its only verdict");
 page.close();
 `)
 		})

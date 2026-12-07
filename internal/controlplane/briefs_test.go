@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -201,6 +202,170 @@ func TestBriefReadDuringAgentChoiceProbe(t *testing.T) {
 	}
 	release()
 	require.NoError(t, <-submitted)
+}
+
+// TestBriefOutcomesFollowAndReopen checks that a new report wakes the workspace,
+// survives a server restart, and can be replaced only before the first proposal.
+func TestBriefOutcomesFollowAndReopen(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "architect", Kind: CallerGuide})
+	other := WithPrincipal(t.Context(), Principal{ID: "other", CallerID: "other-architect", Kind: CallerGuide})
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t),
+		Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}},
+	}
+	cp := newControlPlane(t, opts)
+	cp.changesWait = 100 * time.Millisecond
+	const words = "Track parcels by carrier."
+	started, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words})
+	require.NoError(t, err)
+	id := started.ChangeID
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
+	require.NoError(t, err)
+	initial, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+
+	report := &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: id,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track in-transit parcels.",
+			Outcomes:    []string{"See when the carrier last scanned a parcel."},
+		},
+	}
+	_, err = cp.RecordBriefOutcomes(user, report)
+	assertServiceError(t, err, "forbidden")
+	_, err = cp.RecordBriefOutcomes(other, report)
+	assertServiceError(t, err, "not_found")
+	saved, err := cp.RecordBriefOutcomes(guide, report)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, saved.Revision)
+	replayed, err := cp.RecordBriefOutcomes(guide, report)
+	require.NoError(t, err)
+	assert.Equal(t, saved, replayed)
+	version, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: initial.Version})
+	require.NoError(t, err)
+	assert.NotEqual(t, initial.Version, version.Version)
+	require.NoError(t, cp.Close())
+
+	reopened := newControlPlane(t, opts)
+	browser, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
+	require.NoError(t, err)
+	assert.Equal(t, words, browser.Brief)
+	assert.Equal(t, saved, browser.Outcomes)
+	architect, err := reopened.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
+	require.NoError(t, err)
+	assert.Equal(t, browser.Outcomes, architect.Outcomes)
+	corrected := &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: id,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track delivered and in-transit parcels.",
+			Outcomes:    []string{"See the latest scan and the delivery time."},
+			SourceReads: []*genhighbay.BriefSourceRead{{
+				Label: "Carrier reference", Locator: "/evidence/carrier-interface.yaml",
+				Observed: "The contract lists a delivery timestamp.",
+			}},
+		},
+	}
+	_, err = reopened.RecordBriefOutcomes(guide, corrected)
+	assertServiceError(t, err, "conflict")
+	corrected.PreviousRevision = architect.Outcomes.Revision
+	replacement, err := reopened.RecordBriefOutcomes(guide, corrected)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, replacement.Revision)
+
+	_, err = reopened.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID: id, Prompt: words, Analysis: refundAnalysis(words),
+	})
+	require.NoError(t, err)
+	replayed, err = reopened.RecordBriefOutcomes(guide, corrected)
+	require.NoError(t, err, "a lost reply can still be recovered after the proposal is saved")
+	assert.Equal(t, replacement, replayed)
+	report.PreviousRevision = replacement.Revision
+	_, err = reopened.RecordBriefOutcomes(guide, report)
+	assertServiceError(t, err, "conflict")
+	browser, err = reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
+	require.NoError(t, err)
+	assert.Equal(t, words, browser.Brief)
+	assert.Equal(t, replacement, browser.Outcomes)
+	revision, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: id})
+	require.NoError(t, err)
+	snapshot, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &id, RequestRevision: &revision.RequestRevision,
+	})
+	require.NoError(t, err)
+	data, err := json.Marshal(snapshot.DesignDocs)
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), corrected.Direction.SourceReads[0].Locator)
+}
+
+// TestProposalsKeepBriefSourceReferencesPrivate lets the Architect repair a
+// refused first draft and verifies that a later revision cannot publish the
+// private reference either.
+func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
+	require.NoError(t, err)
+	const locator = "/evidence/carrier-interface.yaml"
+	const document = "docs/design/boundary/report.md"
+	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: brief.ChangeID,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track arriving parcels.",
+			Outcomes:    []string{"See when a parcel arrives."},
+			SourceReads: []*genhighbay.BriefSourceRead{
+				{Label: "Carrier contract", Locator: locator, Observed: "The carrier reports arrival scans."},
+				{Label: "Design overview", Locator: "docs/design/index.md", Observed: "The project tracks parcels."},
+			},
+		},
+	})
+	require.NoError(t, err)
+	workspace, dev, ino := cp.currentWorkspaceTarget()
+	const operationID = "abababababababababababababababab"
+	stageReport := func(report string) {
+		authored := map[string]string{document: report}
+		encoded, err := designSourceFromModuleSnapshot(authored)
+		require.NoError(t, err)
+		evaluated := baseStudioSystemEval()
+		evaluated.StudioDocs = studioDesignDocsFromAuthored(authored)
+		cp.storyRefreshMu.Lock()
+		defer cp.storyRefreshMu.Unlock()
+		cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
+			{owner: pageOwner, workspaceDir: workspace, workspaceDev: dev, workspaceIno: ino}: {
+				id: operationID, state: storyRefreshStateSucceeded, evalOutcome: evaluated.Outcome,
+				systemEval: evaluated, designSource: encoded,
+			},
+		}
+	}
+	stageReport("The carrier documents its arrival scans in `" + locator + "`.")
+	proposal := &genhighbay.ProposeChangePayload{
+		ChangeID: brief.ChangeID, Prompt: "Track arrivals.",
+		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
+	}
+	_, err = cp.ProposeChange(guide, proposal)
+	assertServiceError(t, err, "unprocessable")
+	require.ErrorContains(t, err, document+" includes a private source reference")
+	assert.NotContains(t, err.Error(), locator)
+
+	stageReport("The carrier contract describes `/v1/arrivals`, as listed in `docs/design/index.md`.")
+	first, err := cp.ProposeChange(guide, proposal)
+	require.NoError(t, err)
+	stageReport("Looked at " + locator + " for the carrier's arrival scan.")
+	revised := revisionPayload(brief.ChangeID, first.RequestRevision, "Find late arrivals", first.Examples[0].ID)
+	revised.StoryRefreshOpID = new(operationID)
+	_, err = cp.ReviseChange(guide, revised)
+	assertServiceError(t, err, "unprocessable")
+	require.ErrorContains(t, err, document+" includes a private source reference")
+	assert.NotContains(t, err.Error(), locator)
+	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, first.RequestRevision, saved.RequestRevision)
+	private, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, locator, private.Outcomes.Direction.SourceReads[0].Locator)
 }
 
 // TestBeginChangeReusesUnproposedBrief confirms that only the first proposal moves a

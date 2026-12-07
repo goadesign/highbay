@@ -7083,6 +7083,146 @@ func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restor
 	}
 }
 
+// BuildRecordBriefOutcomesRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "record_brief_outcomes"
+// endpoint
+func (c *Client) BuildRecordBriefOutcomesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.RecordBriefOutcomesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "record_brief_outcomes", "*highbay.RecordBriefOutcomesPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/briefs/%v/outcomes", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RecordBriefOutcomesHighbayPath(changeID), RawPath: rawPath}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "record_brief_outcomes", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRecordBriefOutcomesRequest returns an encoder for requests sent to the
+// highbay record_brief_outcomes server.
+func EncodeRecordBriefOutcomesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RecordBriefOutcomesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "record_brief_outcomes", "*highbay.RecordBriefOutcomesPayload", v)
+		}
+		body := NewRecordBriefOutcomesRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "record_brief_outcomes", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRecordBriefOutcomesResponse returns a decoder for responses returned
+// by the highbay record_brief_outcomes endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeRecordBriefOutcomesResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRecordBriefOutcomesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RecordBriefOutcomesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err)
+			}
+			err = ValidateRecordBriefOutcomesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_brief_outcomes", err)
+			}
+			res := NewRecordBriefOutcomesBriefOutcomesOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body RecordBriefOutcomesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err)
+			}
+			err = ValidateRecordBriefOutcomesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_brief_outcomes", err)
+			}
+			return nil, NewRecordBriefOutcomesNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body RecordBriefOutcomesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err)
+			}
+			err = ValidateRecordBriefOutcomesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_brief_outcomes", err)
+			}
+			return nil, NewRecordBriefOutcomesConflict(&body)
+		case http.StatusForbidden:
+			var (
+				body RecordBriefOutcomesForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err)
+			}
+			err = ValidateRecordBriefOutcomesForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "record_brief_outcomes", err)
+			}
+			return nil, NewRecordBriefOutcomesForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "record_brief_outcomes", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "record_brief_outcomes", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildStartBuildRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "start_build" endpoint
 func (c *Client) BuildStartBuildRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -11820,6 +11960,56 @@ func unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo(v *Bri
 	return res
 }
 
+// unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes builds a value of
+// type *highbay.BriefOutcomes from a value of type *BriefOutcomesResponseBody.
+func unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(v *BriefOutcomesResponseBody) *highbay.BriefOutcomes {
+	res := &highbay.BriefOutcomes{
+		Revision: *v.Revision,
+	}
+	res.Direction = unmarshalBriefDesignDirectionResponseBodyToHighbayBriefDesignDirection(v.Direction)
+
+	return res
+}
+
+// unmarshalBriefDesignDirectionResponseBodyToHighbayBriefDesignDirection
+// builds a value of type *highbay.BriefDesignDirection from a value of type
+// *BriefDesignDirectionResponseBody.
+func unmarshalBriefDesignDirectionResponseBodyToHighbayBriefDesignDirection(v *BriefDesignDirectionResponseBody) *highbay.BriefDesignDirection {
+	res := &highbay.BriefDesignDirection{
+		SystemScope: *v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*highbay.BriefSourceRead, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = unmarshalBriefSourceReadResponseBodyToHighbayBriefSourceRead(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalBriefSourceReadResponseBodyToHighbayBriefSourceRead builds a value
+// of type *highbay.BriefSourceRead from a value of type
+// *BriefSourceReadResponseBody.
+func unmarshalBriefSourceReadResponseBodyToHighbayBriefSourceRead(v *BriefSourceReadResponseBody) *highbay.BriefSourceRead {
+	res := &highbay.BriefSourceRead{
+		Label:    *v.Label,
+		Locator:  *v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: *v.Observed,
+	}
+
+	return res
+}
+
 // unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief builds a value of
 // type *highbay.SubmittedBrief from a value of type
 // *SubmittedBriefResponseBody.
@@ -11837,6 +12027,9 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 			continue
 		}
 		res.Attachments[i] = unmarshalBriefAttachmentInfoResponseBodyToHighbayBriefAttachmentInfo(val)
+	}
+	if v.Outcomes != nil {
+		res.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(v.Outcomes)
 	}
 
 	return res
@@ -11858,6 +12051,92 @@ func unmarshalArchitectBriefFileResponseBodyToHighbayArchitectBriefFile(v *Archi
 	res := &highbay.ArchitectBriefFile{
 		Name: *v.Name,
 		Path: *v.Path,
+	}
+
+	return res
+}
+
+// marshalHighbayBriefDesignDirectionToBriefDesignDirectionRequestBody builds a
+// value of type *BriefDesignDirectionRequestBody from a value of type
+// *highbay.BriefDesignDirection.
+func marshalHighbayBriefDesignDirectionToBriefDesignDirectionRequestBody(v *highbay.BriefDesignDirection) *BriefDesignDirectionRequestBody {
+	res := &BriefDesignDirectionRequestBody{
+		SystemScope: v.SystemScope,
+	}
+	if v.Outcomes != nil {
+		res.Outcomes = make([]string, len(v.Outcomes))
+		for i, val := range v.Outcomes {
+			res.Outcomes[i] = val
+		}
+	} else {
+		res.Outcomes = []string{}
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*BriefSourceReadRequestBody, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = marshalHighbayBriefSourceReadToBriefSourceReadRequestBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayBriefSourceReadToBriefSourceReadRequestBody builds a value of
+// type *BriefSourceReadRequestBody from a value of type
+// *highbay.BriefSourceRead.
+func marshalHighbayBriefSourceReadToBriefSourceReadRequestBody(v *highbay.BriefSourceRead) *BriefSourceReadRequestBody {
+	res := &BriefSourceReadRequestBody{
+		Label:    v.Label,
+		Locator:  v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: v.Observed,
+	}
+
+	return res
+}
+
+// marshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection builds a
+// value of type *highbay.BriefDesignDirection from a value of type
+// *BriefDesignDirectionRequestBody.
+func marshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(v *BriefDesignDirectionRequestBody) *highbay.BriefDesignDirection {
+	res := &highbay.BriefDesignDirection{
+		SystemScope: v.SystemScope,
+	}
+	if v.Outcomes != nil {
+		res.Outcomes = make([]string, len(v.Outcomes))
+		for i, val := range v.Outcomes {
+			res.Outcomes[i] = val
+		}
+	} else {
+		res.Outcomes = []string{}
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*highbay.BriefSourceRead, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = marshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(val)
+		}
+	}
+
+	return res
+}
+
+// marshalBriefSourceReadRequestBodyToHighbayBriefSourceRead builds a value of
+// type *highbay.BriefSourceRead from a value of type
+// *BriefSourceReadRequestBody.
+func marshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(v *BriefSourceReadRequestBody) *highbay.BriefSourceRead {
+	res := &highbay.BriefSourceRead{
+		Label:    v.Label,
+		Locator:  v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: v.Observed,
 	}
 
 	return res

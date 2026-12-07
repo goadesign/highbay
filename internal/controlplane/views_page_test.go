@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
@@ -42,15 +43,19 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 		})
 		assert.NoError(t, err)
 	})
-	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "summary": card.Summary}, `
 const page = await openPage(origin, { link: input.link });
-const proposal = () => page.$('main a[href="/views?change=' + input.change + '"]');
+const proposal = () => page.$('main a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]');
 const count = () => page.$(".workspace-count");
+await until(() => count()?.textContent === "1", "the proposal was not counted");
+page.$('a[href="/views?view=needs-you"]').click();
 await until(() => count()?.textContent === "1" && proposal(), "the proposal was not listed for review");
 proposal().click();
-await until(() => page.text("main h1") === "Proposal ready.", "the proposal did not open for review");
+await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
 await control(origin, "act", { key: "file-defect" });
-await until(() => !count() && page.text("main h1") === "Proposal", "the open proposal still invited review");
+await until(() => !count() && page.text("main").includes("Expired approval can trigger rollback"),
+  "the issue did not show on the open proposal or still invited review");
+expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
 page.$('a[href="/views?view=needs-you"]').click();
 await until(() => page.text("main h1") === "Nothing needs you.", "the defect still counted as a request");
 expect(!page.$('.workspace-waiting a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
@@ -76,7 +81,7 @@ func TestViewsPageRefreshesTheSelectedProposalBeforeSending(t *testing.T) {
 const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the proposal was not listed");
 row.click();
-await until(() => page.text("main h1") === "Proposal ready.", "the selected proposal did not open");
+await until(() => page.text("main h1") === "Cap refunds", "the selected proposal did not open");
 page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
 const note = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 page.type(note, "Show how the refund limit applies.");
@@ -110,6 +115,185 @@ page.close();
 	defer team.mu.Unlock()
 	require.NotNil(t, team.sent)
 	assert.Equal(t, "Show how the refund limit applies.", team.sent.Text)
+}
+
+// TestViewsPageKeepsTheQuestionOnItsProposal reads a question from Needs you
+// and preserves its draft when the Architect replaces the proposal.
+func TestViewsPageKeepsTheQuestionOnItsProposal(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
+	first := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis(
+		"Cap refunds", &genhighbay.CP1AnalysisAmbiguity{
+			Question:    "How are large refunds handled?",
+			Options:     []string{"Approve automatically", "Ask a manager"},
+			DraftOption: new("Ask a manager"),
+		}, &genhighbay.CP1AnalysisAmbiguity{
+			Question: "Who tells the customer?",
+			Options:  []string{"The manager", "The billing team"},
+		},
+	))
+	ps := startPageServer(t, cp)
+	ps.act("revise", func() {
+		_, err := cp.ReviseChange(guide, revisionPayload(
+			first.ChangeID, first.RequestRevision, "Review large refunds", first.Examples[0].ID,
+		))
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{"revision": first.RequestRevision}, `
+const page = await openPage(origin, { link: input.link });
+const request = await until(() => page.$('a[href="/views?view=needs-you"]'), "Needs you did not open");
+request.click();
+const question = await until(() => page.$('a[href*="decision="]'), "the question was not listed");
+expect(question.href.includes("revision=" + input.revision), "the question link omitted the displayed proposal revision");
+question.click();
+await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the named question did not open");
+expect(page.text(".ui-question-card").includes("Question 1 of 2"), "the first question did not show its progress");
+expect(page.text(".ui-question-card").includes("In this draft"), "the draft choice was not identified");
+expect(page.$('.ui-question-card [role="radio"][aria-checked="true"]') === null, "the draft choice was selected automatically");
+page.$$(".ui-question-card button").find((item) => item.textContent === "Skip for now").click();
+await until(() => page.text(".ui-question-card h2") === "Who tells the customer?", "skipping did not open the next question");
+expect(page.text(".ui-question-card").includes("Question 2 of 2"), "the second question did not show its progress");
+expect(page.sent("POST", "/team/messages").length === 0, "skipping sent an answer");
+page.$$(".ui-question-card button").find((item) => item.textContent === "Skip for now").click();
+const firstQuestion = await until(() => page.$$("main button").find((item) => item.textContent === "How are large refunds handled?"),
+  "the skipped question was removed from the proposal");
+firstQuestion.click();
+await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the skipped question did not reopen");
+page.$$('.ui-question-card [role="radio"]').at(-1).click();
+const field = await until(() => page.$(".ui-question-card textarea"), "the custom answer did not open");
+page.type(field, "Ask the manager who approved the order.");
+const search = page.win.location.search;
+const reopened = await openPage(origin, { search, storage: page.win.localStorage });
+const reopenedField = await until(() => reopened.$(".ui-question-card textarea"), "reopening the exact question did not restore its answer");
+expect(reopenedField.value === "Ask the manager who approved the order.", "reopening the exact question lost the answer draft");
+page.close();
+await control(origin, "act", { key: "revise" });
+await until(() => reopened.text('[role="alert"]').includes("This proposal has changed."), "the older proposal was not marked stale");
+expect(reopenedField.value === "Ask the manager who approved the order.", "the portal lost the answer draft");
+expect(reopened.$('.ui-question-card button[type=submit]').disabled, "the stale question still accepted an answer");
+const stale = await openPage(origin, { search, storage: reopened.win.localStorage });
+const recovered = await until(() => stale.$('textarea[readonly]'), "the obsolete question lost its unsent answer on reload");
+expect(recovered.value === "Ask the manager who approved the order.", "the preserved answer changed");
+stale.close();
+reopened.$$("main button").find((button) => button.textContent === "Open current proposal").click();
+await until(() => reopened.text("main h1") === "Review large refunds", "the current proposal did not open");
+reopened.close();
+`)
+}
+
+// TestViewsPageAgreesEarlyWithBuildChoices checks that agreement sends the
+// selected proposal, Builder and Tester preferences, and the permission choice.
+func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{
+		Team: &TeamBinding{Owner: pageOwner, Service: team}, RunsDir: t.TempDir(), BuildCacheDir: t.TempDir(),
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
+	})
+	guide := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = nil
+	source, err := designSourceFromModuleSnapshot(map[string]string{
+		"docs/design/boundary/report.md": "The carrier reports arrivals. This project tracks late arrivals.",
+	})
+	require.NoError(t, err)
+	directory, dev, ino := cp.currentWorkspaceTarget()
+	const operationID = "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
+		{owner: pageOwner, workspaceDir: directory, workspaceDev: dev, workspaceIno: ino}: {
+			id: operationID, state: storyRefreshStateSucceeded, evalOutcome: evaluation.Outcome,
+			snapshotDigest: "proposal-browser-fixture", systemEval: evaluation, designSource: source,
+		},
+	}
+	cp.storyRefreshMu.Unlock()
+	change, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID: "arrivals", Prompt: "Track late arrivals.",
+		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": change.ChangeID, "revision": change.RequestRevision}, `
+const page = await openPage(origin, { link: input.link });
+const link = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the proposal was not listed");
+link.click();
+await until(() => page.text("main").includes("The carrier reports arrivals."), "the selected proposal's boundary report did not open");
+const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree before review finishes"),
+  "the proposal did not offer early agreement");
+early.click();
+const dialog = () => page.$('#workspace-agree-early[open]');
+const wait = await until(() => dialog()?.querySelector('.highbay-modal-footer [data-primary-action="true"]'),
+  "the early agreement confirmation did not open");
+expect(wait.textContent === "Wait for the review", "the default action did not wait for review");
+wait.click();
+await until(() => !dialog(), "waiting left the dialog open");
+expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
+early.click();
+const form = await until(dialog, "the early agreement confirmation did not reopen");
+const changeChoices = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent === "Change"),
+  "Builder and Tester choices did not load");
+changeChoices.click();
+const skip = await until(() => page.$(".model-permissions input"), "the build launch permissions did not open");
+expect(skip.checked, "the permission option did not default on");
+skip.click();
+const agree = () => page.$$("#workspace-agree-early .highbay-modal-footer button").find((button) => button.textContent === "Agree now");
+await until(() => !agree().disabled, "the browser could not agree on the installed options");
+agree().click();
+const write = await until(() => page.sent("POST", "/changes/confirm")[0], "agreement did not send");
+expect(write.body.request_revision === input.revision && write.body.waive_skeptic, "agreement did not name the displayed proposal and waiver");
+expect(Object.keys(write.body.build_choices).sort().join(",") === "builder,test_writer", "agreement did not use the exact build roles");
+expect(Object.values(write.body.build_choices).every((choice) => !choice.yolo), "agreement lost the permission choice");
+await until(() => page.text("main").includes("The carrier reports arrivals.") &&
+  !page.$$("main button").some((button) => button.textContent === "Agree before review finishes"),
+  "the agreed design still offered early agreement");
+page.close();
+`)
+	team.mu.Lock()
+	defer team.mu.Unlock()
+	assert.Contains(t, team.choices, "builder")
+	assert.Contains(t, team.choices, "test_writer")
+}
+
+// TestViewsPageDeclinesOnlyTheWaitingProposal follows the browser back to
+// the agreement that was in force before the newer proposal arrived.
+func TestViewsPageDeclinesOnlyTheWaitingProposal(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	first := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds"))
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
+		Answers: map[string]string{}, Examples: first.Examples,
+	})
+	require.NoError(t, err)
+	newer, err := cp.ReviseChange(guide, revisionPayload(
+		first.ChangeID, agreed.RequestRevision, "Ask before large refunds", first.Examples[0].ID,
+	))
+	require.NoError(t, err)
+	require.NotNil(t, newer.ProposedRevision)
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": first.ChangeID, "revision": newer.ProposedRevision.RequestRevision}, `
+const page = await openPage(origin, { link: input.link });
+const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the change was not listed");
+row.click();
+await until(() => page.text("main h1") === "Ask before large refunds", "the waiting proposal did not open");
+const decline = await until(() => page.$$("main button").find((button) => button.textContent === "Decline proposal"),
+  "the waiting proposal did not offer a decline action");
+decline.click();
+const confirmation = await until(() => page.$('#workspace-decline-proposal[open] .highbay-modal-footer button'),
+  "the decline confirmation did not open");
+expect(page.sent("POST", "/changes/decline").length === 0, "opening the confirmation declined the proposal");
+confirmation.click();
+const write = await until(() => page.sent("POST", "/changes/decline")[0], "declining did not send");
+expect(write.body.request_revision === input.revision, "declining did not name the proposal just shown");
+await until(() => page.text("main h1") === "Cap refunds", "the agreement in force did not reopen");
+page.close();
+`)
+	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: first.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, current.ProposedRevision)
+	assert.Equal(t, agreed.RequestRevision, current.RequestRevision)
 }
 
 // TestViewsPageKeepsPlaceInProjectChannel opens a long channel, reads older
@@ -226,7 +410,7 @@ page.$('a[href="/views?change=' + input.unreadable + '"]').click();
 await until(() => page.text("main h1").includes("could not be read"), "the damaged change did not open a recovery view");
 expect(page.$$("main button").some((button) => button.textContent === "Ask Architect to repair"), "no route to the Architect");
 await control(origin, "act", { key: "repair-card" });
-await until(() => count() === "2" && page.text("main h1") === "Proposal ready.", "repair did not restore the selected change and both requests");
+await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
 page.$('a[href="/views?view=needs-you"]').click();
 await until(() => page.$('a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') && page.text("main h1") === "Two things need you.",
   "the workspace lost the other change after repair");

@@ -1076,6 +1076,10 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		span.SetAttributes(attribute.String("highbay.public_summary", "This brief already has a Change Card. Read it with get_change and update it with revise_change."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
+	if err := c.checkProposalSourcePrivacy(p.ChangeID, snapshot.systemEval); err != nil {
+		unlockLocks()
+		return nil, err
+	}
 	if snapshot.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
 			unlockLocks()

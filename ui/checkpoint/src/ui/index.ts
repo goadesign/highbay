@@ -5,6 +5,7 @@ export { Dock } from "./dock";
 export { Popover } from "./popover";
 export { AgentChoiceFields, LaunchChoicesBox } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
+export { Ledger, LedgerRow, QuestionCard, Stage, type QuestionDraft } from "./design-review";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export { TerminalPane } from "./terminal";

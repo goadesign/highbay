@@ -15,6 +15,33 @@ var BriefAttachmentInfo = Type("BriefAttachmentInfo", func() {
 	Required("name", "media_type", "size_bytes")
 })
 
+// BriefSourceRead records a source the Architect consulted in the project.
+var BriefSourceRead = Type("BriefSourceRead", func() {
+	Description("A source the Architect consulted before proposing the design. It stays in the project's private brief record.")
+	Attribute("label", String, "Short name the person can recognize.", func() { Pattern(nonBlank); MaxLength(200) })
+	Attribute("locator", String, "Private path or reference that identifies what the Architect read.", func() { Pattern(nonBlank); MaxLength(2048) })
+	Attribute("read_at", String, "When the Architect read it, if the source read recorded a time.", func() { Format(FormatDateTime) })
+	Attribute("observed", String, "The information from this source that matters to this change.", func() { Pattern(nonBlank); MaxLength(1000) })
+	Required("label", "locator", "observed")
+})
+
+// BriefDesignDirection describes what the Architect plans to carry into the first proposal.
+var BriefDesignDirection = Type("BriefDesignDirection", func() {
+	Description("The Architect's initial scope and outcomes for a submitted brief. The person can correct either while the Architect continues drafting.")
+	Attribute("system_scope", String, "One sentence about what the system in this project is responsible for.", func() { Pattern(nonBlank); MaxLength(400) })
+	Attribute("outcomes", ArrayOf(String, func() { Pattern(nonBlank); MaxLength(400) }), "What the proposed design should let people or other systems do.", func() { MinLength(1) })
+	Attribute("source_reads", ArrayOf(BriefSourceRead), "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.")
+	Required("system_scope", "outcomes")
+})
+
+// BriefOutcomes is the Architect's saved direction at one brief revision.
+var BriefOutcomes = Type("BriefOutcomes", func() {
+	Description("The saved design direction shown on the brief before its first proposal.")
+	Attribute("revision", Int64, "Version to use when replacing this direction.", func() { Minimum(1) })
+	Attribute("direction", BriefDesignDirection, "The system's scope and the outcomes the Architect plans to cover.")
+	Required("revision", "direction")
+})
+
 // SubmittedBrief is the original request, independent of the proposal that implements it.
 var SubmittedBrief = Type("SubmittedBrief", func() {
 	Description("The saved words and file metadata the workspace shows when a person reopens a brief.")
@@ -23,6 +50,7 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("attachments", ArrayOf(BriefAttachmentInfo), "The files saved with these words, in attachment order.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
 	Attribute("architect_read_at", String, "When the Architect first opened the brief. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
 	Required("change_id", "brief", "attachments", "submitted_at")
 })
 
@@ -65,6 +93,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
+	Attribute("outcomes", BriefOutcomes, "The current saved direction, when the Architect has already reported outcomes for this brief.")
 	Required("change_id", "brief", "attachments")
 })
 
@@ -168,6 +197,25 @@ func briefMethods() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+		})
+	})
+	Method("record_brief_outcomes", func() {
+		Description("Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.")
+		Payload(func() {
+			Attribute("change_id", String, "The brief from get_brief.", func() { MinLength(1) })
+			Attribute("previous_revision", Int64, "The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.", func() { Minimum(0) })
+			Attribute("direction", BriefDesignDirection, "The complete replacement scope and outcomes.")
+			Required("change_id", "previous_revision", "direction")
+		})
+		Result(BriefOutcomes)
+		Error("not_found", ErrorResult, "The Architect has no saved brief with this change ID.")
+		Error("conflict", ErrorResult, "Another outcome report replaced the one named by the request, or the brief already has a proposal.")
+		Tool("record_brief_outcomes", "Save the scope and outcomes to show on the brief. Pass the current outcomes revision from get_brief, or zero for the first report. Read the brief again after a conflict if a first proposal has not been saved.")
+		HTTP(func() {
+			PUT("/changes/briefs/{change_id}/outcomes")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
 		})
 	})
 }

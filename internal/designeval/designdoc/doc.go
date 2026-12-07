@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"cmp"
 	"fmt"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -46,6 +47,8 @@ type (
 		DecisionDocs map[string]string `json:"decision_docs"`
 		// Refs lists all extracted @symbol references outside block code/comments in file/line order.
 		Refs []SymbolRef `json:"refs"`
+		// firstLocalLinkFile identifies the first file containing a link to a machine-local path.
+		firstLocalLinkFile string
 	}
 
 	// SymbolInventory holds the known cross-layer keys declared by the evaluated
@@ -158,8 +161,11 @@ func Parse(files map[string]string) *ParsedDocs {
 	out.Files = docPaths
 
 	for _, docPath := range docPaths {
-		refs := extractRefs(docPath, cleanFiles[docPath])
+		refs, localLink := inspectMarkdown(docPath, cleanFiles[docPath])
 		out.Refs = append(out.Refs, refs...)
+		if localLink && out.firstLocalLinkFile == "" {
+			out.firstLocalLinkFile = docPath
+		}
 		if docPath == modularIndexPath && slices.ContainsFunc(refs, func(ref SymbolRef) bool {
 			return ref.Kind == SymbolService && ref.Target == "index"
 		}) {
@@ -167,6 +173,41 @@ func Parse(files map[string]string) *ParsedDocs {
 		}
 	}
 	return out
+}
+
+// ValidatePortableLinks refuses a local link before the evaluator publishes a design.
+// The error names the document without quoting the author's private destination.
+func (p *ParsedDocs) ValidatePortableLinks() error {
+	if p.firstLocalLinkFile != "" {
+		return fmt.Errorf("%s links to a local file. Use a shared URL or a path inside the repository", p.firstLocalLinkFile)
+	}
+	return nil
+}
+
+// IsLocalReference reports whether a path or link depends on this machine.
+// Relative paths start at the directory of file. Use "." for paths relative
+// to the repository root. Shared URLs and paths inside the repository are portable.
+func IsLocalReference(file, reference string) bool {
+	scheme, suffix, hasScheme := strings.Cut(reference, ":")
+	if hasScheme && (strings.EqualFold(scheme, "file") || len(scheme) == 1 &&
+		(strings.HasPrefix(suffix, "/") || strings.HasPrefix(suffix, `\`))) {
+		return true
+	}
+	if u, err := url.Parse(reference); err == nil {
+		if u.IsAbs() {
+			return false
+		}
+		if u.Host != "" {
+			return true
+		}
+		reference = u.Path
+	}
+	target := strings.ReplaceAll(reference, `\`, "/")
+	if strings.HasPrefix(target, "/") || strings.HasPrefix(target, "~/") {
+		return true
+	}
+	joined := path.Join(path.Dir(file), target)
+	return joined == ".." || strings.HasPrefix(joined, "../")
 }
 
 // Validate checks the modular overview, service specifications, and their
@@ -243,27 +284,36 @@ func Validate(parsed *ParsedDocs, symbols SymbolInventory) []Diagnostic {
 	return sortDiagnostics(diags)
 }
 
-// extractRefs parses content as CommonMark + GFM and walks the AST, extracting
+// inspectMarkdown parses content as CommonMark + GFM and walks the AST, checking
+// link destinations separately from prose and extracting
 // @kind:target references only from visible ast.Text nodes (including inline
 // ast.CodeSpan children, emphasis, headings, lists, blockquotes, GFM tables,
 // and visible link labels) while skipping fenced/indented code blocks, HTML
 // blocks/inline HTML comments, autolinks, and link/image URL destinations.
-func extractRefs(file, content string) []SymbolRef {
+func inspectMarkdown(file, content string) ([]SymbolRef, bool) {
 	source := []byte(content)
 	if len(source) == 0 {
-		return nil
+		return nil, false
 	}
 	newlines := indexNewlines(source)
 	doc := markdownParser.Parse(text.NewReader(source))
 
 	var refs []SymbolRef
+	var localLink bool
 	if err := ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch node := n.(type) {
-		case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *ast.RawHTML, *ast.AutoLink:
+		case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *ast.RawHTML:
 			return ast.WalkSkipChildren, nil
+		case *ast.AutoLink:
+			localLink = localLink || IsLocalReference(file, string(node.URL(source)))
+			return ast.WalkSkipChildren, nil
+		case *ast.Link:
+			localLink = localLink || IsLocalReference(file, string(node.Destination))
+		case *ast.Image:
+			localLink = localLink || IsLocalReference(file, string(node.Destination))
 		case *ast.Text:
 			if isContinuationOfPrevText(node) {
 				return ast.WalkContinue, nil
@@ -276,7 +326,7 @@ func extractRefs(file, content string) []SymbolRef {
 		// The visitor above never returns a non-nil error.
 		panic(fmt.Sprintf("walk design doc AST for %s: %v", file, err))
 	}
-	return refs
+	return refs, localLink
 }
 
 // isContinuationOfPrevText reports whether node is immediately contiguous in

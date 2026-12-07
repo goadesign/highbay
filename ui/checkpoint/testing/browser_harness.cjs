@@ -558,7 +558,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     : await evaluate(
         views,
         `(() => {
-          const panes = document.querySelector("[data-view=brief]");
+          const panes = document.querySelector("main[data-view]");
           const stage = document.getElementById("highbay-checkpoint-view");
           return {
             found: true,
@@ -874,6 +874,57 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `document.querySelector('[aria-label="Close Agents"]').click(), true`);
     const restored = await until(tab, "document.activeElement === document.querySelector('.workspace-channel-note button')");
     if (restored.timed_out) throw new Error("The Agents pane did not return focus to its opener");
+    const reported = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/outcomes", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + input.brief_guide, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        previous_revision: 0,
+        direction: {
+          system_scope: "Track arriving parcels for warehouse staff.",
+          outcomes: ["See which parcels should arrive today.", "Find parcels with a missing scan."],
+          source_reads: [{
+            label: "Carrier reference", locator: "/evidence/parcel-api.yaml",
+            observed: "The delivery contract exposes only arrival scans.",
+          }],
+        },
+      }),
+    });
+    if (!reported.ok) throw new Error("The Architect could not record outcomes: " + reported.status);
+    const outcomes = await until(tab, "document.querySelector('.ui-ledger')?.textContent.includes('Find parcels with a missing scan.')");
+    if (outcomes.timed_out) throw new Error("The saved outcomes did not appear on the open Brief");
+    const sourceAction = `Array.from(document.querySelectorAll('main button')).find((button) =>
+      button.textContent === "Where the Architect looked")`;
+    const sourceActionStyled = await evaluate(tab, `(() => {
+      const style = getComputedStyle(${sourceAction});
+      return style.borderTopWidth === "0px" && style.textDecorationLine === "underline";
+    })()`);
+    if (!sourceActionStyled) throw new Error("Opening source notes should look like a workspace text action");
+    await captureBriefScreens(tab, input.capture_directory, "brief-outcomes");
+    await evaluate(tab, `(${sourceAction}).click(), true`);
+    const evidence = await until(tab, `document.querySelector('#workspace-private-source-reads[open]')?.textContent.includes('/evidence/parcel-api.yaml')`);
+    if (evidence.timed_out) throw new Error("The source evidence could not be reopened on the project page");
+    await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
+    await until(tab, `!document.querySelector('#workspace-private-source-reads[open]')`);
+    await evaluate(tab, `document.querySelector('[aria-label="Correct Find parcels with a missing scan."]').click(), true`);
+    const noteOpened = await until(tab, `document.querySelector('#workspace-design-note[open] blockquote')?.textContent === "Find parcels with a missing scan."`);
+    if (noteOpened.timed_out) throw new Error("The correction did not identify the selected outcome");
+    await evaluate(tab, `(() => {
+      const field = document.querySelector('#workspace-design-note textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Include only missed arrival scans.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    })()`);
+    await until(tab, `!document.querySelector('#workspace-design-note button[type="submit"]').disabled`);
+    await evaluate(tab, `document.querySelector('#workspace-design-note button[type="submit"]').click(), true`);
+    const sent = await until(tab, `document.querySelector('#highbay-checkpoint-status')?.textContent === "Correction sent to the Architect."`);
+    if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
+    const posted = await until(tab, `document.querySelector('.workspace-messages')?.textContent.includes('Include only missed arrival scans.') &&
+      document.querySelector('.workspace-messages')?.textContent.includes('Find parcels with a missing scan.')`);
+    if (posted.timed_out) throw new Error("The Project channel did not show the correction and its subject");
+    await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(id));
+    const reopened = await until(tab, `document.querySelector('.ui-ledger')?.textContent.includes('Find parcels with a missing scan.') &&
+      document.querySelector('.brief-original')?.textContent.includes('parcel-notes.txt')`);
+    if (reopened.timed_out) throw new Error("The outcomes and original brief did not reopen together");
   }
   facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });

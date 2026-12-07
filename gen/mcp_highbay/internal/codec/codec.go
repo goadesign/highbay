@@ -3477,6 +3477,135 @@ func ValidateGetBriefResultArchitectBriefFileTransport(value *GetBriefResultArch
 	return err
 }
 
+// GetBriefResultBriefDesignDirectionTransport stores JSON fields until they have been validated.
+type GetBriefResultBriefDesignDirectionTransport struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope *string `json:"system_scope"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `json:"outcomes"`
+	// Private evidence of the sources consulted so far. Leave it out until there
+	// is a source read to report.
+	SourceReads []*GetBriefResultBriefSourceReadTransport `json:"source_reads,omitempty"`
+}
+
+// ValidateGetBriefResultBriefDesignDirectionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBriefDesignDirectionTransport(value *GetBriefResultBriefDesignDirectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if value.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if value.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *value.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *value.SystemScope, utf8.RuneCountInString(*value.SystemScope), 400, false))
+		}
+	}
+	if len(value.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", value.Outcomes, len(value.Outcomes), 1, true))
+	}
+	for _, e := range value.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range value.SourceReads {
+		if e != nil {
+			if err2 := ValidateGetBriefResultBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBriefResultBriefOutcomesTransport stores JSON fields until they have been validated.
+type GetBriefResultBriefOutcomesTransport struct {
+	// Version to use when replacing this direction.
+	Revision *int64 `json:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *GetBriefResultBriefDesignDirectionTransport `json:"direction"`
+}
+
+// ValidateGetBriefResultBriefOutcomesTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBriefOutcomesTransport(value *GetBriefResultBriefOutcomesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if value.Revision != nil {
+		if *value.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 1, true))
+		}
+	}
+	if value.Direction != nil {
+		if err2 := ValidateGetBriefResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBriefResultBriefSourceReadTransport stores JSON fields until they have been validated.
+type GetBriefResultBriefSourceReadTransport struct {
+	// Short name the person can recognize.
+	Label *string `json:"label"`
+	// Private path or reference that identifies what the Architect read.
+	Locator *string `json:"locator"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `json:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed *string `json:"observed"`
+}
+
+// ValidateGetBriefResultBriefSourceReadTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBriefSourceReadTransport(value *GetBriefResultBriefSourceReadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if value.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if value.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *value.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 200, false))
+		}
+	}
+	if value.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *value.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *value.Locator, utf8.RuneCountInString(*value.Locator), 2048, false))
+		}
+	}
+	if value.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *value.ReadAt, goa.FormatDateTime))
+	}
+	if value.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *value.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *value.Observed, utf8.RuneCountInString(*value.Observed), 1000, false))
+		}
+	}
+	return err
+}
+
 // GetBriefResultTransport stores JSON fields until they have been validated.
 type GetBriefResultTransport struct {
 	// Server-issued identity to name in propose_change.
@@ -3485,6 +3614,9 @@ type GetBriefResultTransport struct {
 	Brief *string `json:"brief"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*GetBriefResultArchitectBriefFileTransport `json:"attachments"`
+	// The current saved direction, when the Architect has already reported
+	// outcomes for this brief.
+	Outcomes *GetBriefResultBriefOutcomesTransport `json:"outcomes,omitempty"`
 }
 
 // ValidateGetBriefResultTransport checks decoded JSON before it becomes a service value.
@@ -3506,6 +3638,11 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 			if err2 := ValidateGetBriefResultArchitectBriefFileTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.Outcomes != nil {
+		if err2 := ValidateGetBriefResultBriefOutcomesTransport(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -12779,6 +12916,295 @@ func ValidateReadCheckOutputResultTransport(value *ReadCheckOutputResultTranspor
 	}
 	if value.DroppedBytes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("dropped_bytes", "body"))
+	}
+	return err
+}
+
+// RecordBriefOutcomesPayloadBriefDesignDirectionTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesPayloadBriefDesignDirectionTransport struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope *string `json:"system_scope"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `json:"outcomes"`
+	// Private evidence of the sources consulted so far. Leave it out until there
+	// is a source read to report.
+	SourceReads []*RecordBriefOutcomesPayloadBriefSourceReadTransport `json:"source_reads,omitempty"`
+}
+
+// ValidateRecordBriefOutcomesPayloadBriefDesignDirectionTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesPayloadBriefDesignDirectionTransport(value *RecordBriefOutcomesPayloadBriefDesignDirectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if value.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if value.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *value.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *value.SystemScope, utf8.RuneCountInString(*value.SystemScope), 400, false))
+		}
+	}
+	if len(value.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", value.Outcomes, len(value.Outcomes), 1, true))
+	}
+	for _, e := range value.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range value.SourceReads {
+		if e != nil {
+			if err2 := ValidateRecordBriefOutcomesPayloadBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RecordBriefOutcomesPayloadBriefSourceReadTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesPayloadBriefSourceReadTransport struct {
+	// Short name the person can recognize.
+	Label *string `json:"label"`
+	// Private path or reference that identifies what the Architect read.
+	Locator *string `json:"locator"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `json:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed *string `json:"observed"`
+}
+
+// ValidateRecordBriefOutcomesPayloadBriefSourceReadTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesPayloadBriefSourceReadTransport(value *RecordBriefOutcomesPayloadBriefSourceReadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if value.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if value.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *value.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 200, false))
+		}
+	}
+	if value.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *value.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *value.Locator, utf8.RuneCountInString(*value.Locator), 2048, false))
+		}
+	}
+	if value.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *value.ReadAt, goa.FormatDateTime))
+	}
+	if value.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *value.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *value.Observed, utf8.RuneCountInString(*value.Observed), 1000, false))
+		}
+	}
+	return err
+}
+
+// RecordBriefOutcomesPayloadInt64Transport stores JSON fields until they have been validated.
+type RecordBriefOutcomesPayloadInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *RecordBriefOutcomesPayloadInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode RecordBriefOutcomesPayloadInt64Transport integer: %w", err)
+	}
+	*value = RecordBriefOutcomesPayloadInt64Transport(number)
+	return nil
+}
+
+// ValidateRecordBriefOutcomesPayloadInt64Transport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesPayloadInt64Transport(value RecordBriefOutcomesPayloadInt64Transport) (err error) {
+
+	return err
+}
+
+// RecordBriefOutcomesPayloadTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesPayloadTransport struct {
+	// The brief from get_brief.
+	ChangeID *string `json:"change_id"`
+	// The outcomes revision returned by get_brief, or zero if the brief has no
+	// outcomes yet.
+	PreviousRevision *RecordBriefOutcomesPayloadInt64Transport `json:"previous_revision"`
+	// The complete replacement scope and outcomes.
+	Direction *RecordBriefOutcomesPayloadBriefDesignDirectionTransport `json:"direction"`
+}
+
+// ValidateRecordBriefOutcomesPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesPayloadTransport(value *RecordBriefOutcomesPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.PreviousRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_revision", "body"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.PreviousRevision != nil {
+		if int64(*value.PreviousRevision) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_revision", int64(*value.PreviousRevision), 0, true))
+		}
+	}
+	if value.Direction != nil {
+		if err2 := ValidateRecordBriefOutcomesPayloadBriefDesignDirectionTransport(value.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RecordBriefOutcomesResultBriefDesignDirectionTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultBriefDesignDirectionTransport struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope *string `json:"system_scope"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `json:"outcomes"`
+	// Private evidence of the sources consulted so far. Leave it out until there
+	// is a source read to report.
+	SourceReads []*RecordBriefOutcomesResultBriefSourceReadTransport `json:"source_reads,omitempty"`
+}
+
+// ValidateRecordBriefOutcomesResultBriefDesignDirectionTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultBriefDesignDirectionTransport(value *RecordBriefOutcomesResultBriefDesignDirectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if value.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if value.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *value.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *value.SystemScope, utf8.RuneCountInString(*value.SystemScope), 400, false))
+		}
+	}
+	if len(value.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", value.Outcomes, len(value.Outcomes), 1, true))
+	}
+	for _, e := range value.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range value.SourceReads {
+		if e != nil {
+			if err2 := ValidateRecordBriefOutcomesResultBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RecordBriefOutcomesResultBriefSourceReadTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultBriefSourceReadTransport struct {
+	// Short name the person can recognize.
+	Label *string `json:"label"`
+	// Private path or reference that identifies what the Architect read.
+	Locator *string `json:"locator"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `json:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed *string `json:"observed"`
+}
+
+// ValidateRecordBriefOutcomesResultBriefSourceReadTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultBriefSourceReadTransport(value *RecordBriefOutcomesResultBriefSourceReadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if value.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if value.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *value.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 200, false))
+		}
+	}
+	if value.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *value.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *value.Locator, utf8.RuneCountInString(*value.Locator), 2048, false))
+		}
+	}
+	if value.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *value.ReadAt, goa.FormatDateTime))
+	}
+	if value.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *value.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *value.Observed, utf8.RuneCountInString(*value.Observed), 1000, false))
+		}
+	}
+	return err
+}
+
+// RecordBriefOutcomesResultTransport stores JSON fields until they have been validated.
+type RecordBriefOutcomesResultTransport struct {
+	// Version to use when replacing this direction.
+	Revision *int64 `json:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *RecordBriefOutcomesResultBriefDesignDirectionTransport `json:"direction"`
+}
+
+// ValidateRecordBriefOutcomesResultTransport checks decoded JSON before it becomes a service value.
+func ValidateRecordBriefOutcomesResultTransport(value *RecordBriefOutcomesResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if value.Revision != nil {
+		if *value.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 1, true))
+		}
+	}
+	if value.Direction != nil {
+		if err2 := ValidateRecordBriefOutcomesResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -22980,6 +23406,9 @@ func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
 			}
 			body.Attachments[i] = encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(val)
 		}
+		if in.Outcomes != nil {
+			body.Outcomes = encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(in.Outcomes)
+		}
 	}
 	if err := ValidateGetBriefResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetBriefResult JSON: %w", err)
@@ -24275,6 +24704,52 @@ func EncodeReadCheckOutputResult(in *highbay.CheckOutputPage) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeRecordBriefOutcomesPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeRecordBriefOutcomesPayload(data []byte) (out *highbay.RecordBriefOutcomesPayload, err error) {
+	var body *RecordBriefOutcomesPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RecordBriefOutcomesPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RecordBriefOutcomesPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RecordBriefOutcomesPayload JSON after first value: %w", err)
+	}
+	if err := ValidateRecordBriefOutcomesPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate RecordBriefOutcomesPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.RecordBriefOutcomesPayload{
+			ChangeID:         *body.ChangeID,
+			PreviousRevision: int64(*body.PreviousRevision),
+		}
+		out.Direction = decodeRecordBriefOutcomesPayloadBriefDesignDirectionTransportToBriefDesignDirection(body.Direction)
+	}
+	return out, nil
+}
+
+// EncodeRecordBriefOutcomesResult turns a service value into JSON using the field names in the Goa design.
+func EncodeRecordBriefOutcomesResult(in *highbay.BriefOutcomes) ([]byte, error) {
+	var body *RecordBriefOutcomesResultTransport
+	{
+		body = &RecordBriefOutcomesResultTransport{
+			Revision: &in.Revision,
+		}
+		body.Direction = encodeBriefDesignDirectionToRecordBriefOutcomesResultBriefDesignDirectionTransport(in.Direction)
+	}
+	if err := ValidateRecordBriefOutcomesResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RecordBriefOutcomesResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RecordBriefOutcomesResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeRecordDissentResponsePayload checks JSON field names from the Goa design and returns a service value.
 func DecodeRecordDissentResponsePayload(data []byte) (out *highbay.RecordDissentResponsePayload, err error) {
 	var body *RecordDissentResponsePayloadTransport
@@ -25167,6 +25642,39 @@ func decodeProposeChangePayloadCP1AnalysisTransportToCP1Analysis(v *ProposeChang
 	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
 	for i, val := range v.PreservedBehaviors {
 		res.PreservedBehaviors[i] = *val
+	}
+
+	return res
+}
+
+func decodeRecordBriefOutcomesPayloadBriefDesignDirectionTransportToBriefDesignDirection(v *RecordBriefOutcomesPayloadBriefDesignDirectionTransport) *highbay.BriefDesignDirection {
+	res := &highbay.BriefDesignDirection{
+		SystemScope: *v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*highbay.BriefSourceRead, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = decodeRecordBriefOutcomesPayloadBriefSourceReadTransportToBriefSourceRead(val)
+		}
+	}
+
+	return res
+}
+
+func decodeRecordBriefOutcomesPayloadBriefSourceReadTransportToBriefSourceRead(v *RecordBriefOutcomesPayloadBriefSourceReadTransport) *highbay.BriefSourceRead {
+	res := &highbay.BriefSourceRead{
+		Label:    *v.Label,
+		Locator:  *v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: *v.Observed,
 	}
 
 	return res
@@ -26232,6 +26740,81 @@ func encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(v *high
 	res := &GetBriefResultArchitectBriefFileTransport{
 		Name: &v.Name,
 		Path: &v.Path,
+	}
+
+	return res
+}
+
+func encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *GetBriefResultBriefDesignDirectionTransport {
+	res := &GetBriefResultBriefDesignDirectionTransport{
+		SystemScope: &v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*GetBriefResultBriefSourceReadTransport, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = encodeBriefSourceReadToGetBriefResultBriefSourceReadTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeBriefDesignDirectionToRecordBriefOutcomesResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *RecordBriefOutcomesResultBriefDesignDirectionTransport {
+	res := &RecordBriefOutcomesResultBriefDesignDirectionTransport{
+		SystemScope: &v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*RecordBriefOutcomesResultBriefSourceReadTransport, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = encodeBriefSourceReadToRecordBriefOutcomesResultBriefSourceReadTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(v *highbay.BriefOutcomes) *GetBriefResultBriefOutcomesTransport {
+	res := &GetBriefResultBriefOutcomesTransport{
+		Revision: &v.Revision,
+	}
+	res.Direction = encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v.Direction)
+
+	return res
+}
+
+func encodeBriefSourceReadToGetBriefResultBriefSourceReadTransport(v *highbay.BriefSourceRead) *GetBriefResultBriefSourceReadTransport {
+	res := &GetBriefResultBriefSourceReadTransport{
+		Label:    &v.Label,
+		Locator:  &v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: &v.Observed,
+	}
+
+	return res
+}
+
+func encodeBriefSourceReadToRecordBriefOutcomesResultBriefSourceReadTransport(v *highbay.BriefSourceRead) *RecordBriefOutcomesResultBriefSourceReadTransport {
+	res := &RecordBriefOutcomesResultBriefSourceReadTransport{
+		Label:    &v.Label,
+		Locator:  &v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: &v.Observed,
 	}
 
 	return res

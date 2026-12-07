@@ -12402,6 +12402,25 @@ paths:
                                       size_bytes: 8133259718293808961
                                 brief: Omnis quo sunt.
                                 change_id: Consequatur sed perspiciatis.
+                                outcomes:
+                                    direction:
+                                        outcomes:
+                                            - 2la
+                                        source_reads:
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                        system_scope: foo
+                                    revision: 9195167714726826265
                                 submitted_at: "1987-11-01T16:24:02Z"
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -12491,6 +12510,25 @@ paths:
                                       size_bytes: 8133259718293808961
                                 brief: Sed voluptas in.
                                 change_id: Et porro sint nihil quia eaque cupiditate.
+                                outcomes:
+                                    direction:
+                                        outcomes:
+                                            - 2la
+                                        source_reads:
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                        system_scope: foo
+                                    revision: 9195167714726826265
                                 submitted_at: "1999-09-21T06:56:49Z"
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -12555,6 +12593,25 @@ paths:
                                       path: Sit incidunt ipsa.
                                 brief: Rerum illum est itaque est eaque optio.
                                 change_id: Reiciendis dicta ut nobis quidem.
+                                outcomes:
+                                    direction:
+                                        outcomes:
+                                            - 2la
+                                        source_reads:
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                            - label: 0cv
+                                              locator: b1m
+                                              observed: al5
+                                              read_at: "1978-02-20T04:06:01Z"
+                                        system_scope: foo
+                                    revision: 9195167714726826265
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -12579,6 +12636,115 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: not_found
+                                temporary: false
+                                timeout: false
+    /changes/briefs/{change_id}/outcomes:
+        put:
+            tags:
+                - highbay
+            summary: record_brief_outcomes highbay
+            description: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.
+            operationId: highbay#record_brief_outcomes
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The brief from get_brief.
+                  required: true
+                  schema:
+                    type: string
+                    description: The brief from get_brief.
+                    example: p
+                    minLength: 1
+                  example: p
+            requestBody:
+                description: Request body for record_brief_outcomes.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RecordBriefOutcomesRequestBody'
+                        example:
+                            direction:
+                                outcomes:
+                                    - 2la
+                                source_reads:
+                                    - label: 0cv
+                                      locator: b1m
+                                      observed: al5
+                                      read_at: "1978-02-20T04:06:01Z"
+                                    - label: 0cv
+                                      locator: b1m
+                                      observed: al5
+                                      read_at: "1978-02-20T04:06:01Z"
+                                    - label: 0cv
+                                      locator: b1m
+                                      observed: al5
+                                      read_at: "1978-02-20T04:06:01Z"
+                                system_scope: foo
+                            previous_revision: 4759307349403075018
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BriefOutcomes'
+                            example:
+                                direction:
+                                    outcomes:
+                                        - 2la
+                                    source_reads:
+                                        - label: 0cv
+                                          locator: b1m
+                                          observed: al5
+                                          read_at: "1978-02-20T04:06:01Z"
+                                        - label: 0cv
+                                          locator: b1m
+                                          observed: al5
+                                          read_at: "1978-02-20T04:06:01Z"
+                                        - label: 0cv
+                                          locator: b1m
+                                          observed: al5
+                                          read_at: "1978-02-20T04:06:01Z"
+                                    system_scope: foo
+                                revision: 6964558644416825037
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The Architect has no saved brief with this change ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: Another outcome report replaced the one named by the request, or the brief already has a proposal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
     /changes/briefs/{change_id}/send:
@@ -31873,6 +32039,8 @@ components:
                     type: string
                     description: Server-issued identity to name in propose_change.
                     example: Reiciendis dicta ut nobis quidem.
+                outcomes:
+                    $ref: '#/components/schemas/BriefOutcomes'
             description: The submitted words and files for one change, available only to its Architect.
             example:
                 attachments:
@@ -31886,6 +32054,25 @@ components:
                       path: Sit incidunt ipsa.
                 brief: Rerum illum est itaque est eaque optio.
                 change_id: Reiciendis dicta ut nobis quidem.
+                outcomes:
+                    direction:
+                        outcomes:
+                            - 2la
+                        source_reads:
+                            - label: 0cv
+                              locator: b1m
+                              observed: al5
+                              read_at: "1978-02-20T04:06:01Z"
+                            - label: 0cv
+                              locator: b1m
+                              observed: al5
+                              read_at: "1978-02-20T04:06:01Z"
+                            - label: 0cv
+                              locator: b1m
+                              observed: al5
+                              read_at: "1978-02-20T04:06:01Z"
+                        system_scope: foo
+                    revision: 9195167714726826265
             required:
                 - change_id
                 - brief
@@ -32359,6 +32546,135 @@ components:
                 - name
                 - media_type
                 - size_bytes
+        BriefDesignDirection:
+            type: object
+            properties:
+                outcomes:
+                    type: array
+                    items:
+                        type: string
+                        example: 2la
+                        pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                        maxLength: 400
+                    description: What the proposed design should let people or other systems do.
+                    example:
+                        - 2la
+                    minItems: 1
+                source_reads:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BriefSourceRead'
+                    description: Private evidence of the sources consulted so far. Leave it out until there is a source read to report.
+                    example:
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                system_scope:
+                    type: string
+                    description: One sentence about what the system in this project is responsible for.
+                    example: foo
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 400
+            description: The Architect's initial scope and outcomes for a submitted brief. The person can correct either while the Architect continues drafting.
+            example:
+                outcomes:
+                    - 2la
+                source_reads:
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                system_scope: foo
+            required:
+                - system_scope
+                - outcomes
+        BriefOutcomes:
+            type: object
+            properties:
+                direction:
+                    $ref: '#/components/schemas/BriefDesignDirection'
+                revision:
+                    type: integer
+                    description: Version to use when replacing this direction.
+                    example: 9195167714726826265
+                    format: int64
+                    minimum: 1
+            description: The saved design direction shown on the brief before its first proposal.
+            example:
+                direction:
+                    outcomes:
+                        - 2la
+                    source_reads:
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                    system_scope: foo
+                revision: 9195167714726826265
+            required:
+                - revision
+                - direction
+        BriefSourceRead:
+            type: object
+            properties:
+                label:
+                    type: string
+                    description: Short name the person can recognize.
+                    example: 0cv
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 200
+                locator:
+                    type: string
+                    description: Private path or reference that identifies what the Architect read.
+                    example: b1m
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 2048
+                observed:
+                    type: string
+                    description: The information from this source that matters to this change.
+                    example: al5
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 1000
+                read_at:
+                    type: string
+                    description: When the Architect read it, if the source read recorded a time.
+                    example: "1978-02-20T04:06:01Z"
+                    format: date-time
+            description: A source the Architect consulted before proposing the design. It stays in the project's private brief record.
+            example:
+                label: 0cv
+                locator: b1m
+                observed: al5
+                read_at: "1978-02-20T04:06:01Z"
+            required:
+                - label
+                - locator
+                - observed
         BriefSubmissionLookup:
             type: object
             properties:
@@ -39151,14 +39467,13 @@ components:
                         type: string
                         example: test_writer
                         enum:
-                            - skeptic
                             - builder
                             - test_writer
-                    description: Worker roles a new review or build uses with the project's current verification settings.
+                    description: Worker roles a new build uses with the project's current verification settings.
                     example:
                         - test_writer
                     minItems: 1
-                    maxItems: 3
+                    maxItems: 2
                 suggested_choices:
                     type: object
                     description: Choices Highbay would use for newly started roles with this installed inventory. Empty when no suitable client is installed.
@@ -44068,6 +44383,40 @@ components:
                 op_id: Neque rem quaerat asperiores sequi.
             required:
                 - op_id
+        RecordBriefOutcomesRequestBody:
+            type: object
+            properties:
+                direction:
+                    $ref: '#/components/schemas/BriefDesignDirection'
+                previous_revision:
+                    type: integer
+                    description: The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.
+                    example: 4759307349403075018
+                    format: int64
+                    minimum: 0
+            description: Request body for record_brief_outcomes.
+            example:
+                direction:
+                    outcomes:
+                        - 2la
+                    source_reads:
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                    system_scope: foo
+                previous_revision: 4759307349403075018
+            required:
+                - previous_revision
+                - direction
         RecordDissentResponsePayload:
             type: object
             properties:
@@ -54731,6 +55080,8 @@ components:
                     type: string
                     description: Stable identifier the server assigned when it accepted the brief.
                     example: Consequatur sed perspiciatis.
+                outcomes:
+                    $ref: '#/components/schemas/BriefOutcomes'
                 submitted_at:
                     type: string
                     description: When Highbay first committed the brief.
@@ -54754,6 +55105,25 @@ components:
                       size_bytes: 8133259718293808961
                 brief: Omnis quo sunt.
                 change_id: Consequatur sed perspiciatis.
+                outcomes:
+                    direction:
+                        outcomes:
+                            - 2la
+                        source_reads:
+                            - label: 0cv
+                              locator: b1m
+                              observed: al5
+                              read_at: "1978-02-20T04:06:01Z"
+                            - label: 0cv
+                              locator: b1m
+                              observed: al5
+                              read_at: "1978-02-20T04:06:01Z"
+                            - label: 0cv
+                              locator: b1m
+                              observed: al5
+                              read_at: "1978-02-20T04:06:01Z"
+                        system_scope: foo
+                    revision: 9195167714726826265
                 submitted_at: "1987-11-01T16:24:02Z"
             required:
                 - change_id

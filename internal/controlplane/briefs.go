@@ -5,12 +5,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designeval/designdoc"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -149,7 +153,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	if brief.ArchitectReadAt == nil {
 		readAt := time.Now().UTC()
 		brief.ArchitectReadAt = &readAt
-		if err := c.cards.recordBriefRead(brief); err != nil {
+		if err := c.cards.replaceBriefManifest(brief); err != nil {
 			return nil, err
 		}
 	}
@@ -160,7 +164,55 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 			Path: filepath.Join(c.cards.dir, briefsDirectory, briefDirectoryName(brief.ChangeID), briefFileName(i)),
 		})
 	}
-	return &genhighbay.ArchitectBrief{ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files}, nil
+	return &genhighbay.ArchitectBrief{
+		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: brief.Outcomes,
+	}, nil
+}
+
+// RecordBriefOutcomes lets the Architect publish a correctable plan for the brief.
+// A revision mismatch or an existing proposal refuses a change to the saved plan.
+func (c *ControlPlane) RecordBriefOutcomes(
+	ctx context.Context, p *genhighbay.RecordBriefOutcomesPayload,
+) (*genhighbay.BriefOutcomes, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if !found || brief.Owner != principal.ID {
+		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	var revision int64
+	if saved := brief.Outcomes; saved != nil {
+		if saved.Direction.SystemScope == p.Direction.SystemScope &&
+			slices.Equal(saved.Direction.Outcomes, p.Direction.Outcomes) &&
+			slices.EqualFunc(saved.Direction.SourceReads, p.Direction.SourceReads, func(a, b *genhighbay.BriefSourceRead) bool {
+				return reflect.DeepEqual(a, b)
+			}) {
+			return saved, nil
+		}
+		revision = saved.Revision
+	}
+	if p.PreviousRevision != revision {
+		return nil, genhighbay.MakeConflict(errors.New("the brief has newer outcomes; reopen it with get_brief"))
+	}
+	_, hasProposal, err := c.cards.load(p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if hasProposal {
+		return nil, genhighbay.MakeConflict(errors.New("the brief already has a proposal; use revise_change"))
+	}
+	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: p.Direction}
+	if err := c.cards.replaceBriefManifest(brief); err != nil {
+		return nil, err
+	}
+	return brief.Outcomes, nil
 }
 
 // acceptBrowserBrief validates a replay against the immutable request under the store lock.
@@ -230,6 +282,36 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 	return brief, found && brief.Owner == owner, err
 }
 
+// checkProposalSourcePrivacy compares evaluated Markdown with the current private brief.
+// The caller holds the card lock through the proposal write so a concurrent report
+// cannot change the source references between this check and that write.
+func (c *ControlPlane) checkProposalSourcePrivacy(
+	changeID string, evaluated *designeval.SystemEvaluation,
+) error {
+	if evaluated == nil || evaluated.StudioDocs == nil || len(evaluated.StudioDocs.MarkdownFiles) == 0 {
+		return nil
+	}
+	brief, _, err := c.cards.loadBrief(changeID)
+	if err != nil || brief.Outcomes == nil {
+		return err
+	}
+	documents := evaluated.StudioDocs.MarkdownFiles
+	files := slices.Sorted(maps.Keys(documents))
+	for _, source := range brief.Outcomes.Direction.SourceReads {
+		if !designdoc.IsLocalReference(".", source.Locator) {
+			continue
+		}
+		for _, file := range files {
+			if strings.Contains(documents[file], source.Locator) {
+				return genhighbay.MakeUnprocessable(fmt.Errorf(
+					"%s includes a private source reference from the brief. Describe what the source establishes and keep its private reference with the brief", file,
+				))
+			}
+		}
+	}
+	return nil
+}
+
 // wakeArchitect records delivery separately from the already committed brief.
 func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error {
 	team, err := c.ownedTeam(ctx)
@@ -262,6 +344,7 @@ func submittedBrief(brief briefRecord) *genhighbay.SubmittedBrief {
 	return &genhighbay.SubmittedBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
 		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
+		Outcomes: brief.Outcomes,
 	}
 }
 

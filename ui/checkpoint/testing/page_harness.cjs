@@ -153,7 +153,7 @@ function browserFetch(win, origin, requests, tab, input, init) {
 // the page. hidden starts the tab hidden; storage copies origin-scoped
 // localStorage entries into the new window before bootstrap (modeling reload
 // or a sibling tab on the same origin).
-async function openPage(origin, { link, hidden, storage, historyState, historyEntries } = {}) {
+async function openPage(origin, { link, hidden, storage, historyState, historyEntries, search = "" } = {}) {
   const shell = await fetch(origin + "/views", {
     headers: { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
   });
@@ -163,7 +163,7 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
   const tab = { closed: false, inFlight: new Set() };
   let isHidden = Boolean(hidden);
   const dom = new JSDOM(html, {
-    url: origin + "/views" + (link ? "#link=" + link : ""),
+    url: origin + "/views" + search + (link ? "#link=" + link : ""),
     runScripts: "dangerously",
     pretendToBeVisual: true,
     beforeParse(win) {

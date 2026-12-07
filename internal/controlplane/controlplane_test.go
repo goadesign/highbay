@@ -661,7 +661,7 @@ var _ = Service("orders", func() {
 		toolNames = append(toolNames, tool.Name)
 	}
 	assert.ElementsMatch(t, []string{
-		"begin_change", "get_brief",
+		"begin_change", "get_brief", "record_brief_outcomes",
 		"propose_change", "revise_change", "confirm_intent", "get_change", "configure_model", "init_project", "generate_code", "preview_architecture", "draft_override", "approve_merge", "diff",
 		"start_live_target", "stop_live_target", "get_live_target", "open_views",
 		"verify_change", "get_verification", "review_verification", "list_verifications",

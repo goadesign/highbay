@@ -1,30 +1,27 @@
 // A saved brief stays readable while the Architect opens it and makes a proposal.
-import React from "react";
-import { Button, LinkButton } from "../../ui";
+import React, { useState } from "react";
+import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, Stage } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { ChangeCardResult, SubmittedBrief, TeamSnapshot } from "../../types";
-
-const designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"];
+import type { BriefSourceRead, SubmittedBrief, TeamSnapshot } from "../../types";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
-  proposal?: ChangeCardResult;
-  proposalReady: boolean;
-  agreed: boolean;
   team: TeamSnapshot | null;
   disabled: boolean;
   sending: boolean;
   message: string | null;
   onSend: () => void;
+  onCorrect: (subject: string) => void;
   onOpenChannel: () => void;
 }
 
 // BriefView distinguishes durable acceptance from the Architect's first read.
 export function BriefView({
-  brief, proposal, proposalReady, agreed, team, disabled, sending, message, onSend, onOpenChannel,
+  brief, team, disabled, sending, message, onSend, onCorrect, onOpenChannel,
 }: BriefViewProps) {
-  const read = brief.architect_read_at !== undefined;
+  const direction = brief.outcomes?.direction;
+  const read = brief.architect_read_at !== undefined || direction !== undefined;
   const architect = team?.roles.find((role) => role.role === "guide");
   const offline = team?.chorus_status === "unavailable";
   const notRunning = architect === undefined || architect.state === "not_started" ||
@@ -35,22 +32,26 @@ export function BriefView({
   return (
     <main className="workspace-main" data-view="brief">
       <div>
-        <h1>{proposal !== undefined
-          ? agreed ? "Design agreed." : proposalReady ? "Proposal ready." : "Proposal"
-          : read ? "Reading your brief." : "Brief saved."}</h1>
-        {agreed ? <p>{proposal?.summary}</p> : null}
-        {proposal === undefined && read ? (
-          <ol className="brief-stages" aria-label="Design stages">
-            {designStages.map((stage, index) => (
-              <li key={stage} aria-current={index === 0 ? "step" : undefined}>{stage}</li>
+        <h1>{direction !== undefined ? "What the design should deliver" : read ? "Reading your brief." : "Brief saved."}</h1>
+        {read ? <Stage current="Outcomes" /> : null}
+        {direction !== undefined ? (
+          <Ledger label="System scope and outcomes">
+            <LedgerRow correction={{ label: "Correct system scope", disabled, onClick: () => onCorrect(direction.system_scope) }}>
+              <strong>{direction.system_scope}</strong>
+            </LedgerRow>
+            {direction.outcomes.map((outcome, index) => (
+              <LedgerRow key={index} correction={{ label: "Correct " + outcome, disabled, onClick: () => onCorrect(outcome) }}>
+                {outcome}
+              </LedgerRow>
             ))}
-          </ol>
+          </Ledger>
         ) : null}
-        {proposal !== undefined ? null : read ? (
+        <BriefSources sources={direction?.source_reads} />
+        {read ? (
           <div className="brief-activity">
-            {activity.length === 0 ? (
+            {activity.length === 0 ? (direction === undefined ? (
               <span>{notRunning ? "The Architect opened the brief" : "Architect is reading the brief"}</span>
-            ) : (
+            ) : null) : (
               <ul className="brief-live-steps" aria-label="Agent activity">
                 {activity.map((role) => <li key={role.handle}>{ROLE_TITLES[role.role]} · {role.activity}</li>)}
               </ul>
@@ -70,23 +71,54 @@ export function BriefView({
           </div>
         )}
       </div>
-      <section className="brief-original" aria-label="Submitted brief">
-        <p>{brief.brief}</p>
-        {brief.attachments.length > 0 ? (
-          <ul className="brief-files" aria-label="Submitted files">
-            {brief.attachments.map((file, index) => (
-              <li key={`${index}-${file.name}`}>
-                <span>{file.name} <small>{formatBytes(file.size_bytes)}</small></span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-      {proposal === undefined && read ? (
+      <OriginalBrief brief={brief} />
+      {read ? (
         <p className="workspace-channel-note">
           Follow the design discussion in <LinkButton variant="text" onClick={onOpenChannel}>Project channel</LinkButton>.
         </p>
       ) : null}
     </main>
+  );
+}
+
+// OriginalBrief keeps the submitted words and files available while the design changes around them.
+export function OriginalBrief({ brief }: { brief: SubmittedBrief }) {
+  return (
+    <section className="brief-original" aria-label="Submitted brief">
+      <p>{brief.brief}</p>
+      {brief.attachments.length > 0 ? (
+        <ul className="brief-files" aria-label="Submitted files">
+          {brief.attachments.map((file, index) => (
+            <li key={`${index}-${file.name}`}>
+              <span>{file.name} <small>{formatBytes(file.size_bytes)}</small></span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+// BriefSources shows the owner which private sources the Architect read for this change.
+export function BriefSources({ sources }: { sources: readonly BriefSourceRead[] | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (sources === undefined || sources.length === 0) return null;
+  return (
+    <>
+      <LinkButton variant="text" onClick={() => setOpen(true)}>Where the Architect looked</LinkButton>
+      <ModalDialog id="workspace-private-source-reads" open={open} title="Sources the Architect read"
+        onClose={() => setOpen(false)}>
+        <Ledger label="Sources read for this change">
+          {sources.map((source, index) => (
+            <LedgerRow key={index}>
+              <strong>{source.label}</strong>
+              <p>{source.observed}</p>
+              <p><code>{source.locator}</code></p>
+              {source.read_at === undefined ? null : <time dateTime={source.read_at}>{source.read_at}</time>}
+            </LedgerRow>
+          ))}
+        </Ledger>
+      </ModalDialog>
+    </>
   );
 }

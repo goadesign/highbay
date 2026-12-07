@@ -21,15 +21,16 @@ import (
 )
 
 type (
-	// briefRecord holds the original request; opening it changes only ArchitectReadAt.
+	// briefRecord keeps the original request and the Architect's progress before a proposal.
 	briefRecord struct {
-		ChangeID        string            `json:"change_id"`
-		Owner           string            `json:"owner"`
-		SubmissionKey   string            `json:"submission_key"`
-		Brief           string            `json:"brief"`
-		Attachments     []briefAttachment `json:"attachments"`
-		SubmittedAt     time.Time         `json:"submitted_at"`
-		ArchitectReadAt *time.Time        `json:"architect_read_at,omitempty"`
+		ChangeID        string                    `json:"change_id"`
+		Owner           string                    `json:"owner"`
+		SubmissionKey   string                    `json:"submission_key"`
+		Brief           string                    `json:"brief"`
+		Attachments     []briefAttachment         `json:"attachments"`
+		SubmittedAt     time.Time                 `json:"submitted_at"`
+		ArchitectReadAt *time.Time                `json:"architect_read_at,omitempty"`
+		Outcomes        *genhighbay.BriefOutcomes `json:"outcomes,omitempty"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.
@@ -114,6 +115,11 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 	if briefDirectoryName(brief.ChangeID) != name || brief.Owner == "" || brief.SubmissionKey == "" ||
 		strings.TrimSpace(brief.Brief) == "" || brief.Attachments == nil || brief.SubmittedAt.IsZero() {
 		return briefRecord{}, false, errors.New("saved brief is incomplete or does not match its directory")
+	}
+	if brief.Outcomes != nil {
+		if err := genhighbay.ValidateBriefOutcomesValue(brief.Outcomes); err != nil {
+			return briefRecord{}, false, fmt.Errorf("decode brief outcomes: %w", err)
+		}
 	}
 	return brief, true, nil
 }
@@ -218,8 +224,8 @@ func (s *cardStore) saveBrief(brief briefRecord, files []*genhighbay.TeamMessage
 	return errors.Join(syncDir(root), syncDir(s.dir))
 }
 
-// recordBriefRead replaces only the manifest, keeping its attachment files in place.
-func (s *cardStore) recordBriefRead(brief briefRecord) error {
+// replaceBriefManifest records Architect progress without replacing the brief's attachment files.
+func (s *cardStore) replaceBriefManifest(brief briefRecord) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}

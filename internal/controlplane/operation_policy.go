@@ -51,7 +51,8 @@ var operationRoles = map[string][]CallerKind{
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
 	"begin_change": {CallerGuide}, "get_brief": {CallerGuide},
-	"propose_change": {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
+	"record_brief_outcomes": {CallerGuide},
+	"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
 	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
@@ -148,6 +149,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.SendBriefToArchitect = wrap("send_brief_to_architect", e.SendBriefToArchitect)
 	e.BeginChange = wrap("begin_change", e.BeginChange)
 	e.GetBrief = wrap("get_brief", e.GetBrief)
+	e.RecordBriefOutcomes = wrap("record_brief_outcomes", e.RecordBriefOutcomes)
 	e.ProposeChange = wrap("propose_change", e.ProposeChange)
 	e.ReviseChange = wrap("revise_change", e.ReviseChange)
 	e.ConfirmIntent = wrap("confirm_intent", e.ConfirmIntent)

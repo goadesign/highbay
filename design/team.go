@@ -423,7 +423,7 @@ func teamMethods() {
 		Description("Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.")
 		Result(func() {
 			Attribute("agents", ArrayOf(InstalledAgentOption), "Installed coding agents.")
-			Attribute("build_roles", ArrayOf(String, func() { Enum("skeptic", "builder", "test_writer") }), "Worker roles a new review or build uses with the project's current verification settings.", func() { MinLength(1); MaxLength(3) })
+			Attribute("build_roles", ArrayOf(String, func() { Enum("builder", "test_writer") }), "Worker roles a new build uses with the project's current verification settings.", func() { MinLength(1); MaxLength(2) })
 			Attribute("suggested_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Choices Highbay would use for newly started roles with this installed inventory. Empty when no suitable client is installed.")
 			Required("agents", "build_roles", "suggested_choices")
 		})
