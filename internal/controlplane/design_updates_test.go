@@ -62,6 +62,17 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	}
 	second, err := cp.SubmitDesignUpdate(user, secondRequest)
 	require.NoError(t, err)
+	latestCopy, err := cp.OpenDesignDocument(user, &genhighbay.OpenDesignDocumentPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Path: document,
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, opener.EditablePath, latestCopy.EditablePath, "a later accepted base needs its own editor file")
+	fresh, err := os.ReadFile(latestCopy.EditablePath)
+	require.NoError(t, err)
+	assert.Equal(t, secondText, string(fresh))
+	baseUpdate, ok := latestCopy.Base.From.AsUpdate()
+	require.True(t, ok)
+	assert.Equal(t, second.UpdateID, baseUpdate.UpdateID)
 	outside := strings.ReplaceAll(strings.Replace(original, "5 minutes", "20 minutes", 1), "keeps receipts", "keeps invoices")
 	require.NoError(t, cp.Close())
 	require.NoError(t, os.WriteFile(opener.EditablePath, []byte(outside), 0o600))
@@ -88,6 +99,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.Equal(t, first.UpdateID, working.UpdateID)
 	appliedFirst := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
 	assert.Equal(t, firstText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedFirst.RequestRevision, document))
+	assert.NoDirExists(t, working.InputDirectory)
 	proposal, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &agreed.ChangeID, RequestRevision: &appliedFirst.RequestRevision,
 	})
@@ -189,10 +201,134 @@ func TestDesignUpdateKeepsLaterEditAfterCancellation(t *testing.T) {
 	assert.Equal(t, strings.Replace(original, "Retry once", "Retry twice", 1), string(result))
 }
 
+// TestDecisionAnswerWaitsForAnEarlierDocumentEdit shows a saved answer entering
+// the same queue while an agreed design remains available to the active build.
+func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
+	const document = "docs/design/notes.md"
+	const decision = "where_to_send_receipt"
+	const words = "Send the receipt to both teams."
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Checker, opts.CheckHelper = nil, nil
+	})
+	files, _, _, module := studioTwoServiceDesign(t)
+	files[document] = "# Order notes\n\nKeep the receipt.\n"
+	const flows = "design/stories/flows.go"
+	const flow = `	Flow("ping_flow"`
+	files[flows] = strings.Replace(files[flows], flow, `	Flow("receipt_flow", "Send a receipt", func() {
+		Trigger("send_receipt", "caller", "Caller asks for a receipt", func() {
+			InArea("area_alpha")
+		})
+		Decision("where_to_send_receipt", "Where should we send a receipt?", func() {
+			DraftOption("Send it to the requester's team")
+		})
+	})
+`+flow, 1)
+	eval, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{
+		"go.mod": module, "go.sum": studioBuildSeed.goSum,
+	})
+	require.NoError(t, err)
+	agreed := confirmStudioChange(t, cp, "receipt-recipients", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, eval.DesignDeps, eval)
+	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	edit, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, Base: designRevisionBase(agreed.RequestRevision),
+		Path: document, Markdown: "# Order notes\n\nKeep a copy of the receipt.\n", IdempotencyKey: "first-save",
+	})
+	require.NoError(t, err)
+	take := &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID}
+	assignment, err := cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, edit.UpdateID, work.UpdateID)
+
+	answer := &genhighbay.AnswerDecisionPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, DecisionKey: decision,
+		Answer: genhighbay.NewAnswerCustomAnswer(words),
+	}
+	snapshot, err := cp.AnswerDecision(user, answer)
+	require.NoError(t, err)
+	assert.Nil(t, findAnswerByKey(snapshot.DecisionAnswers, decision))
+	_, err = cp.AnswerDecision(user, answer)
+	require.NoError(t, err)
+	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, saved.DesignUpdates.Items, 2)
+	queued := saved.DesignUpdates.Items[1]
+	choice, ok := queued.Input.AsAnswer()
+	require.True(t, ok)
+	assert.Equal(t, &genhighbay.InputBranchAnswer{DecisionKey: decision, Answer: words, Selection: "custom_answer"}, choice)
+	assert.Equal(t, genhighbay.StatusKindPending, queued.Status.Kind())
+
+	first := applyAssignedDesignFixture(t, cp, repo, agreed, work)
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	work, ok = assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, queued.UpdateID, work.UpdateID)
+	assert.Equal(t, first.RequestRevision, work.RequestRevision)
+	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work, func(files map[string]string) {
+		files[document] += "\n" + words + "\n"
+	})
+	snapshot, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &agreed.ChangeID, RequestRevision: &applied.RequestRevision,
+	})
+	require.NoError(t, err)
+	answerState := findAnswerByKey(snapshot.DecisionAnswers, decision)
+	require.NotNil(t, answerState)
+	assert.Equal(t, words, answerState.Answer)
+	assert.Equal(t, agreed.RequestRevision, answerState.SeenRevision)
+	assert.Nil(t, answerState.Commitment)
+	assert.Equal(t, "# Order notes\n\nKeep the receipt.\n", readDesignUpdateDocument(t, cp, agreed.ChangeID, agreed.RequestRevision, document))
+
+	// A question on an assigned edit resumes that edit when answered.
+	waiting, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, Base: designRevisionBase(applied.RequestRevision),
+		Path: document, Markdown: "# Order notes\n\nNotify the requester.\n", IdempotencyKey: "clarify-send",
+	})
+	require.NoError(t, err)
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	work, ok = assignment.Work.AsApplying()
+	require.True(t, ok)
+	pause := &genhighbay.ReportDesignUpdateAttentionPayload{
+		ChangeID: agreed.ChangeID, UpdateID: waiting.UpdateID, RequestRevision: work.RequestRevision,
+		Attention: genhighbay.NewDesignUpdateAttentionReportOpenedQuestion(
+			&genhighbay.DesignUpdateAttentionReportBranchOpenedQuestion{QuestionID: "missing"},
+		),
+	}
+	_, err = cp.ReportDesignUpdateAttention(guide, pause)
+	require.ErrorContains(t, err, "existing Decision")
+	pause.Attention = genhighbay.NewDesignUpdateAttentionReportOpenedQuestion(
+		&genhighbay.DesignUpdateAttentionReportBranchOpenedQuestion{QuestionID: decision},
+	)
+	_, err = cp.ReportDesignUpdateAttention(guide, pause)
+	require.NoError(t, err)
+	assert.NoDirExists(t, work.InputDirectory)
+
+	const reply = "Also notify the requester's supervisor."
+	answer.RequestRevision = applied.RequestRevision
+	answer.Answer = genhighbay.NewAnswerCustomAnswer(reply)
+	_, err = cp.AnswerDecision(user, answer)
+	require.NoError(t, err)
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	work, ok = assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, waiting.UpdateID, work.UpdateID)
+	acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(acceptedInput), reply)
+	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	assert.Len(t, saved.DesignUpdates.Items, 3, "replying to the Architect should resume the existing edit")
+}
+
 // applyAssignedDesignFixture uses the Architect's normal draft, refresh, and
 // revision operations to publish the prepared source for one update.
 func applyAssignedDesignFixture(
 	t *testing.T, cp *ControlPlane, repo string, card *genhighbay.ChangeCardResult, work *genhighbay.DesignUpdateWorkBranchApplying,
+	edit ...func(map[string]string),
 ) *genhighbay.ProposedRevisionItem {
 	t.Helper()
 	guide := asCaller(studioOwner, CallerGuide)
@@ -201,6 +337,9 @@ func applyAssignedDesignFixture(
 	require.NoError(t, err)
 	files, err := designversion.ReadDraft(work.InputDirectory, input)
 	require.NoError(t, input.Close())
+	for _, change := range edit {
+		change(files)
+	}
 	require.NoError(t, err)
 	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
 	op, err := cp.RefreshStory(guide)

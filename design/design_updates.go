@@ -97,7 +97,10 @@ var DesignUpdateItem = Type("DesignUpdateItem", func() {
 			Description("An answer the person asked the Architect to implement.")
 			Attribute("decision_key", String, "Decision whose answer will change.")
 			Attribute("answer", String, "The person's exact answer.")
-			Required("decision_key", "answer")
+			Attribute("selection", String, "Whether the person selected an option or entered words.", func() {
+				Enum("selected_option", "custom_answer")
+			})
+			Required("decision_key", "answer", "selection")
 		})
 		Attribute("restore", func() {
 			Description("An earlier design the person wants to restore as a new proposal.")
@@ -200,7 +203,7 @@ func designUpdateMethods() {
 		})
 	})
 	Method("open_design_document", func() {
-		Description("Open or create the change owner's local editable copy. Return the existing path if it already holds edits.")
+		Description("Open the change owner's local editable copy of the latest accepted words. An earlier copy remains open for its editor and any later saves retain that copy's base.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card holding this document.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Current proposal containing the document.", func() { MinLength(1) })
@@ -216,7 +219,7 @@ func designUpdateMethods() {
 		})
 	})
 	Method("cancel_design_update", func() {
-		Description("Cancel the named update while it is pending and return the saved outcome.")
+		Description("Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. Return the saved outcome.")
 		Payload(func() {
 			designUpdateIdentity()
 			Required("change_id", "update_id")
@@ -286,7 +289,7 @@ func designUpdateMethods() {
 		})
 		Result(DesignUpdateAssignment)
 		designUpdateWriteErrors()
-		Tool("take_design_update", "Take the next saved Design update for the addressed change. Use its prepared source and update input to edit the Architect's separate draft. Run refresh_story, then use revise_change with the assignment's request_revision and design_update_id to record a successful new proposal.")
+		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, the accepted input file, and the request_revision and update_id that identify the result to publish. A waiting result identifies the update that needs the person's input.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/take")
 			Response(StatusOK)
@@ -303,8 +306,8 @@ func designUpdateMethods() {
 				Meta("oneof:json:flatten")
 				Meta("oneof:type:field", "kind")
 				Attribute("opened_question", func() {
-					Description("An existing question the person needs to answer.")
-					Attribute("question_id", String, "Question ID on the current proposal.", func() { MinLength(1) })
+					Description("An existing Decision the person needs to answer.")
+					Attribute("question_id", String, "Decision key on the current proposal.", func() { MinLength(1) })
 					Required("question_id")
 				})
 				Attribute("cannot_apply", func() {

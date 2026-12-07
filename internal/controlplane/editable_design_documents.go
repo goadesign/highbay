@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -19,11 +21,21 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// editableDesignCopy tracks an issued editor file even after the user opens
+// another copy. Its base advances only when Highbay accepts an outside save.
+type editableDesignCopy struct {
+	// Path identifies the authored document the file edits.
+	Path string `json:"path"`
+	// Base names the exact words Highbay last accepted for this copy.
+	Base *genhighbay.DesignUpdateBase `json:"base"`
+}
+
 // editableDesignDirectory keeps unagreed edits outside the project's Git tree.
 const editableDesignDirectory = "editable-design"
 
 // OpenDesignDocument returns the person's editable file, creating it from the
-// exact accepted text when needed. It never replaces an existing editor file.
+// latest accepted text when needed. Older copies keep their own saved bases
+// so that an editor still using one can save its work.
 func (c *ControlPlane) OpenDesignDocument(
 	ctx context.Context, p *genhighbay.OpenDesignDocumentPayload,
 ) (_ *genhighbay.OpenDesignDocumentResult, retErr error) {
@@ -43,34 +55,43 @@ func (c *ControlPlane) OpenDesignDocument(
 	if p.RequestRevision != record.latest().card.RequestRevision {
 		return nil, genhighbay.MakeConflict(errors.New("reopen the current proposal before opening its editable document"))
 	}
-	path := c.cards.editableDesignPath(p.ChangeID, p.Path)
+	base := record.editableDesignBase(p.Path)
+	var copyID string
+	for _, id := range slices.Sorted(maps.Keys(record.editableDocuments)) {
+		copy := record.editableDocuments[id]
+		if copy.Path == p.Path && reflect.DeepEqual(copy.Base, base) {
+			copyID = id
+			break
+		}
+	}
+	newCopy := copyID == ""
+	if newCopy {
+		copyID = newOperationID()
+	}
+	path := c.cards.editableDesignPath(p.ChangeID, copyID, p.Path)
 	root, err := os.OpenRoot(c.cards.dir)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
-	base := record.editableDocuments[p.Path]
 	_, readErr := designeval.ReadRegularFile(root, path, maxLayoutFileBytes)
 	switch {
-	case readErr == nil && base != nil:
+	case readErr == nil && !newCopy:
 		return &genhighbay.OpenDesignDocumentResult{EditablePath: filepath.Join(c.cards.dir, path), Base: base}, nil
 	case readErr == nil:
 		return nil, genhighbay.MakeConflict(errors.New("an editable copy exists without its saved base; preserve that file before opening another"))
 	case !errors.Is(readErr, fs.ErrNotExist):
 		return nil, fmt.Errorf("read the editable document: %w", readErr)
 	}
-	if base == nil {
-		base = record.editableDesignBase(p.Path)
-	}
 	text, err := c.designUpdateMarkdown(ctx, record, base, p.Path)
 	if err != nil {
 		return nil, err
 	}
-	if record.editableDocuments[p.Path] == nil {
+	if newCopy {
 		if record.editableDocuments == nil {
-			record.editableDocuments = make(map[string]*genhighbay.DesignUpdateBase)
+			record.editableDocuments = make(map[string]editableDesignCopy)
 		}
-		record.editableDocuments[p.Path] = base
+		record.editableDocuments[copyID] = editableDesignCopy{Path: p.Path, Base: base}
 		if err := c.cards.save(record); err != nil {
 			return nil, err
 		}
@@ -91,8 +112,8 @@ func (c *ControlPlane) OpenDesignDocument(
 
 // editableDesignPath uses the store's hashed change filename to place each
 // document under its owner, keeping the original name for the local editor.
-func (s *cardStore) editableDesignPath(changeID, path string) string {
-	return filepath.Join(editableDesignDirectory, filepath.Base(s.path(changeID)), filepath.FromSlash(path))
+func (s *cardStore) editableDesignPath(changeID, copyID, path string) string {
+	return filepath.Join(editableDesignDirectory, filepath.Base(s.path(changeID)), copyID, filepath.FromSlash(path))
 }
 
 // editableDesignBase finds the newest accepted words for the document the
@@ -170,8 +191,8 @@ func (c *ControlPlane) scanEditableDesigns(ctx context.Context) {
 			c.recordEditableDesignFailure(ctx, err)
 			continue
 		}
-		for path, base := range record.editableDocuments {
-			if err := c.captureEditableDesign(ctx, record, path, base); err != nil && ctx.Err() == nil {
+		for _, copyID := range slices.Sorted(maps.Keys(record.editableDocuments)) {
+			if err := c.captureEditableDesign(ctx, record, copyID, record.editableDocuments[copyID]); err != nil && ctx.Err() == nil {
 				c.recordEditableDesignFailure(ctx, err)
 			}
 		}
@@ -181,7 +202,7 @@ func (c *ControlPlane) scanEditableDesigns(ctx context.Context) {
 // captureEditableDesign advances the outside file's base and accepts its save
 // in one card write. A later file save remains untouched for the next scan.
 func (c *ControlPlane) captureEditableDesign(
-	ctx context.Context, record storedChangeCard, path string, base *genhighbay.DesignUpdateBase,
+	ctx context.Context, record storedChangeCard, copyID string, copy editableDesignCopy,
 ) (retErr error) {
 	root, err := os.OpenRoot(c.cards.dir)
 	if err != nil {
@@ -189,7 +210,7 @@ func (c *ControlPlane) captureEditableDesign(
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	changeID := record.card.ChangeID
-	data, err := designeval.ReadRegularFile(root, c.cards.editableDesignPath(changeID, path), maxLayoutFileBytes)
+	data, err := designeval.ReadRegularFile(root, c.cards.editableDesignPath(changeID, copyID, copy.Path), maxLayoutFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -200,34 +221,35 @@ func (c *ControlPlane) captureEditableDesign(
 		return errors.New("editable design document is not valid UTF-8")
 	}
 	text := string(data)
-	original, err := c.designUpdateMarkdown(ctx, record, base, path)
+	original, err := c.designUpdateMarkdown(ctx, record, copy.Base, copy.Path)
 	if err != nil || text == original {
 		return err
 	}
-	baseJSON, err := json.Marshal(base)
+	baseJSON, err := json.Marshal(copy.Base)
 	if err != nil {
 		return err
 	}
-	key := fmt.Sprintf("outside-%x", sha256.Sum256([]byte(string(baseJSON)+"\x00"+path+"\x00"+text)))
+	key := fmt.Sprintf("outside-%x", sha256.Sum256([]byte(string(baseJSON)+"\x00"+copy.Path+"\x00"+text)))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	latest, found, err := c.cards.load(changeID)
 	if err != nil || !found {
 		return err
 	}
-	if !reflect.DeepEqual(base, latest.editableDocuments[path]) {
+	if !reflect.DeepEqual(copy, latest.editableDocuments[copyID]) {
 		return nil
 	}
 	row, _, err := c.addDesignUpdate(ctx, &latest, key, genhighbay.DesignUpdateItem{
-		Source: "outside_file", Base: base,
-		Input: genhighbay.NewInputDocumentEdit(&genhighbay.InputBranchDocumentEdit{Path: path, Markdown: text}),
+		Source: "outside_file", Base: copy.Base,
+		Input: genhighbay.NewInputDocumentEdit(&genhighbay.InputBranchDocumentEdit{Path: copy.Path, Markdown: text}),
 	})
 	if err != nil {
 		return err
 	}
-	latest.editableDocuments[path] = &genhighbay.DesignUpdateBase{
+	copy.Base = &genhighbay.DesignUpdateBase{
 		From: genhighbay.NewFromUpdate(&genhighbay.FromBranchUpdate{UpdateID: row.UpdateID}),
 	}
+	latest.editableDocuments[copyID] = copy
 	if err := c.cards.save(latest); err != nil {
 		return err
 	}

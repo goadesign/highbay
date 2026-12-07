@@ -447,18 +447,20 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	assert.Equal(t, pageStories(), stored.stories)
 }
 
-// TestChangedDesignFilesNamesAddedRemovedAndChangedFiles compares the agreed
+// TestChangedDesignPathsNamesAddedRemovedAndChangedFiles compares the agreed
 // revision's saved design source with a proposal's: a file only the proposal
 // has, a file only the agreed revision has, and a file whose content differs
-// are each named once, in path order; identical sources name none, and a
-// source that does not decode is an error.
-func TestChangedDesignFilesNamesAddedRemovedAndChangedFiles(t *testing.T) {
+// are each named once, in path order; identical source trees name none.
+func TestChangedDesignPathsNamesAddedRemovedAndChangedFiles(t *testing.T) {
 	t.Parallel()
+	store, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	cp := &ControlPlane{cards: store}
 	cases := []struct {
 		name             string
 		agreed, proposed string
 		want             []string
-		wantErr          string
 	}{
 		{name: "no design files", want: []string{}},
 		{
@@ -496,16 +498,12 @@ func TestChangedDesignFilesNamesAddedRemovedAndChangedFiles(t *testing.T) {
 			proposed: `{"design/b.go":"package design\n","design/c.go":"package design // exchanges\n"}`,
 			want:     []string{"design/a.go", "design/b.go", "design/c.go"},
 		},
-		{name: "agreed source that does not decode", agreed: "{", wantErr: "decode saved design source"},
-		{name: "proposed source that does not decode", proposed: "[]", wantErr: "decode saved design source"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := changedDesignFiles(tc.agreed, tc.proposed)
-			if tc.wantErr != "" {
-				assert.ErrorContains(t, err, tc.wantErr)
-				return
-			}
+			before := saveDesignFixture(t, cp, decodeFixtureDesign(t, tc.agreed, ""))
+			after := saveDesignFixture(t, cp, decodeFixtureDesign(t, tc.proposed, ""))
+			got, err := store.changedDesignPaths(t.Context(), before, after)
 			assert.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})

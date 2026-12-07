@@ -191,7 +191,7 @@ These files own the design and build steps in the control plane and evaluator.
 | Advancing the base commit after `update_dependencies` | [`studio_base_gen.go`](../internal/controlplane/studio_base_gen.go), [`studio_base_publication.go`](../internal/controlplane/studio_base_publication.go) |
 | The candidate-versus-base gate and the services a run starts | [`studio_verification_gate.go`](../internal/controlplane/studio_verification_gate.go) |
 | Routing a failed verification back to slices | [`studio_repair_routing.go`](../internal/controlplane/studio_repair_routing.go), [`studio_repair_topology.go`](../internal/controlplane/studio_repair_topology.go) |
-| Diagram layouts | [`studio_layout.go`](../internal/controlplane/studio_layout.go) |
+| Diagram layouts and agreed SVG exports | [`studio_layout.go`](../internal/controlplane/studio_layout.go), [`studio_svg.go`](../internal/controlplane/studio_svg.go) |
 | The build queue | [`build_queue.go`](../internal/controlplane/build_queue.go) |
 | The Redis and Temporal servers a verification run shares, and each scenario's namespace | [`verify/suite/cluster_infrastructure.go`](../verify/suite/cluster_infrastructure.go), [`internal/pulsedev`](../internal/pulsedev/redis.go) |
 
@@ -454,7 +454,34 @@ producing a finding.
 
 ### Change Cards and builds
 
-The control plane keeps Change Cards in the Change Card folder, under the folder lock the running server holds. Only the Architect proposes or revises a change. Once the user agrees to a change, its agreed revision stays in force while a revision the Architect proposes waits beside it, until the user adopts or declines that proposed revision.
+The control plane keeps Change Cards in the Change Card folder, under the
+folder lock the running server holds. It saves the authored design and module
+manifests in a private Git repository under that folder. The card, its
+archives, and the open build name the commit they read. An agreed revision
+stays in force while the Architect works on a new proposal, until the user
+adopts or declines it.
+
+The card also orders edits accepted from the document, an outside editor, or
+a design Decision. The Architect takes the oldest unfinished update and
+publishes the new proposal and the update's result in the same card write.
+The private file issued to an outside editor keeps its accepted base, so a
+later save can still be compared with the current proposal.
+
+Agreement captures the diagram arrangement alongside the evaluated design.
+Opening an earlier agreement reads its saved views and arrangement. An SVG
+export calls the pinned Model Go package with those inputs. Model starts
+Chrome for that render and returns the SVG in memory. The project's editable
+arrangement remains in `diagram/layout.json`.
+
+```mermaid
+flowchart LR
+  Edit["Accepted document edit or Decision answer"] --> Card["Change Card and ordered updates"]
+  Card --> Draft["Architect evaluates the next update"]
+  Draft --> Repo["Private Git revision"]
+  Card --> Snapshot["Agreed design and saved layout"]
+  Repo --> Snapshot
+  Snapshot --> Render["Model SVG renderer"]
+```
 
 Agreeing to a change queues its build. The build queue, saved in
 `build_queue.json` beside the cards, holds agreed changes in the user's order,
@@ -471,7 +498,7 @@ A build is the user's decision to build the agreed revision. The control plane s
 | --- | --- |
 | `change_id`, `request_revision`, `started_at` | The change, the agreed revision the build started from, and when the build started |
 | `number`, `base` | The build's number `n` and the project folder's commit the build started from |
-| `stories`, `design_source`, `go_mod`, `made_from` | The Story and design as agreed, the text of the `go.mod` the design was evaluated with, and the record of what the revision was made from (the project commit its draft started from and the versions of each design file), copied when the build started; later revisions do not change them, and a base advance replaces `go_mod` with the new base commit's `go.mod` |
+| `stories`, `design_commit`, `made_from` | The agreed Story, the private Git commit holding the evaluated design and module manifests, and the project commit and file versions the revision was made from. A base advance derives the next build's manifest from the new base commit. |
 | `answers`, `examples`, `preserved_behaviors` | The confirmed answers, the card-level examples and the preserved behaviors, as agreed, copied at the same time; the Tester, which may not read the change, receives them in its assignment. On a Studio build the concrete examples usually live on flows, and `examples` may be empty |
 | `roles` | `builder_and_test_writer`; `builder_only` when stored verification settings supply the tests; `test_writer_only` when no service changed and only flows or examples did |
 | `builder`, `test_writer` | Each assignment; the Tester's carries its state, findings and accepted tests commit |

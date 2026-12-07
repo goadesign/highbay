@@ -66,7 +66,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, "confirmed", ansSSE.Status)
 	assert.Nil(t, team.sent, "NoStructuralChange must not message guide")
 
-	// 2. Answering DraftOption records status="draft" and messages guide.
+	// 2. An exploratory option stays visible while it waits in the Design queue.
 	snapDraft, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
@@ -77,8 +77,10 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	ansDraft := findAnswerByKey(snapDraft.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansDraft)
 	assert.Equal(t, "draft", ansDraft.Status)
-	require.NotNil(t, team.sent)
-	assert.Equal(t, "guide", team.sent.To)
+	cardWithDraft, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card1.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, cardWithDraft.DesignUpdates.Items, 1)
+	assert.Equal(t, "answer", cardWithDraft.DesignUpdates.Items[0].Source)
 
 	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        card1.ChangeID,
@@ -87,7 +89,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		Examples:        card1.Examples,
 		WaiveSkeptic:    true,
 	})
-	require.ErrorContains(t, err, "exploratory draft option")
+	require.ErrorContains(t, err, "Pending Design updates must finish")
 
 	// 3. Selecting the 2-delta Option ("adds_container audit_sink" + "adds_call commander->audit_sink")
 	// captures the pre-answer expectation and StructuralSnapshot at card1.
@@ -101,6 +103,11 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	ansPending := findAnswerByKey(snapPending.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansPending)
 	assert.Equal(t, "pending_architect", ansPending.Status)
+	assignment, err := cp.TakeDesignUpdate(guideCtx, &genhighbay.TakeDesignUpdatePayload{ChangeID: card1.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.NotEqual(t, cardWithDraft.DesignUpdates.Items[0].UpdateID, work.UpdateID)
 
 	// 4. On R2 (card2), guide adds audit_sink WITHOUT the call AND rewrites the
 	// option in design/stories/ to NoStructuralChange=true: neither the partial
@@ -112,13 +119,16 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	}
 	evalPartial.Decisions[1].Options[0].NoStructuralChange = true
 	evalPartial.Decisions[1].Options[0].Deltas = []*genhighbay.StudioProposedDeltaItem{}
-	op2 := seedStudioRefreshOp(t, cp, studioOwner, "22222222222222222222222222222222", "design-v2-partial", evalPartial)
+	partialSource, _, _, module := studioTwoServiceDesign(t)
+	partialSource["go.mod"], partialSource["go.sum"] = module, studioBuildSeed.goSum
+	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "22222222222222222222222222222222", "design-v2-partial", evalPartial, partialSource)
 	card2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card1.ChangeID,
 		RequestRevision:  card1.RequestRevision,
 		Prompt:           card1.Prompt,
 		RevisionNote:     "Added audit_sink without record_rollback call",
 		StoryRefreshOpID: &op2,
+		DesignUpdateID:   &work.UpdateID,
 		Analysis:         studioCP1RevisionAnalysis(card1.Examples),
 	})
 	require.NoError(t, err)

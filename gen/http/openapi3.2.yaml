@@ -6534,7 +6534,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decision highbay
-            description: Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.
+            description: Save the person's answer to a Decision on the revision they read. A choice that needs design work enters Design updates in the same order as document edits. A choice with no structural change can confirm immediately on a proposal. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes.
             operationId: highbay#answer_decision
             parameters:
                 - name: change_id
@@ -9726,7 +9726,7 @@ paths:
             tags:
                 - highbay
             summary: open_design_document highbay
-            description: Open or create the change owner's local editable copy. Return the existing path if it already holds edits.
+            description: Open the change owner's local editable copy of the latest accepted words. An earlier copy remains open for its editor and any later saves retain that copy's base.
             operationId: highbay#open_design_document
             parameters:
                 - name: change_id
@@ -10295,7 +10295,7 @@ paths:
             tags:
                 - highbay
             summary: cancel_design_update highbay
-            description: Cancel the named update while it is pending and return the saved outcome.
+            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. Return the saved outcome.
             operationId: highbay#cancel_design_update
             parameters:
                 - name: change_id
@@ -42022,13 +42022,22 @@ components:
                                 type: string
                                 enum:
                                     - answer
+                            selection:
+                                type: string
+                                description: Whether the person selected an option or entered words.
+                                example: selected_option
+                                enum:
+                                    - selected_option
+                                    - custom_answer
                           description: An answer the person asked the Architect to implement.
                           example:
                             answer: Debitis quos eaque veritatis.
                             decision_key: Dicta vero.
+                            selection: selected_option
                           required:
                             - decision_key
                             - answer
+                            - selection
                             - kind
                         - type: object
                           properties:
@@ -48505,10 +48514,10 @@ components:
                                     - opened_question
                             question_id:
                                 type: string
-                                description: Question ID on the current proposal.
+                                description: Decision key on the current proposal.
                                 example: g
                                 minLength: 1
-                          description: An existing question the person needs to answer.
+                          description: An existing Decision the person needs to answer.
                           example:
                             question_id: g
                           required:

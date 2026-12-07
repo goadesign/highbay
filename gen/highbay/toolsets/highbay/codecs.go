@@ -3246,6 +3246,17 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "An earlier design the person wants to restore as a new proposal.",
@@ -5218,6 +5229,17 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "An earlier design the person wants to restore as a new proposal.",
@@ -7008,6 +7030,17 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -10634,6 +10667,17 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -20049,6 +20093,17 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "An earlier design the person wants to restore as a new proposal.",
@@ -21064,7 +21119,7 @@ var reportDesignUpdateAttentionPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "An existing question the person needs to answer.",
+		Description: "An existing Decision the person needs to answer.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
@@ -21075,7 +21130,7 @@ var reportDesignUpdateAttentionPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("question_id")},
 		JSONType:    "string",
-		Description: "Question ID on the current proposal.",
+		Description: "Decision key on the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
@@ -24765,6 +24820,17 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -38867,10 +38933,18 @@ func validateProposeChangeResultInputAnswerTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "selection":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the person selected an option or entered words.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
 				"decision_key",
+				"selection",
 			})
 		}
 	}
@@ -52421,7 +52495,7 @@ func validateReportDesignUpdateAttentionPayloadRootAttentionJSONValue(path strin
 	}
 	switch discriminator {
 	case "opened_question":
-		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue(path, branch, "An existing question the person needs to answer.")
+		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue(path, branch, "An existing Decision the person needs to answer.")
 	case "cannot_apply":
 		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue(path, branch, "A concrete constraint preventing the edit from being applied as asked.")
 	default:
@@ -52452,7 +52526,7 @@ func validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpened
 		case "question_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Question ID on the current proposal.",
+				typed[key], "Decision key on the current proposal.",
 			); err != nil {
 				return err
 			}
@@ -53112,6 +53186,7 @@ func decodeInputAnswerTransportToInputAnswer(v *toolhttp.InputAnswerTransport) *
 	res := &InputAnswer{
 		DecisionKey: *v.DecisionKey,
 		Answer:      *v.Answer,
+		Selection:   *v.Selection,
 	}
 
 	return res
@@ -53726,6 +53801,7 @@ func encodeInputAnswerToInputAnswerTransport(v *InputAnswer) *toolhttp.InputAnsw
 	res := &toolhttp.InputAnswerTransport{
 		DecisionKey: &v.DecisionKey,
 		Answer:      &v.Answer,
+		Selection:   &v.Selection,
 	}
 
 	return res

@@ -4,7 +4,6 @@ package controlplane
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -110,7 +109,7 @@ func (c *ControlPlane) ReviseChange(
 			return nil, err
 		}
 	}
-	var updateResult *genhighbay.StatusBranchApplied
+	var updateResult *checkedDesignUpdate
 	if applying != nil {
 		updateResult, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
 		if err != nil {
@@ -304,7 +303,7 @@ func (c *ControlPlane) saveRevision(
 	next storedRevision,
 	files map[string]string,
 	prepared, preparedBaseline preparedDesignCommit,
-	updateResult *genhighbay.StatusBranchApplied,
+	updateResult *checkedDesignUpdate,
 ) (storedChangeCard, error) {
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		c.draftMu.Lock()
@@ -334,6 +333,9 @@ func (c *ControlPlane) saveRevision(
 	applying, err := designUpdateForRevision(current, p)
 	if err != nil {
 		return storedChangeCard{}, err
+	}
+	if applying != nil && !sameDesignUpdatePreparation(&updateResult.Assignment, applying) {
+		return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the Design update changed while checking its result; take the current assignment again"))
 	}
 	if p.StoryRefreshOpID == nil {
 		// Metadata stays outside request_revision. Another refresh may have
@@ -388,8 +390,15 @@ func (c *ControlPlane) saveRevision(
 	}
 	next.card.RequestRevision = rev
 	if applying != nil {
-		updateResult.RequestRevision = rev
-		applying.Item.Status = genhighbay.NewStatusApplied(updateResult)
+		for _, accepted := range answersForUpdate(*applying) {
+			answer, check, err := current.designAnswerState(accepted)
+			if err != nil {
+				return storedChangeCard{}, err
+			}
+			setRevisionDecision(&priorRev, answer, check)
+		}
+		updateResult.Result.RequestRevision = rev
+		applying.Item.Status = genhighbay.NewStatusApplied(&updateResult.Result)
 		applying.ResolveAgainst = ""
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
@@ -453,6 +462,7 @@ func (c *ControlPlane) saveRevision(
 		return storedChangeCard{}, err
 	}
 	if applying != nil {
+		c.retireDesignUpdateInputs(ctx, p.ChangeID, applying)
 		c.signalDesignUpdate()
 	}
 	c.suppressDraftDropNote(next.madeFrom)
@@ -568,43 +578,4 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 		}
 	}
 	return out, nil
-}
-
-// changedDesignFiles returns, in path order, the design files that were
-// added, removed or changed between two saved design sources, each the JSON
-// object of design/*.go files encodeDesignSource writes ("" for none).
-func changedDesignFiles(agreed, proposed string) ([]string, error) {
-	before, err := decodeDesignSource(agreed)
-	if err != nil {
-		return nil, err
-	}
-	after, err := decodeDesignSource(proposed)
-	if err != nil {
-		return nil, err
-	}
-	changed := []string{}
-	for path, content := range after {
-		if prior, ok := before[path]; !ok || prior != content {
-			changed = append(changed, path)
-		}
-	}
-	for path := range before {
-		if _, ok := after[path]; !ok {
-			changed = append(changed, path)
-		}
-	}
-	slices.Sort(changed)
-	return changed, nil
-}
-
-// decodeDesignSource decodes a saved design source into its files.
-func decodeDesignSource(source string) (map[string]string, error) {
-	files := map[string]string{}
-	if source == "" {
-		return files, nil
-	}
-	if err := json.Unmarshal([]byte(source), &files); err != nil {
-		return nil, fmt.Errorf("decode saved design source: %w", err)
-	}
-	return files, nil
 }

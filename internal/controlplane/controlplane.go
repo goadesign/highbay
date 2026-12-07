@@ -288,7 +288,7 @@ type (
 		// designHistory maps prior revision IDs to the evaluation and design they held.
 		designHistory map[string]savedHistoricalDesign
 		// editableDocuments identifies the saved text each local editor copy came from.
-		editableDocuments map[string]*genhighbay.DesignUpdateBase
+		editableDocuments map[string]editableDesignCopy
 		// savedAt is when the card store last wrote this card; zero for a
 		// record not yet saved. It is not part of request_revision.
 		savedAt time.Time
@@ -841,6 +841,12 @@ func newWithWorkspaceGitTimeout(
 	}
 	if err := cp.reconcilePendingBaseGeneration(cp.serverCtx); err != nil {
 		return nil, errors.Join(err, cp.Close())
+	}
+	if err := cp.cards.recoverDesignUpdateInputs(); err != nil {
+		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_design_update_inputs")
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "recover design update inputs")
+		span.End()
 	}
 	cp.startTeamSupervisor()
 	cp.startReportChecker()

@@ -183,7 +183,7 @@ type (
 		// DesignHistory pins prior IDs to their evaluated designs.
 		DesignHistory map[string]savedHistoricalDesign `json:"design_history,omitempty"`
 		// EditableDocuments records the accepted base of each editor copy.
-		EditableDocuments map[string]*genhighbay.DesignUpdateBase `json:"editable_documents,omitempty"`
+		EditableDocuments map[string]editableDesignCopy `json:"editable_documents,omitempty"`
 		// SavedAt is when save last wrote the file. It sits outside Card so
 		// request_revision never covers it: saving the same content again
 		// keeps the revision and moves only this time.

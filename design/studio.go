@@ -699,7 +699,7 @@ func studioMethods() {
 	})
 
 	Method("answer_decision", func() {
-		Description("Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.")
+		Description("Save the person's answer to a Decision on the revision they read. A choice that needs design work enters Design updates in the same order as document edits. A choice with no structural change can confirm immediately on a proposal. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes.")
 		Payload(AnswerDecisionPayload)
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")

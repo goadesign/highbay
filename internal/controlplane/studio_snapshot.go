@@ -501,6 +501,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
+	decisionAnswers := targetRev.decisionAnswers
+	if subjectKind == "proposal" && isLatest {
+		decisionAnswers, err = record.proposedDecisionAnswers(targetRev)
+		if err != nil {
+			return nil, err
+		}
+	}
 	res := buildStudioSnapshotFromEval(
 		subjectKind,
 		targetRev.systemEval,
@@ -511,7 +518,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		false,
 		skepticStatus,
 		targetRev.skepticFindings,
-		targetRev.decisionAnswers,
+		decisionAnswers,
 		fallbackDocs,
 	)
 	if subjectKind == "proposal" && !historical {

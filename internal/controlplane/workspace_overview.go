@@ -163,14 +163,36 @@ func addWorkspaceBuild(
 func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record storedChangeCard) {
 	revision := record.latest()
 	card := revision.card
-	if record.firstUnfinishedDesignUpdate() == nil && !slices.ContainsFunc(revision.skepticFindings, openDefect) {
+	first := record.firstUnfinishedDesignUpdate()
+	if first == nil && !slices.ContainsFunc(revision.skepticFindings, openDefect) {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
 			Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
 			}),
 		})
 	}
+	// A queued choice already records the user's response. An update's open
+	// question has its own request in Needs you.
+	handled := make(map[string]bool)
+	for _, update := range record.designUpdates {
+		switch update.Item.Status.Kind() {
+		case genhighbay.StatusKindPending, genhighbay.StatusKindApplying, genhighbay.StatusKindNeedsAttention:
+		default:
+			continue
+		}
+		for _, answer := range answersForUpdate(update) {
+			handled[answer.Choice.DecisionKey] = true
+		}
+		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
+			if question, ok := waiting.Attention.AsOpenedQuestion(); ok {
+				handled[question.QuestionID] = true
+			}
+		}
+	}
 	question := func(key, prompt string) {
+		if handled[key] {
+			return
+		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
 			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,

@@ -9240,6 +9240,7 @@ func marshalHighbayInputAnswerToInputAnswerResponseBody(v *highbay.InputBranchAn
 	res := &InputAnswerResponseBody{
 		DecisionKey: v.DecisionKey,
 		Answer:      v.Answer,
+		Selection:   v.Selection,
 	}
 
 	return res

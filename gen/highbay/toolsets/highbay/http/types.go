@@ -2460,7 +2460,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DesignUpdateAttentionReportOpenedQuestionTransport struct {
-		// Question ID on the current proposal.
+		// Decision key on the current proposal.
 		QuestionID *string `json:"question_id"`
 	}
 	// DesignUpdateAttentionTransport is the internal JSON transport type for DesignUpdateAttentionTransport.
@@ -2637,6 +2637,8 @@ type (
 		DecisionKey *string `json:"decision_key"`
 		// The person's exact answer.
 		Answer *string `json:"answer"`
+		// Whether the person selected an option or entered words.
+		Selection *string `json:"selection"`
 	}
 	// InputDocumentEditTransport is the internal JSON transport type for InputDocumentEditTransport.
 	// It lives in the toolset-local http package and is used only for JSON

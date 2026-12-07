@@ -8595,6 +8595,8 @@ type InputAnswerResponseBody struct {
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// The person's exact answer.
 	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection string `form:"selection" json:"selection" xml:"selection"`
 }
 
 // InputRestoreResponseBody is used to define fields on response body types.
@@ -10991,7 +10993,7 @@ type FromUpdateRequestBody struct {
 // DesignUpdateAttentionReportOpenedQuestionRequestBody is used to define
 // fields on request body types.
 type DesignUpdateAttentionReportOpenedQuestionRequestBody struct {
-	// Question ID on the current proposal.
+	// Decision key on the current proposal.
 	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
 }
 

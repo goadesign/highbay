@@ -8595,6 +8595,8 @@ type InputAnswerResponseBody struct {
 	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
 	// The person's exact answer.
 	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
+	// Whether the person selected an option or entered words.
+	Selection *string `form:"selection,omitempty" json:"selection,omitempty" xml:"selection,omitempty"`
 }
 
 // InputRestoreResponseBody is used to define fields on response body types.
@@ -10991,7 +10993,7 @@ type FromUpdateRequestBody struct {
 // DesignUpdateAttentionReportOpenedQuestionRequestBody is used to define
 // fields on request body types.
 type DesignUpdateAttentionReportOpenedQuestionRequestBody struct {
-	// Question ID on the current proposal.
+	// Decision key on the current proposal.
 	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
 }
 
@@ -38108,6 +38110,14 @@ func ValidateInputAnswerResponseBody(body *InputAnswerResponseBody) (err error) 
 	if body.Answer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
 	}
+	if body.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if body.Selection != nil {
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
 	return
 }
 
@@ -38119,6 +38129,14 @@ func validateInputAnswerResponseBody(body *InputAnswerResponseBody, path string)
 	}
 	if body.Answer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answer", path))
+	}
+	if body.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", path))
+	}
+	if body.Selection != nil {
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".selection", *body.Selection, []any{"selected_option", "custom_answer"}))
+		}
 	}
 	return
 }

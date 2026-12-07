@@ -2,10 +2,14 @@
 package controlplane
 
 import (
+	"encoding/json"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,6 +43,35 @@ func authoredDesignFixture(t *testing.T, cp *ControlPlane, commit string) map[st
 	files, err := cp.cards.readAuthoredDesign(t.Context(), commit)
 	require.NoError(t, err)
 	return files
+}
+
+// designSourceFromModuleSnapshot extracts the authored 4-layer design entries
+// ({design/**/*.go, services/*/design/**/*.go, diagram/**/*.go,
+// docs/design/**/*.md}) from a canonical draft snapshot and
+// encodes them with encodeDesignSource.
+func designSourceFromModuleSnapshot(files map[string]string) (string, error) {
+	var designFiles map[string]string
+	for rel, content := range files {
+		if designeval.IsAuthoredDesignPath(rel) && !slices.Contains(strings.Split(rel, "/"), "vendor") {
+			if designFiles == nil {
+				designFiles = make(map[string]string)
+			}
+			designFiles[rel] = content
+		}
+	}
+	return encodeDesignSource(designFiles)
+}
+
+// decodeDesignSource decodes a saved design source into its files.
+func decodeDesignSource(source string) (map[string]string, error) {
+	files := map[string]string{}
+	if source == "" {
+		return files, nil
+	}
+	if err := json.Unmarshal([]byte(source), &files); err != nil {
+		return nil, fmt.Errorf("decode saved design source: %w", err)
+	}
+	return files, nil
 }
 
 // decodeFixtureDesign adapts existing serialized test inputs to evaluated files.

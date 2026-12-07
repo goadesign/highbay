@@ -12297,6 +12297,7 @@ func unmarshalInputAnswerResponseBodyToHighbayInputAnswer(v *InputAnswerResponse
 	res := &highbay.InputBranchAnswer{
 		DecisionKey: *v.DecisionKey,
 		Answer:      *v.Answer,
+		Selection:   *v.Selection,
 	}
 
 	return res

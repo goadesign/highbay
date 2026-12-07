@@ -661,12 +661,12 @@ type Service interface {
 	// Return the evaluated design for repository HEAD or an exact saved revision
 	// of a change, including previously applied Design updates.
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshotResult, err error)
-	// Save the person's answer to a Decision on the current proposal. The server
-	// refuses an answer to an older revision. Selecting an option authorizes its
-	// exact declared commitment. The answer carries forward while that commitment
-	// stays the same, and Agreement waits for independent checks of any structural
-	// changes. An exploratory choice or an answer in the person's own words asks
-	// the Architect to prepare a declared option for confirmation.
+	// Save the person's answer to a Decision on the revision they read. A choice
+	// that needs design work enters Design updates in the same order as document
+	// edits. A choice with no structural change can confirm immediately on a
+	// proposal. Selecting an option authorizes its exact declared commitment. The
+	// answer carries forward while that commitment stays the same, and Agreement
+	// waits for independent checks of any structural changes.
 	AnswerDecision(context.Context, *AnswerDecisionPayload) (res *StudioSnapshotResult, err error)
 	// Render one diagram from the owner's exact agreed revision, including an
 	// earlier agreement. Spatial views use the saved arrangement and flow views
@@ -693,10 +693,12 @@ type Service interface {
 	// save can name an earlier accepted update as its base while the Architect is
 	// applying it.
 	SubmitDesignUpdate(context.Context, *SubmitDesignUpdatePayload) (res *DesignUpdateItem, err error)
-	// Open or create the change owner's local editable copy. Return the existing
-	// path if it already holds edits.
+	// Open the change owner's local editable copy of the latest accepted words. An
+	// earlier copy remains open for its editor and any later saves retain that
+	// copy's base.
 	OpenDesignDocument(context.Context, *OpenDesignDocumentPayload) (res *OpenDesignDocumentResult, err error)
-	// Cancel the named update while it is pending and return the saved outcome.
+	// Cancel the named update while it is pending or waiting for the person to
+	// answer a question or resolve a constraint. Return the saved outcome.
 	CancelDesignUpdate(context.Context, *CancelDesignUpdatePayload) (res *DesignUpdateItem, err error)
 	// Resolve an overlapping edit by putting the person's text back in the queue
 	// or accepting the Architect's text as the outcome.
@@ -1872,9 +1874,9 @@ type DesignUpdateAttentionReportBranchCannotApply struct {
 	Reason string
 }
 
-// An existing question the person needs to answer.
+// An existing Decision the person needs to answer.
 type DesignUpdateAttentionReportBranchOpenedQuestion struct {
-	// Question ID on the current proposal.
+	// Decision key on the current proposal.
 	QuestionID string
 }
 
@@ -2251,6 +2253,8 @@ type InputBranchAnswer struct {
 	DecisionKey string
 	// The person's exact answer.
 	Answer string
+	// Whether the person selected an option or entered words.
+	Selection string
 }
 
 // The text the person saved to a document.
@@ -9136,6 +9140,8 @@ type jsonInputBranchAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
 }
 
 // validatejsonInputBranchAnswerTransport checks decoded JSON before it becomes a service value.
@@ -9148,6 +9154,14 @@ func validatejsonInputBranchAnswerTransport(value *jsonInputBranchAnswerTranspor
 	}
 	if value.Answer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
 	}
 	return err
 }
@@ -18954,6 +18968,16 @@ func validateDesignUpdateItemOriginal(value *DesignUpdateItem) (err error) {
 
 	if err2 := value.Input.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Input.Kind()) {
+		case "answer":
+			actual, _ := value.Input.AsAnswer()
+			if actual != nil {
+				if err2 := validateInputBranchAnswerOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
 	}
 
 	if err2 := value.Status.Validate(); err2 != nil {
@@ -19022,6 +19046,14 @@ func validateFromBranchRevisionOriginal(value *FromBranchRevision) (err error) {
 func validateFromBranchUpdateOriginal(value *FromBranchUpdate) (err error) {
 	if utf8.RuneCountInString(value.UpdateID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.update_id", value.UpdateID, utf8.RuneCountInString(value.UpdateID), 1, true))
+	}
+	return err
+}
+
+// validateInputBranchAnswerOriginal checks the original typed value before JSON conversion.
+func validateInputBranchAnswerOriginal(value *InputBranchAnswer) (err error) {
+	if !(value.Selection == "selected_option" || value.Selection == "custom_answer") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.selection", value.Selection, []any{"selected_option", "custom_answer"}))
 	}
 	return err
 }
@@ -57751,6 +57783,7 @@ func decodeInputAnswerTransportToInputAnswer(v *jsonInputBranchAnswerTransport) 
 	res := &InputBranchAnswer{
 		DecisionKey: *v.DecisionKey,
 		Answer:      *v.Answer,
+		Selection:   *v.Selection,
 	}
 
 	return res
@@ -61182,6 +61215,7 @@ func encodeInputAnswerToInputAnswerTransport(v *InputBranchAnswer) *jsonInputBra
 	res := &jsonInputBranchAnswerTransport{
 		DecisionKey: &v.DecisionKey,
 		Answer:      &v.Answer,
+		Selection:   &v.Selection,
 	}
 
 	return res
@@ -70333,10 +70367,18 @@ func validateChangeCardResultJSONValue5(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "selection":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the person selected an option or entered words.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
 				"decision_key",
+				"selection",
 			})
 		}
 	}
@@ -89768,6 +89810,9 @@ func checkChangeCardResultinputAnswerValue(in *InputBranchAnswer, field string, 
 		}
 		if !utf8.ValidString(string(in.Answer)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "answer", false))
+		}
+		if !utf8.ValidString(string(in.Selection)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "selection", false))
 		}
 	}
 	return nil

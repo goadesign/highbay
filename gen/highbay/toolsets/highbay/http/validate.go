@@ -3735,6 +3735,14 @@ func ValidateInputAnswerTransport(body *InputAnswerTransport) (err error) {
 	if body.Answer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
 	}
+	if body.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if body.Selection != nil {
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
 	return
 }
 

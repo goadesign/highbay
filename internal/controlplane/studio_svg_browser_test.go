@@ -15,8 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestExportAgreedDesignViewUsesSavedDesign opens an agreed layout after an
-// outside save and checks both its spatial export and its evaluated flow view.
+// TestExportAgreedDesignViewUsesSavedDesign opens an archived agreement after
+// an outside layout save and a later agreement. It checks the archived spatial
+// layout and the evaluated flow's sequence.
 func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.Checker, opts.CheckHelper = nil, nil
@@ -30,11 +31,39 @@ func TestExportAgreedDesignViewUsesSavedDesign(t *testing.T) {
 	layoutPath := filepath.Join(repo, diagramLayoutPath)
 	require.NoError(t, os.MkdirAll(filepath.Dir(layoutPath), 0o700))
 	require.NoError(t, os.WriteFile(layoutPath, []byte(layout), 0o600))
+	const document = "docs/design/notes.md"
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	files[document] = "# Ping notes\n\nRecord the ping.\n"
 	card := confirmStudioChange(t, cp, "export-agreement", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
-	require.NoError(t, os.WriteFile(layoutPath, []byte(strings.Replace(layout, `"x":500`, `"x":900`, 1)), 0o600))
-
+	newLayout := strings.Replace(layout, `"x":500`, `"x":900`, 1)
+	require.NoError(t, os.WriteFile(layoutPath, []byte(newLayout), 0o600))
 	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	_, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: card.ChangeID, Base: designRevisionBase(card.RequestRevision), Path: document,
+		Markdown: "# Ping notes\n\nRecord the ping and who sent it.\n", IdempotencyKey: "new-ping-design",
+	})
+	require.NoError(t, err)
+	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	next := applyAssignedDesignFixture(t, cp, repo, card, work, func(files map[string]string) {
+		const flows = "design/stories/flows.go"
+		files[flows] = strings.Replace(files[flows], `Expect("Alpha recorded item")`, `Expect("Alpha records who sent the ping")`, 1)
+	})
+	newAgreement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: next.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, card.RequestRevision, newAgreement.RequestRevision)
+	current, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID, RequestRevision: &newAgreement.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, newLayout, current.LayoutJSON)
+
 	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
 	})

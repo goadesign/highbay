@@ -59,7 +59,7 @@ func (c *ControlPlane) TakeDesignUpdate(
 	}
 	var prepared string
 	if conflict == nil {
-		prepared, err = c.cards.stageDesignUpdateInputs(ctx, update.Item, files)
+		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +73,8 @@ func (c *ControlPlane) TakeDesignUpdate(
 	}
 	first := current.firstUnfinishedDesignUpdate()
 	if first == nil || first.Item.UpdateID != update.Item.UpdateID ||
-		current.latest().card.RequestRevision != revision || first.Item.Status.Kind() != genhighbay.StatusKindPending {
+		current.latest().card.RequestRevision != revision || first.Item.Status.Kind() != genhighbay.StatusKindPending ||
+		!sameDesignUpdatePreparation(update, first) {
 		return nil, genhighbay.MakeConflict(errors.New("the Design update or current proposal changed while it was being prepared"))
 	}
 	if conflict != nil {
@@ -85,6 +86,11 @@ func (c *ControlPlane) TakeDesignUpdate(
 			return nil, err
 		}
 		return waitingDesignUpdate(first.Item.UpdateID), nil
+	}
+	// A pending row can still have scratch from a previous process or from
+	// an assignment that asked a question. This claim owns the next source.
+	if err := c.cards.removeDesignUpdateInputs(directory); err != nil {
+		return nil, err
 	}
 	if err := c.cards.publishDesignUpdateInputs(prepared, directory); err != nil {
 		return nil, err
@@ -111,9 +117,14 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 		refusal, _ := p.Attention.AsCannotApply()
 		attention = genhighbay.NewAttentionCannotApply(&genhighbay.AttentionBranchCannotApply{Reason: refusal.Reason})
 	}
-	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision string) error {
-		if revision != p.RequestRevision || update.AppliedFrom != revision || update.Item.Status.Kind() != genhighbay.StatusKindApplying {
+	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision storedRevision) error {
+		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
+			update.Item.Status.Kind() != genhighbay.StatusKindApplying {
 			return genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
+		}
+		if question, ok := attention.AsOpenedQuestion(); ok &&
+			(revision.systemEval == nil || findDecision(revision.systemEval.Decisions, question.QuestionID) == nil) {
+			return genhighbay.MakeUnprocessable(errors.New("choose an existing Decision on the current proposal"))
 		}
 		update.Item.Status = genhighbay.NewStatusNeedsAttention(&genhighbay.DesignUpdateAttention{Attention: attention})
 		return nil
@@ -233,7 +244,7 @@ func (s *cardStore) designUpdateInputPath(changeID, updateID, revision string) s
 
 // stageDesignUpdateInputs builds a complete source tree before it becomes visible.
 func (s *cardStore) stageDesignUpdateInputs(
-	ctx context.Context, item genhighbay.DesignUpdateItem, files map[string]string,
+	ctx context.Context, update savedDesignUpdate, files map[string]string,
 ) (_ string, retErr error) {
 	directory, err := os.MkdirTemp(s.dir, ".design-update-*")
 	if err != nil {
@@ -244,7 +255,13 @@ func (s *cardStore) stageDesignUpdateInputs(
 			retErr = errors.Join(retErr, os.RemoveAll(directory))
 		}
 	}()
-	input, err := json.MarshalIndent(item, "", "  ")
+	input, err := json.MarshalIndent(struct {
+		genhighbay.DesignUpdateItem
+		AnswerToOpenQuestion *savedDesignAnswer `json:"answer_to_open_question,omitempty"`
+	}{
+		DesignUpdateItem:     update.Item,
+		AnswerToOpenQuestion: update.QuestionAnswer,
+	}, "", "  ")
 	if err != nil {
 		return "", err
 	}
@@ -284,8 +301,8 @@ func (s *cardStore) stageDesignUpdateInputs(
 	return directory, nil
 }
 
-// publishDesignUpdateInputs installs the prepared source without replacing a
-// concurrent writer's directory. An interrupted card write can reuse its source.
+// publishDesignUpdateInputs installs the prepared source without overwriting
+// any other directory. The card lock protects the assignment claim.
 func (s *cardStore) publishDesignUpdateInputs(prepared, path string) (retErr error) {
 	root, err := os.OpenRoot(s.dir)
 	if err != nil {
@@ -306,10 +323,82 @@ func (s *cardStore) publishDesignUpdateInputs(prepared, path string) (retErr err
 	}
 	defer func() { retErr = errors.Join(retErr, targets.Close()) }()
 	err = renameat.NoReplace(int(stages.Fd()), filepath.Base(prepared), int(targets.Fd()), filepath.Base(path))
-	if err != nil && !errors.Is(err, fs.ErrExist) {
+	if err != nil {
 		return err
 	}
 	return errors.Join(targets.Sync(), stages.Sync())
+}
+
+// removeDesignUpdateInputs removes one server-owned assignment input. Paths
+// issued to the person's editor belong to a different directory.
+func (s *cardStore) removeDesignUpdateInputs(directory string) (retErr error) {
+	key := filepath.Base(directory)
+	if !cardFileDigestPattern.MatchString(key) || filepath.Dir(directory) != filepath.Join(s.dir, designUpdateInputs) {
+		return errors.New("invalid design update input directory")
+	}
+	root, err := os.OpenRoot(s.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	return root.RemoveAll(filepath.Join(designUpdateInputs, key))
+}
+
+// retireDesignUpdateInputs releases an assignment that was finished in the
+// saved card. The caller holds the card lock so no newer claim uses the path.
+func (c *ControlPlane) retireDesignUpdateInputs(ctx context.Context, changeID string, update *savedDesignUpdate) {
+	if update.AppliedFrom == "" {
+		return
+	}
+	directory := c.cards.designUpdateInputPath(changeID, update.Item.UpdateID, update.AppliedFrom)
+	if err := c.cards.removeDesignUpdateInputs(directory); err != nil {
+		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.retire_design_update_input")
+		defer span.End()
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "retire design update input")
+	}
+}
+
+// recoverDesignUpdateInputs removes assignment directories left after a
+// crash. Only saved applying rows still own a directory at server startup.
+func (s *cardStore) recoverDesignUpdateInputs() (retErr error) {
+	root, err := os.OpenRoot(s.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { retErr = errors.Join(retErr, root.Close()) }()
+	entries, err := fs.ReadDir(root.FS(), designUpdateInputs)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	records, unreadable, err := s.scan()
+	if err != nil {
+		return err
+	}
+	if len(unreadable) > 0 {
+		return errors.New("a Change Card could not be read to recover assigned design files")
+	}
+	active := make(map[string]bool)
+	for _, record := range records {
+		update := record.firstUnfinishedDesignUpdate()
+		if update != nil && update.Item.Status.Kind() == genhighbay.StatusKindApplying {
+			path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
+			active[filepath.Base(path)] = true
+		}
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || !cardFileDigestPattern.MatchString(name) || active[name] {
+			continue
+		}
+		if err := root.RemoveAll(filepath.Join(designUpdateInputs, name)); err != nil {
+			return fmt.Errorf("remove expired design update input: %w", err)
+		}
+	}
+	return nil
 }
 
 // waitingDesignUpdate names a row needing the person and keeps its text local.

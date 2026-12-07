@@ -2090,7 +2090,7 @@ type (
 	}
 	// DesignUpdateAttentionReportOpenedQuestion is a nested type used by the generated JSON contract.
 	DesignUpdateAttentionReportOpenedQuestion = struct {
-		// Question ID on the current proposal.
+		// Decision key on the current proposal.
 		QuestionID string
 	}
 	// DesignUpdateBase is a nested type used by the generated JSON contract.
@@ -2217,6 +2217,8 @@ type (
 		DecisionKey string
 		// The person's exact answer.
 		Answer string
+		// Whether the person selected an option or entered words.
+		Selection string
 	}
 	// InputDocumentEdit is a nested type used by the generated JSON contract.
 	InputDocumentEdit = struct {
