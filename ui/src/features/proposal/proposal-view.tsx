@@ -6,6 +6,7 @@ import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domai
 import type {
   AnswerDecisionPayload, ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
+import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 
 interface ProposalViewProps {
   revision: ChangeCard | ProposedRevision;
@@ -22,7 +23,7 @@ interface ProposalViewProps {
   onDraft: (draft: QuestionDraft) => void;
   onOpenCurrent?: () => void;
   onOpenAgreed?: () => void;
-  agreement: React.ReactNode;
+  agreement: ProposalAgreementProps;
   walkFlows: StudioFlow[];
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
@@ -55,6 +56,7 @@ export function ProposalView({
   const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
   const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
+  const hasDesignDoc = snapshot.design_docs.files.length > 0;
   const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
     ? snapshot.changes.filter((change) => change.kind === "doc") : [];
   const answers = snapshot.decision_answers;
@@ -99,25 +101,21 @@ export function ProposalView({
       {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
       {decisionKey === undefined ? (
         <>
-          <div className="proposal-ready-actions">
-            {!readyToWalk ? null : (
-              <Button variant={canAgree && firstWalk ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
+          <ProposalAgreement {...agreement}
+            walkAction={!readyToWalk ? undefined : (
+              <Button variant={canAgree && !agreement.prominent ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
                 {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
               </Button>
             )}
-            {agreement}
-            {snapshot.design_docs.files.length === 0 ? null : (
-              <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton>
-            )}
-          </div>
+            moreActions={onDefer === undefined && !canDecline && !hasDesignDoc ? undefined : <>
+              {onDefer === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>}
+              {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
+              {hasDesignDoc ? <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton> : null}
+            </>} />
           {changedDocs.length === 0 ? null : <div className="workspace-actions">
             <span>Changed documents</span>
             {changedDocs.map((change) => <WorkspaceLink key={change.key}
               address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{change.title}</WorkspaceLink>)}
-          </div>}
-          {onDefer === undefined && !canDecline ? null : <div className="workspace-actions">
-            {onDefer === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>}
-            {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
           </div>}
           {unanswered.length > 0 ? (
             <section className="proposal-section">

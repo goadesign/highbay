@@ -118,7 +118,7 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onOpenTester
       <p role="alert">{error}</p>
       <Button variant="secondary" disabled={busy} onClick={onRetry}>Retry reading test findings</Button>
     </>}
-    {onOpenTester === undefined ? null : <Button variant="ghost" onClick={onOpenTester}>Open Tester’s terminal</Button>}
+    {onOpenTester === undefined ? null : <Button variant="secondary" onClick={onOpenTester}>Open Tester’s terminal</Button>}
   </section>;
 }
 
@@ -151,20 +151,19 @@ export function BuildChannelActivity({ messages, roles, onOpenChannel, onOpenTer
   const agents = new Map(roles.map((role) => [role.handle, role]));
   return <section className="build-channel-activity" aria-label="Project channel activity">
     <h2>Project channel</h2>
-    <ul>{messages.map((message, index) => {
+    <ul>{messages.map((message) => {
       const sender = agents.get(message.sender);
       const role = SENDER_TITLES[message.sender_role];
       const name = sender?.service_key === undefined ? role : `${role} for ${sender.service_key}`;
       const content = channelMessageContent(message.text);
-      const previous = messages[index - 1];
-      const sameSender = previous?.sender === message.sender && previous.sender_role === message.sender_role;
-      return <li key={message.id} data-same-sender={sameSender}>
-        {sameSender ? null : sender?.has_terminal
+      return <li key={message.id}><p>
+        {sender?.has_terminal
           ? <LinkButton variant="text" aria-label={`Open ${name} terminal`} onClick={() => onOpenTerminal(sender)}>
             {name}
           </LinkButton> : <strong>{name}</strong>}
-        <p>{content.prose || "Attachment"}</p>
-      </li>;
+        <span aria-hidden="true"> · </span>
+        <span>{content.prose || "Attachment"}</span>
+      </p></li>;
     })}</ul>
     <Button variant="ghost" onClick={onOpenChannel}>Open project channel</Button>
   </section>;
@@ -315,7 +314,9 @@ export function BuildView({
             <strong>{address === undefined ? title : <WorkspaceLink address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>}</strong>
             <span>{detail}</span>
             {conflicts.length === 0 ? null : <ul aria-label="Conflicting files">
-              {conflicts.map((file) => <li key={file}><code>{file}</code></li>)}
+              {conflicts.map((file) => <li key={file}><code>{file.split(/(?<=\/)/).map((segment, index) => (
+                <React.Fragment key={index}>{index === 0 ? null : <wbr />}{segment}</React.Fragment>
+              ))}</code></li>)}
             </ul>}
           </li>)}
         </ul>}

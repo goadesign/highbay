@@ -18,7 +18,7 @@ import { VerdictView } from "./features/verdict/verdict-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
 import { ProposalView } from "./features/proposal/proposal-view";
-import { ProposalAgreement } from "./features/proposal/proposal-agreement";
+import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
 import { InspectView } from "./features/inspect/inspect-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
@@ -1527,15 +1527,21 @@ export function bootstrapViewsPage() {
       const addTo: AddAgreements["base"] = target === undefined
         ? { kind: "no_open_build", choices: choicesForLaunch(buildRoles, buildChoices, agents, launchDraft.skipPermissions) }
         : { kind: "current_target", target_id: target.id };
-      const agreement = <ProposalAgreement key={requestRevision} state={currentDesign ? design.snapshot.agreement?.state : undefined}
-        prominent={target !== undefined || walk?.kind === "scope" ||
-          (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none"))}
-        disabled={proposalDisabled || waitingForProposals} launchUnavailable={target === undefined && launchUnavailable}
-        launchChoices={target === undefined ? launchChoices : undefined} updating={target !== undefined}
-        includes={includes} waitingForProposals={waitingForProposals} onNavigate={navigate}
-        holdFirst={targetProgress?.verifying_run_id !== undefined}
-        onAgree={(early) => void agreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors)}
-        onHold={target === undefined ? undefined : () => void agreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors)} />;
+      const agreement: ProposalAgreementProps = {
+        state: currentDesign ? design.snapshot.agreement?.state : undefined,
+        prominent: target !== undefined || walk?.kind === "scope" ||
+          (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
+        disabled: proposalDisabled || waitingForProposals,
+        launchUnavailable: target === undefined && launchUnavailable,
+        launchChoices: target === undefined ? launchChoices : undefined,
+        updating: target !== undefined,
+        includes,
+        waitingForProposals,
+        onNavigate: navigate,
+        holdFirst: targetProgress?.verifying_run_id !== undefined,
+        onAgree: (early) => void agreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
+        onHold: target === undefined ? undefined : () => void agreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
+      };
       body = address.proposal?.design !== undefined ? (
         <InspectView snapshot={design.snapshot} position={address.proposal.design} onNavigate={(next) => navigate(next, selected)}
           documentEditing={documentEditing} documentHistory={historyButton} exportAgreed={exportAgreed}
@@ -1547,7 +1553,7 @@ export function bootstrapViewsPage() {
         <WalkView key={requestRevision} changeID={changeID} revision={requestRevision} position={walk}
           exportAgreed={exportAgreed}
           flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
-          snapshot={design.snapshot} agreement={agreement} disabled={proposalDisabled}
+          snapshot={design.snapshot} agreement={<ProposalAgreement {...agreement} />} disabled={proposalDisabled}
           note={inlineNote === null ? sentNote === null ? undefined : (
             <SentWalkCorrection words={sentNote.words} onOpenChannel={openAgents} />
           ) : <WalkCorrection subject={inlineNote.subject} words={inlineNote.words} error={inlineNote.error}

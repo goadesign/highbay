@@ -342,6 +342,8 @@ button.workspace-link:disabled {
   justify-items: start;
   gap: var(--s2);
 }
+.proposal-agreement > .workspace-actions { margin-top: 0; }
+.proposal-agreement .ui-link-button[data-variant="text"] { padding-inline: var(--s2); }
 
 .proposal-section {
   margin-block: var(--s7);
@@ -349,7 +351,6 @@ button.workspace-link:disabled {
 
 .workspace-main[data-ready-walk="true"] { width: min(100%, 1512px); padding-block-start: var(--s7); }
 .workspace-main[data-ready-walk="true"] h1 { max-inline-size: 36ch; }
-.proposal-ready-actions { display: flex; align-items: start; gap: var(--s3); flex-wrap: wrap; }
 .proposal-preview { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s7); }
 
 .workspace-main.build-page {
@@ -366,6 +367,12 @@ button.workspace-link:disabled {
 .build-heading h1 { margin: 0; }
 .build-heading-actions { display: flex; align-items: center; gap: var(--s2); }
 .build-confirm-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s2); }
+:is(.proposal-agreement, .build-page, .build-confirm-actions) .ui-button[data-variant="secondary"] {
+  background-color: var(--bg-surface);
+}
+:is(.proposal-agreement, .build-page, .build-confirm-actions) .ui-button[data-variant="secondary"]:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+}
 .build-rebuild-source { overflow-wrap: anywhere; }
 .build-heading-actions button.workspace-link { min-inline-size: 32px; min-block-size: 32px; justify-content: center; }
 .build-progress > .ui-alert { display: grid; gap: var(--s3); justify-items: start; }
@@ -374,8 +381,7 @@ button.workspace-link:disabled {
 .build-test-findings ul { padding-inline-start: var(--s5); }
 .build-test-findings li + li { margin-block-start: var(--s1); }
 .build-channel-activity ul { list-style: none; padding-inline-start: 0; }
-.build-channel-activity li + li { margin-block-start: var(--s2); }
-.build-channel-activity li[data-same-sender="true"] { margin-block-start: var(--s1); }
+.build-channel-activity li + li { margin-block-start: var(--s1); }
 .build-channel-activity li p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .build-waiting { padding: var(--s3); border-radius: var(--r-md); background: var(--bg-subtle); }
 .build-waiting h2, .build-membership h2 { margin: 0; font-size: 16px; }
@@ -390,7 +396,8 @@ button.workspace-link:disabled {
 .build-services > li { display: grid; gap: var(--s1); padding: var(--s3); border: 1px solid var(--border-subtle); border-radius: var(--r-md); }
 .build-services > li[data-checked="true"] { background: var(--success-soft); }
 .build-services ul { padding-inline-start: var(--s4); }
-.build-services .workspace-link { color: var(--fg-default); text-decoration: underline; }
+.build-services .workspace-link { color: inherit; }
+.build-services .workspace-link:is(:hover, :focus-visible) { text-decoration: underline; }
 .build-services li span { color: var(--fg-muted); }
 
 @media (max-width: 740px) {
@@ -1189,9 +1196,19 @@ button.workspace-link:disabled {
   .workspace-journey { grid-row: 3; }
 }
 
+@media (max-width: 420px) {
+  .workspace-nav { gap: 2px; }
+  .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
+    min-inline-size: 24px;
+    justify-content: center;
+    padding-inline: var(--s1);
+  }
+  .workspace-run { gap: var(--s1); padding-inline: var(--s1); }
+  .proposal-agreement > .workspace-actions { column-gap: var(--s2); }
+  .proposal-agreement .ui-button { padding-inline: 9px; }
+}
+
 @media (max-width: 400px) {
-  .workspace-nav { gap: var(--s1); }
-  .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) { padding-inline: 6px; }
   .workspace-location, .workspace-separator { display: none; }
 }
 
