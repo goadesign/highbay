@@ -21,7 +21,9 @@ type agreementPlacements struct {
 
 // projectAgreements uses design order for waiting work. It keeps the ready
 // prefix intact when an earlier agreement is still being reconciled.
-func projectAgreements(records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild) (agreementPlacements, error) {
+func projectAgreements(
+	records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild, provenance madeFromRecord,
+) (agreementPlacements, error) {
 	groups := agreementPlacements{
 		Ready:     []*genhighbay.BuildAgreement{},
 		Waiting:   []*genhighbay.BuildAgreement{},
@@ -47,7 +49,7 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			}
 		}
 	}
-	if state.Current != nil {
+	if state.Current != nil && !buildDropped(provenance, *state.Current) {
 		if target := state.Current.newestAcceptedTarget(); target != nil {
 			visible = append(visible, target.Agreements...)
 			for _, accepted := range target.Agreements {
@@ -56,7 +58,7 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			if held != nil && held.Taking.Kind() == genhighbay.BuildDispositionKindMerged {
 				previousProjectCommit = target.ProjectCommit
 				merged = target.Agreements
-			} else if held == nil || held.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
+			} else {
 				members = target.Agreements
 			}
 		}
@@ -92,6 +94,10 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			continue
 		}
 		visible = append(visible, agreement)
+		if draftedBeforeDrop(record, provenance) {
+			groups.Preparing = append(groups.Preparing, agreement.reference())
+			continue
+		}
 		basis := changeRevisions(record.card.BasedOn)
 		coversMerge := false
 		// A merged prefix now belongs to the project. Its exact agreement IDs

@@ -98,7 +98,7 @@ func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
-	_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
@@ -154,7 +154,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		assert.False(t, bounded, "StartAgents receives its own server-owned lifetime")
 		return &genhighbay.ProjectTeam{Team: "team", Roles: []*genhighbay.ProjectTeamRole{}, Step: "Read the fixture assignments."}, nil
 	}
-	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	startRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
@@ -339,7 +339,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, err)
 
 	card2 := confirmStudioChange(t, cp, "chg-two-svc-drop", head, twoFiles, goMod, twoDeps, twoEval)
-	startRes2, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	startRes2, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card2.ChangeID,
 		RequestRevision: card2.RequestRevision,
 	})
@@ -479,7 +479,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	card := confirmStudioChange(t, cp, "chg-five-svc", head, fiveFiles, goMod, fiveDeps, fiveEval)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
-	startRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	startRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
@@ -701,7 +701,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 
 	// 1. Zero-diff Studio card relative to current HEAD refuses StartBuild cleanly!
-	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        zeroCard.ChangeID,
 		RequestRevision: zeroCard.RequestRevision,
 	})
@@ -727,7 +727,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	assert.Empty(t, designeval.AffectedServices(twoEval, flowOnlyEval, twoFiles, flowOnlyFiles))
 	flowCard := confirmStudioChange(t, cp, "chg-flow-only", day1Head, flowOnlyFiles, goMod, twoDeps, flowOnlyEval)
 
-	twRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	twRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        flowCard.ChangeID,
 		RequestRevision: flowCard.RequestRevision,
 	})
@@ -765,7 +765,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.NoError(t, err)
 	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", day1Head, smallFiles, goMod, twoDeps, smallEval)
 
-	smallRes, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	smallRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        smallCard.ChangeID,
 		RequestRevision: smallCard.RequestRevision,
 	})

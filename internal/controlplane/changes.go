@@ -364,6 +364,9 @@ func (c *ControlPlane) readProjectChanges(
 	if activeFound && c.team.Owner == owner && openBuild != nil {
 		target = saved.targetProgress(team)
 		if target != nil {
+			agreements := target.Target.Agreements
+			latestAgreement := agreements[len(agreements)-1]
+			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
 			for _, record := range records {
 				if record.card.ChangeID == saved.ChangeID {
 					target.VerifyingRunID = c.verifyingRunID(record, saved, latest[saved.ChangeID])
@@ -376,7 +379,7 @@ func (c *ControlPlane) readProjectChanges(
 	var checkable []*genhighbay.BuildTarget
 	var merged []buildAgreement
 	if c.team.Owner == owner {
-		agreements, err = projectAgreements(records, projectBuild, held)
+		agreements, err = projectAgreements(records, projectBuild, held, provenance)
 		if err != nil {
 			return nil, err
 		}
@@ -512,7 +515,7 @@ func studioProvenanceRequired(record storedChangeCard, build buildFile, req *ver
 // Studio build provenance (build number, start time, attempt ID, base
 // generation, and accepted-at bound) matching build.
 func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
-	return !req.AcceptedAt.Before(build.StartedAt) &&
+	return len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
 		req.StoryContext.State == verifyrun.StoryRecorded &&
 		req.StoryContext.BuildNumber == build.Number &&
 		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&

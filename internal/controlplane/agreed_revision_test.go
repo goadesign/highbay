@@ -636,11 +636,11 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	}
 	proposal := propose(agreed.RequestRevision)
 
-	_, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, agreedUser, &genhighbay.BuildAgreement{
 		ChangeID: agreed.ChangeID, RequestRevision: proposal.RequestRevision,
 	})
 	assertServiceError(t, err, "conflict")
-	started, err := cp.StartBuild(agreedUser, &genhighbay.StartBuildPayload{
+	started, err := addSingleAgreement(cp, agreedUser, &genhighbay.BuildAgreement{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
 	})
 	require.NoError(t, err, "a waiting proposal leaves the agreed revision buildable")

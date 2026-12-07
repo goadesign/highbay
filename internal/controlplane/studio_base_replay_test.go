@@ -53,7 +53,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 	card := confirmStudioChange(t, cp, "chg-drop-update", head, files, goMod, deps, evaluation)
 	user := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 	builder := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-	started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)

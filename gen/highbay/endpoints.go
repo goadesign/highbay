@@ -69,7 +69,6 @@ type Endpoints struct {
 	BeginChange                 goa.Endpoint
 	GetBrief                    goa.Endpoint
 	RecordBriefOutcomes         goa.Endpoint
-	StartBuild                  goa.Endpoint
 	DropBuild                   goa.Endpoint
 	GetBuild                    goa.Endpoint
 	GetTestFindings             goa.Endpoint
@@ -175,7 +174,6 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                 NewBeginChangeEndpoint(s),
 		GetBrief:                    NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:         NewRecordBriefOutcomesEndpoint(s),
-		StartBuild:                  NewStartBuildEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
 		GetBuild:                    NewGetBuildEndpoint(s),
 		GetTestFindings:             NewGetTestFindingsEndpoint(s),
@@ -271,7 +269,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
-	e.StartBuild = m(e.StartBuild)
 	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
 	e.GetTestFindings = m(e.GetTestFindings)
@@ -777,15 +774,6 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RecordBriefOutcomesPayload)
 		return s.RecordBriefOutcomes(ctx, p)
-	}
-}
-
-// NewStartBuildEndpoint returns an endpoint function that calls the method
-// "start_build" of service "highbay".
-func NewStartBuildEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*StartBuildPayload)
-		return s.StartBuild(ctx, p)
 	}
 }
 

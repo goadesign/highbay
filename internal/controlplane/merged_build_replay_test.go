@@ -40,7 +40,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			})
 			card := confirmTwoServiceBuild(t, cp, repo, "replay")
 			user := asCaller("alice@example.com", CallerUser)
-			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+			first, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			require.NoError(t, err)
@@ -112,7 +112,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEqual(t, card.RequestRevision, followUp.RequestRevision)
 
-			next, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+			next, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: followUp.RequestRevision,
 			})
 			require.NoError(t, err, "a new revision after a merged build requires no replaces payload")

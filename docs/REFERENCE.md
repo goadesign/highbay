@@ -2846,18 +2846,14 @@ earlier branch with `Left uncommitted when change <id> started`). Accepted
 tests are commits on `highbay/tests-<n>`, so deleting a working copy loses
 only uncommitted work: the next build recreates the folder.
 
-A project has one open build, numbered `n`, whose `taking.state` is `building`,
-`passed`, `merged` or `dropped`. Building another change is refused with
-`previous_change_open` until the open build is `merged` or `dropped`. Building
-the open build's own change again before it is `merged` or `dropped` keeps its
-starting commit (requiring `replaces` while `taking.state` is `building`). It
-gets a new number, with a new base commit and new slice and tests branches,
-so its slices start over and earlier slice commits stay on the old
-branches. Building it again after a merge
-starts a new numbered build from the project's current `HEAD` commit, and so
-does a build after a drop once the revision to build was drafted after that
-drop; a revision drafted before it is refused with `drafted_before_drop`. A
-proposed revision is built only after the user adopts it.
+A project has one open numbered build. The owner can add one or more ready
+agreements to it by sending the latest accepted target ID. A new target stays
+in the same numbered build and keeps earlier commits and existing working
+copies. Workers move to the new target when they next take work. **Rebuild
+from scratch** starts a new numbered build and replaces the damaged build
+copies after the owner confirms the observed project branch and commit.
+**Run checks again** starts from the current project commit after an eligible
+Tester-only merge.
 
 **Required tests.** For a build with a Tester, Highbay writes the test
 module's Story table, `eval/design/story_tests.go`, which declares one scenario
@@ -2888,23 +2884,14 @@ step, which ends with building the change again. In a build that is the
 Tester's only, Highbay verifies the base commit `g0` itself once it accepts
 the tests.
 
-**Limits and recovery.** A build start's saving and copy-making, and the
-writing of the required tests on the Tester's read that marks its
-assignment read, each have five minutes and continue if the page closes. One
-operation at a time uses each working copy. A build start does not wait: it
-answers `working_copy_busy` while another start, a worker's assignment read,
-one of the Builder's tools (`generate_code`, `check_project`,
-`update_dependencies`, `verify_change`) or a check of a report is running. A
-worker's assignment read and the Builder's tools are refused too while their
-copy is in use (`working_copy_busy`, or `conflict` for `verify_change`); only
-Highbay's check of a report waits for the copy. After a start has saved the
-build and made the copies, bringing the team up has 45 seconds. A team
-problem after saving leaves the build and its roles in place. Follow the
-recovery step and retry [`start_team_agents`](#start_team_agents). If the server stops after
-saving, the saved build stays; building again makes any missing working copy
-and registers the roles. Required tests that a stopped read did not finish
-writing are written again at the Tester's next report. A base commit
-advance that a server stop interrupted is finished when the server starts.
+**Limits and recovery.** Initial setup and preparing required tests each have
+a five-minute limit and continue if the page closes. When a build has already
+been saved, **Finish setup** retries incomplete preparation on that target.
+If setup is ready and an assigned terminal is unavailable, **Start the
+agents** retries launching workers. Existing copies stay where they are until
+the worker reads its assignment. The next test report prepares any required
+tests that an interrupted read did not finish. Highbay continues an accepted
+target preparation when it restarts.
 
 <a id="start_build"></a>
 

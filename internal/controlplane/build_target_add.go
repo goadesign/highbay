@@ -30,18 +30,7 @@ func (c *ControlPlane) AddToBuild(
 		if replay, err := c.replayedAddition(ctx, team, "", agreements); replay != nil || err != nil {
 			return replay, err
 		}
-		last := agreements[len(agreements)-1]
-		started, err := c.startBuild(ctx, &genhighbay.StartBuildPayload{
-			ChangeID: last.ChangeID, RequestRevision: last.RequestRevision, Choices: first.Choices,
-		}, agreements)
-		if err != nil {
-			return nil, buildAdditionError(err)
-		}
-		if started.Build.TargetProgress != nil {
-			return started.Build.TargetProgress, nil
-		}
-		// A saved setup may have stopped before the legacy start's team reply.
-		return c.replayedAddition(ctx, team, "", agreements)
+		return c.startNumberedBuild(ctx, team, principal, agreements, first.Choices)
 	}
 	base, ok := p.Base.AsCurrentTarget()
 	if !ok {
@@ -71,8 +60,12 @@ func (c *ControlPlane) checkReadyAgreements(
 	if err != nil {
 		return err
 	}
+	provenance, _, err := c.cards.loadMadeFrom()
+	if err != nil {
+		return err
+	}
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != principal.ID })
-	planned, err := projectAgreements(records, state, held)
+	planned, err := projectAgreements(records, state, held, provenance)
 	if err != nil {
 		return err
 	}
@@ -94,41 +87,45 @@ func (c *ControlPlane) checkReadyAgreements(
 func (c *ControlPlane) addToOpenBuild(
 	ctx context.Context, team Team, principal Principal, targetID string, agreements []buildAgreement,
 ) (*genhighbay.BuildTargetProgress, error) {
+	observed, err := team.ReadTeam(ctx)
+	if err != nil {
+		return nil, genhighbay.MakeUnavailable(err)
+	}
 	accepted, finish, err := c.admitBuildStart(ctx)
 	if err != nil {
 		return nil, err
 	}
-	transition, err := c.acceptAddedAgreements(principal, targetID, agreements)
+	saved, err := c.acceptAddedAgreements(principal, targetID, agreements)
 	if err != nil {
 		finish()
 		return nil, err
 	}
 	go c.prepareAcceptedTargets(accepted, finish, team)
-	return c.readBuildTarget(ctx, team, transition.ID)
+	return saved.targetProgress(observed), nil
 }
 
 // acceptAddedAgreements updates one project build record after checking both
 // the base target and the agreements against current state.
 func (c *ControlPlane) acceptAddedAgreements(
 	principal Principal, targetID string, agreements []buildAgreement,
-) (buildTargetTransition, error) {
+) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, err := c.buildAtTarget(targetID)
 	if err != nil {
-		return buildTargetTransition{}, err
+		return buildFile{}, err
 	}
 	if err := c.checkReadyAgreements(principal, agreements, nil); err != nil {
-		return buildTargetTransition{}, err
+		return buildFile{}, err
 	}
 	last := agreements[len(agreements)-1]
 	record, err := c.buildableCard(principal, last.ChangeID, last.RequestRevision)
 	if err != nil {
-		return buildTargetTransition{}, err
+		return buildFile{}, err
 	}
 	id, err := newStudioAttemptID()
 	if err != nil {
-		return buildTargetTransition{}, genhighbay.MakeUnavailable(err)
+		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
 	base := saved.newestAcceptedTarget()
 	target := buildTargetTransition{
@@ -142,9 +139,9 @@ func (c *ControlPlane) acceptAddedAgreements(
 	saved.PendingTargets = append(saved.PendingTargets, target)
 	saved.TargetSetup = buildTargetSetup{State: "preparing"}
 	if err := c.cards.saveOpenBuild(saved); err != nil {
-		return buildTargetTransition{}, genhighbay.MakeUnavailable(err)
+		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
-	return target, nil
+	return saved, nil
 }
 
 // addAgreementMembers incorporates selected revisions in their design order.
@@ -196,22 +193,4 @@ func (c *ControlPlane) replayedAddition(
 func isOpenTarget(progress *genhighbay.StartedBuild) bool {
 	return progress != nil && progress.Taking.Kind() != genhighbay.BuildDispositionKindMerged &&
 		progress.Taking.Kind() != genhighbay.BuildDispositionKindDropped
-}
-
-// buildAdditionError maps start refusals to errors declared by Add to build.
-func buildAdditionError(err error) error {
-	var targetChanged *genhighbay.BuildTargetChanged
-	var named interface{ GoaErrorName() string }
-	if errors.As(err, &targetChanged) {
-		return targetChanged
-	}
-	if errors.As(err, &named) {
-		switch named.GoaErrorName() {
-		case "not_found", "conflict", "unprocessable", "unavailable":
-			return err
-		case "working_copy_busy", "design_changed_outside", "drafted_before_drop", "previous_change_open":
-			return genhighbay.MakeConflict(err)
-		}
-	}
-	return genhighbay.MakeUnavailable(err)
 }

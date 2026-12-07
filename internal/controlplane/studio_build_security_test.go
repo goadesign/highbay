@@ -75,7 +75,7 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
 
-	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
@@ -382,7 +382,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 		})
 	}
 
-	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err = addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
@@ -582,7 +582,7 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
 
-	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err = addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})

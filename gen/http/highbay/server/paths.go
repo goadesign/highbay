@@ -279,11 +279,6 @@ func RecordBriefOutcomesHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/briefs/%v/outcomes", changeID)
 }
 
-// StartBuildHighbayPath returns the URL path to the highbay service start_build HTTP endpoint.
-func StartBuildHighbayPath(changeID string) string {
-	return fmt.Sprintf("/changes/%v/build", changeID)
-}
-
 // DropBuildHighbayPath returns the URL path to the highbay service drop_build HTTP endpoint.
 func DropBuildHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/build/drop", changeID)

@@ -173,6 +173,8 @@ func buildTargetMethods() {
 			Required("agreements", "base")
 		})
 		Result(BuildTargetProgress)
+		buildStartRefusals()
+		Error("team_unavailable", ErrorResult, "The selected worker preferences could not be saved before accepting the build.")
 		Error("not_found", ErrorResult, "An agreement named in the request could not be found.")
 		Error("target_changed", BuildTargetChanged, "Another action changed the newest accepted target. Review its agreements before adding to the build.")
 		Error("conflict", ErrorResult, "The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.")
@@ -186,6 +188,8 @@ func buildTargetMethods() {
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
+			Response("team_unavailable", StatusServiceUnavailable)
+			buildStartRefusalResponses()
 		})
 	})
 

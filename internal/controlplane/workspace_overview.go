@@ -92,7 +92,7 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 			state.heldID == card.ChangeID:
 			row.State = "merged"
 			overview.Merged = append(overview.Merged, row)
-		case card.Status == StatusNeedsConfirmation:
+		case record.latest().card.Status == StatusNeedsConfirmation:
 			row.State = "proposal"
 			overview.Designing = append(overview.Designing, row)
 		}

@@ -2,7 +2,6 @@
 package controlplane
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,51 +95,6 @@ func TestDropRefusesStalePageKeepsTheOpenBuild(t *testing.T) {
 	start, ok := read.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, genhighbay.BuildDispositionKindBuilding, start.Taking.Kind())
-}
-
-// TestDropDuringStartPreservesBuild proves Drop can interleave with the copy
-// preflight, and the second admission check refuses without saving a build.
-func TestDropDuringStartPreservesBuild(t *testing.T) {
-	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
-	card := confirmTwoServiceBuild(t, cp, repo, "x")
-	user := asCaller(studioOwner, CallerUser)
-	first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
-	require.NoError(t, err)
-	before := readBuildFile(t, cp, "x")
-	entered, release := make(chan struct{}), make(chan struct{})
-	cp.buildIdentityCheck = func(ctx context.Context, _ string) error {
-		close(entered)
-		select {
-		case <-release:
-			return nil
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	result := make(chan error, 1)
-	go func() {
-		_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision, Replaces: &genhighbay.OpenBuildIdentity{ChangeID: "x", StartedAt: first.Build.StartedAt}})
-		result <- err
-	}()
-	select {
-	case <-entered:
-	case <-time.After(10 * time.Second):
-		close(release)
-		t.Fatal("start did not reach copy preflight")
-	}
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.Build.StartedAt})
-	close(release)
-	require.NoError(t, err)
-	select {
-	case err := <-result:
-		assert.Error(t, err)
-	case <-time.After(20 * time.Second):
-		t.Fatal("start did not finish")
-	}
-	assert.Equal(t, before, readBuildFile(t, cp, "x"))
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
-	assertRefused(t, err, "drafted_before_drop")
 }
 
 // TestBuildReadIgnoresExternalDiff proves repository diff configuration cannot
@@ -262,7 +216,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	})
 	card := confirmTwoServiceBuild(t, cp, workspace, "x")
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
@@ -317,7 +271,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	eval, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum})
 	require.NoError(t, err)
 	y := confirmStudioChange(t, cp, "y", project, files, goMod, eval.DesignDeps, eval)
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "y", RequestRevision: y.RequestRevision})
+	_, err = addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
 	cp.mu.RLock()
 	next, found, err := cp.cards.loadOpenBuild()
@@ -326,37 +280,6 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, 2, next.Number)
 	assert.Equal(t, project, next.Base)
-}
-
-// TestDropGuidanceSeesMergeOnlyChanges checks history paths introduced by a
-// merge, even when no ordinary first-parent commit changed that file.
-func TestDropGuidanceSeesMergeOnlyChanges(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
-	workspace, _, _ := cp.currentWorkspaceTarget()
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "shared.txt"), []byte("base\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "shared.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Base")
-	base := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "candidate-fixture")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "shared.txt"), []byte("candidate\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "shared.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Candidate")
-	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "side-fixture")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "side.txt"), []byte("side\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "side.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Side")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	productionBuildGit(t, workspace, "merge", "--quiet", "--no-ff", "--no-commit", "side-fixture")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "shared.txt"), []byte("merge resolution\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "shared.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Merge side with resolution")
-	project := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	safe, err := dropSafeGuidance(t.Context(), workspace, base, project, candidate)
-	require.NoError(t, err)
-	assert.True(t, safe)
 }
 
 // TestDropBeforeAnyAssignmentAdvancesTheNextNumber preserves the saved number
@@ -375,7 +298,7 @@ func TestDropBeforeAnyAssignmentAdvancesTheNextNumber(t *testing.T) {
 	require.True(t, ok)
 	assert.Empty(t, info.KeptBranches)
 	y := confirmTwoServiceBuild(t, cp, repo, "y")
-	second, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "y", RequestRevision: y.RequestRevision})
+	second, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
 	assert.NotEqual(t, first.StartedAt.Format(time.RFC3339Nano), second.Build.StartedAt)
 	cp.mu.RLock()
@@ -448,35 +371,4 @@ func TestDropAcceptsMergedBuild(t *testing.T) {
 	started, ok = dropped.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
-}
-
-// TestRewriteRefusalExplainsWhenDropIsSafe checks the user's actual admission
-// refusal after the project branch is rewritten away from the build base.
-func TestRewriteRefusalExplainsWhenDropIsSafe(t *testing.T) {
-	t.Parallel()
-	cfg := verificationConfig(t)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-	x := buildableChange(t, cp, "x")
-	y := buildableChange(t, cp, "y")
-	user := asCaller("alice@example.com", CallerUser)
-	saved := saveAssignedBuildFixture(t, cp, x)
-	workspace, _, _ := cp.currentWorkspaceTarget()
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "highbay/build-1")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "candidate.txt"), []byte("candidate\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "candidate.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Candidate")
-	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	tree := productionBuildGit(t, workspace, "rev-parse", "HEAD^{tree}")
-	rewritten := productionBuildGit(t, workspace, "commit-tree", tree, "-m", "Rewrite fixture")
-	productionBuildGit(t, workspace, "reset", "--hard", "--quiet", rewritten)
-	writeListedRunAt(t, cfg.RunsDir, "alice@example.com", x, strings.Repeat("a", 32), saved.StartedAt.Add(time.Second), true, candidate)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "y", RequestRevision: y.RequestRevision})
-	var refusal *genhighbay.OpenBuildRefusal
-	require.ErrorAs(t, err, &refusal)
-	assert.Equal(t, "previous_change_open", refusal.Name)
-	assert.Contains(t, refusal.Message, "Drop is safe")
-	passed, ok := refusal.Build.Taking.AsPassed()
-	require.True(t, ok)
-	assert.False(t, passed.BaseInBranch)
 }

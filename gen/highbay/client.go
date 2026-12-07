@@ -69,7 +69,6 @@ type Client struct {
 	BeginChangeEndpoint                 goa.Endpoint
 	GetBriefEndpoint                    goa.Endpoint
 	RecordBriefOutcomesEndpoint         goa.Endpoint
-	StartBuildEndpoint                  goa.Endpoint
 	DropBuildEndpoint                   goa.Endpoint
 	GetBuildEndpoint                    goa.Endpoint
 	GetTestFindingsEndpoint             goa.Endpoint
@@ -109,7 +108,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -165,7 +164,6 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		BeginChangeEndpoint:                 beginChange,
 		GetBriefEndpoint:                    getBrief,
 		RecordBriefOutcomesEndpoint:         recordBriefOutcomes,
-		StartBuildEndpoint:                  startBuild,
 		DropBuildEndpoint:                   dropBuild,
 		GetBuildEndpoint:                    getBuild,
 		GetTestFindingsEndpoint:             getTestFindings,
@@ -271,7 +269,6 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.
 //   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
-//   - "team_unavailable" (type *goa.ServiceError): The requested worker preferences could not be saved before accepting the agreement.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (res *ChangeCard, err error) {
@@ -1054,35 +1051,6 @@ func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomes
 	return ires.(*BriefOutcomes), nil
 }
 
-// StartBuild calls the "start_build" endpoint of the "highbay" service.
-// StartBuild may return the following errors:
-//   - "not_repository" (type *goa.ServiceError): The project folder is not in a Git repository, which every build's working copies need; nothing was saved. The message ends with the step to create or select a repository.
-//   - "no_commit" (type *goa.ServiceError): The project repository has no commit for the build's working copies to start from; nothing was saved. The message ends with the step to make its first commit.
-//   - "no_test_layout" (type *goa.ServiceError): This project has neither stored verification settings nor Highbay's test layout; nothing was saved. Store verification settings, then build again.
-//   - "git_identity_missing" (type *goa.ServiceError): Git has no configured name and address, which Highbay uses to commit what a working copy left when it joins a new build and to record accepted tests; nothing was saved. Configure Git's name and address, then build again.
-//   - "copy_folder_in_use" (type *goa.ServiceError): A working copy's folder in the project folder, .highbay-build or .highbay-tests, is a file or a folder that is not a linked working copy of the project's repository; nothing was saved. The message names the folder and ends with the step to move it out of the project.
-//   - "tests_branch_in_use" (type *goa.ServiceError): The branch Highbay checks out in a missing working copy, highbay/build-<n> or highbay/tests-<n>, is checked out in another folder; nothing was saved. The message names that folder, quoted, and ends with the step that frees the branch.
-//   - "working_copy_busy" (type *goa.ServiceError): Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
-//   - "previous_change_open" (type *OpenBuildRefusal): Another change's build is open, and the user has neither merged a passed run of it into the branch checked out in the project folder nor dropped it; nothing was saved. The body names that build, with the commits to merge once a run passed, so the page offers the merge commands and Drop.
-//   - "unfinished_build_open" (type *OpenBuildRefusal): Building this change again replaces its open build, which no verification has passed, and replaces does not name that build; nothing was saved. The page asks the user first, then sends replaces naming the build it showed.
-//   - "drafted_before_drop" (type *goa.ServiceError): The agreed revision was drafted before the user dropped another change, so its design can hold that change's design; nothing was saved. The guide revises the change from its draft; the user adopts the revision, then builds.
-//   - "design_changed_outside" (type *goa.ServiceError): A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
-//   - "unavailable" (type *goa.ServiceError): The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.
-//   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.
-//   - "unprocessable" (type *goa.ServiceError): The agreed Story has a finished flow whose key gives its required test an empty name, or two finished flows whose required tests would have the same name; revise the Story. Nothing changed.
-//   - "team_unavailable" (type *goa.ServiceError): The requested worker preferences could not be saved before accepting the build.
-//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - error: internal error
-func (c *Client) StartBuild(ctx context.Context, p *StartBuildPayload) (res *StartBuildResult, err error) {
-	var ires any
-	ires, err = c.StartBuildEndpoint(ctx, p)
-	if err != nil {
-		return
-	}
-	return ires.(*StartBuildResult), nil
-}
-
 // DropBuild calls the "drop_build" endpoint of the "highbay" service.
 // DropBuild may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id, or the project has no open build.
@@ -1261,6 +1229,16 @@ func (c *Client) DeferProposal(ctx context.Context, p *ChangeRevision) (res *Wor
 
 // AddToBuild calls the "add_to_build" endpoint of the "highbay" service.
 // AddToBuild may return the following errors:
+//   - "not_repository" (type *goa.ServiceError): The project folder is not in a Git repository, which every build's working copies need; nothing was saved. The message ends with the step to create or select a repository.
+//   - "no_commit" (type *goa.ServiceError): The project repository has no commit for the build's working copies to start from; nothing was saved. The message ends with the step to make its first commit.
+//   - "no_test_layout" (type *goa.ServiceError): This project has neither stored verification settings nor Highbay's test layout; nothing was saved. Store verification settings, then build again.
+//   - "git_identity_missing" (type *goa.ServiceError): Git has no configured name and address, which Highbay uses to commit what a working copy left when it joins a new build and to record accepted tests; nothing was saved. Configure Git's name and address, then build again.
+//   - "copy_folder_in_use" (type *goa.ServiceError): A working copy's folder in the project folder, .highbay-build or .highbay-tests, is a file or a folder that is not a linked working copy of the project's repository; nothing was saved. The message names the folder and ends with the step to move it out of the project.
+//   - "tests_branch_in_use" (type *goa.ServiceError): The branch Highbay checks out in a missing working copy, highbay/build-<n> or highbay/tests-<n>, is checked out in another folder; nothing was saved. The message names that folder, quoted, and ends with the step that frees the branch.
+//   - "working_copy_busy" (type *goa.ServiceError): Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
+//   - "drafted_before_drop" (type *goa.ServiceError): The agreed revision was drafted before the user dropped another change, so its design can hold that change's design; nothing was saved. The guide revises the change from its draft; the user adopts the revision, then builds.
+//   - "design_changed_outside" (type *goa.ServiceError): A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
+//   - "team_unavailable" (type *goa.ServiceError): The selected worker preferences could not be saved before accepting the build.
 //   - "not_found" (type *goa.ServiceError): An agreement named in the request could not be found.
 //   - "target_changed" (type *BuildTargetChanged): Another action changed the newest accepted target. Review its agreements before adding to the build.
 //   - "conflict" (type *goa.ServiceError): The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.

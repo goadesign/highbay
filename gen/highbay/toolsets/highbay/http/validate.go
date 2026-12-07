@@ -229,16 +229,6 @@ func ValidateConfirmIntentPayloadTransport(body *ConfirmIntentPayloadTransport) 
 			}
 		}
 	}
-	for k, v := range body.BuildChoices {
-		if !(k == "builder" || k == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
-		}
-		if v != nil {
-			if err2 := ValidateRoleAgentChoiceTransport(v); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
 	return
 }
 
@@ -4471,30 +4461,6 @@ func ValidateRequiredTestTransport(body *RequiredTestTransport) (err error) {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
 			}
-		}
-	}
-	return
-}
-
-// ValidateRoleAgentChoiceTransport runs the validations defined on RoleAgentChoiceTransport.
-func ValidateRoleAgentChoiceTransport(body *RoleAgentChoiceTransport) (err error) {
-	if body.Client == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
-	}
-	if body.Program == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if body.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
-	}
-	if body.Client != nil {
-		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
-		}
-	}
-	if body.Program != nil {
-		if utf8.RuneCountInString(*body.Program) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
 		}
 	}
 	return

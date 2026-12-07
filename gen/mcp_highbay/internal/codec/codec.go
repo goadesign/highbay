@@ -1882,47 +1882,6 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
-// ConfirmIntentPayloadRoleAgentChoiceTransport stores JSON fields until they have been validated.
-type ConfirmIntentPayloadRoleAgentChoiceTransport struct {
-	// Installed coding-agent client family.
-	Client *string `json:"client"`
-	// Installed executable selected from list_team_agent_options.
-	Program *string `json:"program"`
-	// Optional client-supported model.
-	Model *string `json:"model,omitempty"`
-	// Optional client-supported reasoning effort.
-	Thinking *string `json:"thinking,omitempty"`
-	// Whether to enable this client's advertised unattended permission mode.
-	Yolo *bool `json:"yolo"`
-}
-
-// ValidateConfirmIntentPayloadRoleAgentChoiceTransport checks decoded JSON before it becomes a service value.
-func ValidateConfirmIntentPayloadRoleAgentChoiceTransport(value *ConfirmIntentPayloadRoleAgentChoiceTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Client == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
-	}
-	if value.Program == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
-	}
-	if value.Yolo == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
-	}
-	if value.Client != nil {
-		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
-		}
-	}
-	if value.Program != nil {
-		if utf8.RuneCountInString(*value.Program) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
-		}
-	}
-	return err
-}
-
 // ConfirmIntentPayloadTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadTransport struct {
 	// Change identifier.
@@ -1945,10 +1904,6 @@ type ConfirmIntentPayloadTransport struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
-	// Project preferences for Builder and Tester launches. A new agreement saves
-	// the supplied choices before it is published. The next launch reads the
-	// current preference.
-	BuildChoices map[string]*ConfirmIntentPayloadRoleAgentChoiceTransport `json:"build_choices,omitempty"`
 }
 
 // ValidateConfirmIntentPayloadTransport checks decoded JSON before it becomes a service value.
@@ -1971,16 +1926,6 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	for _, e := range value.Examples {
 		if e != nil {
 			if err2 := ValidateConfirmIntentPayloadAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for k, v := range value.BuildChoices {
-		if !(k == "builder" || k == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
-		}
-		if v != nil {
-			if err2 := ValidateConfirmIntentPayloadRoleAgentChoiceTransport(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -6249,11 +6194,10 @@ type GetBuildResultBuilderProgressTransport struct {
 	// The build's builder branch, highbay/build-<n>.
 	Branch *string `json:"branch,omitempty"`
 	// The commit the builder's branch points at, returned by get_build and
-	// reflected in list_changes.version (start_build omits it before any branch
-	// commit exists, and list_changes items carry no branch field): present while
-	// the build is still building, once the branch exists and points at another
-	// commit than the one the build started from. Omitted in other states. A
-	// passed build records its verified candidate_commit in taking.
+	// reflected in list_changes.version: present while the build is still
+	// building, once the branch exists and points at another commit than the one
+	// the build started from. Omitted in other states. A passed build records its
+	// verified candidate_commit in taking.
 	HeadCommit *string `json:"head_commit,omitempty"`
 	// Whether the builder's latest completed check_project in this build passed;
 	// absent until one completed. The check covered the builder's working folder
@@ -7193,14 +7137,14 @@ type GetBuildResultTransport struct {
 	// Change Card identifier.
 	ChangeID *string `json:"change_id"`
 	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: start_build would refuse it
+	// was drafted predates the current actual drop: add_to_build would refuse it
 	// with drafted_before_drop. It becomes true after that drop and false once the
 	// user adopts a revision drafted after the drop, even if its request_revision
 	// is unchanged. A waiting proposal does not change this fact; ask the guide to
 	// refresh_story and revise_change from that refresh, then adopt the revision
 	// before building. False says only that this refusal does not apply, not that
 	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. start_build rechecks concurrent
+	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 	// not_started when the change has no usable build for the current test source;
@@ -14246,14 +14190,9 @@ type ListChangesResultTransport struct {
 	Changes []*ListChangesResultChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
-	// Opaque value for change detection. It changes whenever a brief is saved or
-	// first opened by the Architect, the listed cards, a card's get_build view
-	// (including the builder's branch head_commit and latest check),
-	// approval_available, initializing_phase, the owner's Story evaluation,
-	// get_team, get_team_conversation, get_live_target, target_branch,
-	// build_queue, build_paused or open_build changes; list_changes items carry no
-	// build or branch fields, so read get_build for those facts. Compare it only
-	// for equality.
+	// Opaque value for change detection. It changes when briefs, Change Cards,
+	// build targets, verification, agreement placement, the project branch, or the
+	// team's latest observed state change. Compare it only for equality.
 	Version *string `json:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -14282,8 +14221,8 @@ type ListChangesResultTransport struct {
 	// each Git write. Absent without open_build or while HEAD is detached. version
 	// changes with it.
 	TargetBranch *string `json:"target_branch,omitempty"`
-	// The project's open build and its current revision. Absent after it closes.
-	// version changes with it.
+	// The project's open build and the last agreement in its newest accepted
+	// target. Absent after the build closes. version changes with it.
 	OpenBuild *ListChangesResultOpenBuildSummaryTransport `json:"open_build,omitempty"`
 }
 
@@ -32789,17 +32728,6 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 		if body.WaiveSkeptic == nil {
 			out.WaiveSkeptic = false
 		}
-		if body.BuildChoices != nil {
-			out.BuildChoices = make(map[string]*highbay.RoleAgentChoice, len(body.BuildChoices))
-			for key, val := range body.BuildChoices {
-				tk := key
-				if val == nil {
-					out.BuildChoices[tk] = nil
-					continue
-				}
-				out.BuildChoices[tk] = decodeConfirmIntentPayloadRoleAgentChoiceTransportToRoleAgentChoice(val)
-			}
-		}
 	}
 	return out, nil
 }
@@ -35601,18 +35529,6 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 		InputSummary:     *v.InputSummary,
 		ExpectedOutcome:  *v.ExpectedOutcome,
 		VerificationKind: *v.VerificationKind,
-	}
-
-	return res
-}
-
-func decodeConfirmIntentPayloadRoleAgentChoiceTransportToRoleAgentChoice(v *ConfirmIntentPayloadRoleAgentChoiceTransport) *highbay.RoleAgentChoice {
-	res := &highbay.RoleAgentChoice{
-		Client:   *v.Client,
-		Program:  *v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
 	}
 
 	return res

@@ -581,6 +581,24 @@ paths:
                         target_changed: Another action changed the newest accepted target. Review its agreements before adding to the build.
 
                         conflict: The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.
+
+                        not_repository: The project folder is not in a Git repository, which every build's working copies need; nothing was saved. The message ends with the step to create or select a repository.
+
+                        no_commit: The project repository has no commit for the build's working copies to start from; nothing was saved. The message ends with the step to make its first commit.
+
+                        no_test_layout: This project has neither stored verification settings nor Highbay's test layout; nothing was saved. Store verification settings, then build again.
+
+                        git_identity_missing: Git has no configured name and address, which Highbay uses to commit what a working copy left when it joins a new build and to record accepted tests; nothing was saved. Configure Git's name and address, then build again.
+
+                        copy_folder_in_use: A working copy's folder in the project folder, .highbay-build or .highbay-tests, is a file or a folder that is not a linked working copy of the project's repository; nothing was saved. The message names the folder and ends with the step to move it out of the project.
+
+                        tests_branch_in_use: The branch Highbay checks out in a missing working copy, highbay/build-<n> or highbay/tests-<n>, is checked out in another folder; nothing was saved. The message names that folder, quoted, and ends with the step that frees the branch.
+
+                        working_copy_busy: Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
+
+                        drafted_before_drop: The agreed revision was drafted before the user dropped another change, so its design can hold that change's design; nothing was saved. The guide revises the change from its draft; the user adopts the revision, then builds.
+
+                        design_changed_outside: A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
                     schema:
                         $ref: '#/definitions/BuildTargetChanged'
                         required:
@@ -599,7 +617,10 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: The server could not accept the target. Review the saved agreements before retrying.'
+                    description: |-
+                        unavailable: The server could not accept the target. Review the saved agreements before retrying.
+
+                        team_unavailable: The selected worker preferences could not be saved before accepting the build.
                     schema:
                         $ref: '#/definitions/HighbayAddToBuildUnavailableResponseBody'
                     examples:
@@ -1279,122 +1300,6 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: not_found
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
-        post:
-            tags:
-                - highbay
-            summary: start_build highbay
-            description: Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.
-            operationId: highbay#start_build
-            parameters:
-                - name: change_id
-                  in: path
-                  description: Confirmed Change Card identifier.
-                  required: true
-                  type: string
-                  minLength: 1
-                - name: start_build_request_body
-                  in: body
-                  required: true
-                  schema:
-                    $ref: '#/definitions/HighbayStartBuildRequestBody'
-                    required:
-                        - request_revision
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/StartBuildResult'
-                        required:
-                            - build
-                            - team
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartBuildForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-                "404":
-                    description: 'not_found: No Change Card exists with this change_id.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartBuildNotFoundResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: not_found
-                            temporary: false
-                            timeout: false
-                "409":
-                    description: |-
-                        conflict: The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.
-
-                        not_repository: The project folder is not in a Git repository, which every build's working copies need; nothing was saved. The message ends with the step to create or select a repository.
-
-                        no_commit: The project repository has no commit for the build's working copies to start from; nothing was saved. The message ends with the step to make its first commit.
-
-                        no_test_layout: This project has neither stored verification settings nor Highbay's test layout; nothing was saved. Store verification settings, then build again.
-
-                        git_identity_missing: Git has no configured name and address, which Highbay uses to commit what a working copy left when it joins a new build and to record accepted tests; nothing was saved. Configure Git's name and address, then build again.
-
-                        copy_folder_in_use: A working copy's folder in the project folder, .highbay-build or .highbay-tests, is a file or a folder that is not a linked working copy of the project's repository; nothing was saved. The message names the folder and ends with the step to move it out of the project.
-
-                        tests_branch_in_use: The branch Highbay checks out in a missing working copy, highbay/build-<n> or highbay/tests-<n>, is checked out in another folder; nothing was saved. The message names that folder, quoted, and ends with the step that frees the branch.
-
-                        working_copy_busy: Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
-
-                        previous_change_open: Another change's build is open, and the user has neither merged a passed run of it into the branch checked out in the project folder nor dropped it; nothing was saved. The body names that build, with the commits to merge once a run passed, so the page offers the merge commands and Drop.
-
-                        unfinished_build_open: Building this change again replaces its open build, which no verification has passed, and replaces does not name that build; nothing was saved. The page asks the user first, then sends replaces naming the build it showed.
-
-                        drafted_before_drop: The agreed revision was drafted before the user dropped another change, so its design can hold that change's design; nothing was saved. The guide revises the change from its draft; the user adopts the revision, then builds.
-
-                        design_changed_outside: A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
-                    schema:
-                        $ref: '#/definitions/HighbayStartBuildConflictResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: conflict
-                            temporary: false
-                            timeout: false
-                "422":
-                    description: 'unprocessable: The agreed Story has a finished flow whose key gives its required test an empty name, or two finished flows whose required tests would have the same name; revise the Story. Nothing changed.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartBuildUnprocessableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: unprocessable
-                            temporary: false
-                            timeout: false
-                "503":
-                    description: |-
-                        unavailable: The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.
-
-                        team_unavailable: The requested worker preferences could not be saved before accepting the build.
-                    schema:
-                        $ref: '#/definitions/HighbayStartBuildUnavailableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -3289,7 +3194,7 @@ paths:
             tags:
                 - highbay
             summary: confirm_intent highbay
-            description: 'Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user''s browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision''s request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card''s request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests'' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target''s current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate''s binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.'
+            description: 'Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user''s browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision''s request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card''s request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests'' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target''s current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate''s binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. The agreement stays available for the owner to add to a build.'
             operationId: highbay#confirm_intent
             parameters:
                 - name: confirm_intent_request_body
@@ -3362,18 +3267,6 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unprocessable
-                            temporary: false
-                            timeout: false
-                "503":
-                    description: 'team_unavailable: The requested worker preferences could not be saved before accepting the agreement.'
-                    schema:
-                        $ref: '#/definitions/HighbayConfirmIntentTeamUnavailableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: team_unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -8199,7 +8092,7 @@ definitions:
                 example: Voluptate voluptas.
             head_commit:
                 type: string
-                description: 'The commit the builder''s branch points at, returned by get_build and reflected in list_changes.version (start_build omits it before any branch commit exists, and list_changes items carry no branch field): present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.'
+                description: 'The commit the builder''s branch points at, returned by get_build and reflected in list_changes.version: present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.'
                 example: b73620d66af425078ba4f162cf0df9b70879ccad9d7893058e06991a1a519433
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             last_check_at:
@@ -9205,7 +9098,7 @@ definitions:
                 example: Ullam earum repellat sapiente velit.
             drafted_before_drop:
                 type: boolean
-                description: 'True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: start_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. start_build rechecks concurrent changes.'
+                description: 'True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.'
                 example: true
         description: A change's build as get_build reports it.
         example:
@@ -14215,7 +14108,7 @@ definitions:
                 example: Nihil minus omnis.
             version:
                 type: string
-                description: Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.
+                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.
                 example: Labore optio totam quia velit ea molestiae.
         description: The project's saved Change Cards, most recently saved first (tie-broken by change_id).
         example:
@@ -14499,18 +14392,6 @@ definitions:
                 additionalProperties:
                     type: string
                     example: Nostrum repellendus suscipit inventore reprehenderit explicabo.
-            build_choices:
-                type: object
-                description: Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.
-                example:
-                    test_writer:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
-                additionalProperties:
-                    $ref: '#/definitions/RoleAgentChoice'
             change_id:
                 type: string
                 description: Change identifier.
@@ -14549,13 +14430,6 @@ definitions:
             answers:
                 Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                 Itaque aut.: Quo ipsum ipsum odit.
-            build_choices:
-                test_writer:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
             change_id: Non et dicta.
             examples:
                 - expected_outcome: A maiores impedit odio et nisi.
@@ -15864,6 +15738,135 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayAddToBuildCopyFolderInUseResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildDesignChangedOutsideResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildDraftedBeforeDropResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayAddToBuildForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -15907,6 +15910,135 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayAddToBuildGitIdentityMissingResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildNoCommitResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildNoTestLayoutResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayAddToBuildNotFoundResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -15942,6 +16074,49 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildNotRepositoryResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
             timeout: true
         required:
             - name
@@ -16014,6 +16189,92 @@ definitions:
         required:
             - agreements
             - base
+    HighbayAddToBuildTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildTestsBranchInUseResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayAddToBuildUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -16093,6 +16354,49 @@ definitions:
             name: bad_request
             temporary: false
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayAddToBuildWorkingCopyBusyResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
         required:
             - name
             - id
@@ -18170,49 +18474,6 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayConfirmIntentTeamUnavailableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
         required:
             - name
             - id
@@ -27027,657 +27288,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayStartBuildConflictResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildCopyFolderInUseResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildDesignChangedOutsideResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildDraftedBeforeDropResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildGitIdentityMissingResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildNoCommitResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildNoTestLayoutResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildNotFoundResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildNotRepositoryResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildRequestBody:
-        title: HighbayStartBuildRequestBody
-        type: object
-        properties:
-            choices:
-                type: object
-                description: Builder and Tester preferences saved before the build is published. Missing workers launch with the current preferences or installed cross-family defaults. This input never changes or starts a design role.
-                example:
-                    builder:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
-                    test_writer:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
-                additionalProperties:
-                    $ref: '#/definitions/RoleAgentChoice'
-            replaces:
-                $ref: '#/definitions/OpenBuildIdentity'
-            request_revision:
-                type: string
-                description: The Change Card's agreed revision, the one in force (not a waiting proposal's).
-                example: "5"
-                minLength: 1
-        example:
-            choices:
-                builder:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
-                test_writer:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
-            replaces:
-                change_id: v7
-                started_at: "1971-07-05T22:09:49Z"
-            request_revision: "5"
-        required:
-            - request_revision
-    HighbayStartBuildTeamUnavailableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildTestsBranchInUseResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildUnavailableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildUnprocessableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayStartBuildWorkersConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -27843,49 +27453,6 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartBuildWorkingCopyBusyResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
         required:
             - name
             - id
@@ -31773,27 +31340,6 @@ definitions:
         required:
             - held
             - connection
-    OpenBuildIdentity:
-        title: OpenBuildIdentity
-        type: object
-        properties:
-            change_id:
-                type: string
-                description: change_id of the open build the page showed.
-                example: v7
-                minLength: 1
-            started_at:
-                type: string
-                description: started_at of the open build the page showed, exactly as get_build reported it.
-                example: "1971-07-05T22:09:49Z"
-                format: date-time
-        description: The open build of this same change that the page showed the user when the user agreed to build the change again. A start whose replaces does not name the current open build exactly was decided on a stale page and is refused before saving.
-        example:
-            change_id: v7
-            started_at: "1971-07-05T22:09:49Z"
-        required:
-            - change_id
-            - started_at
     OpenBuildRefusal:
         title: OpenBuildRefusal
         type: object
@@ -31803,16 +31349,16 @@ definitions:
             change_id:
                 type: string
                 description: Change the open build is for; drop_build takes it.
-                example: Voluptatem nisi nesciunt cum inventore aperiam.
+                example: Voluptatem quae architecto a quia at.
             message:
                 type: string
                 description: What was refused, why, and the user's step, worded for the page.
-                example: Harum et.
+                example: Saepe ipsum fugit debitis vitae et doloremque.
             name:
                 type: string
                 description: Error name.
-                example: Possimus quod atque possimus esse.
-        description: A refusal of start_build or drop_build that names the project's one open build, so the page shows what blocks the request and offers Drop for exactly that build. Nothing changed.
+                example: Eum nesciunt consequatur alias similique.
+        description: A stale drop_build request that returns the build currently shown by the project. Nothing changed.
         example:
             build:
                 answers:
@@ -32089,9 +31635,9 @@ definitions:
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-            change_id: Voluptatem nisi nesciunt cum inventore aperiam.
-            message: Harum et.
-            name: Possimus quod atque possimus esse.
+            change_id: Voluptatem quae architecto a quia at.
+            message: Saepe ipsum fugit debitis vitae et doloremque.
+            name: Eum nesciunt consequatur alias similique.
         required:
             - name
             - message
@@ -37702,389 +37248,6 @@ definitions:
             - reviewed_revision
             - outcome
             - observation
-    StartBuildResult:
-        title: StartBuildResult
-        type: object
-        properties:
-            build:
-                $ref: '#/definitions/StartedBuild'
-            team:
-                type: object
-                description: The team's immediate outcome after the build was saved.
-                example:
-                    roles:
-                        - handle: Eum facere non.
-                          has_terminal: false
-                          role: builder
-                          running: false
-                          service_key: Et velit maiores soluta iusto.
-                        - handle: Eum facere non.
-                          has_terminal: false
-                          role: builder
-                          running: false
-                          service_key: Et velit maiores soluta iusto.
-                        - handle: Eum facere non.
-                          has_terminal: false
-                          role: builder
-                          running: false
-                          service_key: Et velit maiores soluta iusto.
-                    state: ready
-                    step: vjd
-                    team: A3
-                anyOf:
-                    - type: object
-                      properties:
-                        roles:
-                            type: array
-                            items:
-                                $ref: '#/definitions/ProjectTeamRole'
-                            description: Observed state of each registered project role.
-                            example:
-                                - handle: Eum facere non.
-                                  has_terminal: false
-                                  role: builder
-                                  running: false
-                                  service_key: Et velit maiores soluta iusto.
-                                - handle: Eum facere non.
-                                  has_terminal: false
-                                  role: builder
-                                  running: false
-                                  service_key: Et velit maiores soluta iusto.
-                        state:
-                            type: string
-                            enum:
-                                - ready
-                        step:
-                            type: string
-                            description: What the user does next for the prepared team.
-                            example: ylo
-                            minLength: 1
-                            maxLength: 512
-                        team:
-                            type: string
-                            description: Stable Chorus team name.
-                            example: J
-                            pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
-                      required:
-                        - team
-                        - roles
-                        - step
-                        - state
-                    - type: object
-                      properties:
-                        state:
-                            type: string
-                            enum:
-                                - unavailable
-                        step:
-                            type: string
-                            description: What the user does to make the team ready for the saved build.
-                            example: t
-                            minLength: 1
-                            maxLength: 512
-                      required:
-                        - step
-                        - state
-        description: 'The saved build and this start''s team outcome. A team warning never means the build was refused; get_build returns the build without it. A start moves no working copy: each copy joins the build''s own branch when its worker first reads the assignment.'
-        example:
-            build:
-                answers:
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                base_generation: 4566220966403765528
-                builder:
-                    branch: Voluptate voluptas.
-                    head_commit: b73620d66af425078ba4f162cf0df9b70879ccad9d7893058e06991a1a519433
-                    last_check_at: "1994-05-19T21:51:58Z"
-                    last_check_passed: true
-                    read: true
-                coverage_statements:
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                early_agreement_review:
-                    late_findings:
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                    proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                    reported: false
-                examples:
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                in_force: true
-                request_revision: Nobis suscipit.
-                required_test_count: 8029322555726661050
-                required_tests:
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                slices:
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                started_at: "2013-09-21T00:38:21Z"
-                taking:
-                    kept_branches:
-                        - Aperiam deleniti dolorem.
-                        - Nesciunt rerum dolores quia.
-                    state: dropped
-                target_progress:
-                    paused: false
-                    previous_target:
-                        agreements:
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        id: 592dfbd056af2253afdd30b581624d0a
-                        project_branch: o
-                        project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                    running_attached_workers:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                    setup:
-                        progress:
-                            state: preparing
-                    target:
-                        agreements:
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        id: 592dfbd056af2253afdd30b581624d0a
-                        project_branch: o
-                        project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                    unavailable_workers:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                    verifying_run_id: p
-                test_writer:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-            team:
-                roles:
-                    - handle: Eum facere non.
-                      has_terminal: false
-                      role: builder
-                      running: false
-                      service_key: Et velit maiores soluta iusto.
-                    - handle: Eum facere non.
-                      has_terminal: false
-                      role: builder
-                      running: false
-                      service_key: Et velit maiores soluta iusto.
-                    - handle: Eum facere non.
-                      has_terminal: false
-                      role: builder
-                      running: false
-                      service_key: Et velit maiores soluta iusto.
-                state: ready
-                step: vjd
-                team: A3
-        required:
-            - build
-            - team
     StartLiveTargetPayload:
         title: StartLiveTargetPayload
         type: object

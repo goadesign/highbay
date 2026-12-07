@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -50,7 +51,7 @@ func TestStartBuildRefusesUnconfirmedAndStaleRevisions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := cp.StartBuild(tc.ctx, &genhighbay.StartBuildPayload{ChangeID: tc.changeID, RequestRevision: tc.revision})
+			_, err := addSingleAgreement(cp, tc.ctx, &genhighbay.BuildAgreement{ChangeID: tc.changeID, RequestRevision: tc.revision})
 			assertRefused(t, err, tc.refusal)
 			assertNoBuildSaved(t, cp, tc.changeID)
 		})
@@ -73,7 +74,7 @@ func TestStartBuildRefusesUnconfirmedAndStaleRevisions(t *testing.T) {
 	}
 	for _, tc := range refused {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := cp.StartBuild(tc.ctx, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: tc.revision})
+			_, err := addSingleAgreement(cp, tc.ctx, &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: tc.revision})
 			assertRefused(t, err, tc.refusal)
 			assertNoBuildSaved(t, cp, "chg")
 		})
@@ -81,13 +82,10 @@ func TestStartBuildRefusesUnconfirmedAndStaleRevisions(t *testing.T) {
 
 }
 
-// TestBuildingAgainReplacesTheBuildAndClearsReads reads both assignments and
-// reports the tests, then checks that the build read says the build is for
-// an earlier revision once the user confirms a new one, that the earlier
-// revision can no longer be built, and that building the new revision
-// replaces the build with unread, newly assigned work. Building again at the
-// same revision also starts over.
-func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
+// TestAddingAnAgreedRevisionReassignsTheOpenBuild reads both assignments,
+// confirms a revision, and adds it to the same numbered build. Retrying Add
+// after the Builder reads the new assignment preserves the read.
+func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	t.Parallel()
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
 		opts.Team.Owner = "alice@example.com"
@@ -96,7 +94,7 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	builder := asCaller("alice@example.com", CallerBuilder)
 	tests := asCaller("alice@example.com", CallerTestWriter)
 	first := confirmTwoServiceBuild(t, cp, repo, "chg")
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: first.RequestRevision})
+	opened, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: first.RequestRevision})
 	require.NoError(t, err)
 
 	listed, err := cp.ListBuilderAssignments(builder)
@@ -117,8 +115,7 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	assert.False(t, build.TestWriter.Read, "the builder's read is not the test writer's")
 	_, err = cp.GetTestWriterAssignment(tests, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	// The report wakes the report checker; its check waits until released,
-	// and a build start waits for no check (it is refused as busy).
+	// The report wakes the report checker, whose check waits until released.
 	release := make(chan struct{})
 	checked := &buildCopyFixture{folder: fixtureTestWriterFolder(t, cp), check: func(context.Context, []designeval.StorySummary) (testwriter.Verdict, error) {
 		<-release
@@ -145,26 +142,43 @@ func TestBuildingAgainReplacesTheBuildAndClearsReads(t *testing.T) {
 	build = mustStartedBuild(t, cp, user, "chg")
 	assert.Equal(t, first.RequestRevision, build.RequestRevision, "nothing changes the build automatically")
 	assert.False(t, build.InForce, "the build read says the build is for an earlier revision")
-	_, err = cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: first.RequestRevision})
+	base := genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{TargetID: opened.Progress.Target.ID})
+	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: "chg", RequestRevision: first.RequestRevision}}, Base: base,
+	})
 	assertRefused(t, err, "conflict")
 
-	rebuilt, err := startBuildAgain(t, cp, user, "chg", second.RequestRevision)
+	add := &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: "chg", RequestRevision: second.RequestRevision}}, Base: base,
+	}
+	target, err := cp.AddToBuild(user, add)
 	require.NoError(t, err)
-	assert.Equal(t, second.RequestRevision, rebuilt.Build.RequestRevision)
-	assert.True(t, rebuilt.Build.InForce)
-	assert.False(t, rebuilt.Build.Builder.Read, "a new build clears the builder's read")
-	assert.False(t, rebuilt.Build.TestWriter.Read, "a new build clears the test writer's read")
-	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, rebuilt.Build.TestWriter.Tests.Kind(), "a new build assigns the tests again")
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		workspace, err := cp.GetWorkspace(user)
+		if !assert.NoError(c, err) || !assert.NotNil(c, workspace.OpenBuild) {
+			return
+		}
+		assert.Equal(c, target.Target, workspace.OpenBuild.TargetProgress.Target)
+		assert.Equal(c, genhighbay.BuildSetupStateKindReady, workspace.OpenBuild.TargetProgress.Setup.Progress.Kind())
+	}, time.Minute, 100*time.Millisecond)
+	updated := mustStartedBuild(t, cp, user, "chg")
+	assert.Equal(t, opened.Build.StartedAt, updated.StartedAt)
+	assert.Equal(t, second.RequestRevision, updated.RequestRevision)
+	assert.True(t, updated.InForce)
+	assert.False(t, updated.Builder.Read)
+	assert.False(t, updated.TestWriter.Read)
+	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, updated.TestWriter.Tests.Kind())
 	listed, err = cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1, "the build was replaced, not added")
+	require.Len(t, listed.Assignments, 1)
 	assert.Equal(t, second.RequestRevision, listed.Assignments[0].RequestRevision)
 
 	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	again, err := startBuildAgain(t, cp, user, "chg", second.RequestRevision)
+	again, err := cp.AddToBuild(user, add)
 	require.NoError(t, err)
-	assert.False(t, again.Build.Builder.Read, "building the same revision again also starts over")
+	assert.Equal(t, target.Target, again.Target)
+	assert.True(t, mustStartedBuild(t, cp, user, "chg").Builder.Read)
 }
 
 // TestAssignmentsSayWhetherTheirBuildIsInForce reads each role's assignment,
@@ -282,7 +296,7 @@ func TestStartBuildChecksTheChangeAgainAfterPreparing(t *testing.T) {
 				saveMetadataRecord(t, cp, revised)
 				return nil
 			}
-			_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{
+			_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			assertRefused(t, err, "conflict")
@@ -334,7 +348,7 @@ func TestStartBuildRefusesAStoryWhoseTestsCannotBeNamed(t *testing.T) {
 	stories := refundStory("Refund over the limit")
 	stories[0].Flows = append(stories[0].Flows, designeval.StoryFlow{Key: "refund_over_limit", Title: "Same name", Complete: true})
 	card := saveBuildStoryCard(t, cp, "chg", StatusConfirmed, stories)
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := addSingleAgreement(cp, asCaller("alice@example.com", CallerUser), &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	assertRefused(t, err, "unprocessable")
 	assert.ErrorContains(t, err, "refund_over_limit")
 	assertNoBuildSaved(t, cp, "chg")
@@ -395,11 +409,10 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	older := buildableChange(t, cp, "older")
 	newer := buildableChange(t, cp, "newer")
 	saveAssignedBuildFixture(t, cp, older)
-	_, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "newer", RequestRevision: newer.RequestRevision})
-	var refusal *genhighbay.OpenBuildRefusal
+	_, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "newer", RequestRevision: newer.RequestRevision})
+	var refusal *genhighbay.BuildTargetChanged
 	require.ErrorAs(t, err, &refusal)
-	assert.Equal(t, "previous_change_open", refusal.Name)
-	assert.Equal(t, "older", refusal.ChangeID)
+	assert.Equal(t, "target_changed", refusal.Name)
 
 	makeBuildFixtureBuilderCopy(t, cp)
 	builds, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
@@ -434,7 +447,7 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 	repo, _, producer := newStudioBuildHarness(t)
 	user := asCaller(studioOwner, CallerUser)
 	card := confirmTwoServiceBuild(t, producer, repo, "chg")
-	_, err := producer.StartBuild(user, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(producer, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
@@ -639,7 +652,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 	for _, token := range []string{"user", "guide", "builder", "tests"} {
 		t.Run(token, func(t *testing.T) {
 			listed := listToolNames(t, srv.URL, token)
-			assert.False(t, listed["start_build"], "starting a build is the views page's HTTP operation, never a tool")
+			assert.False(t, listed["add_to_build"], "starting a build is the views page's HTTP operation, never a tool")
 			for _, op := range operations {
 				allowed := slices.Contains(op.callers, token)
 				assert.Equal(t, allowed, listed[op.name], "%s is listed exactly for the callers allowed", op.name)
@@ -671,7 +684,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 			}
 		})
 	}
-	assert.False(t, OperationAllowed(CallerManagement, "start_build"))
+	assert.False(t, OperationAllowed(CallerManagement, "add_to_build"))
 	build := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
 	assert.True(t, build.Builder.Read, "the builder read its assignment over both interfaces")
 	assert.True(t, build.TestWriter.Read)

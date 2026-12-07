@@ -273,7 +273,7 @@ flows the table leaves out without generating anything:
 
 Two finished flows whose keys give the same scenario name or hook method,
 such as `a-b` and `a_b`, or the same key in two Stories, are refused, naming
-both flows; so is a flow with a blank or repeated example ID. `start_build`
+both flows; so is a flow with a blank or repeated example ID. `add_to_build`
 checks this before it saves anything and refuses with `unprocessable`; the
 Architect then revises the Story. A finished flow whose scenario name repeats
 a scenario the test module's design declares by hand cannot be generated
@@ -397,9 +397,7 @@ the first target, the server:
    examples and preserved behaviors, its slices and its Builder slots. A new
    build is numbered one more than the largest number already used, by the
    open build or by any build or base branch in the repository. Its base is
-   the commit checked out in the project folder, or, when the user builds the
-   open build's own change again while it is neither merged nor dropped, that
-   build's base.
+   the commit checked out in the project folder.
 6. **Publishes the branches** `highbay/base-<n>-g0` and one slice branch per
    Builder slot, and makes a missing working copy for each Builder slot and the
    Tester at that commit. Making a copy first adds its folder to the
@@ -420,9 +418,10 @@ The number of Builders depends on the number of affected services:
 The checks, the base commit, the save and the making of copies share a
 five-minute limit, and bringing up the team has its own 45-second limit. A
 start moves no existing copy and writes no test into one. After the save, a
-failure to make a copy or to register a role, or a server stop, leaves the
-build saved: the result's step is to build the change again, which makes a
-missing copy and registers the roles.
+failure to make a copy or register a role leaves the target and the stopped
+setup step saved. **Finish setup** retries preparation on that target. When
+the copies and roles are ready, **Start the agents** can retry a worker
+launch.
 
 A refused start saves nothing. A start is refused when:
 
@@ -436,10 +435,8 @@ A refused start saves nothing. A start is refused when:
 - no service contract, specification, flow or example changed from the base,
   or only flows or examples changed while stored verification settings supply
   the tests (`unprocessable`);
-- another change's build is open, neither merged nor dropped
-  (`previous_change_open`), or this change's open build has no passed
-  verification and the request's `replaces` does not name it
-  (`unfinished_build_open`);
+- the project has an open build and the request names an absent or older
+  target (`target_changed`);
 - a design file at the build's base is not a version the agreed revision was
   made from, because it was changed outside Highbay (`design_changed_outside`);
 - the project folder is in no Git repository (`not_repository`), the
@@ -455,7 +452,7 @@ A refused start saves nothing. A start is refused when:
   five-minute limit ends before the save (`unavailable`).
 
 The reference gives each refusal's recovery under
-[`start_build`](REFERENCE.md#start_build).
+[`add_to_build`](REFERENCE.md#add_to_build).
 
 ### A worker's first read joins its copy to the build
 
@@ -860,7 +857,7 @@ Highbay builds nothing on that build, no role has work for it, and the
 Builders' and the Tester's tools are refused with `no_build`. The Architect's
 next `refresh_story` makes the draft again from the project folder, so edits
 the Architect has not proposed are lost. A revision drafted before the drop is
-not built: `get_build` reports `drafted_before_drop: true` and `start_build`
+not built: `get_build` reports `drafted_before_drop: true` and `add_to_build`
 refuses it with `drafted_before_drop` until the Architect refreshes the Story,
 revises the change from that refresh, and the user adopts the revision. The
 reference gives the contract of [`drop_build`](REFERENCE.md#drop_build).

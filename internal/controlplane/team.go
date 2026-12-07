@@ -126,8 +126,7 @@ type (
 	// TeamPolicyRefusal is the Team owner's bounded refusal to start non-Yolo
 	// agents when an explicit setting in a coding client's configuration
 	// blocks required Highbay/Chorus MCP operations or folder trust. It omits raw
-	// filesystem paths so StartTeamAgents and StartBuild's BuildStartStep
-	// (<= 512 characters) present the exact setting and retry step.
+	// filesystem paths so the owner sees the exact setting and retry step.
 	TeamPolicyRefusal struct {
 		// Kind selects the bounded recovery message template.
 		Kind PolicyRefusalKind
@@ -436,7 +435,7 @@ func (e *TeamPolicyRefusal) Error() string {
 
 // Step formats the bounded recovery instruction naming the client configuration
 // file, exact setting to update, and caller-supplied retry action. Every result
-// fits within BuildStartStep's 512-character contract without suggesting Yolo.
+// fits within the policy message's 512-character limit.
 func (e *TeamPolicyRefusal) Step(retry string) string {
 	server := boundedPolicyText(e.Server, 16)
 	list := boundedPolicyText(e.List, 16)

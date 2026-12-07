@@ -344,25 +344,26 @@ func newStudioAttemptID() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
-// startStudioBuild executes StartBuild for a confirmed 4-layer System Studio
-// Change Card while the caller holds all Builder slot turns and workingCopyTurn.
+// startStudioBuild saves and prepares the first target while the caller holds
+// the Builder turns and the test copy turn.
 func (c *ControlPlane) startStudioBuild(
 	work, accepted context.Context,
 	span trace.Span,
 	team Team,
 	principal Principal,
-	p *genhighbay.StartBuildPayload,
 	agreements []buildAgreement,
+	choices map[string]*genhighbay.RoleAgentChoice,
 	record storedChangeCard,
 	checkedHistory *madeFromSnapshot,
 	open buildFile,
 	openFound bool,
 	openProgress *genhighbay.StartedBuild,
 	source testSource,
-	workspace, repo, prefix, preflightTip, base string,
+	workspace, repo, prefix, base string,
 	number int,
 	releaseTurns func(),
-) (*genhighbay.StartBuildResult, error) {
+) (*genhighbay.BuildTargetProgress, error) {
+	lastAgreement := agreements[len(agreements)-1]
 	projectBranch, local, err := checkedOutBranch(work, repo)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the target project branch")
@@ -440,14 +441,14 @@ func (c *ControlPlane) startStudioBuild(
 	}
 
 	var saveChoices func() error
-	if len(p.Choices) > 0 {
-		saveChoices, err = team.PrepareAgentChoices(work, p.Choices)
+	if len(choices) > 0 {
+		saveChoices, err = team.PrepareAgentChoices(work, choices)
 		if err != nil {
 			return nil, err
 		}
 	}
 	c.mu.Lock()
-	rechecked, err := c.buildableCard(principal, p.ChangeID, p.RequestRevision)
+	rechecked, err := c.buildableCard(principal, lastAgreement.ChangeID, lastAgreement.RequestRevision)
 	if err == nil {
 		err = work.Err()
 	}
@@ -470,22 +471,15 @@ func (c *ControlPlane) startStudioBuild(
 	}
 	if currentFound != openFound || currentFound && (current.ChangeID != open.ChangeID || !current.StartedAt.Equal(open.StartedAt)) {
 		c.mu.Unlock()
-		if len(agreements) != 0 {
-			return nil, buildTargetChanged(current.newestAcceptedTarget())
-		}
-		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
+		return nil, buildTargetChanged(current.newestAcceptedTarget())
 	}
-	if len(agreements) != 0 {
-		if err := checkProjectCheckout(work, repo, projectBranch, preflightTip); err != nil {
-			c.mu.Unlock()
-			return nil, err
-		}
-		if err := c.checkReadyAgreements(principal, agreements, openProgress); err != nil {
-			c.mu.Unlock()
-			return nil, err
-		}
-	} else {
-		agreements = []buildAgreement{{ChangeID: p.ChangeID, RequestRevision: p.RequestRevision}}
+	if err := checkProjectCheckout(work, repo, projectBranch, base); err != nil {
+		c.mu.Unlock()
+		return nil, err
+	}
+	if err := c.checkReadyAgreements(principal, agreements, openProgress); err != nil {
+		c.mu.Unlock()
+		return nil, err
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
@@ -500,21 +494,9 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
 	}
-	if currentFound {
-		currentProgress, pErr := startedBuild(heldBuild{file: current, inForce: buildInForce(current, rechecked), storedEvaluator: c.storedEvaluator()}, openProgress.Taking)
-		if pErr != nil {
-			c.mu.Unlock()
-			return nil, pErr
-		}
-		if pErr := checkBuildReplacement(p, current, currentProgress); pErr != nil {
-			c.mu.Unlock()
-			return nil, pErr
-		}
-	}
-
 	saved := buildFile{
-		ChangeID:        p.ChangeID,
-		RequestRevision: p.RequestRevision,
+		ChangeID:        lastAgreement.ChangeID,
+		RequestRevision: lastAgreement.RequestRevision,
 		StartedAt:       time.Now().UTC(),
 		Number:          number,
 		Targets: []publishedBuildTarget{{
@@ -545,13 +527,6 @@ func (c *ControlPlane) startStudioBuild(
 		AssembledCommit:    assembled,
 		TestWriterOnly:     testOnly,
 	}
-	progress, err := startedBuild(heldBuild{
-		file: saved, record: rechecked, inForce: true, storedEvaluator: c.storedEvaluator(),
-	}, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
-	if err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
 	if saveChoices != nil {
 		if err := saveChoices(); err != nil {
 			c.mu.Unlock()
@@ -567,27 +542,13 @@ func (c *ControlPlane) startStudioBuild(
 	if err != nil {
 		return nil, recordBuildError(span, err, "save Studio build")
 	}
-	result := &genhighbay.StartBuildResult{Build: progress}
-	if err := c.prepareInitialBuildTarget(work, team, saved, workspace, repo); err != nil {
-		span.RecordError(err)
+	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
+	if prepareErr != nil {
+		span.RecordError(prepareErr)
 		span.SetStatus(codes.Error, "prepare saved build target")
-		result.Team = buildAgainTeamOutcome()
-		return result, nil
 	}
 	releaseTurns()
-	if accepted.Err() != nil {
-		result.Team = buildAgainTeamOutcome()
-		return result, nil
-	}
-	prepared, err := team.StartAgents(accepted, nil)
-	result.Team = buildTeamOutcome(prepared, err)
-	observed, err := team.ReadTeam(accepted)
-	if err != nil {
-		return nil, err
-	}
-	saved.TargetSetup.State = "ready"
-	result.Build.TargetProgress = saved.targetProgress(observed)
-	return result, nil
+	return c.startPreparedBuildWorkers(accepted, team, attemptID, prepareErr)
 }
 
 // synthesizeBuildTargetBase prepares the exact target in a staging directory

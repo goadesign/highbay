@@ -180,10 +180,6 @@ type (
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic bool
-		// Project preferences for Builder and Tester launches. A new agreement saves
-		// the supplied choices before it is published. The next launch reads the
-		// current preference.
-		BuildChoices map[string]*RoleAgentChoice
 	}
 	// ConfirmIntentResult defines the JSON result for the highbay.confirm_intent tool.
 	ConfirmIntentResult = struct {
@@ -462,14 +458,14 @@ type (
 		// Change Card identifier.
 		ChangeID string
 		// True only when the current agreed revision’s saved record of how its design
-		// was drafted predates the current actual drop: start_build would refuse it
+		// was drafted predates the current actual drop: add_to_build would refuse it
 		// with drafted_before_drop. It becomes true after that drop and false once the
 		// user adopts a revision drafted after the drop, even if its request_revision
 		// is unchanged. A waiting proposal does not change this fact; ask the guide to
 		// refresh_story and revise_change from that refresh, then adopt the revision
 		// before building. False says only that this refusal does not apply, not that
 		// every other build check will pass; it is also false without an agreed
-		// revision or saved record of its draft. start_build rechecks concurrent
+		// revision or saved record of its draft. add_to_build rechecks concurrent
 		// changes.
 		DraftedBeforeDrop bool
 		// not_started when the change has no usable build for the current test source;
@@ -906,14 +902,9 @@ type (
 		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange
-		// Opaque value for change detection. It changes whenever a brief is saved or
-		// first opened by the Architect, the listed cards, a card's get_build view
-		// (including the builder's branch head_commit and latest check),
-		// approval_available, initializing_phase, the owner's Story evaluation,
-		// get_team, get_team_conversation, get_live_target, target_branch,
-		// build_queue, build_paused or open_build changes; list_changes items carry no
-		// build or branch fields, so read get_build for those facts. Compare it only
-		// for equality.
+		// Opaque value for change detection. It changes when briefs, Change Cards,
+		// build targets, verification, agreement placement, the project branch, or the
+		// team's latest observed state change. Compare it only for equality.
 		Version string
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -942,8 +933,8 @@ type (
 		// each Git write. Absent without open_build or while HEAD is detached. version
 		// changes with it.
 		TargetBranch *string
-		// The project's open build and its current revision. Absent after it closes.
-		// version changes with it.
+		// The project's open build and the last agreement in its newest accepted
+		// target. Absent after the build closes. version changes with it.
 		OpenBuild *OpenBuildSummary
 	}
 	// ListTestWriterAssignmentsPayload defines the JSON payload for the highbay.list_test_writer_assignments tool.
@@ -1879,11 +1870,10 @@ type (
 		// The build's builder branch, highbay/build-<n>.
 		Branch *string
 		// The commit the builder's branch points at, returned by get_build and
-		// reflected in list_changes.version (start_build omits it before any branch
-		// commit exists, and list_changes items carry no branch field): present while
-		// the build is still building, once the branch exists and points at another
-		// commit than the one the build started from. Omitted in other states. A
-		// passed build records its verified candidate_commit in taking.
+		// reflected in list_changes.version: present while the build is still
+		// building, once the branch exists and points at another commit than the one
+		// the build started from. Omitted in other states. A passed build records its
+		// verified candidate_commit in taking.
 		HeadCommit *string
 		// Whether the builder's latest completed check_project in this build passed;
 		// absent until one completed. The check covered the builder's working folder
@@ -2537,19 +2527,6 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []string
-	}
-	// RoleAgentChoice is a nested type used by the generated JSON contract.
-	RoleAgentChoice = struct {
-		// Installed coding-agent client family.
-		Client string
-		// Installed executable selected from list_team_agent_options.
-		Program string
-		// Optional client-supported model.
-		Model *string
-		// Optional client-supported reasoning effort.
-		Thinking *string
-		// Whether to enable this client's advertised unattended permission mode.
-		Yolo bool
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {

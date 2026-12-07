@@ -87,7 +87,7 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 	card := confirmStudioChange(t, cp, "chg-studio-gate", head, twoFiles, tidied["go.mod"], sysEval.DesignDeps, sysEval)
 
-	_, err = cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err = addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})

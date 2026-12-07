@@ -104,7 +104,7 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			})
 			card := confirmTwoServiceBuild(t, cp, workspace, "x")
 			user := asCaller("alice@example.com", CallerUser)
-			first, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
+			first, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			require.NoError(t, err)
@@ -136,9 +136,10 @@ func TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears(t *testing.T
 			after, err := cp.ListChanges(user)
 			require.NoError(t, err)
 			assert.Equal(t, before.Version, after.Version)
-			restarted, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: "x", RequestRevision: card.RequestRevision})
-			require.NoError(t, err, "the matching pass permits restart without replaces")
-			assert.NotEqual(t, first.Build.StartedAt, restarted.Build.StartedAt)
+			restarted, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "x", RequestRevision: card.RequestRevision})
+			require.NoError(t, err, "repeating the original Add returns the same target")
+			assert.Equal(t, first.Progress.Target, restarted.Progress.Target)
+			assert.Equal(t, first.Build.StartedAt, restarted.Build.StartedAt)
 		})
 	}
 }

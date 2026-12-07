@@ -230,7 +230,7 @@ func TestStartBuildRefusalsReachTheHTTPConsumer(t *testing.T) {
 				return Principal{ID: "alice@example.com", Kind: CallerUser}, nil
 			}))
 			defer server.Close()
-			status, body := httpCall(t, server.URL, "fixture", http.MethodPost, "/changes/chg/build", `{"request_revision":"`+card.RequestRevision+`"}`)
+			status, body := httpCall(t, server.URL, "fixture", http.MethodPost, "/build/target", `{"base":{"kind":"no_open_build"},"agreements":[{"change_id":"chg","request_revision":"`+card.RequestRevision+`"}]}`)
 			assert.Equal(t, http.StatusConflict, status, body)
 			var refusal struct{ Name, Message string }
 			require.NoError(t, json.Unmarshal([]byte(body), &refusal))
@@ -249,7 +249,7 @@ func TestStartBuildOwnerPrecedesTheTurn(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	cp.workingCopyTurn <- struct{}{}
-	_, err := cp.StartBuild(asCaller("bob@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := addSingleAgreement(cp, asCaller("bob@example.com", CallerUser), &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	assertRefused(t, err, "forbidden")
 	<-cp.workingCopyTurn
 	assertNoBuildSaved(t, cp, "chg")
@@ -269,32 +269,32 @@ func TestStartBuildStoredEvaluatorBypassesWriterPrerequisites(t *testing.T) {
 	})
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	user := asCaller(studioOwner, CallerUser)
-	payload := &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}
+	payload := &genhighbay.BuildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}
 	// An invalid test-writer copy must neither be inspected nor replaced.
 	writerFolder := filepath.Join(repo, testwriter.TestsRole.Folder)
 	require.NoError(t, os.WriteFile(writerFolder, []byte("keep this file"), 0o600))
 	cp.buildIdentityCheck = func(context.Context, string) error {
 		return testwriter.ErrIdentityMissing
 	}
-	_, err := cp.StartBuild(user, payload)
+	_, err := addSingleAgreement(cp, user, payload)
 	assertRefused(t, err, "git_identity_missing")
 	assertNoBuildSaved(t, cp, "chg")
 	cp.buildIdentityCheck = func(context.Context, string) error { return nil }
 
 	cp.builderCopyTurn <- struct{}{}
-	_, err = cp.StartBuild(user, payload)
+	_, err = addSingleAgreement(cp, user, payload)
 	assertRefused(t, err, "working_copy_busy")
 	assert.ErrorContains(t, err, "builder is reading its assignment")
 	assertNoBuildSaved(t, cp, "chg")
 	<-cp.builderCopyTurn
 
 	cp.workingCopyTurn <- struct{}{}
-	_, err = cp.StartBuild(user, payload)
+	_, err = addSingleAgreement(cp, user, payload)
 	assertRefused(t, err, "working_copy_busy")
 	assert.NotContains(t, err.Error(), "test check")
 	assertNoBuildSaved(t, cp, "chg")
 	<-cp.workingCopyTurn
-	result, err := cp.StartBuild(user, payload)
+	result, err := addSingleAgreement(cp, user, payload)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, result.Build.TestWriter.Tests.Kind())
 	folders, ok := team.lastRegisteredFolders().(SliceBuilders)
@@ -309,9 +309,9 @@ func TestStartBuildStoredEvaluatorBypassesWriterPrerequisites(t *testing.T) {
 	assert.Equal(t, "keep this file", string(content))
 }
 
-// TestStartBuildTeamWarningsKeepTheSavedBuild checks that a team failure
-// after registration leaves the saved build and returns its recovery step.
-func TestStartBuildTeamWarningsKeepTheSavedBuild(t *testing.T) {
+// TestBuildWorkerStartFailureKeepsTheSavedTarget proves a worker launch
+// failure leaves setup complete and the same target available for retry.
+func TestBuildWorkerStartFailureKeepsTheSavedTarget(t *testing.T) {
 	t.Parallel()
 	repo, team, cp := newStudioBuildHarness(t)
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
@@ -319,14 +319,16 @@ func TestStartBuildTeamWarningsKeepTheSavedBuild(t *testing.T) {
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("fixture unavailable"))
 	}
 	user := asCaller(studioOwner, CallerUser)
-	result, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+	result, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
 	require.NoError(t, err)
-	unavailable, ok := result.Team.AsUnavailable()
-	require.True(t, ok, "the team outcome is %s", result.Team.Kind())
-	assert.NotEmpty(t, unavailable.Step)
-	assert.Equal(t, result.Build, mustStartedBuild(t, cp, user, card.ChangeID))
-	assert.NotContains(t, string(readBuildFile(t, cp, card.ChangeID)), string(unavailable.Step),
-		"the team's failure is answered, never saved with the build")
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Progress.Setup.Progress.Kind())
+	assert.Equal(t, result.Progress, mustStartedBuild(t, cp, user, card.ChangeID).TargetProgress)
+	_, err = cp.StartBuildWorkers(user, &genhighbay.StartBuildWorkersPayload{TargetID: result.Progress.Target.ID})
+	assertRefused(t, err, "unavailable")
+	team.start = nil
+	restarted, err := cp.StartBuildWorkers(user, &genhighbay.StartBuildWorkersPayload{TargetID: result.Progress.Target.ID})
+	require.NoError(t, err)
+	assert.Equal(t, result.Progress.Target, restarted.Target)
 }
 
 // TestStartBuildOwnsItsAcceptedLifetime drives the marking read of a saved build
@@ -446,7 +448,7 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 		return ended, cancel
 	}
 	card := buildableChange(t, cp, "chg")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := addSingleAgreement(cp, asCaller("alice@example.com", CallerUser), &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	assertRefused(t, err, "unavailable")
 	assertNoBuildSaved(t, cp, "chg")
 }

@@ -32,10 +32,10 @@ type refusalContractService struct {
 	refusal error
 }
 
-// StartBuild returns the test's named refusal without changing a build.
-func (s refusalContractService) StartBuild(
-	context.Context, *genhighbay.StartBuildPayload,
-) (*genhighbay.StartBuildResult, error) {
+// AddToBuild returns the test's named refusal without changing a build.
+func (s refusalContractService) AddToBuild(
+	context.Context, *genhighbay.AddToBuildPayload,
+) (*genhighbay.BuildTargetProgress, error) {
 	return nil, s.refusal
 }
 
@@ -67,8 +67,8 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 		role            CallerKind
 		refusal         error
 	}{
-		{name: "previous_change_open", operation: "start", role: CallerUser},
-		{name: "unfinished_build_open", operation: "start", role: CallerUser},
+		{name: "target_changed", operation: "start", role: CallerUser,
+			refusal: &genhighbay.BuildTargetChanged{Name: "target_changed", Message: "Review the new target."}},
 		{name: "build_changed", operation: "drop", role: CallerUser},
 		{name: "drafted_before_drop", operation: "start", role: CallerUser,
 			refusal: genhighbay.MakeDraftedBeforeDrop(errors.New("A build was dropped; refresh the draft."))},
@@ -101,8 +101,9 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 			var err error
 			switch tc.operation {
 			case "start":
-				_, err = client.StartBuild()(t.Context(), &genhighbay.StartBuildPayload{
-					ChangeID: "chg", RequestRevision: card.RequestRevision,
+				_, err = client.AddToBuild()(t.Context(), &genhighbay.AddToBuildPayload{
+					Agreements: []*genhighbay.BuildAgreement{{ChangeID: "chg", RequestRevision: card.RequestRevision}},
+					Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
 				})
 			case "drop":
 				_, err = client.DropBuild()(t.Context(), &genhighbay.DropBuildPayload{
@@ -114,6 +115,10 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 			}
 			require.Error(t, err)
 			switch wanted := refusal.(type) {
+			case *genhighbay.BuildTargetChanged:
+				var actual *genhighbay.BuildTargetChanged
+				require.ErrorAs(t, err, &actual)
+				assert.Equal(t, wanted, actual)
 			case *genhighbay.OpenBuildRefusal:
 				var actual *genhighbay.OpenBuildRefusal
 				require.ErrorAs(t, err, &actual)
@@ -143,7 +148,7 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 	t.Parallel()
 	copyRefusal := &genhighbay.CopyOffBranch{Name: "copy_off_branch", Message: "Read again."}
-	openRefusal := &genhighbay.OpenBuildRefusal{Name: "previous_change_open", Message: "Merge or drop."}
+	openRefusal := &genhighbay.OpenBuildRefusal{Name: "build_changed", Message: "Merge or drop."}
 	cases := []struct {
 		name  string
 		err   error

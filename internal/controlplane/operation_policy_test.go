@@ -147,7 +147,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"set_parallel_builder_limit": {CallerUser},
 		"set_team_agent_choice":      {CallerUser},
 		"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
-		"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
+		"get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 		"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
 		"defer_proposal":     {CallerUser},
 		"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},

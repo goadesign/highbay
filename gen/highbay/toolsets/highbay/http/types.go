@@ -207,10 +207,6 @@ type (
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
-		// Project preferences for Builder and Tester launches. A new agreement saves
-		// the supplied choices before it is published. The next launch reads the
-		// current preference.
-		BuildChoices map[string]*RoleAgentChoiceTransport `json:"build_choices,omitempty"`
 	}
 	// ConfirmIntentResultTransport is the internal JSON transport type for ConfirmIntentResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -528,14 +524,14 @@ type (
 		// Change Card identifier.
 		ChangeID *string `json:"change_id"`
 		// True only when the current agreed revision’s saved record of how its design
-		// was drafted predates the current actual drop: start_build would refuse it
+		// was drafted predates the current actual drop: add_to_build would refuse it
 		// with drafted_before_drop. It becomes true after that drop and false once the
 		// user adopts a revision drafted after the drop, even if its request_revision
 		// is unchanged. A waiting proposal does not change this fact; ask the guide to
 		// refresh_story and revise_change from that refresh, then adopt the revision
 		// before building. False says only that this refusal does not apply, not that
 		// every other build check will pass; it is also false without an agreed
-		// revision or saved record of its draft. start_build rechecks concurrent
+		// revision or saved record of its draft. add_to_build rechecks concurrent
 		// changes.
 		DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 		// not_started when the change has no usable build for the current test source;
@@ -1032,14 +1028,9 @@ type (
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`
-		// Opaque value for change detection. It changes whenever a brief is saved or
-		// first opened by the Architect, the listed cards, a card's get_build view
-		// (including the builder's branch head_commit and latest check),
-		// approval_available, initializing_phase, the owner's Story evaluation,
-		// get_team, get_team_conversation, get_live_target, target_branch,
-		// build_queue, build_paused or open_build changes; list_changes items carry no
-		// build or branch fields, so read get_build for those facts. Compare it only
-		// for equality.
+		// Opaque value for change detection. It changes when briefs, Change Cards,
+		// build targets, verification, agreement placement, the project branch, or the
+		// team's latest observed state change. Compare it only for equality.
 		Version *string `json:"version"`
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -1068,8 +1059,8 @@ type (
 		// each Git write. Absent without open_build or while HEAD is detached. version
 		// changes with it.
 		TargetBranch *string `json:"target_branch,omitempty"`
-		// The project's open build and its current revision. Absent after it closes.
-		// version changes with it.
+		// The project's open build and the last agreement in its newest accepted
+		// target. Absent after the build closes. version changes with it.
 		OpenBuild *OpenBuildSummaryTransport `json:"open_build,omitempty"`
 	}
 	// ListTestWriterAssignmentsPayloadTransport is the internal JSON transport type for ListTestWriterAssignmentsPayload.
@@ -2218,11 +2209,10 @@ type (
 		// The build's builder branch, highbay/build-<n>.
 		Branch *string `json:"branch,omitempty"`
 		// The commit the builder's branch points at, returned by get_build and
-		// reflected in list_changes.version (start_build omits it before any branch
-		// commit exists, and list_changes items carry no branch field): present while
-		// the build is still building, once the branch exists and points at another
-		// commit than the one the build started from. Omitted in other states. A
-		// passed build records its verified candidate_commit in taking.
+		// reflected in list_changes.version: present while the build is still
+		// building, once the branch exists and points at another commit than the one
+		// the build started from. Omitted in other states. A passed build records its
+		// verified candidate_commit in taking.
 		HeadCommit *string `json:"head_commit,omitempty"`
 		// Whether the builder's latest completed check_project in this build passed;
 		// absent until one completed. The check covered the builder's working folder
@@ -3041,22 +3031,6 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []*string `json:"example_ids,omitempty"`
-	}
-	// RoleAgentChoiceTransport is the internal JSON transport type for RoleAgentChoiceTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	RoleAgentChoiceTransport struct {
-		// Installed coding-agent client family.
-		Client *string `json:"client"`
-		// Installed executable selected from list_team_agent_options.
-		Program *string `json:"program"`
-		// Optional client-supported model.
-		Model *string `json:"model,omitempty"`
-		// Optional client-supported reasoning effort.
-		Thinking *string `json:"thinking,omitempty"`
-		// Whether to enable this client's advertised unattended permission mode.
-		Yolo *bool `json:"yolo"`
 	}
 	// RunApprovalAvailableTransport is the internal JSON transport type for RunApprovalAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON

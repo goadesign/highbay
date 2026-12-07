@@ -71,7 +71,7 @@ func TestBuildBaseRefusalHasNoStartEffects(t *testing.T) {
 	commitProjectDesign(t, cp.activeWorkspaceDir, "design/outside.go")
 	identityCalled := false
 	cp.buildIdentityCheck = func(context.Context, string) error { identityCalled = true; return nil }
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := addSingleAgreement(cp, asCaller("alice@example.com", CallerUser), &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "design/outside.go")
 	assert.False(t, identityCalled)
@@ -91,7 +91,7 @@ func TestBuildRechecksTheSameHashProvenance(t *testing.T) {
 		saveMetadataRecord(t, cp, record)
 		return nil
 	}
-	_, err := cp.StartBuild(asCaller(studioOwner, CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "provenance changed")
 	assertNoBuildSaved(t, cp, "chg")
@@ -103,7 +103,7 @@ func TestBuildLegacyCardNamesTheGuideStep(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := confirmedChange(t, cp, "chg")
-	_, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	_, err := addSingleAgreement(cp, asCaller("alice@example.com", CallerUser), &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "records no design")
 	assert.ErrorContains(t, err, "your coding agent to propose a revision from its draft")

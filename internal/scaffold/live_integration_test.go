@@ -130,10 +130,6 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			// Live targets plan through the scripted gateway the user chose.
 			_, err = cp.ConfigureModel(user, &genhighbay.ConfigureModelPayload{GatewayAddr: &gatewayAddr})
 			require.NoError(t, err)
-			// Confirmation queues a build. Hold it so this test chooses when
-			// to start the sole Builder's assignment.
-			_, err = cp.SetBuildPaused(user, &genhighbay.SetBuildPausedPayload{Paused: true})
-			require.NoError(t, err)
 			card := confirmCard(t, cp, guide, user)
 			const text = "You answer questions about item prices. [drafted]"
 			if tc.live {
@@ -159,13 +155,18 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 
 			// The builder keeps the new prompt wording in its assigned
 			// pricing service slice.
-			started, err := cp.StartBuild(user, &genhighbay.StartBuildPayload{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			target, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+				Agreements: []*genhighbay.BuildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+				Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
 			})
 			require.NoError(t, err)
-			assert.Equal(t, card.RequestRevision, started.Build.RequestRevision)
-			assert.Equal(t, genhighbay.BuildTeamOutcomeKindUnavailable, started.Team.Kind(), "this host launches no agents")
-			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, started.Build.TestWriter.Tests.Kind())
+			require.Equal(t, genhighbay.BuildSetupStateKindReady, target.Setup.Progress.Kind())
+			view, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+			require.NoError(t, err)
+			started, ok := view.Build.AsStarted()
+			require.True(t, ok)
+			assert.Equal(t, card.RequestRevision, started.RequestRevision)
+			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, started.TestWriter.Tests.Kind())
 			assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
 			require.True(t, assignment.Read)

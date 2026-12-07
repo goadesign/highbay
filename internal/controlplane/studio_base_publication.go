@@ -292,9 +292,8 @@ func (c *ControlPlane) transplantAndRecheckSlice(
 	return outcome
 }
 
-// publishTransplantedStudioSlice installs a checked proposal. A replay may
-// find an earlier checkout of the same validated tree with a different commit
-// timestamp. Its proof binds the commit actually on the branch.
+// publishTransplantedStudioSlice advances a clean dependency-update copy
+// before recording the rechecked result.
 func publishTransplantedStudioSlice(
 	ctx context.Context,
 	workspace, repo, nextBase, branch, attemptID string,
@@ -302,7 +301,21 @@ func publishTransplantedStudioSlice(
 	slice sliceAssignment,
 	outcome transplantedSliceOutcome,
 ) transplantedSliceOutcome {
-	updated, syncErr := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
+	updated, err := syncOrUpdateSliceBranch(ctx, workspace, repo, branch, slice.SliceCommit, outcome.sliceCommit)
+	return recordTransplantedStudioSlice(ctx, repo, nextBase, branch, attemptID, nextGen, slice, outcome, updated, err)
+}
+
+// recordTransplantedStudioSlice binds the check to the commit installed on the
+// branch. A retry can find the same validated tree with a new Git timestamp.
+func recordTransplantedStudioSlice(
+	ctx context.Context,
+	repo, nextBase, branch, attemptID string,
+	nextGen int,
+	slice sliceAssignment,
+	outcome transplantedSliceOutcome,
+	updated bool,
+	syncErr error,
+) transplantedSliceOutcome {
 	if !updated {
 		ref := "refs/heads/" + branch
 		raw, readErr := runGitRead(ctx, repo, "show", "--no-patch", "--format=%H%n%T", "--end-of-options", ref)

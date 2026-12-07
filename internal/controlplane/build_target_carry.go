@@ -115,7 +115,13 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 			return err
 		}
 	}
-	if err := publishBuildBranch(ctx, repo, testwriter.BaseBranch(number, generation), next.BaseCommit); err != nil {
+	c.mu.RLock()
+	_, err = c.pendingTargetBuild(next.ID)
+	if err == nil {
+		err = publishBuildBranch(ctx, repo, testwriter.BaseBranch(number, generation), next.BaseCommit)
+	}
+	c.mu.RUnlock()
+	if err != nil {
 		return err
 	}
 
@@ -127,6 +133,9 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		}
 		branch := testwriter.SliceBranch(number, slice.ServiceKey)
 		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
+			if err != nil {
+				return err
+			}
 			continue
 		}
 		next.RecheckingService = slice.ServiceKey
@@ -158,18 +167,30 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		branch := testwriter.SliceBranch(number, slice.ServiceKey)
 		// Transplant on a hidden branch only while no working copy uses it.
 		// A late commit or checkout leaves the work for the next assignment.
+		c.mu.RLock()
+		_, err = c.pendingTargetBuild(next.ID)
+		if err != nil {
+			c.mu.RUnlock()
+			return err
+		}
 		if _, held, err := worktreeHoldingBranch(ctx, repo, branch); err != nil || held {
+			c.mu.RUnlock()
+			if err != nil {
+				return err
+			}
 			delete(carry, slice.ServiceKey)
 			continue
 		}
-		carry[slice.ServiceKey] = publishTransplantedStudioSlice(
-			ctx, workspace, repo, next.BaseCommit, branch, saved.AttemptID, generation, slice, outcome,
+		publishErr := testwriter.PublishBranchRef(ctx, repo, branch, outcome.sliceCommit, slice.SliceCommit)
+		carry[slice.ServiceKey] = recordTransplantedStudioSlice(
+			ctx, repo, next.BaseCommit, branch, saved.AttemptID, generation, slice, outcome, publishErr == nil, publishErr,
 		)
+		c.mu.RUnlock()
 	}
 
 	step = "prepare_workers"
 	updated := transitionBuild(saved, next, revision, generation, carry)
-	if err := c.prepareTransitionRoles(ctx, team, updated, next, workspace, prefix); err != nil {
+	if err := c.prepareTransitionRoles(ctx, team, saved, updated, next, workspace, prefix); err != nil {
 		return err
 	}
 	return c.publishTargetRecord(ctx, next, updated)
@@ -237,7 +258,11 @@ func (c *ControlPlane) pendingTargetBuild(id string) (buildFile, error) {
 	if err != nil {
 		return buildFile{}, err
 	}
-	if !found || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
+	active, err := c.activeBuildFound(saved, found)
+	if err != nil {
+		return buildFile{}, err
+	}
+	if !active || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
 		return buildFile{}, errors.New("the accepted build changed during target preparation")
 	}
 	return saved, nil
@@ -306,13 +331,16 @@ func transitionBuild(
 // prepareTransitionRoles ensures only newly required copies are created.
 // Existing assigned copies join the new target when their worker reads it.
 func (c *ControlPlane) prepareTransitionRoles(
-	ctx context.Context, team Team, updated buildFile, target buildTargetTransition, workspace, prefix string,
+	ctx context.Context, team Team, previous, updated buildFile, target buildTargetTransition, workspace, prefix string,
 ) error {
 	var builders []BuilderWorkerSlot
 	for _, slot := range updated.WorkerSlots {
 		idx := activeSliceIndexForSlot(updated, slot.Slot)
 		if idx < 0 {
 			idx = lastCheckedSliceIndexForSlot(updated, slot.Slot)
+			if idx >= 0 && updated.Slices[idx].WorkerSlot != slot.Slot {
+				continue
+			}
 		}
 		if idx < 0 {
 			continue
@@ -328,7 +356,10 @@ func (c *ControlPlane) prepareTransitionRoles(
 		if !exists {
 			// An assigned but unavailable Builder keeps its previous work.
 			// Restarting the role is the project owner's explicit recovery.
-			if slice.PendingBaseGen != nil {
+			assigned := slices.ContainsFunc(previous.Slices, func(earlier sliceAssignment) bool {
+				return earlier.WorkerSlot == slot.Slot
+			})
+			if assigned {
 				folder = filepath.Join(workspace, role.Folder, filepath.FromSlash(prefix))
 			} else {
 				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, target.BaseCommit)

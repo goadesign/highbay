@@ -258,7 +258,7 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 // in force: the card's revision once the user confirmed it, and still that
 // revision while a proposal waits beside it; "" while the change awaits its
 // first confirmation. A proposal never becomes in force until the user adopts
-// it. start_build accepts only this revision, get_build and every assignment
+// it. add_to_build accepts only this revision, get_build and every assignment
 // read report in_force against it, and confirm_intent and revise_change use
 // it to recognize the agreed revision while a proposal waits.
 func (r storedChangeCard) agreedRevision() string {

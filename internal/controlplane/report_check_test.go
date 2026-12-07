@@ -490,8 +490,8 @@ func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
 	})
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	user := asCaller("alice@example.com", CallerUser)
-	start := &genhighbay.StartBuildPayload{ChangeID: "chg", RequestRevision: card.RequestRevision}
-	_, err := cp.StartBuild(user, start)
+	start := &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision}
+	opened, err := addSingleAgreement(cp, user, start)
 	require.NoError(t, err)
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
 	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
@@ -499,12 +499,11 @@ func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
 	require.NoError(t, err)
 	reportTests(t, cp, card.RequestRevision)
 	receive(t, checking)
-	_, err = cp.StartBuild(user, start)
-	assertRefused(t, err, "working_copy_busy")
+	repeated, err := addSingleAgreement(cp, user, start)
+	require.NoError(t, err)
+	assert.Equal(t, opened.Progress.Target, repeated.Progress.Target)
 	close(release)
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
-	_, err = startBuildAgain(t, cp, user, start.ChangeID, start.RequestRevision)
-	require.NoError(t, err, "the check released the turn")
 }
 
 // TestAStoppedServerSavesNothingAndARestartedOneJudges stops the server
@@ -560,7 +559,7 @@ func TestAStoppedServerSavesNothingAndARestartedOneJudges(t *testing.T) {
 func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 	t.Parallel()
 	_, project, cp, card := studioProjectWithoutEvaluatorSums(t, ".", "alice@example.com")
-	started, err := cp.StartBuild(asCaller("alice@example.com", CallerUser), &genhighbay.StartBuildPayload{
+	started, err := addSingleAgreement(cp, asCaller("alice@example.com", CallerUser), &genhighbay.BuildAgreement{
 		ChangeID: "chg", RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)

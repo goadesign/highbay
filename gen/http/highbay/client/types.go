@@ -91,10 +91,6 @@ type ConfirmIntentRequestBody struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic bool `form:"waive_skeptic" json:"waive_skeptic" xml:"waive_skeptic"`
-	// Project preferences for Builder and Tester launches. A new agreement saves
-	// the supplied choices before it is published. The next launch reads the
-	// current preference.
-	BuildChoices map[string]*RoleAgentChoiceRequestBody `form:"build_choices,omitempty" json:"build_choices,omitempty" xml:"build_choices,omitempty"`
 }
 
 // DeclineRevisionRequestBody is the type of the "highbay" service
@@ -374,22 +370,6 @@ type RecordBriefOutcomesRequestBody struct {
 	PreviousRevision int64 `form:"previous_revision" json:"previous_revision" xml:"previous_revision"`
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirectionRequestBody `form:"direction" json:"direction" xml:"direction"`
-}
-
-// StartBuildRequestBody is the type of the "highbay" service "start_build"
-// endpoint HTTP request body.
-type StartBuildRequestBody struct {
-	// The Change Card's agreed revision, the one in force (not a waiting
-	// proposal's).
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// The open build of this same change the page showed when the user confirmed
-	// building it again. Required while no verification of the open build has
-	// passed, and validated against the current open build whenever supplied.
-	Replaces *OpenBuildIdentityRequestBody `form:"replaces,omitempty" json:"replaces,omitempty" xml:"replaces,omitempty"`
-	// Builder and Tester preferences saved before the build is published. Missing
-	// workers launch with the current preferences or installed cross-family
-	// defaults. This input never changes or starts a design role.
-	Choices map[string]*RoleAgentChoiceRequestBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
 }
 
 // DropBuildRequestBody is the type of the "highbay" service "drop_build"
@@ -1678,14 +1658,9 @@ type ListChangesResponseBody struct {
 	Changes []*ChangeSummaryResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
-	// Opaque value for change detection. It changes whenever a brief is saved or
-	// first opened by the Architect, the listed cards, a card's get_build view
-	// (including the builder's branch head_commit and latest check),
-	// approval_available, initializing_phase, the owner's Story evaluation,
-	// get_team, get_team_conversation, get_live_target, target_branch,
-	// build_queue, build_paused or open_build changes; list_changes items carry no
-	// build or branch fields, so read get_build for those facts. Compare it only
-	// for equality.
+	// Opaque value for change detection. It changes when briefs, Change Cards,
+	// build targets, verification, agreement placement, the project branch, or the
+	// team's latest observed state change. Compare it only for equality.
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -1714,8 +1689,8 @@ type ListChangesResponseBody struct {
 	// each Git write. Absent without open_build or while HEAD is detached. version
 	// changes with it.
 	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
-	// The project's open build and its current revision. Absent after it closes.
-	// version changes with it.
+	// The project's open build and the last agreement in its newest accepted
+	// target. Absent after the build closes. version changes with it.
 	OpenBuild *OpenBuildSummaryResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
 }
 
@@ -1800,30 +1775,20 @@ type RecordBriefOutcomesResponseBody struct {
 	Direction *BriefDesignDirectionResponseBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
 }
 
-// StartBuildResponseBody is the type of the "highbay" service "start_build"
-// endpoint HTTP response body.
-type StartBuildResponseBody struct {
-	// The build saved before Highbay made any missing working copy and admitted
-	// the team.
-	Build *StartedBuildResponseBody `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
-	// The team's immediate outcome after the build was saved.
-	Team *BuildTeamOutcomeResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-}
-
 // DropBuildResponseBody is the type of the "highbay" service "drop_build"
 // endpoint HTTP response body.
 type DropBuildResponseBody struct {
 	// Change Card identifier.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: start_build would refuse it
+	// was drafted predates the current actual drop: add_to_build would refuse it
 	// with drafted_before_drop. It becomes true after that drop and false once the
 	// user adopts a revision drafted after the drop, even if its request_revision
 	// is unchanged. A waiting proposal does not change this fact; ask the guide to
 	// refresh_story and revise_change from that refresh, then adopt the revision
 	// before building. False says only that this refusal does not apply, not that
 	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. start_build rechecks concurrent
+	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `form:"drafted_before_drop,omitempty" json:"drafted_before_drop,omitempty" xml:"drafted_before_drop,omitempty"`
 	// not_started when the change has no usable build for the current test source;
@@ -1837,14 +1802,14 @@ type GetBuildResponseBody struct {
 	// Change Card identifier.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: start_build would refuse it
+	// was drafted predates the current actual drop: add_to_build would refuse it
 	// with drafted_before_drop. It becomes true after that drop and false once the
 	// user adopts a revision drafted after the drop, even if its request_revision
 	// is unchanged. A waiting proposal does not change this fact; ask the guide to
 	// refresh_story and revise_change from that refresh, then adopt the revision
 	// before building. False says only that this refusal does not apply, not that
 	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. start_build rechecks concurrent
+	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `form:"drafted_before_drop,omitempty" json:"drafted_before_drop,omitempty" xml:"drafted_before_drop,omitempty"`
 	// not_started when the change has no usable build for the current test source;
@@ -2947,25 +2912,6 @@ type ConfirmIntentConflictResponseBody struct {
 // ConfirmIntentUnprocessableResponseBody is the type of the "highbay" service
 // "confirm_intent" endpoint HTTP response body for the "unprocessable" error.
 type ConfirmIntentUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// ConfirmIntentTeamUnavailableResponseBody is the type of the "highbay"
-// service "confirm_intent" endpoint HTTP response body for the
-// "team_unavailable" error.
-type ConfirmIntentTeamUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -6340,310 +6286,6 @@ type RecordBriefOutcomesForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// StartBuildNotFoundResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "not_found" error.
-type StartBuildNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildConflictResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "conflict" error.
-type StartBuildConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildNotRepositoryResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "not_repository" error.
-type StartBuildNotRepositoryResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildNoCommitResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "no_commit" error.
-type StartBuildNoCommitResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildNoTestLayoutResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "no_test_layout" error.
-type StartBuildNoTestLayoutResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildGitIdentityMissingResponseBody is the type of the "highbay"
-// service "start_build" endpoint HTTP response body for the
-// "git_identity_missing" error.
-type StartBuildGitIdentityMissingResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildCopyFolderInUseResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "copy_folder_in_use" error.
-type StartBuildCopyFolderInUseResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildTestsBranchInUseResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "tests_branch_in_use"
-// error.
-type StartBuildTestsBranchInUseResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildWorkingCopyBusyResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "working_copy_busy" error.
-type StartBuildWorkingCopyBusyResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildDraftedBeforeDropResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "drafted_before_drop"
-// error.
-type StartBuildDraftedBeforeDropResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildDesignChangedOutsideResponseBody is the type of the "highbay"
-// service "start_build" endpoint HTTP response body for the
-// "design_changed_outside" error.
-type StartBuildDesignChangedOutsideResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildPreviousChangeOpenResponseBody is the type of the "highbay"
-// service "start_build" endpoint HTTP response body for the
-// "previous_change_open" error.
-type StartBuildPreviousChangeOpenResponseBody struct {
-	// Error name.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// What was refused, why, and the user's step, worded for the page.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Change the open build is for; drop_build takes it.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// The open build as get_build reports it, with the commits to merge once a
-	// verification of it passed; drop_build takes its started_at.
-	Build *StartedBuildResponseBody `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
-}
-
-// StartBuildUnfinishedBuildOpenResponseBody is the type of the "highbay"
-// service "start_build" endpoint HTTP response body for the
-// "unfinished_build_open" error.
-type StartBuildUnfinishedBuildOpenResponseBody struct {
-	// Error name.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// What was refused, why, and the user's step, worded for the page.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Change the open build is for; drop_build takes it.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// The open build as get_build reports it, with the commits to merge once a
-	// verification of it passed; drop_build takes its started_at.
-	Build *StartedBuildResponseBody `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
-}
-
-// StartBuildUnprocessableResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "unprocessable" error.
-type StartBuildUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildUnavailableResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "unavailable" error.
-type StartBuildUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildTeamUnavailableResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "team_unavailable" error.
-type StartBuildTeamUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StartBuildForbiddenResponseBody is the type of the "highbay" service
-// "start_build" endpoint HTTP response body for the "forbidden" error.
-type StartBuildForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
 // DropBuildNotFoundResponseBody is the type of the "highbay" service
 // "drop_build" endpoint HTTP response body for the "not_found" error.
 type DropBuildNotFoundResponseBody struct {
@@ -7367,6 +7009,173 @@ type AddToBuildConflictResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// AddToBuildNotRepositoryResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "not_repository" error.
+type AddToBuildNotRepositoryResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildNoCommitResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "no_commit" error.
+type AddToBuildNoCommitResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildNoTestLayoutResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "no_test_layout" error.
+type AddToBuildNoTestLayoutResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildGitIdentityMissingResponseBody is the type of the "highbay"
+// service "add_to_build" endpoint HTTP response body for the
+// "git_identity_missing" error.
+type AddToBuildGitIdentityMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildCopyFolderInUseResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "copy_folder_in_use"
+// error.
+type AddToBuildCopyFolderInUseResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildTestsBranchInUseResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "tests_branch_in_use"
+// error.
+type AddToBuildTestsBranchInUseResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildWorkingCopyBusyResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "working_copy_busy" error.
+type AddToBuildWorkingCopyBusyResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildDraftedBeforeDropResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "drafted_before_drop"
+// error.
+type AddToBuildDraftedBeforeDropResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildDesignChangedOutsideResponseBody is the type of the "highbay"
+// service "add_to_build" endpoint HTTP response body for the
+// "design_changed_outside" error.
+type AddToBuildDesignChangedOutsideResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // AddToBuildTargetChangedResponseBody is the type of the "highbay" service
 // "add_to_build" endpoint HTTP response body for the "target_changed" error.
 type AddToBuildTargetChangedResponseBody struct {
@@ -7400,6 +7209,24 @@ type AddToBuildUnprocessableResponseBody struct {
 // AddToBuildUnavailableResponseBody is the type of the "highbay" service
 // "add_to_build" endpoint HTTP response body for the "unavailable" error.
 type AddToBuildUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddToBuildTeamUnavailableResponseBody is the type of the "highbay" service
+// "add_to_build" endpoint HTTP response body for the "team_unavailable" error.
+type AddToBuildTeamUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -10463,6 +10290,10 @@ type ArchitectBriefFileResponseBody struct {
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 }
 
+// BuildNotStartedResponseBody is used to define fields on response body types.
+type BuildNotStartedResponseBody struct {
+}
+
 // StartedBuildResponseBody is used to define fields on response body types.
 type StartedBuildResponseBody struct {
 	// Accepted target membership, saved setup state, and whether its build work is
@@ -10556,11 +10387,10 @@ type BuilderProgressResponseBody struct {
 	// The build's builder branch, highbay/build-<n>.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// The commit the builder's branch points at, returned by get_build and
-	// reflected in list_changes.version (start_build omits it before any branch
-	// commit exists, and list_changes items carry no branch field): present while
-	// the build is still building, once the branch exists and points at another
-	// commit than the one the build started from. Omitted in other states. A
-	// passed build records its verified candidate_commit in taking.
+	// reflected in list_changes.version: present while the build is still
+	// building, once the branch exists and points at another commit than the one
+	// the build started from. Omitted in other states. A passed build records its
+	// verified candidate_commit in taking.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
 	// Whether the builder's latest completed check_project in this build passed;
 	// absent until one completed. The check covered the builder's working folder
@@ -10712,27 +10542,6 @@ type BuildDroppedResponseBody struct {
 	// base, where its work stays (git log <branch> shows it); empty when nothing
 	// was committed for it.
 	KeptBranches []string `form:"kept_branches,omitempty" json:"kept_branches,omitempty" xml:"kept_branches,omitempty"`
-}
-
-// ProjectTeamResponseBody is used to define fields on response body types.
-type ProjectTeamResponseBody struct {
-	// Stable Chorus team name.
-	Team *string `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Observed state of each registered project role.
-	Roles []*ProjectTeamRoleResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
-	// What the user does next for the prepared team.
-	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
-}
-
-// BuildTeamUnavailableResponseBody is used to define fields on response body
-// types.
-type BuildTeamUnavailableResponseBody struct {
-	// What the user does to make the team ready for the saved build.
-	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
-}
-
-// BuildNotStartedResponseBody is used to define fields on response body types.
-type BuildNotStartedResponseBody struct {
 }
 
 // BuilderAssignmentResponseBody is used to define fields on response body
@@ -11715,6 +11524,13 @@ type AcceptanceExampleRequestBody struct {
 	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
 }
 
+// DesignSnapshotRequestBody is used to define fields on request body types.
+type DesignSnapshotRequestBody struct {
+	// File contents keyed by module-relative path, such as design/design.go or
+	// go.mod.
+	Files map[string]string `form:"files" json:"files" xml:"files"`
+}
+
 // RoleAgentChoiceRequestBody is used to define fields on request body types.
 type RoleAgentChoiceRequestBody struct {
 	// Installed coding-agent client family.
@@ -11727,13 +11543,6 @@ type RoleAgentChoiceRequestBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether to enable this client's advertised unattended permission mode.
 	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
-}
-
-// DesignSnapshotRequestBody is used to define fields on request body types.
-type DesignSnapshotRequestBody struct {
-	// File contents keyed by module-relative path, such as design/design.go or
-	// go.mod.
-	Files map[string]string `form:"files" json:"files" xml:"files"`
 }
 
 // TeamMessageAttachmentRequestBody is used to define fields on request body
@@ -11850,15 +11659,6 @@ type BriefSourceReadRequestBody struct {
 	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
 	// The information from this source that matters to this change.
 	Observed string `form:"observed" json:"observed" xml:"observed"`
-}
-
-// OpenBuildIdentityRequestBody is used to define fields on request body types.
-type OpenBuildIdentityRequestBody struct {
-	// change_id of the open build the page showed.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// started_at of the open build the page showed, exactly as get_build reported
-	// it.
-	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 }
 
 // TestCoverageStatementRequestBody is used to define fields on request body
@@ -13199,188 +12999,6 @@ func (u *BuildSetupStateResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildSetupStateResponseBodyKindPreparing),
 			string(BuildSetupStateResponseBodyKindReady),
 			string(BuildSetupStateResponseBodyKindStopped),
-		})
-	}
-	return nil
-}
-
-// BuildTeamOutcomeResponseBody holds exactly one of its branch values.
-type BuildTeamOutcomeResponseBody struct {
-	kind        BuildTeamOutcomeResponseBodyKind
-	ready       *ProjectTeamResponseBody
-	unavailable *BuildTeamUnavailableResponseBody
-}
-
-// BuildTeamOutcomeResponseBodyKind records which BuildTeamOutcomeResponseBody branch is selected.
-type BuildTeamOutcomeResponseBodyKind string
-
-const (
-	// BuildTeamOutcomeResponseBodyKindReady identifies the ready branch.
-	BuildTeamOutcomeResponseBodyKindReady BuildTeamOutcomeResponseBodyKind = "ready"
-	// BuildTeamOutcomeResponseBodyKindUnavailable identifies the unavailable branch.
-	BuildTeamOutcomeResponseBodyKindUnavailable BuildTeamOutcomeResponseBodyKind = "unavailable"
-)
-
-// Kind returns the selected branch.
-func (u BuildTeamOutcomeResponseBody) Kind() BuildTeamOutcomeResponseBodyKind {
-	return u.kind
-}
-
-// NewBuildTeamOutcomeResponseBodyReady constructs BuildTeamOutcomeResponseBody with the ready branch set.
-func NewBuildTeamOutcomeResponseBodyReady(v *ProjectTeamResponseBody) BuildTeamOutcomeResponseBody {
-	return BuildTeamOutcomeResponseBody{
-		kind:  BuildTeamOutcomeResponseBodyKindReady,
-		ready: v,
-	}
-}
-
-// AsReady returns the value when the ready branch is selected.
-func (u BuildTeamOutcomeResponseBody) AsReady() (_ *ProjectTeamResponseBody, ok bool) {
-	if u.kind != BuildTeamOutcomeResponseBodyKindReady {
-		return
-	}
-	return u.ready, true
-}
-
-// SetReady selects the ready branch and stores v.
-func (u *BuildTeamOutcomeResponseBody) SetReady(v *ProjectTeamResponseBody) {
-	*u = BuildTeamOutcomeResponseBody{
-		kind:  BuildTeamOutcomeResponseBodyKindReady,
-		ready: v,
-	}
-}
-
-// NewBuildTeamOutcomeResponseBodyUnavailable constructs BuildTeamOutcomeResponseBody with the unavailable branch set.
-func NewBuildTeamOutcomeResponseBodyUnavailable(v *BuildTeamUnavailableResponseBody) BuildTeamOutcomeResponseBody {
-	return BuildTeamOutcomeResponseBody{
-		kind:        BuildTeamOutcomeResponseBodyKindUnavailable,
-		unavailable: v,
-	}
-}
-
-// AsUnavailable returns the value when the unavailable branch is selected.
-func (u BuildTeamOutcomeResponseBody) AsUnavailable() (_ *BuildTeamUnavailableResponseBody, ok bool) {
-	if u.kind != BuildTeamOutcomeResponseBodyKindUnavailable {
-		return
-	}
-	return u.unavailable, true
-}
-
-// SetUnavailable selects the unavailable branch and stores v.
-func (u *BuildTeamOutcomeResponseBody) SetUnavailable(v *BuildTeamUnavailableResponseBody) {
-	*u = BuildTeamOutcomeResponseBody{
-		kind:        BuildTeamOutcomeResponseBodyKindUnavailable,
-		unavailable: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u BuildTeamOutcomeResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u BuildTeamOutcomeResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("state", "", []any{
-			string(BuildTeamOutcomeResponseBodyKindReady),
-			string(BuildTeamOutcomeResponseBodyKindUnavailable),
-		})
-	case BuildTeamOutcomeResponseBodyKindReady:
-		if u.ready == nil {
-			return nil, goa.MissingFieldError("value", "BuildTeamOutcomeResponseBody")
-		}
-		return u.ready, nil
-	case BuildTeamOutcomeResponseBodyKindUnavailable:
-		if u.unavailable == nil {
-			return nil, goa.MissingFieldError("value", "BuildTeamOutcomeResponseBody")
-		}
-		return u.unavailable, nil
-	default:
-		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
-			string(BuildTeamOutcomeResponseBodyKindReady),
-			string(BuildTeamOutcomeResponseBodyKindUnavailable),
-		})
-	}
-}
-
-// MarshalJSON writes the selected object branch beside its discriminator.
-func (u BuildTeamOutcomeResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("BuildTeamOutcomeResponseBody branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
-// UnmarshalJSON reads the discriminator and decodes its declared object branch.
-func (u *BuildTeamOutcomeResponseBody) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	tag, exists := fields["state"]
-	if !exists {
-		return goa.MissingFieldError("state", "BuildTeamOutcomeResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
-		return goa.InvalidFieldTypeError("state", nil, "JSON string")
-	}
-	var raw struct {
-		Type  string
-		Value json.RawMessage
-	}
-	if err := json.Unmarshal(tag, &raw.Type); err != nil {
-		return err
-	}
-	delete(fields, "state")
-	value, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	raw.Value = value
-	switch raw.Type {
-	case string(BuildTeamOutcomeResponseBodyKindReady):
-		var v *ProjectTeamResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetReady(v)
-	case string(BuildTeamOutcomeResponseBodyKindUnavailable):
-		var v *BuildTeamUnavailableResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnavailable(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("state", "BuildTeamOutcomeResponseBody")
-		}
-		return goa.InvalidEnumValueError("state", raw.Type, []any{
-			string(BuildTeamOutcomeResponseBodyKindReady),
-			string(BuildTeamOutcomeResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -18642,17 +18260,6 @@ func NewConfirmIntentRequestBody(p *highbay.ConfirmIntentPayload) *ConfirmIntent
 			body.WaiveSkeptic = false
 		}
 	}
-	if p.BuildChoices != nil {
-		body.BuildChoices = make(map[string]*RoleAgentChoiceRequestBody, len(p.BuildChoices))
-		for key, val := range p.BuildChoices {
-			tk := key
-			if val == nil {
-				body.BuildChoices[tk] = nil
-				continue
-			}
-			body.BuildChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(val)
-		}
-	}
 	return body
 }
 
@@ -19051,29 +18658,6 @@ func NewRecordBriefOutcomesRequestBody(p *highbay.RecordBriefOutcomesPayload) *R
 	}
 	if p.Direction != nil {
 		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionRequestBody(p.Direction)
-	}
-	return body
-}
-
-// NewStartBuildRequestBody builds the HTTP request body from the payload of
-// the "start_build" endpoint of the "highbay" service.
-func NewStartBuildRequestBody(p *highbay.StartBuildPayload) *StartBuildRequestBody {
-	body := &StartBuildRequestBody{
-		RequestRevision: p.RequestRevision,
-	}
-	if p.Replaces != nil {
-		body.Replaces = marshalHighbayOpenBuildIdentityToOpenBuildIdentityRequestBody(p.Replaces)
-	}
-	if p.Choices != nil {
-		body.Choices = make(map[string]*RoleAgentChoiceRequestBody, len(p.Choices))
-		for key, val := range p.Choices {
-			tk := key
-			if val == nil {
-				body.Choices[tk] = nil
-				continue
-			}
-			body.Choices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(val)
-		}
 	}
 	return body
 }
@@ -19910,21 +19494,6 @@ func NewConfirmIntentConflict(body *ConfirmIntentConflictResponseBody) *goa.Serv
 // NewConfirmIntentUnprocessable builds a highbay service confirm_intent
 // endpoint unprocessable error.
 func NewConfirmIntentUnprocessable(body *ConfirmIntentUnprocessableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewConfirmIntentTeamUnavailable builds a highbay service confirm_intent
-// endpoint team_unavailable error.
-func NewConfirmIntentTeamUnavailable(body *ConfirmIntentTeamUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -24058,286 +23627,6 @@ func NewRecordBriefOutcomesForbidden(body *RecordBriefOutcomesForbiddenResponseB
 	return v
 }
 
-// NewStartBuildResultOK builds a "highbay" service "start_build" endpoint
-// result from a HTTP "OK" response.
-func NewStartBuildResultOK(body *StartBuildResponseBody) *highbay.StartBuildResult {
-	v := &highbay.StartBuildResult{}
-	v.Build = unmarshalStartedBuildResponseBodyToHighbayStartedBuild(body.Build)
-	switch string(body.Team.Kind()) {
-	case "ready":
-		actual, _ := body.Team.AsReady()
-		var obj *highbay.ProjectTeam
-		if actual != nil {
-			obj = unmarshalProjectTeamResponseBodyToHighbayProjectTeam(actual)
-		}
-		u := v.Team
-		u.SetReady((*highbay.ProjectTeam)(obj))
-		v.Team = u
-	case "unavailable":
-		actual, _ := body.Team.AsUnavailable()
-		var obj *highbay.BuildTeamUnavailable
-		if actual != nil {
-			obj = unmarshalBuildTeamUnavailableResponseBodyToHighbayBuildTeamUnavailable(actual)
-		}
-		u := v.Team
-		u.SetUnavailable((*highbay.BuildTeamUnavailable)(obj))
-		v.Team = u
-	}
-
-	return v
-}
-
-// NewStartBuildNotFound builds a highbay service start_build endpoint
-// not_found error.
-func NewStartBuildNotFound(body *StartBuildNotFoundResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildConflict builds a highbay service start_build endpoint conflict
-// error.
-func NewStartBuildConflict(body *StartBuildConflictResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildNotRepository builds a highbay service start_build endpoint
-// not_repository error.
-func NewStartBuildNotRepository(body *StartBuildNotRepositoryResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildNoCommit builds a highbay service start_build endpoint
-// no_commit error.
-func NewStartBuildNoCommit(body *StartBuildNoCommitResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildNoTestLayout builds a highbay service start_build endpoint
-// no_test_layout error.
-func NewStartBuildNoTestLayout(body *StartBuildNoTestLayoutResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildGitIdentityMissing builds a highbay service start_build
-// endpoint git_identity_missing error.
-func NewStartBuildGitIdentityMissing(body *StartBuildGitIdentityMissingResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildCopyFolderInUse builds a highbay service start_build endpoint
-// copy_folder_in_use error.
-func NewStartBuildCopyFolderInUse(body *StartBuildCopyFolderInUseResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildTestsBranchInUse builds a highbay service start_build endpoint
-// tests_branch_in_use error.
-func NewStartBuildTestsBranchInUse(body *StartBuildTestsBranchInUseResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildWorkingCopyBusy builds a highbay service start_build endpoint
-// working_copy_busy error.
-func NewStartBuildWorkingCopyBusy(body *StartBuildWorkingCopyBusyResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildDraftedBeforeDrop builds a highbay service start_build endpoint
-// drafted_before_drop error.
-func NewStartBuildDraftedBeforeDrop(body *StartBuildDraftedBeforeDropResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildDesignChangedOutside builds a highbay service start_build
-// endpoint design_changed_outside error.
-func NewStartBuildDesignChangedOutside(body *StartBuildDesignChangedOutsideResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildPreviousChangeOpen builds a highbay service start_build
-// endpoint previous_change_open error.
-func NewStartBuildPreviousChangeOpen(body *StartBuildPreviousChangeOpenResponseBody) *highbay.OpenBuildRefusal {
-	v := &highbay.OpenBuildRefusal{
-		Name:     *body.Name,
-		Message:  *body.Message,
-		ChangeID: *body.ChangeID,
-	}
-	v.Build = unmarshalStartedBuildResponseBodyToHighbayStartedBuild(body.Build)
-
-	return v
-}
-
-// NewStartBuildUnfinishedBuildOpen builds a highbay service start_build
-// endpoint unfinished_build_open error.
-func NewStartBuildUnfinishedBuildOpen(body *StartBuildUnfinishedBuildOpenResponseBody) *highbay.OpenBuildRefusal {
-	v := &highbay.OpenBuildRefusal{
-		Name:     *body.Name,
-		Message:  *body.Message,
-		ChangeID: *body.ChangeID,
-	}
-	v.Build = unmarshalStartedBuildResponseBodyToHighbayStartedBuild(body.Build)
-
-	return v
-}
-
-// NewStartBuildUnprocessable builds a highbay service start_build endpoint
-// unprocessable error.
-func NewStartBuildUnprocessable(body *StartBuildUnprocessableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildUnavailable builds a highbay service start_build endpoint
-// unavailable error.
-func NewStartBuildUnavailable(body *StartBuildUnavailableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildTeamUnavailable builds a highbay service start_build endpoint
-// team_unavailable error.
-func NewStartBuildTeamUnavailable(body *StartBuildTeamUnavailableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStartBuildForbidden builds a highbay service start_build endpoint
-// forbidden error.
-func NewStartBuildForbidden(body *StartBuildForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
 // NewDropBuildChangeBuildOK builds a "highbay" service "drop_build" endpoint
 // result from a HTTP "OK" response.
 func NewDropBuildChangeBuildOK(body *DropBuildResponseBody) *highbay.ChangeBuild {
@@ -25334,6 +24623,141 @@ func NewAddToBuildConflict(body *AddToBuildConflictResponseBody) *goa.ServiceErr
 	return v
 }
 
+// NewAddToBuildNotRepository builds a highbay service add_to_build endpoint
+// not_repository error.
+func NewAddToBuildNotRepository(body *AddToBuildNotRepositoryResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildNoCommit builds a highbay service add_to_build endpoint
+// no_commit error.
+func NewAddToBuildNoCommit(body *AddToBuildNoCommitResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildNoTestLayout builds a highbay service add_to_build endpoint
+// no_test_layout error.
+func NewAddToBuildNoTestLayout(body *AddToBuildNoTestLayoutResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildGitIdentityMissing builds a highbay service add_to_build
+// endpoint git_identity_missing error.
+func NewAddToBuildGitIdentityMissing(body *AddToBuildGitIdentityMissingResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildCopyFolderInUse builds a highbay service add_to_build endpoint
+// copy_folder_in_use error.
+func NewAddToBuildCopyFolderInUse(body *AddToBuildCopyFolderInUseResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildTestsBranchInUse builds a highbay service add_to_build endpoint
+// tests_branch_in_use error.
+func NewAddToBuildTestsBranchInUse(body *AddToBuildTestsBranchInUseResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildWorkingCopyBusy builds a highbay service add_to_build endpoint
+// working_copy_busy error.
+func NewAddToBuildWorkingCopyBusy(body *AddToBuildWorkingCopyBusyResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildDraftedBeforeDrop builds a highbay service add_to_build
+// endpoint drafted_before_drop error.
+func NewAddToBuildDraftedBeforeDrop(body *AddToBuildDraftedBeforeDropResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildDesignChangedOutside builds a highbay service add_to_build
+// endpoint design_changed_outside error.
+func NewAddToBuildDesignChangedOutside(body *AddToBuildDesignChangedOutsideResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewAddToBuildTargetChanged builds a highbay service add_to_build endpoint
 // target_changed error.
 func NewAddToBuildTargetChanged(body *AddToBuildTargetChangedResponseBody) *highbay.BuildTargetChanged {
@@ -25366,6 +24790,21 @@ func NewAddToBuildUnprocessable(body *AddToBuildUnprocessableResponseBody) *goa.
 // NewAddToBuildUnavailable builds a highbay service add_to_build endpoint
 // unavailable error.
 func NewAddToBuildUnavailable(body *AddToBuildUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddToBuildTeamUnavailable builds a highbay service add_to_build endpoint
+// team_unavailable error.
+func NewAddToBuildTeamUnavailable(body *AddToBuildTeamUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -30165,47 +29604,6 @@ func ValidateRecordBriefOutcomesResponseBody(body *RecordBriefOutcomesResponseBo
 	return
 }
 
-// ValidateStartBuildResponseBody runs the validations defined on
-// StartBuildResponseBody
-func ValidateStartBuildResponseBody(body *StartBuildResponseBody) (err error) {
-	if body.Build == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
-	}
-	if body.Team == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
-	}
-	if body.Build != nil {
-		if err2 := validateStartedBuildResponseBody(body.Build, "body.build"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Team != nil {
-
-		if err2 := body.Team.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Team.Kind()) {
-			case "ready":
-				actual, _ := body.Team.AsReady()
-				if actual != nil {
-					if err2 := validateProjectTeamResponseBody(actual, "body.team.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "unavailable":
-				actual, _ := body.Team.AsUnavailable()
-				if actual != nil {
-					if err2 := validateBuildTeamUnavailableResponseBody(actual, "body.team.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
 // ValidateDropBuildResponseBody runs the validations defined on
 // DropBuildResponseBody
 func ValidateDropBuildResponseBody(body *DropBuildResponseBody) (err error) {
@@ -32901,30 +32299,6 @@ func ValidateConfirmIntentConflictResponseBody(body *ConfirmIntentConflictRespon
 // ValidateConfirmIntentUnprocessableResponseBody runs the validations defined
 // on ConfirmIntentUnprocessableResponseBody
 func ValidateConfirmIntentUnprocessableResponseBody(body *ConfirmIntentUnprocessableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateConfirmIntentTeamUnavailableResponseBody runs the validations
-// defined on ConfirmIntentTeamUnavailableResponseBody
-func ValidateConfirmIntentTeamUnavailableResponseBody(body *ConfirmIntentTeamUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -37330,412 +36704,6 @@ func ValidateRecordBriefOutcomesForbiddenResponseBody(body *RecordBriefOutcomesF
 	return
 }
 
-// ValidateStartBuildNotFoundResponseBody runs the validations defined on
-// StartBuildNotFoundResponseBody
-func ValidateStartBuildNotFoundResponseBody(body *StartBuildNotFoundResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildConflictResponseBody runs the validations defined on
-// StartBuildConflictResponseBody
-func ValidateStartBuildConflictResponseBody(body *StartBuildConflictResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildNotRepositoryResponseBody runs the validations defined on
-// StartBuildNotRepositoryResponseBody
-func ValidateStartBuildNotRepositoryResponseBody(body *StartBuildNotRepositoryResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildNoCommitResponseBody runs the validations defined on
-// StartBuildNoCommitResponseBody
-func ValidateStartBuildNoCommitResponseBody(body *StartBuildNoCommitResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildNoTestLayoutResponseBody runs the validations defined on
-// StartBuildNoTestLayoutResponseBody
-func ValidateStartBuildNoTestLayoutResponseBody(body *StartBuildNoTestLayoutResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildGitIdentityMissingResponseBody runs the validations
-// defined on StartBuildGitIdentityMissingResponseBody
-func ValidateStartBuildGitIdentityMissingResponseBody(body *StartBuildGitIdentityMissingResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildCopyFolderInUseResponseBody runs the validations defined
-// on StartBuildCopyFolderInUseResponseBody
-func ValidateStartBuildCopyFolderInUseResponseBody(body *StartBuildCopyFolderInUseResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildTestsBranchInUseResponseBody runs the validations defined
-// on StartBuildTestsBranchInUseResponseBody
-func ValidateStartBuildTestsBranchInUseResponseBody(body *StartBuildTestsBranchInUseResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildWorkingCopyBusyResponseBody runs the validations defined
-// on StartBuildWorkingCopyBusyResponseBody
-func ValidateStartBuildWorkingCopyBusyResponseBody(body *StartBuildWorkingCopyBusyResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildDraftedBeforeDropResponseBody runs the validations defined
-// on StartBuildDraftedBeforeDropResponseBody
-func ValidateStartBuildDraftedBeforeDropResponseBody(body *StartBuildDraftedBeforeDropResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildDesignChangedOutsideResponseBody runs the validations
-// defined on StartBuildDesignChangedOutsideResponseBody
-func ValidateStartBuildDesignChangedOutsideResponseBody(body *StartBuildDesignChangedOutsideResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildPreviousChangeOpenResponseBody runs the validations
-// defined on StartBuildPreviousChangeOpenResponseBody
-func ValidateStartBuildPreviousChangeOpenResponseBody(body *StartBuildPreviousChangeOpenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.Build == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
-	}
-	if body.Build != nil {
-		if err2 := validateStartedBuildResponseBody(body.Build, "body.build"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateStartBuildUnfinishedBuildOpenResponseBody runs the validations
-// defined on StartBuildUnfinishedBuildOpenResponseBody
-func ValidateStartBuildUnfinishedBuildOpenResponseBody(body *StartBuildUnfinishedBuildOpenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.Build == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
-	}
-	if body.Build != nil {
-		if err2 := validateStartedBuildResponseBody(body.Build, "body.build"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateStartBuildUnprocessableResponseBody runs the validations defined on
-// StartBuildUnprocessableResponseBody
-func ValidateStartBuildUnprocessableResponseBody(body *StartBuildUnprocessableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildUnavailableResponseBody runs the validations defined on
-// StartBuildUnavailableResponseBody
-func ValidateStartBuildUnavailableResponseBody(body *StartBuildUnavailableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildTeamUnavailableResponseBody runs the validations defined
-// on StartBuildTeamUnavailableResponseBody
-func ValidateStartBuildTeamUnavailableResponseBody(body *StartBuildTeamUnavailableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStartBuildForbiddenResponseBody runs the validations defined on
-// StartBuildForbiddenResponseBody
-func ValidateStartBuildForbiddenResponseBody(body *StartBuildForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
 // ValidateDropBuildNotFoundResponseBody runs the validations defined on
 // DropBuildNotFoundResponseBody
 func ValidateDropBuildNotFoundResponseBody(body *DropBuildNotFoundResponseBody) (err error) {
@@ -38678,6 +37646,222 @@ func ValidateAddToBuildConflictResponseBody(body *AddToBuildConflictResponseBody
 	return
 }
 
+// ValidateAddToBuildNotRepositoryResponseBody runs the validations defined on
+// AddToBuildNotRepositoryResponseBody
+func ValidateAddToBuildNotRepositoryResponseBody(body *AddToBuildNotRepositoryResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildNoCommitResponseBody runs the validations defined on
+// AddToBuildNoCommitResponseBody
+func ValidateAddToBuildNoCommitResponseBody(body *AddToBuildNoCommitResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildNoTestLayoutResponseBody runs the validations defined on
+// AddToBuildNoTestLayoutResponseBody
+func ValidateAddToBuildNoTestLayoutResponseBody(body *AddToBuildNoTestLayoutResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildGitIdentityMissingResponseBody runs the validations
+// defined on AddToBuildGitIdentityMissingResponseBody
+func ValidateAddToBuildGitIdentityMissingResponseBody(body *AddToBuildGitIdentityMissingResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildCopyFolderInUseResponseBody runs the validations defined
+// on AddToBuildCopyFolderInUseResponseBody
+func ValidateAddToBuildCopyFolderInUseResponseBody(body *AddToBuildCopyFolderInUseResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildTestsBranchInUseResponseBody runs the validations defined
+// on AddToBuildTestsBranchInUseResponseBody
+func ValidateAddToBuildTestsBranchInUseResponseBody(body *AddToBuildTestsBranchInUseResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildWorkingCopyBusyResponseBody runs the validations defined
+// on AddToBuildWorkingCopyBusyResponseBody
+func ValidateAddToBuildWorkingCopyBusyResponseBody(body *AddToBuildWorkingCopyBusyResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildDraftedBeforeDropResponseBody runs the validations defined
+// on AddToBuildDraftedBeforeDropResponseBody
+func ValidateAddToBuildDraftedBeforeDropResponseBody(body *AddToBuildDraftedBeforeDropResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildDesignChangedOutsideResponseBody runs the validations
+// defined on AddToBuildDesignChangedOutsideResponseBody
+func ValidateAddToBuildDesignChangedOutsideResponseBody(body *AddToBuildDesignChangedOutsideResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateAddToBuildTargetChangedResponseBody runs the validations defined on
 // AddToBuildTargetChangedResponseBody
 func ValidateAddToBuildTargetChangedResponseBody(body *AddToBuildTargetChangedResponseBody) (err error) {
@@ -38722,6 +37906,30 @@ func ValidateAddToBuildUnprocessableResponseBody(body *AddToBuildUnprocessableRe
 // ValidateAddToBuildUnavailableResponseBody runs the validations defined on
 // AddToBuildUnavailableResponseBody
 func ValidateAddToBuildUnavailableResponseBody(body *AddToBuildUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddToBuildTeamUnavailableResponseBody runs the validations defined
+// on AddToBuildTeamUnavailableResponseBody
+func ValidateAddToBuildTeamUnavailableResponseBody(body *AddToBuildTeamUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -47167,105 +46375,6 @@ func validateBuildDroppedResponseBody(body *BuildDroppedResponseBody, path strin
 	return
 }
 
-// ValidateProjectTeamResponseBody runs the validations defined on ProjectTeam
-func ValidateProjectTeamResponseBody(body *ProjectTeamResponseBody) (err error) {
-	if body.Team == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
-	}
-	if body.Roles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("roles", "body"))
-	}
-	if body.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if body.Team != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.team", *body.Team, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	for _, e := range body.Roles {
-		if e != nil {
-			if err2 := validateProjectTeamRoleResponseBody(e, "body.roles[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Step != nil {
-		if utf8.RuneCountInString(*body.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
-		}
-	}
-	return
-}
-
-// validateProjectTeamResponseBody checks ProjectTeam and reports errors using
-// the path supplied by its caller
-func validateProjectTeamResponseBody(body *ProjectTeamResponseBody, path string) (err error) {
-	if body.Team == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("team", path))
-	}
-	if body.Roles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("roles", path))
-	}
-	if body.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
-	}
-	if body.Team != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".team", *body.Team, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	for _, e := range body.Roles {
-		if e != nil {
-			if err2 := validateProjectTeamRoleResponseBody(e, path+".roles[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Step != nil {
-		if utf8.RuneCountInString(*body.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step", *body.Step, utf8.RuneCountInString(*body.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
-		}
-	}
-	return
-}
-
-// ValidateBuildTeamUnavailableResponseBody runs the validations defined on
-// BuildTeamUnavailable
-func ValidateBuildTeamUnavailableResponseBody(body *BuildTeamUnavailableResponseBody) (err error) {
-	if body.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if body.Step != nil {
-		if utf8.RuneCountInString(*body.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
-		}
-	}
-	return
-}
-
-// validateBuildTeamUnavailableResponseBody checks BuildTeamUnavailable and
-// reports errors using the path supplied by its caller
-func validateBuildTeamUnavailableResponseBody(body *BuildTeamUnavailableResponseBody, path string) (err error) {
-	if body.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
-	}
-	if body.Step != nil {
-		if utf8.RuneCountInString(*body.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step", *body.Step, utf8.RuneCountInString(*body.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
-		}
-	}
-	return
-}
-
 // ValidateBuilderAssignmentResponseBody runs the validations defined on
 // BuilderAssignment
 func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) (err error) {
@@ -50858,6 +49967,24 @@ func validateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody, pa
 	return
 }
 
+// ValidateDesignSnapshotRequestBody runs the validations defined on
+// DesignSnapshot
+func ValidateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	return
+}
+
+// validateDesignSnapshotRequestBody checks DesignSnapshot and reports errors
+// using the path supplied by its caller
+func validateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody, path string) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
+	}
+	return
+}
+
 // ValidateRoleAgentChoiceRequestBody runs the validations defined on
 // RoleAgentChoice
 func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err error) {
@@ -50878,24 +50005,6 @@ func validateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody, path s
 	}
 	if utf8.RuneCountInString(body.Program) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", body.Program, utf8.RuneCountInString(body.Program), 1, true))
-	}
-	return
-}
-
-// ValidateDesignSnapshotRequestBody runs the validations defined on
-// DesignSnapshot
-func ValidateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody) (err error) {
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
-	}
-	return
-}
-
-// validateDesignSnapshotRequestBody checks DesignSnapshot and reports errors
-// using the path supplied by its caller
-func validateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody, path string) (err error) {
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
 	}
 	return
 }
@@ -51310,26 +50419,6 @@ func validateBriefSourceReadRequestBody(body *BriefSourceReadRequestBody, path s
 	if utf8.RuneCountInString(body.Observed) > 1000 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".observed", body.Observed, utf8.RuneCountInString(body.Observed), 1000, false))
 	}
-	return
-}
-
-// ValidateOpenBuildIdentityRequestBody runs the validations defined on
-// OpenBuildIdentity
-func ValidateOpenBuildIdentityRequestBody(body *OpenBuildIdentityRequestBody) (err error) {
-	if utf8.RuneCountInString(body.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", body.StartedAt, goa.FormatDateTime))
-	return
-}
-
-// validateOpenBuildIdentityRequestBody checks OpenBuildIdentity and reports
-// errors using the path supplied by its caller
-func validateOpenBuildIdentityRequestBody(body *OpenBuildIdentityRequestBody, path string) (err error) {
-	if utf8.RuneCountInString(body.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", body.StartedAt, goa.FormatDateTime))
 	return
 }
 

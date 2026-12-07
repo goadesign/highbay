@@ -79,7 +79,7 @@ var operationRoles = map[string][]CallerKind{
 	"set_team_agent_choice":      {CallerUser},
 	"restart_team_role":          {CallerUser},
 	"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
-	"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
+	"get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 	"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
 	"defer_proposal":     {CallerUser},
 	"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
@@ -209,7 +209,6 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
 	e.DropBuild = wrap("drop_build", e.DropBuild)
 	e.UpdateDraft = wrap("update_draft", e.UpdateDraft)
-	e.StartBuild = wrap("start_build", e.StartBuild)
 	e.AddToBuild = wrap("add_to_build", e.AddToBuild)
 	e.DeferProposal = wrap("defer_proposal", e.DeferProposal)
 	e.PauseBuild = wrap("pause_build", e.PauseBuild)

@@ -61,6 +61,11 @@ func TestAddBuildTargetKeepsTheBuilderCopy(t *testing.T) {
 	}
 	require.Equal(t, []*genhighbay.BuildAgreement{firstRef, secondRef}, accepted.Target.Agreements)
 	assert.Equal(t, opened.Target, accepted.PreviousTarget)
+	workspace, err = cp.GetWorkspace(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.OpenBuild)
+	assert.Equal(t, secondRef.ChangeID, workspace.OpenBuild.ChangeID)
+	assert.Equal(t, secondRef.RequestRevision, workspace.OpenBuild.RequestRevision)
 	_, err = cp.AddToBuild(ctx, &genhighbay.AddToBuildPayload{Agreements: []*genhighbay.BuildAgreement{firstRef}, Base: observed})
 	var stale *genhighbay.BuildTargetChanged
 	require.ErrorAs(t, err, &stale)

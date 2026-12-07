@@ -47,7 +47,7 @@ func TestMCPWorkerRefusalKeepsItsNameAndFacts(t *testing.T) {
 			assert.Equal(t, "copy_off_branch: "+message, shown)
 			assert.NotContains(t, shown, "private wrapper context")
 			listed := listToolNames(t, server.URL, "fixture")
-			assert.False(t, listed["start_build"])
+			assert.False(t, listed["add_to_build"])
 			assert.False(t, listed["drop_build"])
 		})
 	}
@@ -74,6 +74,6 @@ func TestMCPRefusalMappingKeepsIndependentFailureOwnership(t *testing.T) {
 		assert.Equal(t, refusal.Name+": "+refusal.Message, disclosed.Message)
 		assert.False(t, disclosed.Fault)
 	}
-	open := &genhighbay.OpenBuildRefusal{Name: "previous_change_open", Message: "Merge exports or drop it."}
-	assert.EqualError(t, mapMCPRefusal(open), "previous_change_open: Merge exports or drop it.")
+	open := &genhighbay.OpenBuildRefusal{Name: "build_changed", Message: "Merge exports or drop it."}
+	assert.EqualError(t, mapMCPRefusal(open), "build_changed: Merge exports or drop it.")
 }

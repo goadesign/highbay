@@ -3885,41 +3885,6 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		JSONType:    "boolean",
 		Description: "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
 	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices")},
-		JSONType:    "object",
-		Description: "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("client")},
-		JSONType:    "string",
-		Description: "Installed coding-agent client family.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("program")},
-		JSONType:    "string",
-		Description: "Installed executable selected from list_team_agent_options.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("model")},
-		JSONType:    "string",
-		Description: "Optional client-supported model.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("thinking")},
-		JSONType:    "string",
-		Description: "Optional client-supported reasoning effort.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("yolo")},
-		JSONType:    "boolean",
-		Description: "Whether to enable this client's advertised unattended permission mode.",
-	},
 }
 var confirmIntentResultFields = []tools.FieldMetadata{
 	{
@@ -7908,7 +7873,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("drafted_before_drop")},
 		JSONType:    "boolean",
-		Description: "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: start_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. start_build rechecks concurrent changes.",
+		Description: "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build")},
@@ -8621,7 +8586,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("builder"), tools.FixedField("head_commit")},
 		JSONType:    "string",
-		Description: "The commit the builder's branch points at, returned by get_build and reflected in list_changes.version (start_build omits it before any branch commit exists, and list_changes items carry no branch field): present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.",
+		Description: "The commit the builder's branch points at, returned by get_build and reflected in list_changes.version: present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9702,7 +9667,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
 		JSONType:    "object",
-		Description: "The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; start_build's other checks still apply.",
+		Description: "The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; Adding new agreements still checks the current project and design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9717,7 +9682,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
 		JSONType:    "object",
-		Description: "The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and start_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.",
+		Description: "The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and add_to_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -18157,7 +18122,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
 		JSONType:    "string",
-		Description: "Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
+		Description: "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval_available")},
@@ -18182,7 +18147,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("open_build")},
 		JSONType:    "object",
-		Description: "The project's open build and its current revision. Absent after it closes. version changes with it.",
+		Description: "The project's open build and the last agreement in its newest accepted target. Absent after the build closes. version changes with it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("open_build"), tools.FixedField("change_id")},
@@ -31887,17 +31852,6 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		}
 		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
-	if in.BuildChoices != nil {
-		out.BuildChoices = make(map[string]*toolhttp.RoleAgentChoiceTransport, len(in.BuildChoices))
-		for key, val := range in.BuildChoices {
-			tk := key
-			if val == nil {
-				out.BuildChoices[tk] = nil
-				continue
-			}
-			out.BuildChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
-		}
-	}
 	return json.Marshal(out)
 }
 
@@ -31944,17 +31898,6 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 	}
 	if in.WaiveSkeptic == nil {
 		out.WaiveSkeptic = false
-	}
-	if in.BuildChoices != nil {
-		out.BuildChoices = make(map[string]*RoleAgentChoice, len(in.BuildChoices))
-		for key, val := range in.BuildChoices {
-			tk := key
-			if val == nil {
-				out.BuildChoices[tk] = nil
-				continue
-			}
-			out.BuildChoices[tk] = decodeRoleAgentChoiceTransportToRoleAgentChoice(val)
-		}
 	}
 	return out, nil
 }
@@ -41658,13 +41601,6 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
-		case "build_choices":
-			if err := validateConfirmIntentPayloadRootBuildChoicesJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
-			); err != nil {
-				return err
-			}
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -41696,108 +41632,10 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
-				"build_choices",
 				"change_id",
 				"examples",
 				"request_revision",
 				"waive_skeptic",
-			})
-		}
-	}
-	return nil
-}
-
-// validateConfirmIntentPayloadRootBuildChoicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateConfirmIntentPayloadRootBuildChoicesJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if err := validateConfirmIntentPayloadRoleAgentChoiceTransportJSONValue(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateConfirmIntentPayloadRoleAgentChoiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateConfirmIntentPayloadRoleAgentChoiceTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "client":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Installed coding-agent client family.",
-			); err != nil {
-				return err
-			}
-		case "model":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional client-supported model.",
-			); err != nil {
-				return err
-			}
-		case "program":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Installed executable selected from list_team_agent_options.",
-			); err != nil {
-				return err
-			}
-		case "thinking":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional client-supported reasoning effort.",
-			); err != nil {
-				return err
-			}
-		case "yolo":
-			if err := validateBooleanJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether to enable this client's advertised unattended permission mode.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"client",
-				"model",
-				"program",
-				"thinking",
-				"yolo",
 			})
 		}
 	}
@@ -45416,7 +45254,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "open_build":
 			if err := validateListChangesResultOpenBuildSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The project's open build and its current revision. Absent after it closes. version changes with it.",
+				typed[key], "The project's open build and the last agreement in its newest accepted target. Absent after the build closes. version changes with it.",
 			); err != nil {
 				return err
 			}
@@ -45430,7 +45268,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value for change detection. It changes whenever a brief is saved or first opened by the Architect, the listed cards, a card's get_build view (including the builder's branch head_commit and latest check), approval_available, initializing_phase, the owner's Story evaluation, get_team, get_team_conversation, get_live_target, target_branch, build_queue, build_paused or open_build changes; list_changes items carry no build or branch fields, so read get_build for those facts. Compare it only for equality.",
+				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.",
 			); err != nil {
 				return err
 			}
@@ -46251,7 +46089,7 @@ func validateGetBuildResultJSONValue(path string, value any, description string)
 		case "drafted_before_drop":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: start_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. start_build rechecks concurrent changes.",
+				typed[key], "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.",
 			); err != nil {
 				return err
 			}
@@ -46554,7 +46392,7 @@ func validateGetBuildResultBuilderProgressTransportJSONValue(path string, value 
 		case "head_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The commit the builder's branch points at, returned by get_build and reflected in list_changes.version (start_build omits it before any branch commit exists, and list_changes items carry no branch field): present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.",
+				typed[key], "The commit the builder's branch points at, returned by get_build and reflected in list_changes.version: present while the build is still building, once the branch exists and points at another commit than the one the build started from. Omitted in other states. A passed build records its verified candidate_commit in taking.",
 			); err != nil {
 				return err
 			}
@@ -55169,28 +55007,6 @@ func encodeDesignUpdateNotAppliedToDesignUpdateNotAppliedTransport(v *DesignUpda
 }
 func encodeDesignUpdateCancelledToDesignUpdateCancelledTransport(v *DesignUpdateCancelled) *toolhttp.DesignUpdateCancelledTransport {
 	res := &toolhttp.DesignUpdateCancelledTransport{}
-
-	return res
-}
-func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *toolhttp.RoleAgentChoiceTransport) *RoleAgentChoice {
-	res := &RoleAgentChoice{
-		Client:   *v.Client,
-		Program:  *v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-		Yolo:     *v.Yolo,
-	}
-
-	return res
-}
-func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *toolhttp.RoleAgentChoiceTransport {
-	res := &toolhttp.RoleAgentChoiceTransport{
-		Client:   &v.Client,
-		Program:  &v.Program,
-		Model:    v.Model,
-		Thinking: v.Thinking,
-		Yolo:     &v.Yolo,
-	}
 
 	return res
 }

@@ -239,7 +239,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				}
 				// The views page's HTTP-only operations are not listed as tools.
 				httpOrResourceOnly := map[string]bool{
-					"golden_path": true, "model_diagram_writing": true, "get_workspace": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
+					"golden_path": true, "model_diagram_writing": true, "get_workspace": true, "wait_for_changes": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
 					"get_team": true, "start_team_agents": true, "hand_over_model_settings": true,
 					"get_team_conversation": true, "send_team_message": true, "restart_team_role": true,
 					"start_team_role": true, "set_team_agent_choice": true, "set_parallel_builder_limit": true,
@@ -603,7 +603,6 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"list_changes", "GET", "/changes", ""},
 		{"get_workspace", http.MethodGet, "/workspace/overview", ""},
 		{"wait_for_changes", "GET", "/change-updates?since=version", ""},
-		{"start_build", "POST", "/changes/change/build", fmt.Sprintf(`{"request_revision":%q}`, revision)},
 		{"get_build", "GET", "/changes/change/build", ""},
 		{"get_test_findings", "GET", "/changes/change/build/findings", ""},
 		{"list_builder_assignments", "GET", "/assignments/builder", ""},

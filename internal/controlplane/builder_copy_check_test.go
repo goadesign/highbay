@@ -502,13 +502,6 @@ func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
 	require.NotNil(t, recorded.Builder.LastCheckPassed)
 	assert.False(t, *recorded.Builder.LastCheckPassed)
 	require.NotNil(t, recorded.Builder.LastCheckAt)
-
-	_, err = startBuildAgain(t, cp, asCaller(studioOwner, CallerUser), "chg", agreed.RequestRevision)
-	require.NoError(t, err)
-	again, _, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	assert.Nil(t, again.Builder.LastCheckPassed)
-	assert.Nil(t, again.Builder.LastCheckAt)
 }
 
 // TestCheckFailuresSaveTheirReasonOnBothSpans drives check_project and

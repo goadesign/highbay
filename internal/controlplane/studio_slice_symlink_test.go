@@ -73,7 +73,7 @@ func TestStudioSlicePreexistingSymlinksAndGoInputProtection(t *testing.T) {
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
 	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-	_, err := cp.StartBuild(userCtx, &genhighbay.StartBuildPayload{
+	_, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 	})
