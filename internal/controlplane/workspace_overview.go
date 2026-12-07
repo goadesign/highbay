@@ -40,7 +40,7 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
 		Designing:      []*genhighbay.WorkspaceChange{},
 		ReadyProposals: []*genhighbay.WorkspaceProposal{},
-		Merged:         []*genhighbay.WorkspaceChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
+		Merged:         []*genhighbay.MergedChange{}, Waiting: []*genhighbay.WorkspaceAttention{},
 		TargetBranch: list.TargetBranch, InitializingPhase: list.InitializingPhase,
 		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
 		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
@@ -79,16 +79,16 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 		mergedRow := false
 		if agreement, found := merged[card.ChangeID]; found {
 			if summary, found := record.agreementSummary(agreement.RequestRevision); found {
-				overview.Merged = append(overview.Merged, &genhighbay.WorkspaceChange{
-					ChangeID: card.ChangeID, Summary: summary, State: "merged",
+				overview.Merged = append(overview.Merged, &genhighbay.MergedChange{
+					ChangeID: card.ChangeID, Summary: summary,
 				})
 				mergedRow = true
 			}
 		}
 		if !mergedRow && state.held != nil && state.held.Taking.Kind() == genhighbay.BuildDispositionKindMerged &&
 			state.heldID == card.ChangeID {
-			overview.Merged = append(overview.Merged, &genhighbay.WorkspaceChange{
-				ChangeID: card.ChangeID, Summary: card.Summary, State: "merged",
+			overview.Merged = append(overview.Merged, &genhighbay.MergedChange{
+				ChangeID: card.ChangeID, Summary: card.Summary,
 			})
 		}
 		if list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID {
@@ -143,11 +143,11 @@ func addWorkspaceBuild(
 		}
 		build.CheckedSlices, build.TotalSlices = &checked, &total
 	}
-	if passed, ok := held.Taking.AsPassed(); ok && held.InForce {
+	if passed, ok := held.Taking.AsPassed(); ok && held.InForce && target != nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,
-				StartedAt: open.StartedAt, RunID: passed.RunID,
+				StartedAt: open.StartedAt, RunID: passed.RunID, TargetID: target.Target.ID,
 				EarlyAgreementReview: held.EarlyAgreementReview,
 			}),
 		})

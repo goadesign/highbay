@@ -59,6 +59,16 @@ export interface ApplyUpdateResult {
   version: string;
 }
 
+export interface ApproveAndMergePayload {
+  candidate_commit: string;
+  expected_head_commit: string;
+  report_digest: string;
+  request_revision: string;
+  run_id: string;
+  target_branch: string;
+  target_id: string;
+}
+
 export interface ArchitectureElementRef {
   change_id?: string;
   element_id: string;
@@ -107,6 +117,12 @@ export interface BuildAgreement {
   request_revision: string;
 }
 
+export interface BuildRunSummary {
+  accepted_at: string;
+  run_id: string;
+  status: "running" | "passed" | "failed" | "not_completed";
+}
+
 export interface BuildTarget {
   agreements: BuildAgreement[];
   id: string;
@@ -121,17 +137,25 @@ export interface BuildTargetChanged {
 }
 
 export interface BuildTargetProgress {
+  assembled_commit?: string;
+  latest_run?: BuildRunSummary;
   paused: boolean;
   previous_target?: BuildTarget;
   running_attached_workers: BuildWorker[];
   setup: BuildTargetSetup;
   target: BuildTarget;
   unavailable_workers: BuildWorker[];
-  verifying_run_id?: string;
 }
 
 export interface BuildTargetSetup {
   progress: ({ "state": "preparing" } | { "state": "ready" } | { "reason": string; "state": "stopped"; "step": "prepare_base" | "carry_work" | "prepare_workers" });
+}
+
+export interface BuildVerificationList {
+  current_target_id?: string;
+  mergeable_previous_target?: VerifiedBuildTarget;
+  merged_branch?: MergedBranch;
+  runs: VerificationRun[];
 }
 
 export interface BuildWorker {
@@ -161,6 +185,14 @@ export interface BuilderSliceProgress {
   state: "queued" | "active" | "checked" | "needs_changes";
   update_state?: "rechecking" | "updating" | "waiting" | "notified";
   worker_handle?: string;
+}
+
+export interface BuilderVerificationReport {
+  counts: VerificationCounts;
+  passed: boolean;
+  report_digest: string;
+  scenarios: VerificationScenario[];
+  suite_failed: boolean;
 }
 
 export interface ChangeBuild {
@@ -210,6 +242,12 @@ export interface ChangeRevision2 {
 export interface ChangeRevisionRef {
   change_id: string;
   request_revision: string;
+}
+
+export interface ConfigureModelPayload {
+  gateway_addr?: string;
+  model_name?: string;
+  provider?: "anthropic" | "openai";
 }
 
 export interface ConfirmIntentPayload {
@@ -321,11 +359,72 @@ export interface ListTeamAgentOptionsResponseBody {
   suggested_choices: Record<string, RoleAgentChoice>;
 }
 
+export interface LivePrompt {
+  accepted_at: string;
+  prompt_id: string;
+  service_key?: string;
+  version: string;
+}
+
+export interface LiveServiceTarget {
+  available_prompts: string[];
+  service_key: string;
+  url: string;
+}
+
+export interface LiveTargetStatus {
+  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" });
+}
+
+export interface LiveTargetTrialRef {
+  candidate_commit: string;
+  service_key?: string;
+  target_id?: string;
+}
+
 export interface ManagedAgentLaunch {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   model?: string;
   skip_permissions: boolean;
   thinking?: string;
+}
+
+export interface MergeChangePayload {
+  candidate_commit: string;
+  expected_head_commit: string;
+  report_digest: string;
+  request_revision: string;
+  run_id: string;
+  target_branch: string;
+  target_id: string;
+}
+
+export interface MergedBranch {
+  branch: string;
+  design_doc_path?: string;
+  head_commit: string;
+  merged_agreements: AgreedChangeSummary[];
+  run_id: string;
+  target_id: string;
+}
+
+export interface MergedChange {
+  branch?: string;
+  change_id: string;
+  head_commit?: string;
+  run_id?: string;
+  summary: string;
+  target_id?: string;
+}
+
+export interface ModelConfig {
+  gateway_addr?: string;
+  model_name?: string;
+  provider?: "anthropic" | "openai";
+}
+
+export interface ModelConnection {
+  connection: ({ "kind": "none" } | { "kind": "direct"; "model_name": string; "provider": "anthropic" | "openai" } | { "gateway_addr": string; "kind": "gateway" });
 }
 
 export interface OpenDesignDocumentRequestBody {
@@ -334,14 +433,17 @@ export interface OpenDesignDocumentRequestBody {
 }
 
 export interface PromotionApproval {
+  agreements: AgreedChangeSummary[];
   approved_by: string;
   artifacts: Record<string, string>;
   candidate_commit: string;
   environment: string;
   report_digest: string;
+  run_id: string;
   scenario_count: number;
   suite_commit: string;
   suite_id: string;
+  target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
 }
 
@@ -368,6 +470,7 @@ export interface RequiredTest {
   hook: string;
   scenario: string;
   story: string;
+  touching_agreements: BuildAgreement[];
 }
 
 export interface ResolveDesignUpdateRequestBody {
@@ -401,7 +504,7 @@ export interface SaveDiagramLayoutResult {
 
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
-  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef });
+  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "live_target"; "value": LiveTargetTrialRef });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
   service_key?: string;
@@ -457,6 +560,11 @@ export interface SkepticRecheck {
 
 export interface StartTeamRoleRequestBody {
   choice?: RoleAgentChoice;
+}
+
+export interface StopLiveTargetResult {
+  message: string;
+  stopped: boolean;
 }
 
 export interface StoryActor {
@@ -1080,6 +1188,87 @@ export interface UpdateStatusResult {
   update_available: boolean;
 }
 
+export interface VerificationCheck {
+  diagnostic?: string;
+  name: string;
+  passed: boolean;
+}
+
+export interface VerificationCompleted {
+  environment: string;
+  report: BuilderVerificationReport;
+  suite_id: string;
+}
+
+export interface VerificationCounts {
+  failed: number;
+  harness_error: number;
+  not_run: number;
+  passed: number;
+  required: number;
+}
+
+export interface VerificationNotCompleted {
+  kind: "execution_failed" | "interrupted";
+  stage: "checkout" | "build" | "describe" | "suite" | "report" | "supervise";
+  summary: string;
+}
+
+export interface VerificationReview {
+  approval: ({ "state": "available" } | { "reason": string; "state": "blocked" } | { "agreements": AgreedChangeSummary[]; "approved_by": string; "artifacts": Record<string, string>; "candidate_commit": string; "environment": string; "report_digest": string; "run_id": string; "scenario_count": number; "state": "recorded"; "suite_commit": string; "suite_id": string; "target_id": string; "test_source": ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" }) } | { "approval": PromotionApproval; "reason": string; "state": "unverified" });
+  binary_digests: Record<string, string>;
+  story_context: ({ "build_number": number; "build_started_at": string; "changed_flow_keys": string[]; "checked_services": string[]; "excluded_scope": string[]; "mapping": ({ "required_tests": RequiredTest[]; "state": "mapped" } | { "state": "not_recorded_for_evaluator" }); "state": "recorded"; "stories": StorySummary[]; "test_coverage": ({ "answers": ConfirmedAnswer[]; "coverage_statements": TestCoverageStatement[]; "examples": AcceptanceExample[]; "report": number; "state": "recorded" } | { "state": "not_recorded" }) } | { "state": "not_recorded" });
+}
+
+export interface VerificationReviewResult {
+  accepted_at: string;
+  agreements: AgreedChangeSummary[];
+  candidate_binaries_dir?: string;
+  candidate_commit: string;
+  change_id: string;
+  inputs_current: boolean;
+  request_revision: string;
+  review: VerificationReview;
+  run_id: string;
+  state: ({ "type": "running"; "value": VerificationRunning } | { "type": "completed"; "value": VerificationCompleted } | { "type": "not_completed"; "value": VerificationNotCompleted });
+  suite_commit: string;
+  target_id: string;
+  test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface VerificationRun {
+  accepted_at: string;
+  agreements: AgreedChangeSummary[];
+  candidate_binaries_dir?: string;
+  candidate_commit: string;
+  change_id: string;
+  inputs_current: boolean;
+  request_revision: string;
+  run_id: string;
+  state: ({ "type": "running"; "value": VerificationRunning } | { "type": "completed"; "value": VerificationCompleted } | { "type": "not_completed"; "value": VerificationNotCompleted });
+  suite_commit: string;
+  target_id: string;
+  test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface VerificationRunning {
+  started_at: string;
+}
+
+export interface VerificationScenario {
+  checks?: VerificationCheck[];
+  error?: string;
+  id: string;
+  outcome: "passed" | "failed" | "not_run" | "harness_error";
+}
+
+export interface VerifiedBuildTarget {
+  candidate_commit: string;
+  report_digest: string;
+  run_id: string;
+  target: BuildTarget;
+}
+
 export interface WorkspaceAgentRequest {
   handle: string;
   kind: "auth" | "permission" | "question";
@@ -1094,7 +1283,7 @@ export interface WorkspaceAttention {
 
 export interface WorkspaceChange {
   change_id: string;
-  state: "brief_saved" | "reading" | "proposal" | "merged";
+  state: "brief_saved" | "reading" | "proposal";
   summary: string;
 }
 
@@ -1119,13 +1308,14 @@ export interface WorkspaceOverview {
   checkable_merges: BuildTarget[];
   designing: WorkspaceChange[];
   initializing_phase?: string;
-  merged: WorkspaceChange[];
+  merged: MergedChange[];
   open_build?: WorkspaceOpenBuild;
   preparing_agreements: BuildAgreement[];
   ready_agreements: BuildAgreement[];
   ready_proposals: WorkspaceProposal[];
   set_aside_agreements: BuildAgreement[];
   target_branch?: string;
+  target_branch_commit?: string;
   team: TeamSnapshot;
   unreadable: UnreadableWorkspaceChange[];
   version: string;
@@ -1148,12 +1338,15 @@ export interface WorkspaceQuestion {
 }
 
 export interface WorkspaceVerdict {
+  blocking_defect_proposal?: WorkspaceProposal;
   change_id: string;
   early_agreement_review?: EarlyAgreementReview;
   request_revision: string;
   run_id: string;
   started_at: string;
   summary: string;
+  target_id: string;
+  waiting_enhancement?: WorkspaceProposal;
 }
 
 export interface WriteBaselineLayoutResult {
@@ -1232,6 +1425,30 @@ export interface RebuildFromScratchRequest {
 export interface RunChecksAgainRequest {
   "target_id": string;
 }
+
+export interface VerifyBuildTargetRequest {
+  "target_id": string;
+}
+
+export interface ListTargetVerificationsRequest {
+  "target_id": string;
+}
+
+export interface ReviewVerificationRequest {
+  "run_id": string;
+}
+
+export type ApproveAndMergeRequest = ApproveAndMergePayload & { "change_id": string };
+
+export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
+
+export type GetLiveTargetRequest = Record<string, never>;
+
+export type StopLiveTargetRequest = Record<string, never>;
+
+export type GetModelConnectionRequest = Record<string, never>;
+
+export type ConfigureModelRequest = ConfigureModelPayload;
 
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
@@ -1325,6 +1542,15 @@ export interface Operations {
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
   rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
+  verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError };
+  list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
+  review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
+  approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
+  merge_change: { request: MergeChangeRequest; result: MergedBranch; failure: ServerError };
+  get_live_target: { request: GetLiveTargetRequest; result: LiveTargetStatus; failure: ServerError };
+  stop_live_target: { request: StopLiveTargetRequest; result: StopLiveTargetResult; failure: ServerError };
+  get_model_connection: { request: GetModelConnectionRequest; result: ModelConnection; failure: ServerError };
+  configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
@@ -1489,6 +1715,44 @@ function encodeRebuildFromScratch(request: RebuildFromScratchRequest): EncodedRe
 
 function encodeRunChecksAgain(request: RunChecksAgainRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/check-again", body: undefined };
+}
+
+function encodeVerifyBuildTarget(request: VerifyBuildTargetRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/verify", body: undefined };
+}
+
+function encodeListTargetVerifications(request: ListTargetVerificationsRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/verifications", body: undefined };
+}
+
+function encodeReviewVerification(request: ReviewVerificationRequest): EncodedRequest {
+  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)) + "/review", body: undefined };
+}
+
+function encodeApproveAndMerge(request: ApproveAndMergeRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/approve-and-merge", body: JSON.stringify(payload) };
+}
+
+function encodeMergeChange(request: MergeChangeRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/merge", body: JSON.stringify(payload) };
+}
+
+function encodeGetLiveTarget(_request: GetLiveTargetRequest): EncodedRequest {
+  return { path: "/live-target", body: undefined };
+}
+
+function encodeStopLiveTarget(_request: StopLiveTargetRequest): EncodedRequest {
+  return { path: "/live-target", body: undefined };
+}
+
+function encodeGetModelConnection(_request: GetModelConnectionRequest): EncodedRequest {
+  return { path: "/cp1/model", body: undefined };
+}
+
+function encodeConfigureModel(request: ConfigureModelRequest): EncodedRequest {
+  return { path: "/cp1/model", body: JSON.stringify(request) };
 }
 
 function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequest {
@@ -1741,6 +2005,42 @@ function decodeRunChecksAgainFailure(_status: number, value: unknown): value is 
   return isServerError(value);
 }
 
+function decodeVerifyBuildTargetFailure(_status: number, value: unknown): value is Operations["verify_build_target"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeListTargetVerificationsFailure(_status: number, value: unknown): value is Operations["list_target_verifications"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeReviewVerificationFailure(_status: number, value: unknown): value is Operations["review_verification"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeApproveAndMergeFailure(_status: number, value: unknown): value is Operations["approve_and_merge"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeMergeChangeFailure(_status: number, value: unknown): value is Operations["merge_change"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetLiveTargetFailure(_status: number, value: unknown): value is Operations["get_live_target"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStopLiveTargetFailure(_status: number, value: unknown): value is Operations["stop_live_target"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetModelConnectionFailure(_status: number, value: unknown): value is Operations["get_model_connection"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeConfigureModelFailure(_status: number, value: unknown): value is Operations["configure_model"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetStudioSnapshotFailure(_status: number, value: unknown): value is Operations["get_studio_snapshot"]["failure"] {
   return isServerError(value);
 }
@@ -1858,6 +2158,15 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
   rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
+  verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
+  list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
+  review_verification: { method: "GET", success: 200, encode: encodeReviewVerification, decode: isVerificationReviewResult, decodeFailure: decodeReviewVerificationFailure },
+  approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergedBranch, decodeFailure: decodeApproveAndMergeFailure },
+  merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergedBranch, decodeFailure: decodeMergeChangeFailure },
+  get_live_target: { method: "GET", success: 200, encode: encodeGetLiveTarget, decode: isLiveTargetStatus, decodeFailure: decodeGetLiveTargetFailure },
+  stop_live_target: { method: "DELETE", success: 200, encode: encodeStopLiveTarget, decode: isStopLiveTargetResult, decodeFailure: decodeStopLiveTargetFailure },
+  get_model_connection: { method: "GET", success: 200, encode: encodeGetModelConnection, decode: isModelConnection, decodeFailure: decodeGetModelConnectionFailure },
+  configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
@@ -2176,6 +2485,42 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ApproveAndMergePayload": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "candidate_commit",
+      "report_digest",
+      "target_id",
+      "run_id",
+      "target_branch",
+      "expected_head_commit"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "expected_head_commit": {
+        "type": "string"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "target_branch": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ArchitectureElementRef": {
     "type": "object",
     "required": [
@@ -2376,6 +2721,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "BuildRunSummary": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "status",
+      "accepted_at"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "not_completed"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "BuildTarget": {
     "type": "object",
     "required": [
@@ -2431,6 +2803,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "unavailable_workers"
     ],
     "properties": {
+      "assembled_commit": {
+        "type": "string"
+      },
+      "latest_run": {
+        "$ref": "#/$defs/BuildRunSummary"
+      },
       "paused": {
         "type": "boolean"
       },
@@ -2454,9 +2832,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BuildWorker"
         }
-      },
-      "verifying_run_id": {
-        "type": "string"
       }
     },
     "additionalProperties": false
@@ -2529,6 +2904,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildVerificationList": {
+    "type": "object",
+    "required": [
+      "runs"
+    ],
+    "properties": {
+      "current_target_id": {
+        "type": "string"
+      },
+      "mergeable_previous_target": {
+        "$ref": "#/$defs/VerifiedBuildTarget"
+      },
+      "merged_branch": {
+        "$ref": "#/$defs/MergedBranch"
+      },
+      "runs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/VerificationRun"
+        }
       }
     },
     "additionalProperties": false
@@ -2644,6 +3043,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "worker_handle": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuilderVerificationReport": {
+    "type": "object",
+    "required": [
+      "report_digest",
+      "counts",
+      "passed",
+      "suite_failed",
+      "scenarios"
+    ],
+    "properties": {
+      "counts": {
+        "$ref": "#/$defs/VerificationCounts"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "scenarios": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/VerificationScenario"
+        }
+      },
+      "suite_failed": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -3076,6 +3506,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ConfigureModelPayload": {
+    "type": "object",
+    "properties": {
+      "gateway_addr": {
+        "type": "string"
+      },
+      "model_name": {
+        "type": "string"
+      },
+      "provider": {
+        "type": "string",
+        "enum": [
+          "anthropic",
+          "openai"
+        ]
       }
     },
     "additionalProperties": false
@@ -3838,6 +4287,231 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "LivePrompt": {
+    "type": "object",
+    "required": [
+      "prompt_id",
+      "version",
+      "accepted_at"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "prompt_id": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "LiveServiceTarget": {
+    "type": "object",
+    "required": [
+      "service_key",
+      "url",
+      "available_prompts"
+    ],
+    "properties": {
+      "available_prompts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "LiveTargetStatus": {
+    "type": "object",
+    "required": [
+      "live_target"
+    ],
+    "properties": {
+      "live_target": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "candidate_commit",
+              "since",
+              "state"
+            ],
+            "properties": {
+              "candidate_commit": {
+                "type": "string"
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "starting"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "candidate_commit",
+              "url",
+              "started_at",
+              "prompts",
+              "active_model",
+              "state"
+            ],
+            "properties": {
+              "active_model": {
+                "$ref": "#/$defs/ModelConnection"
+              },
+              "candidate_commit": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string"
+              },
+              "prompts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LivePrompt"
+                }
+              },
+              "services": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LiveServiceTarget"
+                }
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running"
+                ]
+              },
+              "target_id": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "candidate_commit",
+              "message",
+              "state"
+            ],
+            "properties": {
+              "candidate_commit": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_confirmed_stopped"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "candidate_commit",
+              "started_at",
+              "ended_at",
+              "message",
+              "state"
+            ],
+            "properties": {
+              "candidate_commit": {
+                "type": "string"
+              },
+              "ended_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "message": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ended"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "LiveTargetTrialRef": {
+    "type": "object",
+    "required": [
+      "candidate_commit"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ManagedAgentLaunch": {
     "type": "object",
     "required": [
@@ -3863,6 +4537,198 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "thinking": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MergeChangePayload": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "candidate_commit",
+      "report_digest",
+      "target_id",
+      "run_id",
+      "target_branch",
+      "expected_head_commit"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "expected_head_commit": {
+        "type": "string"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "target_branch": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MergedBranch": {
+    "type": "object",
+    "required": [
+      "branch",
+      "head_commit",
+      "target_id",
+      "run_id",
+      "merged_agreements"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "design_doc_path": {
+        "type": "string"
+      },
+      "head_commit": {
+        "type": "string"
+      },
+      "merged_agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreedChangeSummary"
+        }
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MergedChange": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "summary"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "head_commit": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ModelConfig": {
+    "type": "object",
+    "properties": {
+      "gateway_addr": {
+        "type": "string"
+      },
+      "model_name": {
+        "type": "string"
+      },
+      "provider": {
+        "type": "string",
+        "enum": [
+          "anthropic",
+          "openai"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ModelConnection": {
+    "type": "object",
+    "required": [
+      "connection"
+    ],
+    "properties": {
+      "connection": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "provider",
+              "model_name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "direct"
+                ]
+              },
+              "model_name": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "anthropic",
+                  "openai"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "gateway_addr",
+              "kind"
+            ],
+            "properties": {
+              "gateway_addr": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gateway"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -3894,9 +4760,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "environment",
       "artifacts",
       "scenario_count",
-      "test_source"
+      "test_source",
+      "target_id",
+      "run_id",
+      "agreements"
     ],
     "properties": {
+      "agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreedChangeSummary"
+        }
+      },
       "approved_by": {
         "type": "string"
       },
@@ -3915,6 +4790,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "report_digest": {
         "type": "string"
       },
+      "run_id": {
+        "type": "string"
+      },
       "scenario_count": {
         "type": "integer"
       },
@@ -3922,6 +4800,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "suite_id": {
+        "type": "string"
+      },
+      "target_id": {
         "type": "string"
       },
       "test_source": {
@@ -4068,7 +4949,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "story",
       "flow_key",
       "scenario",
-      "hook"
+      "hook",
+      "touching_agreements"
     ],
     "properties": {
       "example_ids": {
@@ -4088,6 +4970,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "story": {
         "type": "string"
+      },
+      "touching_agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
       }
     },
     "additionalProperties": false
@@ -4284,6 +5172,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/StoryFlowRef"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "live_target"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/LiveTargetTrialRef"
               }
             },
             "additionalProperties": false
@@ -4526,6 +5433,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "choice": {
         "$ref": "#/$defs/RoleAgentChoice"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StopLiveTargetResult": {
+    "type": "object",
+    "required": [
+      "stopped",
+      "message"
+    ],
+    "properties": {
+      "message": {
+        "type": "string"
+      },
+      "stopped": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -7388,6 +8311,859 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "VerificationCheck": {
+    "type": "object",
+    "required": [
+      "name",
+      "passed"
+    ],
+    "properties": {
+      "diagnostic": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "passed": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationCompleted": {
+    "type": "object",
+    "required": [
+      "suite_id",
+      "environment",
+      "report"
+    ],
+    "properties": {
+      "environment": {
+        "type": "string"
+      },
+      "report": {
+        "$ref": "#/$defs/BuilderVerificationReport"
+      },
+      "suite_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationCounts": {
+    "type": "object",
+    "required": [
+      "required",
+      "passed",
+      "failed",
+      "not_run",
+      "harness_error"
+    ],
+    "properties": {
+      "failed": {
+        "type": "integer"
+      },
+      "harness_error": {
+        "type": "integer"
+      },
+      "not_run": {
+        "type": "integer"
+      },
+      "passed": {
+        "type": "integer"
+      },
+      "required": {
+        "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationNotCompleted": {
+    "type": "object",
+    "required": [
+      "kind",
+      "stage",
+      "summary"
+    ],
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "execution_failed",
+          "interrupted"
+        ]
+      },
+      "stage": {
+        "type": "string",
+        "enum": [
+          "checkout",
+          "build",
+          "describe",
+          "suite",
+          "report",
+          "supervise"
+        ]
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationReview": {
+    "type": "object",
+    "required": [
+      "story_context",
+      "approval",
+      "binary_digests"
+    ],
+    "properties": {
+      "approval": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "approved_by",
+              "report_digest",
+              "candidate_commit",
+              "suite_id",
+              "suite_commit",
+              "environment",
+              "artifacts",
+              "scenario_count",
+              "test_source",
+              "target_id",
+              "run_id",
+              "agreements",
+              "state"
+            ],
+            "properties": {
+              "agreements": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/AgreedChangeSummary"
+                }
+              },
+              "approved_by": {
+                "type": "string"
+              },
+              "artifacts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "candidate_commit": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string"
+              },
+              "report_digest": {
+                "type": "string"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "scenario_count": {
+                "type": "integer"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "recorded"
+                ]
+              },
+              "suite_commit": {
+                "type": "string"
+              },
+              "suite_id": {
+                "type": "string"
+              },
+              "target_id": {
+                "type": "string"
+              },
+              "test_source": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "source"
+                    ],
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "evaluator"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "commit",
+                      "notice",
+                      "source"
+                    ],
+                    "properties": {
+                      "commit": {
+                        "type": "string"
+                      },
+                      "notice": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "written_tests"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "approval",
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "approval": {
+                "$ref": "#/$defs/PromotionApproval"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unverified"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "binary_digests": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "story_context": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "build_number",
+              "build_started_at",
+              "stories",
+              "checked_services",
+              "changed_flow_keys",
+              "excluded_scope",
+              "mapping",
+              "test_coverage",
+              "state"
+            ],
+            "properties": {
+              "build_number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "build_started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "changed_flow_keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "checked_services": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "excluded_scope": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "mapping": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "required_tests",
+                      "state"
+                    ],
+                    "properties": {
+                      "required_tests": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/RequiredTest"
+                        }
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "mapped"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "state"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "not_recorded_for_evaluator"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "recorded"
+                ]
+              },
+              "stories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StorySummary"
+                }
+              },
+              "test_coverage": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "report",
+                      "answers",
+                      "examples",
+                      "coverage_statements",
+                      "state"
+                    ],
+                    "properties": {
+                      "answers": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/ConfirmedAnswer"
+                        }
+                      },
+                      "coverage_statements": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/TestCoverageStatement"
+                        }
+                      },
+                      "examples": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/AcceptanceExample"
+                        }
+                      },
+                      "report": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "recorded"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "state"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "not_recorded"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_recorded"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationReviewResult": {
+    "type": "object",
+    "required": [
+      "review",
+      "run_id",
+      "change_id",
+      "request_revision",
+      "candidate_commit",
+      "suite_commit",
+      "accepted_at",
+      "inputs_current",
+      "test_source",
+      "state",
+      "target_id",
+      "agreements"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreedChangeSummary"
+        }
+      },
+      "candidate_binaries_dir": {
+        "type": "string"
+      },
+      "candidate_commit": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "inputs_current": {
+        "type": "boolean"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "review": {
+        "$ref": "#/$defs/VerificationReview"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationRunning"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "completed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationCompleted"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "not_completed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationNotCompleted"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "suite_commit": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      },
+      "test_source": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "evaluator"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "commit",
+              "notice",
+              "source"
+            ],
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "notice": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "written_tests"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRun": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "change_id",
+      "request_revision",
+      "candidate_commit",
+      "suite_commit",
+      "accepted_at",
+      "inputs_current",
+      "test_source",
+      "state",
+      "target_id",
+      "agreements"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "agreements": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreedChangeSummary"
+        }
+      },
+      "candidate_binaries_dir": {
+        "type": "string"
+      },
+      "candidate_commit": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "inputs_current": {
+        "type": "boolean"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationRunning"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "completed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationCompleted"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "not_completed"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationNotCompleted"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "suite_commit": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      },
+      "test_source": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "evaluator"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "commit",
+              "notice",
+              "source"
+            ],
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "notice": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "written_tests"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRunning": {
+    "type": "object",
+    "required": [
+      "started_at"
+    ],
+    "properties": {
+      "started_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationScenario": {
+    "type": "object",
+    "required": [
+      "id",
+      "outcome"
+    ],
+    "properties": {
+      "checks": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/VerificationCheck"
+        }
+      },
+      "error": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed",
+          "not_run",
+          "harness_error"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerifiedBuildTarget": {
+    "type": "object",
+    "required": [
+      "target",
+      "run_id",
+      "candidate_commit",
+      "report_digest"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "target": {
+        "$ref": "#/$defs/BuildTarget"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceAgentRequest": {
     "type": "object",
     "required": [
@@ -7551,8 +9327,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "brief_saved",
           "reading",
-          "proposal",
-          "merged"
+          "proposal"
         ]
       },
       "summary": {
@@ -7659,7 +9434,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "merged": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/WorkspaceChange"
+          "$ref": "#/$defs/MergedChange"
         }
       },
       "open_build": {
@@ -7690,6 +9465,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "target_branch": {
+        "type": "string"
+      },
+      "target_branch_commit": {
         "type": "string"
       },
       "team": {
@@ -7772,11 +9550,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "started_at",
       "run_id",
+      "target_id",
       "change_id",
       "summary",
       "request_revision"
     ],
     "properties": {
+      "blocking_defect_proposal": {
+        "$ref": "#/$defs/WorkspaceProposal"
+      },
       "change_id": {
         "type": "string"
       },
@@ -7795,6 +9577,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      },
+      "waiting_enhancement": {
+        "$ref": "#/$defs/WorkspaceProposal"
       }
     },
     "additionalProperties": false
@@ -7929,6 +9717,11 @@ export function isBuildTargetProgress(value: unknown): value is BuildTargetProgr
   return matchesSchema(value, { $ref: "#/$defs/BuildTargetProgress" });
 }
 
+// isBuildVerificationList validates a parsed answer against the generated BuildVerificationList schema.
+export function isBuildVerificationList(value: unknown): value is BuildVerificationList {
+  return matchesSchema(value, { $ref: "#/$defs/BuildVerificationList" });
+}
+
 // isChangeBuild validates a parsed answer against the generated ChangeBuild schema.
 export function isChangeBuild(value: unknown): value is ChangeBuild {
   return matchesSchema(value, { $ref: "#/$defs/ChangeBuild" });
@@ -7969,6 +9762,26 @@ export function isListTeamAgentOptionsResponseBody(value: unknown): value is Lis
   return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
 }
 
+// isLiveTargetStatus validates a parsed answer against the generated LiveTargetStatus schema.
+export function isLiveTargetStatus(value: unknown): value is LiveTargetStatus {
+  return matchesSchema(value, { $ref: "#/$defs/LiveTargetStatus" });
+}
+
+// isMergedBranch validates a parsed answer against the generated MergedBranch schema.
+export function isMergedBranch(value: unknown): value is MergedBranch {
+  return matchesSchema(value, { $ref: "#/$defs/MergedBranch" });
+}
+
+// isModelConfig validates a parsed answer against the generated ModelConfig schema.
+export function isModelConfig(value: unknown): value is ModelConfig {
+  return matchesSchema(value, { $ref: "#/$defs/ModelConfig" });
+}
+
+// isModelConnection validates a parsed answer against the generated ModelConnection schema.
+export function isModelConnection(value: unknown): value is ModelConnection {
+  return matchesSchema(value, { $ref: "#/$defs/ModelConnection" });
+}
+
 // isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.
 export function isRoleAgentChoice(value: unknown): value is RoleAgentChoice {
   return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
@@ -7982,6 +9795,11 @@ export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramL
 // isServerError validates a parsed answer against the generated ServerError schema.
 export function isServerError(value: unknown): value is ServerError {
   return matchesSchema(value, { $ref: "#/$defs/ServerError" });
+}
+
+// isStopLiveTargetResult validates a parsed answer against the generated StopLiveTargetResult schema.
+export function isStopLiveTargetResult(value: unknown): value is StopLiveTargetResult {
+  return matchesSchema(value, { $ref: "#/$defs/StopLiveTargetResult" });
 }
 
 // isStudioSnapshot validates a parsed answer against the generated StudioSnapshot schema.
@@ -8027,6 +9845,16 @@ export function isTraceList(value: unknown): value is TraceList {
 // isUpdateStatusResult validates a parsed answer against the generated UpdateStatusResult schema.
 export function isUpdateStatusResult(value: unknown): value is UpdateStatusResult {
   return matchesSchema(value, { $ref: "#/$defs/UpdateStatusResult" });
+}
+
+// isVerificationReviewResult validates a parsed answer against the generated VerificationReviewResult schema.
+export function isVerificationReviewResult(value: unknown): value is VerificationReviewResult {
+  return matchesSchema(value, { $ref: "#/$defs/VerificationReviewResult" });
+}
+
+// isVerificationRun validates a parsed answer against the generated VerificationRun schema.
+export function isVerificationRun(value: unknown): value is VerificationRun {
+  return matchesSchema(value, { $ref: "#/$defs/VerificationRun" });
 }
 
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.

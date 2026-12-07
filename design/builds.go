@@ -311,7 +311,8 @@ var RequiredTest = Type("RequiredTest", func() {
 	Attribute("scenario", String, "Scenario name the evaluation suite declares for the flow.")
 	Attribute("hook", String, "Hook method the test writer implements for the scenario.")
 	Attribute("example_ids", ArrayOfRequired(String, func() { MinLength(1) }), "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.")
-	Required("story", "flow_key", "scenario", "hook")
+	Attribute("touching_agreements", ArrayOf(BuildAgreement), "Agreements that added or changed this flow, in build order.")
+	Required("story", "flow_key", "scenario", "hook", "touching_agreements")
 })
 
 // ConfirmedAnswer is one question of the agreed revision with the answer the

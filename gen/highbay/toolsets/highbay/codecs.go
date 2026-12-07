@@ -1885,7 +1885,17 @@ var approveMergePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Current request_revision of the confirmed Change Card.",
+		Description: "Exact agreed revision the selected run checked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact build target the owner saw and selected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact completed run the owner selected for approval.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_commit")},
@@ -2339,6 +2349,41 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "User who approved the result.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -2449,6 +2494,41 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
@@ -4327,6 +4407,41 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "User who approved the result.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -4437,6 +4552,41 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
@@ -6176,6 +6326,41 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "User who approved the result.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -6286,6 +6471,41 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
@@ -8331,9 +8551,53 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verifying_run_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("assembled_commit")},
 		JSONType:    "string",
-		Description: "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.",
+		Description: "Exact candidate available for verification or trial when the target has assembled.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run")},
+		JSONType:    "object",
+		Description: "Most recently accepted verification run of this target, including its observed state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Verification run identifier; review_verification takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "Running until the run ends, then its observed verdict or absence of a report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "When the server accepted this verification run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -8980,6 +9244,50 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements")},
+		JSONType:    "array",
+		Description: "Agreements that added or changed this flow, in build order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements that added or changed this flow, in build order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -10328,6 +10636,41 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "User who approved the result.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -10438,6 +10781,41 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
@@ -11963,6 +12341,155 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
 				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile used for this start, when one was recorded.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model")},
+		JSONType:    "object",
+		Description: "Model connection supplied when this result started.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection")},
+		JSONType:    "object",
+		Description: "none when no model is chosen; direct with a provider and model name; gateway with a model gateway address.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+		DiscriminatorValues: []string{
+			"none",
+			"direct",
+			"gateway",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection")},
+		JSONType:    "object",
+		Description: "No model is chosen. A written-tests live target requires a model choice; a target using stored verification settings may start without one.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+				Value:         "none",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection")},
+		JSONType:    "object",
+		Description: "A direct model provider and model name. The provider's request settings stay in the project server's memory and are never returned.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+				Value:         "direct",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("provider")},
+		JSONType:    "string",
+		Description: "Direct model provider.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+				Value:         "direct",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("model_name")},
+		JSONType:    "string",
+		Description: "Provider model identifier.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+				Value:         "direct",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection")},
+		JSONType:    "object",
+		Description: "A running goa-ai model gateway, which chooses the model.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+				Value:         "gateway",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("gateway_addr")},
+		JSONType:    "string",
+		Description: "Plaintext gRPC host:port of the gateway.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("active_model"), tools.FixedField("connection"), tools.FixedField("kind")},
+				Value:         "gateway",
 			},
 		},
 	},
@@ -17259,6 +17786,26 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements")},
+		JSONType:    "array",
+		Description: "Agreements that added or changed this flow, in build order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements that added or changed this flow, in build order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "array",
 		Description: "Each question of the change as agreed at request_revision with the answer the user confirmed, in question order, copied when this build started; empty when the agreed revision asked none. The tests must hold the service to every answer.",
@@ -17393,7 +17940,37 @@ var getVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change Card the run verifies.",
+		Description: "Change Card whose agreement closes the ordered set checked by this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact build target Highbay accepted for this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
@@ -18533,7 +19110,37 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change Card the run verifies.",
+		Description: "Change Card whose agreement closes the ordered set checked by this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact build target Highbay accepted for this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("request_revision")},
@@ -19796,6 +20403,41 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "User who approved the result.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -19906,6 +20548,41 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
@@ -22547,6 +23224,72 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("checked_services")},
+		JSONType:    "array",
+		Description: "Services whose agreed existing checks the run used, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("checked_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Services whose agreed existing checks the run used, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("changed_flow_keys")},
+		JSONType:    "array",
+		Description: "Flow keys added or changed by any agreement included in the run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("changed_flow_keys"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Flow keys added or changed by any agreement included in the run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("excluded_scope")},
+		JSONType:    "array",
+		Description: "What the agreements explicitly left out when the run was accepted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("excluded_scope"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "What the agreements explicitly left out when the run was accepted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping")},
 		JSONType:    "object",
 		Description: "The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.",
@@ -22695,6 +23438,66 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("example_ids"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("state")},
+				Value:         "mapped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements")},
+		JSONType:    "array",
+		Description: "Agreements that added or changed this flow, in build order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("state")},
+				Value:         "mapped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements that added or changed this flow, in build order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("state")},
+				Value:         "mapped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("state")},
+				Value:         "mapped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("mapping"), tools.FixedField("required_tests"), tools.DynamicField{}, tools.FixedField("touching_agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -23103,6 +23906,16 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("binary_digests")},
+		JSONType:    "object",
+		Description: "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("binary_digests"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval")},
 		JSONType:    "object",
 		Description: "The owner's current observation for this exact report, independent of inputs_current.",
@@ -23165,6 +23978,83 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "recorded",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
@@ -23379,6 +24269,83 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("state")},
+				Value:         "unverified",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -23570,7 +24537,37 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change Card the run verifies.",
+		Description: "Change Card whose agreement closes the ordered set checked by this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact build target Highbay accepted for this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
@@ -24570,6 +25567,41 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "User who approved the result.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval"), tools.FixedField("report_digest")},
 		JSONType:    "string",
 		Description: "SHA-256 digest of the approved CP4 verification report.",
@@ -24680,6 +25712,41 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("approved_by")},
 		JSONType:    "string",
 		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("approval"), tools.FixedField("report_digest")},
@@ -26446,7 +27513,37 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change Card the run verifies.",
+		Description: "Change Card whose agreement closes the ordered set checked by this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Exact build target Highbay accepted for this run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements checked by this run in design order, including after another target replaces it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
@@ -31314,9 +32411,12 @@ func MarshalApproveMergePayload(v *ApproveMergePayload) ([]byte, error) {
 	out = &toolhttp.ApproveMergePayloadTransport{
 		ChangeID:        &in.ChangeID,
 		RequestRevision: &in.RequestRevision,
+		RunID:           &in.RunID,
 		CandidateCommit: &in.CandidateCommit,
 		ReportDigest:    &in.ReportDigest,
 	}
+	targetID := toolhttp.BuildTargetIDTransport(in.TargetID)
+	out.TargetID = &targetID
 	return json.Marshal(out)
 }
 
@@ -31343,6 +32443,8 @@ func UnmarshalApproveMergePayload(data []byte) (*ApproveMergePayload, error) {
 	out = &ApproveMergePayload{
 		ChangeID:        *in.ChangeID,
 		RequestRevision: *in.RequestRevision,
+		TargetID:        BuildTargetID(*in.TargetID),
+		RunID:           *in.RunID,
 		CandidateCommit: *in.CandidateCommit,
 		ReportDigest:    *in.ReportDigest,
 	}
@@ -34257,6 +35359,16 @@ func MarshalGetVerificationResult(v *GetVerificationResult) ([]byte, error) {
 		InputsCurrent:        &in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
+	targetID := toolhttp.BuildTargetIDTransport(in.TargetID)
+	out.TargetID = &targetID
+	out.Agreements = make([]*toolhttp.AgreedChangeSummaryTransport, len(in.Agreements))
+	for i, val := range in.Agreements {
+		if val == nil {
+			out.Agreements[i] = nil
+			continue
+		}
+		out.Agreements[i] = encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(val)
+	}
 	var stateValue toolhttp.VerificationRunState
 	switch string(in.State.Kind()) {
 	case "running":
@@ -34336,12 +35448,21 @@ func UnmarshalGetVerificationResult(data []byte) (*GetVerificationResult, error)
 	out = &GetVerificationResult{
 		RunID:                *in.RunID,
 		ChangeID:             *in.ChangeID,
+		TargetID:             BuildTargetID(*in.TargetID),
 		RequestRevision:      *in.RequestRevision,
 		CandidateCommit:      *in.CandidateCommit,
 		SuiteCommit:          *in.SuiteCommit,
 		AcceptedAt:           *in.AcceptedAt,
 		InputsCurrent:        *in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
+	}
+	out.Agreements = make([]*AgreedChangeSummary, len(in.Agreements))
+	for i, val := range in.Agreements {
+		if val == nil {
+			out.Agreements[i] = nil
+			continue
+		}
+		out.Agreements[i] = decodeAgreedChangeSummaryTransportToAgreedChangeSummary(val)
 	}
 	switch string(in.State.Kind()) {
 	case "running":
@@ -36197,7 +37318,17 @@ func MarshalReviewVerificationResult(v *ReviewVerificationResult) ([]byte, error
 		InputsCurrent:        &in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
+	targetID := toolhttp.BuildTargetIDTransport(in.TargetID)
+	out.TargetID = &targetID
 	out.Review = encodeVerificationReviewToVerificationReviewTransport(in.Review)
+	out.Agreements = make([]*toolhttp.AgreedChangeSummaryTransport, len(in.Agreements))
+	for i, val := range in.Agreements {
+		if val == nil {
+			out.Agreements[i] = nil
+			continue
+		}
+		out.Agreements[i] = encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(val)
+	}
 	var stateValue toolhttp.VerificationRunState
 	switch string(in.State.Kind()) {
 	case "running":
@@ -36277,6 +37408,7 @@ func UnmarshalReviewVerificationResult(data []byte) (*ReviewVerificationResult, 
 	out = &ReviewVerificationResult{
 		RunID:                *in.RunID,
 		ChangeID:             *in.ChangeID,
+		TargetID:             BuildTargetID(*in.TargetID),
 		RequestRevision:      *in.RequestRevision,
 		CandidateCommit:      *in.CandidateCommit,
 		SuiteCommit:          *in.SuiteCommit,
@@ -36285,6 +37417,14 @@ func UnmarshalReviewVerificationResult(data []byte) (*ReviewVerificationResult, 
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
 	out.Review = decodeVerificationReviewTransportToVerificationReview(in.Review)
+	out.Agreements = make([]*AgreedChangeSummary, len(in.Agreements))
+	for i, val := range in.Agreements {
+		if val == nil {
+			out.Agreements[i] = nil
+			continue
+		}
+		out.Agreements[i] = decodeAgreedChangeSummaryTransportToAgreedChangeSummary(val)
+	}
 	switch string(in.State.Kind()) {
 	case "running":
 		actual, _ := in.State.AsRunning()
@@ -37299,6 +38439,16 @@ func MarshalVerifyChangeResult(v *VerifyChangeResult) ([]byte, error) {
 		InputsCurrent:        &in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
+	targetID := toolhttp.BuildTargetIDTransport(in.TargetID)
+	out.TargetID = &targetID
+	out.Agreements = make([]*toolhttp.AgreedChangeSummaryTransport, len(in.Agreements))
+	for i, val := range in.Agreements {
+		if val == nil {
+			out.Agreements[i] = nil
+			continue
+		}
+		out.Agreements[i] = encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(val)
+	}
 	var stateValue toolhttp.VerificationRunState
 	switch string(in.State.Kind()) {
 	case "running":
@@ -37378,12 +38528,21 @@ func UnmarshalVerifyChangeResult(data []byte) (*VerifyChangeResult, error) {
 	out = &VerifyChangeResult{
 		RunID:                *in.RunID,
 		ChangeID:             *in.ChangeID,
+		TargetID:             BuildTargetID(*in.TargetID),
 		RequestRevision:      *in.RequestRevision,
 		CandidateCommit:      *in.CandidateCommit,
 		SuiteCommit:          *in.SuiteCommit,
 		AcceptedAt:           *in.AcceptedAt,
 		InputsCurrent:        *in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
+	}
+	out.Agreements = make([]*AgreedChangeSummary, len(in.Agreements))
+	for i, val := range in.Agreements {
+		if val == nil {
+			out.Agreements[i] = nil
+			continue
+		}
+		out.Agreements[i] = decodeAgreedChangeSummaryTransportToAgreedChangeSummary(val)
 	}
 	switch string(in.State.Kind()) {
 	case "running":
@@ -39104,6 +40263,13 @@ func validateProposeChangeResultPromotionApprovalTransportJSONValue(path string,
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "agreements":
+			if err := validateProposeChangeResultPromotionApprovalTransportAgreementsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreements included in the approved run, in design order.",
+			); err != nil {
+				return err
+			}
 		case "approved_by":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39139,6 +40305,13 @@ func validateProposeChangeResultPromotionApprovalTransportJSONValue(path string,
 			); err != nil {
 				return err
 			}
+		case "run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact verification run the owner approved.",
+			); err != nil {
+				return err
+			}
 		case "scenario_count":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39160,6 +40333,13 @@ func validateProposeChangeResultPromotionApprovalTransportJSONValue(path string,
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Target whose verification run the owner approved.",
+			); err != nil {
+				return err
+			}
 		case "test_source":
 			if err := validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39169,15 +40349,94 @@ func validateProposeChangeResultPromotionApprovalTransportJSONValue(path string,
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"agreements",
 				"approved_by",
 				"artifacts",
 				"candidate_commit",
 				"environment",
 				"report_digest",
+				"run_id",
 				"scenario_count",
 				"suite_commit",
 				"suite_id",
+				"target_id",
 				"test_source",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultPromotionApprovalTransportAgreementsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultPromotionApprovalTransportAgreementsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultAgreedChangeSummaryTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultAgreedChangeSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultAgreedChangeSummaryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the exact saved revision.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Summary the owner saw at Agreement.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+				"summary",
 			})
 		}
 	}
@@ -42758,10 +44017,24 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "active_model":
+			if err := validateGetLiveTargetResultModelConnectionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model connection supplied when this result started.",
+			); err != nil {
+				return err
+			}
 		case "candidate_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The commit it was built from.",
+			); err != nil {
+				return err
+			}
+		case "environment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Dependency profile used for this start, when one was recorded.",
 			); err != nil {
 				return err
 			}
@@ -42786,6 +44059,13 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.",
+			); err != nil {
+				return err
+			}
 		case "url":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -42795,11 +44075,166 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"active_model",
 				"candidate_commit",
+				"environment",
 				"prompts",
 				"services",
 				"started_at",
+				"target_id",
 				"url",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultModelConnectionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultModelConnectionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "connection":
+			if err := validateGetLiveTargetResultModelConnectionTransportConnectionJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "none when no model is chosen; direct with a provider and model name; gateway with a model gateway address.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"connection",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultModelConnectionTransportConnectionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultModelConnectionTransportConnectionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"none", "direct", "gateway"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "none":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "direct":
+		return validateGetLiveTargetResultModelDirectTransportJSONValue(path, branch, "")
+	case "gateway":
+		return validateGetLiveTargetResultModelGatewayTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"none", "direct", "gateway"})
+	}
+}
+
+// validateGetLiveTargetResultModelDirectTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultModelDirectTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "model_name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Provider model identifier.",
+			); err != nil {
+				return err
+			}
+		case "provider":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Direct model provider.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"model_name",
+				"provider",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultModelGatewayTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultModelGatewayTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "gateway_addr":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plaintext gRPC host:port of the gateway.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"gateway_addr",
 			})
 		}
 	}
@@ -43149,6 +44584,13 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "agreements":
+			if err := validateProposeChangeResultPromotionApprovalTransportAgreementsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreements checked by this run in design order, including after another target replaces it.",
+			); err != nil {
+				return err
+			}
 		case "candidate_binaries_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -43166,7 +44608,7 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card the run verifies.",
+				typed[key], "Change Card whose agreement closes the ordered set checked by this run.",
 			); err != nil {
 				return err
 			}
@@ -43205,6 +44647,13 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact build target Highbay accepted for this run.",
+			); err != nil {
+				return err
+			}
 		case "test_source":
 			if err := validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -43215,6 +44664,7 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_at",
+				"agreements",
 				"candidate_binaries_dir",
 				"candidate_commit",
 				"change_id",
@@ -43223,6 +44673,7 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 				"run_id",
 				"state",
 				"suite_commit",
+				"target_id",
 				"test_source",
 			})
 		}
@@ -43889,7 +45340,21 @@ func validateApproveMergePayloadJSONValue(path string, value any, description st
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current request_revision of the confirmed Change Card.",
+				typed[key], "Exact agreed revision the selected run checked.",
+			); err != nil {
+				return err
+			}
+		case "run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact completed run the owner selected for approval.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact build target the owner saw and selected.",
 			); err != nil {
 				return err
 			}
@@ -43899,6 +45364,8 @@ func validateApproveMergePayloadJSONValue(path string, value any, description st
 				"change_id",
 				"report_digest",
 				"request_revision",
+				"run_id",
+				"target_id",
 			})
 		}
 	}
@@ -46593,6 +48060,13 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 			); err != nil {
 				return err
 			}
+		case "touching_agreements":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreements that added or changed this flow, in build order.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"example_ids",
@@ -46600,6 +48074,7 @@ func validateGetBuildResultRequiredTestTransportJSONValue(path string, value any
 				"hook",
 				"scenario",
 				"story",
+				"touching_agreements",
 			})
 		}
 	}
@@ -46994,6 +48469,20 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "assembled_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact candidate available for verification or trial when the target has assembled.",
+			); err != nil {
+				return err
+			}
+		case "latest_run":
+			if err := validateGetBuildResultBuildRunSummaryTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Most recently accepted verification run of this target, including its observed state.",
+			); err != nil {
+				return err
+			}
 		case "paused":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -47036,22 +48525,68 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
-		case "verifying_run_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"assembled_commit",
+				"latest_run",
 				"paused",
 				"previous_target",
 				"running_attached_workers",
 				"setup",
 				"target",
 				"unavailable_workers",
-				"verifying_run_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildRunSummaryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildRunSummaryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepted_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server accepted this verification run.",
+			); err != nil {
+				return err
+			}
+		case "run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Verification run identifier; review_verification takes it.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Running until the run ends, then its observed verdict or absence of a report.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepted_at",
+				"run_id",
+				"status",
 			})
 		}
 	}
@@ -48327,6 +49862,13 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 			); err != nil {
 				return err
 			}
+		case "agreements":
+			if err := validateProposeChangeResultPromotionApprovalTransportAgreementsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreements checked by this run in design order, including after another target replaces it.",
+			); err != nil {
+				return err
+			}
 		case "candidate_binaries_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48344,7 +49886,7 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card the run verifies.",
+				typed[key], "Change Card whose agreement closes the ordered set checked by this run.",
 			); err != nil {
 				return err
 			}
@@ -48390,6 +49932,13 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact build target Highbay accepted for this run.",
+			); err != nil {
+				return err
+			}
 		case "test_source":
 			if err := validateProposeChangeResultPromotionApprovalTransportTestSourceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48400,6 +49949,7 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_at",
+				"agreements",
 				"candidate_binaries_dir",
 				"candidate_commit",
 				"change_id",
@@ -48409,6 +49959,7 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 				"run_id",
 				"state",
 				"suite_commit",
+				"target_id",
 				"test_source",
 			})
 		}
@@ -48443,6 +49994,13 @@ func validateReviewVerificationResultVerificationReviewTransportJSONValue(path s
 			); err != nil {
 				return err
 			}
+		case "binary_digests":
+			if err := validateProposeChangeResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available.",
+			); err != nil {
+				return err
+			}
 		case "story_context":
 			if err := validateReviewVerificationResultVerificationReviewTransportStoryContextJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48453,6 +50011,7 @@ func validateReviewVerificationResultVerificationReviewTransportJSONValue(path s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"approval",
+				"binary_digests",
 				"story_context",
 			})
 		}
@@ -48602,6 +50161,27 @@ func validateReviewVerificationResultRecordedRunStoryTransportJSONValue(path str
 			); err != nil {
 				return err
 			}
+		case "changed_flow_keys":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow keys added or changed by any agreement included in the run.",
+			); err != nil {
+				return err
+			}
+		case "checked_services":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Services whose agreed existing checks the run used, in design order.",
+			); err != nil {
+				return err
+			}
+		case "excluded_scope":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the agreements explicitly left out when the run was accepted.",
+			); err != nil {
+				return err
+			}
 		case "mapping":
 			if err := validateReviewVerificationResultRecordedRunStoryTransportMappingJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48627,6 +50207,9 @@ func validateReviewVerificationResultRecordedRunStoryTransportJSONValue(path str
 			return unknownJSONFieldError(path, key, []string{
 				"build_number",
 				"build_started_at",
+				"changed_flow_keys",
+				"checked_services",
+				"excluded_scope",
 				"mapping",
 				"stories",
 				"test_coverage",
@@ -53925,12 +55508,22 @@ func decodeSkepticDissentResponseTransportToSkepticDissentResponse(v *toolhttp.S
 func decodePromotionApprovalTransportToPromotionApproval(v *toolhttp.PromotionApprovalTransport) *PromotionApproval {
 	res := &PromotionApproval{
 		ApprovedBy:      *v.ApprovedBy,
+		RunID:           *v.RunID,
+		TargetID:        BuildTargetID(*v.TargetID),
 		ReportDigest:    *v.ReportDigest,
 		CandidateCommit: *v.CandidateCommit,
 		SuiteID:         *v.SuiteID,
 		SuiteCommit:     *v.SuiteCommit,
 		Environment:     *v.Environment,
 		ScenarioCount:   *v.ScenarioCount,
+	}
+	res.Agreements = make([]*AgreedChangeSummary, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = decodeAgreedChangeSummaryTransportToAgreedChangeSummary(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -53957,6 +55550,15 @@ func decodePromotionApprovalTransportToPromotionApproval(v *toolhttp.PromotionAp
 		u := res.TestSource
 		u.SetWrittenTests((*AgentWrittenTests)(obj))
 		res.TestSource = u
+	}
+
+	return res
+}
+func decodeAgreedChangeSummaryTransportToAgreedChangeSummary(v *toolhttp.AgreedChangeSummaryTransport) *AgreedChangeSummary {
+	res := &AgreedChangeSummary{
+		Summary:         *v.Summary,
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
@@ -54548,12 +56150,23 @@ func encodeSkepticDissentResponseToSkepticDissentResponseTransport(v *SkepticDis
 func encodePromotionApprovalToPromotionApprovalTransport(v *PromotionApproval) *toolhttp.PromotionApprovalTransport {
 	res := &toolhttp.PromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
 		ReportDigest:    &v.ReportDigest,
 		CandidateCommit: &v.CandidateCommit,
 		SuiteID:         &v.SuiteID,
 		SuiteCommit:     &v.SuiteCommit,
 		Environment:     &v.Environment,
 		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*toolhttp.AgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -54583,6 +56196,15 @@ func encodePromotionApprovalToPromotionApprovalTransport(v *PromotionApproval) *
 		testSourceValue = u
 	}
 	res.TestSource = &testSourceValue
+
+	return res
+}
+func encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(v *AgreedChangeSummary) *toolhttp.AgreedChangeSummaryTransport {
+	res := &toolhttp.AgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
 
 	return res
 }
@@ -55232,8 +56854,8 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 }
 func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTargetProgressTransport) *BuildTargetProgress {
 	res := &BuildTargetProgress{
-		Paused:         *v.Paused,
-		VerifyingRunID: v.VerifyingRunID,
+		Paused:          *v.Paused,
+		AssembledCommit: v.AssembledCommit,
 	}
 	res.Target = decodeBuildTargetTransportToBuildTarget(v.Target)
 	if v.PreviousTarget != nil {
@@ -55255,6 +56877,9 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 			continue
 		}
 		res.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+	}
+	if v.LatestRun != nil {
+		res.LatestRun = decodeBuildRunSummaryTransportToBuildRunSummary(v.LatestRun)
 	}
 
 	return res
@@ -55341,6 +56966,15 @@ func decodeBuildWorkerTransportToBuildWorker(v *toolhttp.BuildWorkerTransport) *
 		Role:       *v.Role,
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func decodeBuildRunSummaryTransportToBuildRunSummary(v *toolhttp.BuildRunSummaryTransport) *BuildRunSummary {
+	res := &BuildRunSummary{
+		RunID:      *v.RunID,
+		Status:     *v.Status,
+		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -55497,6 +57131,14 @@ func decodeRequiredTestTransportToRequiredTest(v *toolhttp.RequiredTestTransport
 		for i, val := range v.ExampleIds {
 			res.ExampleIds[i] = *val
 		}
+	}
+	res.TouchingAgreements = make([]*BuildAgreement, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = decodeBuildAgreementTransportToBuildAgreement(val)
 	}
 
 	return res
@@ -55691,8 +57333,8 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 }
 func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgress) *toolhttp.BuildTargetProgressTransport {
 	res := &toolhttp.BuildTargetProgressTransport{
-		Paused:         &v.Paused,
-		VerifyingRunID: v.VerifyingRunID,
+		Paused:          &v.Paused,
+		AssembledCommit: v.AssembledCommit,
 	}
 	res.Target = encodeBuildTargetToBuildTargetTransport(v.Target)
 	if v.PreviousTarget != nil {
@@ -55714,6 +57356,9 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 			continue
 		}
 		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
+	if v.LatestRun != nil {
+		res.LatestRun = encodeBuildRunSummaryToBuildRunSummaryTransport(v.LatestRun)
 	}
 
 	return res
@@ -55803,6 +57448,15 @@ func encodeBuildWorkerToBuildWorkerTransport(v *BuildWorker) *toolhttp.BuildWork
 		Role:       &v.Role,
 		Handle:     &v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func encodeBuildRunSummaryToBuildRunSummaryTransport(v *BuildRunSummary) *toolhttp.BuildRunSummaryTransport {
+	res := &toolhttp.BuildRunSummaryTransport{
+		RunID:      &v.RunID,
+		Status:     &v.Status,
+		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res
@@ -55964,6 +57618,14 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *toolhttp.Requir
 			res.ExampleIds[i] = &transformed
 		}
 	}
+	res.TouchingAgreements = make([]*toolhttp.BuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+	}
 
 	return res
 }
@@ -56084,6 +57746,11 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 		CandidateCommit: *v.CandidateCommit,
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
+		Environment:     v.Environment,
+	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -56103,6 +57770,7 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 			res.Services[i] = decodeLiveServiceTargetTransportToLiveServiceTarget(val)
 		}
 	}
+	res.ActiveModel = decodeModelConnectionTransportToModelConnection(v.ActiveModel)
 
 	return res
 }
@@ -56124,6 +57792,60 @@ func decodeLiveServiceTargetTransportToLiveServiceTarget(v *toolhttp.LiveService
 	res.AvailablePrompts = make([]string, len(v.AvailablePrompts))
 	for i, val := range v.AvailablePrompts {
 		res.AvailablePrompts[i] = val
+	}
+
+	return res
+}
+func decodeModelConnectionTransportToModelConnection(v *toolhttp.ModelConnectionTransport) *ModelConnection {
+	res := &ModelConnection{}
+	switch string(v.Connection.Kind()) {
+	case "none":
+		actual, _ := v.Connection.AsNone()
+		var obj *ModelNone
+		if actual != nil {
+			obj = decodeModelNoneTransportToModelNone(actual)
+		}
+		u := res.Connection
+		u.SetNone((*ModelNone)(obj))
+		res.Connection = u
+	case "direct":
+		actual, _ := v.Connection.AsDirect()
+		var obj *ModelDirect
+		if actual != nil {
+			obj = decodeModelDirectTransportToModelDirect(actual)
+		}
+		u := res.Connection
+		u.SetDirect((*ModelDirect)(obj))
+		res.Connection = u
+	case "gateway":
+		actual, _ := v.Connection.AsGateway()
+		var obj *ModelGateway
+		if actual != nil {
+			obj = decodeModelGatewayTransportToModelGateway(actual)
+		}
+		u := res.Connection
+		u.SetGateway((*ModelGateway)(obj))
+		res.Connection = u
+	}
+
+	return res
+}
+func decodeModelNoneTransportToModelNone(v *toolhttp.ModelNoneTransport) *ModelNone {
+	res := &ModelNone{}
+
+	return res
+}
+func decodeModelDirectTransportToModelDirect(v *toolhttp.ModelDirectTransport) *ModelDirect {
+	res := &ModelDirect{
+		Provider:  *v.Provider,
+		ModelName: *v.ModelName,
+	}
+
+	return res
+}
+func decodeModelGatewayTransportToModelGateway(v *toolhttp.ModelGatewayTransport) *ModelGateway {
+	res := &ModelGateway{
+		GatewayAddr: *v.GatewayAddr,
 	}
 
 	return res
@@ -56164,6 +57886,11 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 		CandidateCommit: &v.CandidateCommit,
 		URL:             &v.URL,
 		StartedAt:       &v.StartedAt,
+		Environment:     v.Environment,
+	}
+	if v.TargetID != nil {
+		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*toolhttp.LivePromptTransport, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -56183,6 +57910,7 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 			res.Services[i] = encodeLiveServiceTargetToLiveServiceTargetTransport(val)
 		}
 	}
+	res.ActiveModel = encodeModelConnectionToModelConnectionTransport(v.ActiveModel)
 
 	return res
 }
@@ -56204,6 +57932,62 @@ func encodeLiveServiceTargetToLiveServiceTargetTransport(v *LiveServiceTarget) *
 	res.AvailablePrompts = make([]string, len(v.AvailablePrompts))
 	for i, val := range v.AvailablePrompts {
 		res.AvailablePrompts[i] = val
+	}
+
+	return res
+}
+func encodeModelConnectionToModelConnectionTransport(v *ModelConnection) *toolhttp.ModelConnectionTransport {
+	res := &toolhttp.ModelConnectionTransport{}
+	var connectionValue toolhttp.ModelEndpoint
+	switch string(v.Connection.Kind()) {
+	case "none":
+		actual, _ := v.Connection.AsNone()
+		var obj *toolhttp.ModelNoneTransport
+		if actual != nil {
+			obj = encodeModelNoneToModelNoneTransport(actual)
+		}
+		u := connectionValue
+		u.SetNone((*toolhttp.ModelNoneTransport)(obj))
+		connectionValue = u
+	case "direct":
+		actual, _ := v.Connection.AsDirect()
+		var obj *toolhttp.ModelDirectTransport
+		if actual != nil {
+			obj = encodeModelDirectToModelDirectTransport(actual)
+		}
+		u := connectionValue
+		u.SetDirect((*toolhttp.ModelDirectTransport)(obj))
+		connectionValue = u
+	case "gateway":
+		actual, _ := v.Connection.AsGateway()
+		var obj *toolhttp.ModelGatewayTransport
+		if actual != nil {
+			obj = encodeModelGatewayToModelGatewayTransport(actual)
+		}
+		u := connectionValue
+		u.SetGateway((*toolhttp.ModelGatewayTransport)(obj))
+		connectionValue = u
+	}
+	res.Connection = &connectionValue
+
+	return res
+}
+func encodeModelNoneToModelNoneTransport(v *ModelNone) *toolhttp.ModelNoneTransport {
+	res := &toolhttp.ModelNoneTransport{}
+
+	return res
+}
+func encodeModelDirectToModelDirectTransport(v *ModelDirect) *toolhttp.ModelDirectTransport {
+	res := &toolhttp.ModelDirectTransport{
+		Provider:  &v.Provider,
+		ModelName: &v.ModelName,
+	}
+
+	return res
+}
+func encodeModelGatewayToModelGatewayTransport(v *ModelGateway) *toolhttp.ModelGatewayTransport {
+	res := &toolhttp.ModelGatewayTransport{
+		GatewayAddr: &v.GatewayAddr,
 	}
 
 	return res
@@ -58410,12 +60194,21 @@ func decodeVerificationRunTransportToVerificationRun(v *toolhttp.VerificationRun
 	res := &VerificationRun{
 		RunID:                *v.RunID,
 		ChangeID:             *v.ChangeID,
+		TargetID:             BuildTargetID(*v.TargetID),
 		RequestRevision:      *v.RequestRevision,
 		CandidateCommit:      *v.CandidateCommit,
 		SuiteCommit:          *v.SuiteCommit,
 		AcceptedAt:           *v.AcceptedAt,
 		InputsCurrent:        *v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
+	}
+	res.Agreements = make([]*AgreedChangeSummary, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = decodeAgreedChangeSummaryTransportToAgreedChangeSummary(val)
 	}
 	switch string(v.State.Kind()) {
 	case "running":
@@ -58479,6 +60272,16 @@ func encodeVerificationRunToVerificationRunTransport(v *VerificationRun) *toolht
 		AcceptedAt:           &v.AcceptedAt,
 		InputsCurrent:        &v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*toolhttp.AgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToAgreedChangeSummaryTransport(val)
 	}
 	var stateValue toolhttp.VerificationRunState
 	switch string(v.State.Kind()) {
@@ -58728,6 +60531,12 @@ func decodeVerificationReviewTransportToVerificationReview(v *toolhttp.Verificat
 		u.SetNotRecorded((*RunStoryNotRecorded)(obj))
 		res.StoryContext = u
 	}
+	res.BinaryDigests = make(map[string]string, len(v.BinaryDigests))
+	for key, val := range v.BinaryDigests {
+		tk := key
+		tv := val
+		res.BinaryDigests[tk] = tv
+	}
 	switch string(v.Approval.Kind()) {
 	case "available":
 		actual, _ := v.Approval.AsAvailable()
@@ -58781,6 +60590,18 @@ func decodeRecordedRunStoryTransportToRecordedRunStory(v *toolhttp.RecordedRunSt
 			continue
 		}
 		res.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
+	}
+	res.CheckedServices = make([]string, len(v.CheckedServices))
+	for i, val := range v.CheckedServices {
+		res.CheckedServices[i] = val
+	}
+	res.ChangedFlowKeys = make([]string, len(v.ChangedFlowKeys))
+	for i, val := range v.ChangedFlowKeys {
+		res.ChangedFlowKeys[i] = val
+	}
+	res.ExcludedScope = make([]string, len(v.ExcludedScope))
+	for i, val := range v.ExcludedScope {
+		res.ExcludedScope[i] = val
 	}
 	switch string(v.Mapping.Kind()) {
 	case "mapped":
@@ -58920,6 +60741,12 @@ func encodeVerificationReviewToVerificationReviewTransport(v *VerificationReview
 		storyContextValue = u
 	}
 	res.StoryContext = &storyContextValue
+	res.BinaryDigests = make(map[string]string, len(v.BinaryDigests))
+	for key, val := range v.BinaryDigests {
+		tk := key
+		tv := val
+		res.BinaryDigests[tk] = tv
+	}
 	var approvalValue toolhttp.RunApprovalObservation
 	switch string(v.Approval.Kind()) {
 	case "available":
@@ -58975,6 +60802,18 @@ func encodeRecordedRunStoryToRecordedRunStoryTransport(v *RecordedRunStory) *too
 			continue
 		}
 		res.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
+	}
+	res.CheckedServices = make([]string, len(v.CheckedServices))
+	for i, val := range v.CheckedServices {
+		res.CheckedServices[i] = val
+	}
+	res.ChangedFlowKeys = make([]string, len(v.ChangedFlowKeys))
+	for i, val := range v.ChangedFlowKeys {
+		res.ChangedFlowKeys[i] = val
+	}
+	res.ExcludedScope = make([]string, len(v.ExcludedScope))
+	for i, val := range v.ExcludedScope {
+		res.ExcludedScope[i] = val
 	}
 	var mappingValue toolhttp.RunStoryTestMapping
 	switch string(v.Mapping.Kind()) {

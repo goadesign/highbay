@@ -56,21 +56,23 @@ var operationRoles = map[string][]CallerKind{
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
-	"verify_change":         {CallerBuilder},
-	"review_verification":   {CallerUser},
-	"get_change":            {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"preview_architecture":  {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"diff":                  {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"get_verification":      {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
-	"list_verifications":    {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
-	"list_traces":           {CallerUser, CallerGuide, CallerBuilder},
-	"read_check_output":     {CallerUser, CallerGuide, CallerBuilder},
-	"golden_path":           {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
-	"model_diagram_writing": {CallerUser, CallerGuide, CallerSkeptic},
-	"list_changes":          {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"get_workspace":         {CallerUser},
-	"wait_for_changes":      {CallerUser},
-	"get_team":              {CallerUser}, "start_team_agents": {CallerUser},
+	"verify_change":             {CallerBuilder},
+	"verify_build_target":       {CallerUser},
+	"list_target_verifications": {CallerUser},
+	"review_verification":       {CallerUser},
+	"get_change":                {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"preview_architecture":      {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"diff":                      {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_verification":          {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
+	"list_verifications":        {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
+	"list_traces":               {CallerUser, CallerGuide, CallerBuilder},
+	"read_check_output":         {CallerUser, CallerGuide, CallerBuilder},
+	"golden_path":               {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
+	"model_diagram_writing":     {CallerUser, CallerGuide, CallerSkeptic},
+	"list_changes":              {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_workspace":             {CallerUser},
+	"wait_for_changes":          {CallerUser},
+	"get_team":                  {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
 	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
@@ -173,6 +175,8 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.StopLiveTarget = wrap("stop_live_target", e.StopLiveTarget)
 	e.GetLiveTarget = wrap("get_live_target", e.GetLiveTarget)
 	e.VerifyChange = wrap("verify_change", e.VerifyChange)
+	e.VerifyBuildTarget = wrap("verify_build_target", e.VerifyBuildTarget)
+	e.ListTargetVerifications = wrap("list_target_verifications", e.ListTargetVerifications)
 	e.GetVerification = wrap("get_verification", e.GetVerification)
 	e.ReviewVerification = wrap("review_verification", e.ReviewVerification)
 	e.ListVerifications = wrap("list_verifications", e.ListVerifications)

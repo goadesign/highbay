@@ -92,6 +92,8 @@ type Server struct {
 	SetAsideChange              http.Handler
 	RestoreSetAsideChange       http.Handler
 	RebuildFromScratch          http.Handler
+	VerifyBuildTarget           http.Handler
+	ListTargetVerifications     http.Handler
 	RunChecksAgain              http.Handler
 	ReviewVerification          http.Handler
 	GetStudioSnapshot           http.Handler
@@ -216,6 +218,8 @@ func New(
 			{"SetAsideChange", "POST", "/build/set-aside"},
 			{"RestoreSetAsideChange", "POST", "/build/set-aside/restore"},
 			{"RebuildFromScratch", "POST", "/build/target/{target_id}/rebuild"},
+			{"VerifyBuildTarget", "POST", "/build/target/{target_id}/verify"},
+			{"ListTargetVerifications", "GET", "/build/target/{target_id}/verifications"},
 			{"RunChecksAgain", "POST", "/build/target/{target_id}/check-again"},
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
@@ -307,6 +311,8 @@ func New(
 		SetAsideChange:              NewSetAsideChangeHandler(e.SetAsideChange, mux, decoder, encoder, errhandler, formatter),
 		RestoreSetAsideChange:       NewRestoreSetAsideChangeHandler(e.RestoreSetAsideChange, mux, decoder, encoder, errhandler, formatter),
 		RebuildFromScratch:          NewRebuildFromScratchHandler(e.RebuildFromScratch, mux, decoder, encoder, errhandler, formatter),
+		VerifyBuildTarget:           NewVerifyBuildTargetHandler(e.VerifyBuildTarget, mux, decoder, encoder, errhandler, formatter),
+		ListTargetVerifications:     NewListTargetVerificationsHandler(e.ListTargetVerifications, mux, decoder, encoder, errhandler, formatter),
 		RunChecksAgain:              NewRunChecksAgainHandler(e.RunChecksAgain, mux, decoder, encoder, errhandler, formatter),
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
@@ -405,6 +411,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SetAsideChange = m(s.SetAsideChange)
 	s.RestoreSetAsideChange = m(s.RestoreSetAsideChange)
 	s.RebuildFromScratch = m(s.RebuildFromScratch)
+	s.VerifyBuildTarget = m(s.VerifyBuildTarget)
+	s.ListTargetVerifications = m(s.ListTargetVerifications)
 	s.RunChecksAgain = m(s.RunChecksAgain)
 	s.ReviewVerification = m(s.ReviewVerification)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
@@ -502,6 +510,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSetAsideChangeHandler(mux, h.SetAsideChange)
 	MountRestoreSetAsideChangeHandler(mux, h.RestoreSetAsideChange)
 	MountRebuildFromScratchHandler(mux, h.RebuildFromScratch)
+	MountVerifyBuildTargetHandler(mux, h.VerifyBuildTarget)
+	MountListTargetVerificationsHandler(mux, h.ListTargetVerifications)
 	MountRunChecksAgainHandler(mux, h.RunChecksAgain)
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
@@ -4272,6 +4282,113 @@ func NewRebuildFromScratchHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "rebuild_from_scratch")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountVerifyBuildTargetHandler configures the mux to serve the "highbay"
+// service "verify_build_target" endpoint.
+func MountVerifyBuildTargetHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/build/target/{target_id}/verify", f)
+}
+
+// NewVerifyBuildTargetHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "verify_build_target" endpoint.
+func NewVerifyBuildTargetHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeVerifyBuildTargetRequest(mux, decoder)
+		encodeResponse = EncodeVerifyBuildTargetResponse(encoder)
+		encodeError    = EncodeVerifyBuildTargetError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "verify_build_target")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListTargetVerificationsHandler configures the mux to serve the
+// "highbay" service "list_target_verifications" endpoint.
+func MountListTargetVerificationsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/build/target/{target_id}/verifications", f)
+}
+
+// NewListTargetVerificationsHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "list_target_verifications"
+// endpoint.
+func NewListTargetVerificationsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListTargetVerificationsRequest(mux, decoder)
+		encodeResponse = EncodeListTargetVerificationsResponse(encoder)
+		encodeError    = EncodeListTargetVerificationsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_target_verifications")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

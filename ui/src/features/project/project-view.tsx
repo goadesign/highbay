@@ -80,7 +80,6 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
   brief_saved: "Brief saved · Waiting for the Architect",
   reading: "Being drafted",
   proposal: "Proposal",
-  merged: "Merged",
 };
 
 const mergedDesign: { label: string; view: DesignPosition }[] = [

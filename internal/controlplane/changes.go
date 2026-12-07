@@ -367,12 +367,7 @@ func (c *ControlPlane) readProjectChanges(
 			agreements := target.Target.Agreements
 			latestAgreement := agreements[len(agreements)-1]
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
-			for _, record := range records {
-				if record.card.ChangeID == saved.ChangeID {
-					target.VerifyingRunID = c.verifyingRunID(record, saved, latest[saved.ChangeID])
-					break
-				}
-			}
+			target.LatestRun = latestBuildRun(saved, latest[saved.ChangeID])
 		}
 	}
 	var agreements agreementPlacements
@@ -437,14 +432,20 @@ func (c *ControlPlane) readProjectChanges(
 	}, nil
 }
 
-// verifyingRunID reports a run only while its exact candidate and inputs
-// still belong to the newest accepted target.
-func (c *ControlPlane) verifyingRunID(record storedChangeCard, saved buildFile, run verifyrun.Run) *string {
-	if len(saved.PendingTargets) != 0 || run.State.Kind != verifyrun.StateRunning ||
-		!c.verificationInputsCurrent(record, saved, true, run.Request) {
+// latestBuildRun reports the newest run for this exact accepted target.
+// An earlier run remains readable even after its candidate stops being current.
+func latestBuildRun(saved buildFile, run verifyrun.Run) *genhighbay.BuildRunSummary {
+	story := run.Request.StoryContext
+	target := saved.newestAcceptedTarget()
+	if target == nil || run.Request.RunID == "" || story.AttemptID != target.ID ||
+		story.BuildNumber != saved.Number || !story.BuildStartedAt.Equal(saved.StartedAt) {
 		return nil
 	}
-	return &run.Request.RunID
+	return &genhighbay.BuildRunSummary{
+		RunID:      run.Request.RunID,
+		Status:     verificationRunOutcome(run.State),
+		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+	}
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.
@@ -483,20 +484,25 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 // reporting only the three kinds below: no encoder between here and the
 // caller checks the state against the design's values.
 func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.VerificationRunSummary {
-	var state string
-	switch run.State.Kind {
-	case verifyrun.StateRunning:
-		state = "running"
-	case verifyrun.StateCompleted:
-		state = "failed"
-		if run.State.Report.Passed {
-			state = "passed"
-		}
-	case verifyrun.StateNotCompleted:
-		state = "not_completed"
-	}
 	return &genhighbay.VerificationRunSummary{
-		RunID: run.Request.RunID, State: state, InputsCurrent: inputsCurrent,
+		RunID: run.Request.RunID, State: verificationRunOutcome(run.State), InputsCurrent: inputsCurrent,
+	}
+}
+
+// verificationRunOutcome reduces the run's observed state to its displayable outcome.
+func verificationRunOutcome(run verifyrun.State) string {
+	switch run.Kind {
+	case verifyrun.StateRunning:
+		return "running"
+	case verifyrun.StateCompleted:
+		if run.Report.Passed {
+			return "passed"
+		}
+		return "failed"
+	case verifyrun.StateNotCompleted:
+		return "not_completed"
+	default:
+		panic("unknown verification run state")
 	}
 }
 

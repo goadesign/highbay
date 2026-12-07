@@ -7,9 +7,9 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// VerificationRunSummary summarizes the newest verification run of a Change Card.
+// VerificationRunSummary identifies a saved verification run and its observed outcome.
 var VerificationRunSummary = Type("VerificationRunSummary", func() {
-	Description("The most recently accepted Checkpoint 4 verification run of a Change Card.")
+	Description("A Checkpoint 4 verification run with its observed state, without its report.")
 	Attribute("run_id", String, "Verification run identifier; get_verification takes it.")
 	Attribute("state", String, "running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.", func() {
 		Enum("running", "passed", "failed", "not_completed")

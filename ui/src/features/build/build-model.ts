@@ -57,7 +57,7 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") return "Preparing the build";
   if (target.setup.progress.state === "stopped") return "Build setup stopped";
-  if (target.verifying_run_id !== undefined) return "Running tests against the assembled build";
+  if (target.latest_run?.status === "running") return "Running tests against the assembled build";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;

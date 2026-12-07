@@ -308,6 +308,14 @@ type Client struct {
 	// rebuild_from_scratch endpoint.
 	RebuildFromScratchDoer goahttp.Doer
 
+	// VerifyBuildTarget Doer is the HTTP client used to make requests to the
+	// verify_build_target endpoint.
+	VerifyBuildTargetDoer goahttp.Doer
+
+	// ListTargetVerifications Doer is the HTTP client used to make requests to the
+	// list_target_verifications endpoint.
+	ListTargetVerificationsDoer goahttp.Doer
+
 	// RunChecksAgain Doer is the HTTP client used to make requests to the
 	// run_checks_again endpoint.
 	RunChecksAgainDoer goahttp.Doer
@@ -476,6 +484,8 @@ func NewClient(
 		SetAsideChangeDoer:              doer,
 		RestoreSetAsideChangeDoer:       doer,
 		RebuildFromScratchDoer:          doer,
+		VerifyBuildTargetDoer:           doer,
+		ListTargetVerificationsDoer:     doer,
 		RunChecksAgainDoer:              doer,
 		ReviewVerificationDoer:          doer,
 		GetStudioSnapshotDoer:           doer,
@@ -2087,6 +2097,44 @@ func (c *Client) RebuildFromScratch() goa.Endpoint {
 		resp, err := c.RebuildFromScratchDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "rebuild_from_scratch", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// VerifyBuildTarget returns an endpoint that makes HTTP requests to the
+// highbay service verify_build_target server.
+func (c *Client) VerifyBuildTarget() goa.Endpoint {
+	var (
+		decodeResponse = DecodeVerifyBuildTargetResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildVerifyBuildTargetRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.VerifyBuildTargetDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "verify_build_target", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListTargetVerifications returns an endpoint that makes HTTP requests to the
+// highbay service list_target_verifications server.
+func (c *Client) ListTargetVerifications() goa.Endpoint {
+	var (
+		decodeResponse = DecodeListTargetVerificationsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListTargetVerificationsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListTargetVerificationsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_target_verifications", err)
 		}
 		return decodeResponse(resp)
 	}

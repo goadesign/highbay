@@ -152,6 +152,15 @@ var TeamMessageAttachment = Type("TeamMessageAttachment", func() {
 	Required("name", "media_type", "data")
 })
 
+// LiveTargetTrialRef identifies the candidate the owner asks a Builder to run or exercise.
+var LiveTargetTrialRef = Type("LiveTargetTrialRef", func() {
+	Description("The exact candidate named in a trial request, and the selected service when the owner names one.")
+	Attribute("target_id", BuildTargetID, "The target that assembled the candidate when it belongs to a build target.")
+	Attribute("candidate_commit", String, "Full commit ID of the candidate to run or exercise.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
+	Attribute("service_key", String, "Service the owner chose when asking about one service.", func() { MinLength(1) })
+	Required("candidate_commit")
+})
+
 // SendTeamMessagePayload is the user's browser request to message the team or a specific role.
 var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 	Description("User-authored message posted from the browser workspace to the project's Chorus channel or a specific role, starting the guide automatically when needed.")
@@ -176,6 +185,7 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		Attribute("revise_answers", DraftAmbiguityAnswers)
 		Attribute("architecture_element", ArchitectureElementRef)
 		Attribute("story_flow", StoryFlowRef)
+		Attribute("live_target", LiveTargetTrialRef)
 	})
 	Required("to", "text")
 })

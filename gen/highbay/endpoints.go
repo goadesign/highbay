@@ -88,6 +88,8 @@ type Endpoints struct {
 	SetAsideChange              goa.Endpoint
 	RestoreSetAsideChange       goa.Endpoint
 	RebuildFromScratch          goa.Endpoint
+	VerifyBuildTarget           goa.Endpoint
+	ListTargetVerifications     goa.Endpoint
 	RunChecksAgain              goa.Endpoint
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
@@ -193,6 +195,8 @@ func NewEndpoints(s Service) *Endpoints {
 		SetAsideChange:              NewSetAsideChangeEndpoint(s),
 		RestoreSetAsideChange:       NewRestoreSetAsideChangeEndpoint(s),
 		RebuildFromScratch:          NewRebuildFromScratchEndpoint(s),
+		VerifyBuildTarget:           NewVerifyBuildTargetEndpoint(s),
+		ListTargetVerifications:     NewListTargetVerificationsEndpoint(s),
 		RunChecksAgain:              NewRunChecksAgainEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
@@ -288,6 +292,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SetAsideChange = m(e.SetAsideChange)
 	e.RestoreSetAsideChange = m(e.RestoreSetAsideChange)
 	e.RebuildFromScratch = m(e.RebuildFromScratch)
+	e.VerifyBuildTarget = m(e.VerifyBuildTarget)
+	e.ListTargetVerifications = m(e.ListTargetVerifications)
 	e.RunChecksAgain = m(e.RunChecksAgain)
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
@@ -943,6 +949,24 @@ func NewRebuildFromScratchEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RebuildFromScratchPayload)
 		return s.RebuildFromScratch(ctx, p)
+	}
+}
+
+// NewVerifyBuildTargetEndpoint returns an endpoint function that calls the
+// method "verify_build_target" of service "highbay".
+func NewVerifyBuildTargetEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*VerifyBuildTargetPayload)
+		return s.VerifyBuildTarget(ctx, p)
+	}
+}
+
+// NewListTargetVerificationsEndpoint returns an endpoint function that calls
+// the method "list_target_verifications" of service "highbay".
+func NewListTargetVerificationsEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListTargetVerificationsPayload)
+		return s.ListTargetVerifications(ctx, p)
 	}
 }
 

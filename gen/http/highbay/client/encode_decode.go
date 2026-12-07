@@ -9727,6 +9727,7 @@ func EncodeSetAsideChangeRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeSetAsideChangeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -9817,6 +9818,20 @@ func DecodeSetAsideChangeResponse(decoder func(*http.Response) goahttp.Decoder, 
 				}
 				return nil, goahttp.ErrInvalidResponse("highbay", "set_aside_change", resp.StatusCode, string(body))
 			}
+		case http.StatusServiceUnavailable:
+			var (
+				body SetAsideChangeUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "set_aside_change", err)
+			}
+			err = ValidateSetAsideChangeUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "set_aside_change", err)
+			}
+			return nil, NewSetAsideChangeUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body SetAsideChangeForbiddenResponseBody
@@ -10114,6 +10129,268 @@ func DecodeRebuildFromScratchResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrDecodingError("highbay", "rebuild_from_scratch", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "rebuild_from_scratch", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildVerifyBuildTargetRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "verify_build_target" endpoint
+func (c *Client) BuildVerifyBuildTargetRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+	)
+	{
+		p, ok := v.(*highbay.VerifyBuildTargetPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "verify_build_target", "*highbay.VerifyBuildTargetPayload", v)
+		}
+		targetID = string(p.TargetID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/verify", url.PathEscape(fmt.Sprint(targetID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: VerifyBuildTargetHighbayPath(targetID), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "verify_build_target", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeVerifyBuildTargetResponse returns a decoder for responses returned by
+// the highbay verify_build_target endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeVerifyBuildTargetResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeVerifyBuildTargetResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "verify_build_target", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body VerifyBuildTargetResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			err = ValidateVerifyBuildTargetResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "verify_build_target", err)
+			}
+			res := NewVerifyBuildTargetVerificationRunOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body VerifyBuildTargetNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			err = ValidateVerifyBuildTargetNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "verify_build_target", err)
+			}
+			return nil, NewVerifyBuildTargetNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body VerifyBuildTargetConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			err = ValidateVerifyBuildTargetConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "verify_build_target", err)
+			}
+			return nil, NewVerifyBuildTargetConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body VerifyBuildTargetUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			err = ValidateVerifyBuildTargetUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "verify_build_target", err)
+			}
+			return nil, NewVerifyBuildTargetUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body VerifyBuildTargetForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			err = ValidateVerifyBuildTargetForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "verify_build_target", err)
+			}
+			return nil, NewVerifyBuildTargetForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "verify_build_target", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "verify_build_target", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildListTargetVerificationsRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "list_target_verifications" endpoint
+func (c *Client) BuildListTargetVerificationsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+	)
+	{
+		p, ok := v.(*highbay.ListTargetVerificationsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "list_target_verifications", "*highbay.ListTargetVerificationsPayload", v)
+		}
+		targetID = string(p.TargetID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/verifications", url.PathEscape(fmt.Sprint(targetID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTargetVerificationsHighbayPath(targetID), RawPath: rawPath}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_target_verifications", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeListTargetVerificationsResponse returns a decoder for responses
+// returned by the highbay list_target_verifications endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListTargetVerificationsResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListTargetVerificationsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_target_verifications", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_target_verifications", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListTargetVerificationsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_target_verifications", err)
+			}
+			err = ValidateListTargetVerificationsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_target_verifications", err)
+			}
+			res := NewListTargetVerificationsBuildVerificationListOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ListTargetVerificationsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_target_verifications", err)
+			}
+			err = ValidateListTargetVerificationsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_target_verifications", err)
+			}
+			return nil, NewListTargetVerificationsNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListTargetVerificationsUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_target_verifications", err)
+			}
+			err = ValidateListTargetVerificationsUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_target_verifications", err)
+			}
+			return nil, NewListTargetVerificationsUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListTargetVerificationsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_target_verifications", err)
+			}
+			err = ValidateListTargetVerificationsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_target_verifications", err)
+			}
+			return nil, NewListTargetVerificationsForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_target_verifications", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_target_verifications", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -12953,12 +13230,22 @@ func unmarshalSkepticDissentResponseResponseBodyToHighbaySkepticDissentResponse(
 func unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(v *PromotionApprovalResponseBody) *highbay.PromotionApproval {
 	res := &highbay.PromotionApproval{
 		ApprovedBy:      *v.ApprovedBy,
+		RunID:           *v.RunID,
+		TargetID:        highbay.BuildTargetID(*v.TargetID),
 		ReportDigest:    *v.ReportDigest,
 		CandidateCommit: *v.CandidateCommit,
 		SuiteID:         *v.SuiteID,
 		SuiteCommit:     *v.SuiteCommit,
 		Environment:     *v.Environment,
 		ScenarioCount:   *v.ScenarioCount,
+	}
+	res.Agreements = make([]*highbay.AgreedChangeSummary, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
 	res.Artifacts = make(map[string]string, len(v.Artifacts))
 	for key, val := range v.Artifacts {
@@ -12985,6 +13272,19 @@ func unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(v *Promoti
 		u := res.TestSource
 		u.SetWrittenTests((*highbay.AgentWrittenTests)(obj))
 		res.TestSource = u
+	}
+
+	return res
+}
+
+// unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary builds
+// a value of type *highbay.AgreedChangeSummary from a value of type
+// *AgreedChangeSummaryResponseBody.
+func unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(v *AgreedChangeSummaryResponseBody) *highbay.AgreedChangeSummary {
+	res := &highbay.AgreedChangeSummary{
+		Summary:         *v.Summary,
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
@@ -13776,6 +14076,11 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 		CandidateCommit: *v.CandidateCommit,
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
+		Environment:     v.Environment,
+	}
+	if v.TargetID != nil {
+		targetID := highbay.BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*highbay.LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -13795,6 +14100,7 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 			res.Services[i] = unmarshalLiveServiceTargetResponseBodyToHighbayLiveServiceTarget(val)
 		}
 	}
+	res.ActiveModel = unmarshalModelConnectionResponseBodyToHighbayModelConnection(v.ActiveModel)
 
 	return res
 }
@@ -13823,6 +14129,73 @@ func unmarshalLiveServiceTargetResponseBodyToHighbayLiveServiceTarget(v *LiveSer
 	res.AvailablePrompts = make([]string, len(v.AvailablePrompts))
 	for i, val := range v.AvailablePrompts {
 		res.AvailablePrompts[i] = val
+	}
+
+	return res
+}
+
+// unmarshalModelConnectionResponseBodyToHighbayModelConnection builds a value
+// of type *highbay.ModelConnection from a value of type
+// *ModelConnectionResponseBody.
+func unmarshalModelConnectionResponseBodyToHighbayModelConnection(v *ModelConnectionResponseBody) *highbay.ModelConnection {
+	res := &highbay.ModelConnection{}
+	switch string(v.Connection.Kind()) {
+	case "none":
+		actual, _ := v.Connection.AsNone()
+		var obj *highbay.ModelNone
+		if actual != nil {
+			obj = unmarshalModelNoneResponseBodyToHighbayModelNone(actual)
+		}
+		u := res.Connection
+		u.SetNone((*highbay.ModelNone)(obj))
+		res.Connection = u
+	case "direct":
+		actual, _ := v.Connection.AsDirect()
+		var obj *highbay.ModelDirect
+		if actual != nil {
+			obj = unmarshalModelDirectResponseBodyToHighbayModelDirect(actual)
+		}
+		u := res.Connection
+		u.SetDirect((*highbay.ModelDirect)(obj))
+		res.Connection = u
+	case "gateway":
+		actual, _ := v.Connection.AsGateway()
+		var obj *highbay.ModelGateway
+		if actual != nil {
+			obj = unmarshalModelGatewayResponseBodyToHighbayModelGateway(actual)
+		}
+		u := res.Connection
+		u.SetGateway((*highbay.ModelGateway)(obj))
+		res.Connection = u
+	}
+
+	return res
+}
+
+// unmarshalModelNoneResponseBodyToHighbayModelNone builds a value of type
+// *highbay.ModelNone from a value of type *ModelNoneResponseBody.
+func unmarshalModelNoneResponseBodyToHighbayModelNone(v *ModelNoneResponseBody) *highbay.ModelNone {
+	res := &highbay.ModelNone{}
+
+	return res
+}
+
+// unmarshalModelDirectResponseBodyToHighbayModelDirect builds a value of type
+// *highbay.ModelDirect from a value of type *ModelDirectResponseBody.
+func unmarshalModelDirectResponseBodyToHighbayModelDirect(v *ModelDirectResponseBody) *highbay.ModelDirect {
+	res := &highbay.ModelDirect{
+		Provider:  *v.Provider,
+		ModelName: *v.ModelName,
+	}
+
+	return res
+}
+
+// unmarshalModelGatewayResponseBodyToHighbayModelGateway builds a value of
+// type *highbay.ModelGateway from a value of type *ModelGatewayResponseBody.
+func unmarshalModelGatewayResponseBodyToHighbayModelGateway(v *ModelGatewayResponseBody) *highbay.ModelGateway {
+	res := &highbay.ModelGateway{
+		GatewayAddr: *v.GatewayAddr,
 	}
 
 	return res
@@ -13971,12 +14344,21 @@ func unmarshalVerificationRunResponseBodyToHighbayVerificationRun(v *Verificatio
 	res := &highbay.VerificationRun{
 		RunID:                *v.RunID,
 		ChangeID:             *v.ChangeID,
+		TargetID:             highbay.BuildTargetID(*v.TargetID),
 		RequestRevision:      *v.RequestRevision,
 		CandidateCommit:      *v.CandidateCommit,
 		SuiteCommit:          *v.SuiteCommit,
 		AcceptedAt:           *v.AcceptedAt,
 		InputsCurrent:        *v.InputsCurrent,
 		CandidateBinariesDir: v.CandidateBinariesDir,
+	}
+	res.Agreements = make([]*highbay.AgreedChangeSummary, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
 	}
 	switch string(v.State.Kind()) {
 	case "running":
@@ -14058,35 +14440,6 @@ func marshalDesignSnapshotRequestBodyToHighbayDesignSnapshot(v *DesignSnapshotRe
 			tv := val
 			res.Files[tk] = tv
 		}
-	}
-
-	return res
-}
-
-// unmarshalModelNoneResponseBodyToHighbayModelNone builds a value of type
-// *highbay.ModelNone from a value of type *ModelNoneResponseBody.
-func unmarshalModelNoneResponseBodyToHighbayModelNone(v *ModelNoneResponseBody) *highbay.ModelNone {
-	res := &highbay.ModelNone{}
-
-	return res
-}
-
-// unmarshalModelDirectResponseBodyToHighbayModelDirect builds a value of type
-// *highbay.ModelDirect from a value of type *ModelDirectResponseBody.
-func unmarshalModelDirectResponseBodyToHighbayModelDirect(v *ModelDirectResponseBody) *highbay.ModelDirect {
-	res := &highbay.ModelDirect{
-		Provider:  *v.Provider,
-		ModelName: *v.ModelName,
-	}
-
-	return res
-}
-
-// unmarshalModelGatewayResponseBodyToHighbayModelGateway builds a value of
-// type *highbay.ModelGateway from a value of type *ModelGatewayResponseBody.
-func unmarshalModelGatewayResponseBodyToHighbayModelGateway(v *ModelGatewayResponseBody) *highbay.ModelGateway {
-	res := &highbay.ModelGateway{
-		GatewayAddr: *v.GatewayAddr,
 	}
 
 	return res
@@ -14304,6 +14657,22 @@ func marshalHighbayStoryFlowRefToStoryFlowRefRequestBody(v *highbay.StoryFlowRef
 	return res
 }
 
+// marshalHighbayLiveTargetTrialRefToLiveTargetTrialRefRequestBody builds a
+// value of type *LiveTargetTrialRefRequestBody from a value of type
+// *highbay.LiveTargetTrialRef.
+func marshalHighbayLiveTargetTrialRefToLiveTargetTrialRefRequestBody(v *highbay.LiveTargetTrialRef) *LiveTargetTrialRefRequestBody {
+	res := &LiveTargetTrialRefRequestBody{
+		CandidateCommit: v.CandidateCommit,
+		ServiceKey:      v.ServiceKey,
+	}
+	if v.TargetID != nil {
+		targetID := string(*v.TargetID)
+		res.TargetID = &targetID
+	}
+
+	return res
+}
+
 // marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice builds a value of
 // type *highbay.RoleAgentChoice from a value of type
 // *RoleAgentChoiceRequestBody.
@@ -14384,6 +14753,22 @@ func marshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(v *StoryFlowRefRequestB
 		ChangeID: v.ChangeID,
 		Story:    v.Story,
 		FlowKey:  v.FlowKey,
+	}
+
+	return res
+}
+
+// marshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef builds a
+// value of type *highbay.LiveTargetTrialRef from a value of type
+// *LiveTargetTrialRefRequestBody.
+func marshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef(v *LiveTargetTrialRefRequestBody) *highbay.LiveTargetTrialRef {
+	res := &highbay.LiveTargetTrialRef{
+		CandidateCommit: v.CandidateCommit,
+		ServiceKey:      v.ServiceKey,
+	}
+	if v.TargetID != nil {
+		targetID := highbay.BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res
@@ -14636,14 +15021,19 @@ func unmarshalBuildTargetResponseBodyToHighbayBuildTarget(v *BuildTargetResponse
 	return res
 }
 
-// unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary builds
-// a value of type *highbay.AgreedChangeSummary from a value of type
-// *AgreedChangeSummaryResponseBody.
-func unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(v *AgreedChangeSummaryResponseBody) *highbay.AgreedChangeSummary {
-	res := &highbay.AgreedChangeSummary{
-		Summary:         *v.Summary,
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
+// unmarshalMergedChangeResponseBodyToHighbayMergedChange builds a value of
+// type *highbay.MergedChange from a value of type *MergedChangeResponseBody.
+func unmarshalMergedChangeResponseBodyToHighbayMergedChange(v *MergedChangeResponseBody) *highbay.MergedChange {
+	res := &highbay.MergedChange{
+		ChangeID:   *v.ChangeID,
+		Summary:    *v.Summary,
+		RunID:      v.RunID,
+		Branch:     v.Branch,
+		HeadCommit: v.HeadCommit,
+	}
+	if v.TargetID != nil {
+		targetID := highbay.BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res
@@ -14756,12 +15146,19 @@ func unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict(v *Workspace
 	res := &highbay.WorkspaceVerdict{
 		StartedAt:       *v.StartedAt,
 		RunID:           *v.RunID,
+		TargetID:        highbay.BuildTargetID(*v.TargetID),
 		ChangeID:        *v.ChangeID,
 		Summary:         *v.Summary,
 		RequestRevision: *v.RequestRevision,
 	}
 	if v.EarlyAgreementReview != nil {
 		res.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(v.EarlyAgreementReview)
+	}
+	if v.WaitingEnhancement != nil {
+		res.WaitingEnhancement = unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(v.WaitingEnhancement)
+	}
+	if v.BlockingDefectProposal != nil {
+		res.BlockingDefectProposal = unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(v.BlockingDefectProposal)
 	}
 
 	return res
@@ -14802,8 +15199,8 @@ func unmarshalWorkspaceOpenBuildResponseBodyToHighbayWorkspaceOpenBuild(v *Works
 // *BuildTargetProgressResponseBody.
 func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *BuildTargetProgressResponseBody) *highbay.BuildTargetProgress {
 	res := &highbay.BuildTargetProgress{
-		Paused:         *v.Paused,
-		VerifyingRunID: v.VerifyingRunID,
+		Paused:          *v.Paused,
+		AssembledCommit: v.AssembledCommit,
 	}
 	res.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(v.Target)
 	if v.PreviousTarget != nil {
@@ -14825,6 +15222,9 @@ func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *Bui
 			continue
 		}
 		res.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if v.LatestRun != nil {
+		res.LatestRun = unmarshalBuildRunSummaryResponseBodyToHighbayBuildRunSummary(v.LatestRun)
 	}
 
 	return res
@@ -14905,6 +15305,19 @@ func unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(v *BuildWorkerResponse
 		Role:       *v.Role,
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// unmarshalBuildRunSummaryResponseBodyToHighbayBuildRunSummary builds a value
+// of type *highbay.BuildRunSummary from a value of type
+// *BuildRunSummaryResponseBody.
+func unmarshalBuildRunSummaryResponseBodyToHighbayBuildRunSummary(v *BuildRunSummaryResponseBody) *highbay.BuildRunSummary {
+	res := &highbay.BuildRunSummary{
+		RunID:      *v.RunID,
+		Status:     *v.Status,
+		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -15461,6 +15874,14 @@ func unmarshalRequiredTestResponseBodyToHighbayRequiredTest(v *RequiredTestRespo
 			res.ExampleIds[i] = *val
 		}
 	}
+	res.TouchingAgreements = make([]*highbay.BuildAgreement, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
+	}
 
 	return res
 }
@@ -15828,6 +16249,42 @@ func marshalAgreementPlacementCurrentTargetRequestBodyToHighbayAgreementPlacemen
 	return res
 }
 
+// unmarshalVerifiedBuildTargetResponseBodyToHighbayVerifiedBuildTarget builds
+// a value of type *highbay.VerifiedBuildTarget from a value of type
+// *VerifiedBuildTargetResponseBody.
+func unmarshalVerifiedBuildTargetResponseBodyToHighbayVerifiedBuildTarget(v *VerifiedBuildTargetResponseBody) *highbay.VerifiedBuildTarget {
+	res := &highbay.VerifiedBuildTarget{
+		RunID:           *v.RunID,
+		CandidateCommit: *v.CandidateCommit,
+		ReportDigest:    *v.ReportDigest,
+	}
+	res.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(v.Target)
+
+	return res
+}
+
+// unmarshalMergedBranchResponseBodyToHighbayMergedBranch builds a value of
+// type *highbay.MergedBranch from a value of type *MergedBranchResponseBody.
+func unmarshalMergedBranchResponseBodyToHighbayMergedBranch(v *MergedBranchResponseBody) *highbay.MergedBranch {
+	res := &highbay.MergedBranch{
+		Branch:        *v.Branch,
+		HeadCommit:    *v.HeadCommit,
+		TargetID:      highbay.BuildTargetID(*v.TargetID),
+		RunID:         *v.RunID,
+		DesignDocPath: v.DesignDocPath,
+	}
+	res.MergedAgreements = make([]*highbay.AgreedChangeSummary, len(v.MergedAgreements))
+	for i, val := range v.MergedAgreements {
+		if val == nil {
+			res.MergedAgreements[i] = nil
+			continue
+		}
+		res.MergedAgreements[i] = unmarshalAgreedChangeSummaryResponseBodyToHighbayAgreedChangeSummary(val)
+	}
+
+	return res
+}
+
 // unmarshalVerificationReviewResponseBodyToHighbayVerificationReview builds a
 // value of type *highbay.VerificationReview from a value of type
 // *VerificationReviewResponseBody.
@@ -15852,6 +16309,12 @@ func unmarshalVerificationReviewResponseBodyToHighbayVerificationReview(v *Verif
 		u := res.StoryContext
 		u.SetNotRecorded((*highbay.RunStoryNotRecorded)(obj))
 		res.StoryContext = u
+	}
+	res.BinaryDigests = make(map[string]string, len(v.BinaryDigests))
+	for key, val := range v.BinaryDigests {
+		tk := key
+		tv := val
+		res.BinaryDigests[tk] = tv
 	}
 	switch string(v.Approval.Kind()) {
 	case "available":
@@ -15910,6 +16373,18 @@ func unmarshalRecordedRunStoryResponseBodyToHighbayRecordedRunStory(v *RecordedR
 			continue
 		}
 		res.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
+	}
+	res.CheckedServices = make([]string, len(v.CheckedServices))
+	for i, val := range v.CheckedServices {
+		res.CheckedServices[i] = val
+	}
+	res.ChangedFlowKeys = make([]string, len(v.ChangedFlowKeys))
+	for i, val := range v.ChangedFlowKeys {
+		res.ChangedFlowKeys[i] = val
+	}
+	res.ExcludedScope = make([]string, len(v.ExcludedScope))
+	for i, val := range v.ExcludedScope {
+		res.ExcludedScope[i] = val
 	}
 	switch string(v.Mapping.Kind()) {
 	case "mapped":

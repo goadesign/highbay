@@ -379,7 +379,11 @@ func BuildApproveMergePayload(highbayApproveMergeBody *string) (*highbay.Approve
 		}
 		err = json.Unmarshal([]byte(*highbayApproveMergeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"e4ae6e0425922a85fb1a5e1a9e49c1875ba71d92\",\n      \"change_id\": \"Laudantium sapiente aut autem veritatis ab ad.\",\n      \"report_digest\": \"f52d6fbc104ea754823cd8d1ee37dee56850a1d68c5dfbadab0ec0858b624211\",\n      \"request_revision\": \"Deleniti facere assumenda et id et reiciendis.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"e4ae6e0425922a85fb1a5e1a9e49c1875ba71d92\",\n      \"change_id\": \"Laudantium sapiente aut autem veritatis ab ad.\",\n      \"report_digest\": \"f52d6fbc104ea754823cd8d1ee37dee56850a1d68c5dfbadab0ec0858b624211\",\n      \"request_revision\": \"Deleniti facere assumenda et id et reiciendis.\",\n      \"run_id\": \"b\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", body.TargetID, "^[0-9a-f]{32}$"))
+		if utf8.RuneCountInString(body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.report_digest", body.ReportDigest, "^[0-9a-f]{64}$"))
@@ -390,6 +394,8 @@ func BuildApproveMergePayload(highbayApproveMergeBody *string) (*highbay.Approve
 	v := &highbay.ApproveMergePayload{
 		ChangeID:        body.ChangeID,
 		RequestRevision: body.RequestRevision,
+		TargetID:        highbay.BuildTargetID(body.TargetID),
+		RunID:           body.RunID,
 		CandidateCommit: body.CandidateCommit,
 		ReportDigest:    body.ReportDigest,
 	}
@@ -626,7 +632,7 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 		}
 		err = json.Unmarshal([]byte(*highbaySendTeamMessageBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"story_flow\",\n         \"value\": {\n            \"change_id\": \"Possimus voluptatem quis animi asperiores.\",\n            \"flow_key\": \"Ab ipsa veritatis nostrum.\",\n            \"story\": \"2\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"revise_answers\",\n         \"value\": {\n            \"answers\": {\n               \"Nihil ullam non culpa perspiciatis sit aut.\": \"\U000925d8\"\n            },\n            \"change_id\": \"o\",\n            \"request_revision\": \"ad2\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 		}
 		if !(body.To == "team" || body.To == "guide" || body.To == "skeptic" || body.To == "builder" || body.To == "test_writer") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.to", body.To, []any{"team", "guide", "skeptic", "builder", "test_writer"}))
@@ -690,6 +696,13 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 					actual, _ := body.Context.AsStoryFlow()
 					if actual != nil {
 						if err2 := validateStoryFlowRefRequestBody(actual, "body.context.value"); err2 != nil {
+							err = goa.MergeErrors(err, err2)
+						}
+					}
+				case "live_target":
+					actual, _ := body.Context.AsLiveTarget()
+					if actual != nil {
+						if err2 := validateLiveTargetTrialRefRequestBody(actual, "body.context.value"); err2 != nil {
 							err = goa.MergeErrors(err, err2)
 						}
 					}
@@ -757,6 +770,15 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 			}
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
+			v.Context = u
+		case "live_target":
+			actual, _ := body.Context.AsLiveTarget()
+			var obj *highbay.LiveTargetTrialRef
+			if actual != nil {
+				obj = marshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef(actual)
+			}
+			u := v.Context
+			u.SetLiveTarget((*highbay.LiveTargetTrialRef)(obj))
 			v.Context = u
 		}
 	}
@@ -1155,7 +1177,7 @@ func BuildMergeChangePayload(highbayMergeChangeBody *string, highbayMergeChangeC
 		}
 		err = json.Unmarshal([]byte(*highbayMergeChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"0b1e620a3dce5b5b5034ac0550ec82009884fddb\",\n      \"report_digest\": \"q6f\",\n      \"request_revision\": \"mww\",\n      \"target_branch\": \"uy\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"0b1e620a3dce5b5b5034ac0550ec82009884fddb\",\n      \"expected_head_commit\": \"1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e\",\n      \"report_digest\": \"q6f\",\n      \"request_revision\": \"mww\",\n      \"run_id\": \"o8\",\n      \"target_branch\": \"uy\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.RequestRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
@@ -1167,6 +1189,11 @@ func BuildMergeChangePayload(highbayMergeChangeBody *string, highbayMergeChangeC
 		if utf8.RuneCountInString(body.TargetBranch) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", body.TargetBranch, utf8.RuneCountInString(body.TargetBranch), 1, true))
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", body.TargetID, "^[0-9a-f]{32}$"))
+		if utf8.RuneCountInString(body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if err != nil {
 			return nil, err
 		}
@@ -1185,10 +1212,13 @@ func BuildMergeChangePayload(highbayMergeChangeBody *string, highbayMergeChangeC
 		}
 	}
 	v := &highbay.MergeChangePayload{
-		RequestRevision: body.RequestRevision,
-		CandidateCommit: body.CandidateCommit,
-		ReportDigest:    body.ReportDigest,
-		TargetBranch:    body.TargetBranch,
+		RequestRevision:    body.RequestRevision,
+		CandidateCommit:    body.CandidateCommit,
+		ReportDigest:       body.ReportDigest,
+		TargetBranch:       body.TargetBranch,
+		TargetID:           highbay.BuildTargetID(body.TargetID),
+		RunID:              body.RunID,
+		ExpectedHeadCommit: body.ExpectedHeadCommit,
 	}
 	v.ChangeID = changeID
 
@@ -1206,7 +1236,7 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 		}
 		err = json.Unmarshal([]byte(*highbayApproveAndMergeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41\",\n      \"report_digest\": \"lq5\",\n      \"request_revision\": \"da4\",\n      \"target_branch\": \"oge\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41\",\n      \"expected_head_commit\": \"69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07\",\n      \"report_digest\": \"lq5\",\n      \"request_revision\": \"da4\",\n      \"run_id\": \"l6\",\n      \"target_branch\": \"oge\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.RequestRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
@@ -1218,6 +1248,11 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 		if utf8.RuneCountInString(body.TargetBranch) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", body.TargetBranch, utf8.RuneCountInString(body.TargetBranch), 1, true))
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", body.TargetID, "^[0-9a-f]{32}$"))
+		if utf8.RuneCountInString(body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if err != nil {
 			return nil, err
 		}
@@ -1236,10 +1271,13 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 		}
 	}
 	v := &highbay.ApproveAndMergePayload{
-		RequestRevision: body.RequestRevision,
-		CandidateCommit: body.CandidateCommit,
-		ReportDigest:    body.ReportDigest,
-		TargetBranch:    body.TargetBranch,
+		RequestRevision:    body.RequestRevision,
+		CandidateCommit:    body.CandidateCommit,
+		ReportDigest:       body.ReportDigest,
+		TargetBranch:       body.TargetBranch,
+		TargetID:           highbay.BuildTargetID(body.TargetID),
+		RunID:              body.RunID,
+		ExpectedHeadCommit: body.ExpectedHeadCommit,
 	}
 	v.ChangeID = changeID
 
@@ -2089,6 +2127,48 @@ func BuildRebuildFromScratchPayload(highbayRebuildFromScratchTargetID *string) (
 		}
 	}
 	v := &highbay.RebuildFromScratchPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildVerifyBuildTargetPayload builds the payload for the highbay
+// verify_build_target endpoint from CLI flags.
+func BuildVerifyBuildTargetPayload(highbayVerifyBuildTargetTargetID *string) (*highbay.VerifyBuildTargetPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayVerifyBuildTargetTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayVerifyBuildTargetTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.VerifyBuildTargetPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+
+	return v, nil
+}
+
+// BuildListTargetVerificationsPayload builds the payload for the highbay
+// list_target_verifications endpoint from CLI flags.
+func BuildListTargetVerificationsPayload(highbayListTargetVerificationsTargetID *string) (*highbay.ListTargetVerificationsPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayListTargetVerificationsTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayListTargetVerificationsTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ListTargetVerificationsPayload{}
 	v.TargetID = highbay.BuildTargetID(targetID)
 
 	return v, nil

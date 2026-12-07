@@ -125,8 +125,8 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 				return nil, err
 			}
 			for _, run := range runs {
-				if id := c.verifyingRunID(record, saved, run); id != nil {
-					build.TargetProgress.VerifyingRunID = id
+				if summary := latestBuildRun(saved, run); summary != nil {
+					build.TargetProgress.LatestRun = summary
 					break
 				}
 			}

@@ -386,10 +386,9 @@ export function bootstrapViewsPage() {
       if (latest.unreadable.some((item) => item.change_id === current.id)) {
         subjectError = "Retry or ask the Architect to check the saved design.";
       } else {
-        const change = [...latest.designing, ...latest.merged]
-          .find((item) => item.change_id === current.id);
         const hasProposal = (current.kind === "change" && current.proposal !== undefined) ||
-          (change !== undefined && change.state !== "brief_saved" && change.state !== "reading") ||
+          latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
+          latest.merged.some((item) => item.change_id === current.id) ||
           latest.agreement_summaries.some((item) => item.change_id === current.id);
         const [brief, proposal] = await Promise.all([
           request("read_submitted_brief", { change_id: current.id }, controller.signal),
@@ -1538,7 +1537,7 @@ export function bootstrapViewsPage() {
         includes,
         waitingForProposals,
         onNavigate: navigate,
-        holdFirst: targetProgress?.verifying_run_id !== undefined,
+        holdFirst: targetProgress?.latest_run?.status === "running",
         onAgree: (early) => void agreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
         onHold: target === undefined ? undefined : () => void agreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
       };
@@ -1656,7 +1655,7 @@ export function bootstrapViewsPage() {
           proposal: { revision: selected.design.revision.request_revision, design: { kind: "overview" } } }
           : address.kind === "project-design" || (address.kind === "project" && workspace.merged.length > 0)
             ? { kind: "project-design", design: { kind: "overview" } } : undefined}
-        buildStatus={targetProgress?.verifying_run_id !== undefined ? "Verifying" : building && !showBuild ? "Building" : undefined}
+        buildStatus={targetProgress?.latest_run?.status === "running" ? "Verifying" : building && !showBuild ? "Building" : undefined}
         statusUnknown={unreadable.length > 0}
         onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
           buildToPause = {

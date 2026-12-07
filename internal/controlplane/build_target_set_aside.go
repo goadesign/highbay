@@ -82,7 +82,7 @@ func (c *ControlPlane) setAsideAgreement(
 	if state.Current != nil {
 		target, err = c.openTargetInProject(ctx, workspace, *state.Current)
 		if err != nil {
-			return false, nil, genhighbay.MakeConflict(err)
+			return false, nil, err
 		}
 	}
 	var ended *BuildIdentity

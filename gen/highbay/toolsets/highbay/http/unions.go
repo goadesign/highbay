@@ -2632,6 +2632,229 @@ func (u *MergeableTestSuite) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ModelEndpoint holds exactly one of its branch values.
+type ModelEndpoint struct {
+	kind    ModelEndpointKind
+	none    *ModelNoneTransport
+	direct  *ModelDirectTransport
+	gateway *ModelGatewayTransport
+}
+
+// ModelEndpointKind records which ModelEndpoint branch is selected.
+type ModelEndpointKind string
+
+const (
+	// ModelEndpointKindNone identifies the none branch.
+	ModelEndpointKindNone ModelEndpointKind = "none"
+	// ModelEndpointKindDirect identifies the direct branch.
+	ModelEndpointKindDirect ModelEndpointKind = "direct"
+	// ModelEndpointKindGateway identifies the gateway branch.
+	ModelEndpointKindGateway ModelEndpointKind = "gateway"
+)
+
+// Kind returns the selected branch.
+func (u ModelEndpoint) Kind() ModelEndpointKind {
+	return u.kind
+}
+
+// NewModelEndpointNone constructs ModelEndpoint with the none branch set.
+func NewModelEndpointNone(v *ModelNoneTransport) ModelEndpoint {
+	return ModelEndpoint{
+		kind: ModelEndpointKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u ModelEndpoint) AsNone() (_ *ModelNoneTransport, ok bool) {
+	if u.kind != ModelEndpointKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *ModelEndpoint) SetNone(v *ModelNoneTransport) {
+	*u = ModelEndpoint{
+		kind: ModelEndpointKindNone,
+		none: v,
+	}
+}
+
+// NewModelEndpointDirect constructs ModelEndpoint with the direct branch set.
+func NewModelEndpointDirect(v *ModelDirectTransport) ModelEndpoint {
+	return ModelEndpoint{
+		kind:   ModelEndpointKindDirect,
+		direct: v,
+	}
+}
+
+// AsDirect returns the value when the direct branch is selected.
+func (u ModelEndpoint) AsDirect() (_ *ModelDirectTransport, ok bool) {
+	if u.kind != ModelEndpointKindDirect {
+		return
+	}
+	return u.direct, true
+}
+
+// SetDirect selects the direct branch and stores v.
+func (u *ModelEndpoint) SetDirect(v *ModelDirectTransport) {
+	*u = ModelEndpoint{
+		kind:   ModelEndpointKindDirect,
+		direct: v,
+	}
+}
+
+// NewModelEndpointGateway constructs ModelEndpoint with the gateway branch set.
+func NewModelEndpointGateway(v *ModelGatewayTransport) ModelEndpoint {
+	return ModelEndpoint{
+		kind:    ModelEndpointKindGateway,
+		gateway: v,
+	}
+}
+
+// AsGateway returns the value when the gateway branch is selected.
+func (u ModelEndpoint) AsGateway() (_ *ModelGatewayTransport, ok bool) {
+	if u.kind != ModelEndpointKindGateway {
+		return
+	}
+	return u.gateway, true
+}
+
+// SetGateway selects the gateway branch and stores v.
+func (u *ModelEndpoint) SetGateway(v *ModelGatewayTransport) {
+	*u = ModelEndpoint{
+		kind:    ModelEndpointKindGateway,
+		gateway: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ModelEndpoint) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ModelEndpoint) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ModelEndpointKindNone),
+			string(ModelEndpointKindDirect),
+			string(ModelEndpointKindGateway),
+		})
+	case ModelEndpointKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "ModelEndpoint")
+		}
+		return u.none, nil
+	case ModelEndpointKindDirect:
+		if u.direct == nil {
+			return nil, goa.MissingFieldError("value", "ModelEndpoint")
+		}
+		return u.direct, nil
+	case ModelEndpointKindGateway:
+		if u.gateway == nil {
+			return nil, goa.MissingFieldError("value", "ModelEndpoint")
+		}
+		return u.gateway, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ModelEndpointKindNone),
+			string(ModelEndpointKindDirect),
+			string(ModelEndpointKindGateway),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ModelEndpoint) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ModelEndpoint branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ModelEndpoint) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ModelEndpoint")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ModelEndpointKindNone):
+		var v *ModelNoneTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	case string(ModelEndpointKindDirect):
+		var v *ModelDirectTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDirect(v)
+	case string(ModelEndpointKindGateway):
+		var v *ModelGatewayTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetGateway(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ModelEndpoint")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ModelEndpointKindNone),
+			string(ModelEndpointKindDirect),
+			string(ModelEndpointKindGateway),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind

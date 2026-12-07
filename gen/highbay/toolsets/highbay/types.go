@@ -12,8 +12,12 @@ type (
 	ApproveMergePayload = struct {
 		// Confirmed Change Card identifier.
 		ChangeID string
-		// Current request_revision of the confirmed Change Card.
+		// Exact agreed revision the selected run checked.
 		RequestRevision string
+		// Exact build target the owner saw and selected.
+		TargetID BuildTargetID
+		// Exact completed run the owner selected for approval.
+		RunID string
 		// Full commit ID of the candidate being promoted (40 or 64 lowercase hex
 		// characters).
 		CandidateCommit string
@@ -826,8 +830,13 @@ type (
 	GetVerificationResult = struct {
 		// Verification run identifier; get_verification takes it.
 		RunID string
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID string
+		// Exact build target Highbay accepted for this run.
+		TargetID BuildTargetID
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummary
 		// Change Card revision the run verifies.
 		RequestRevision string
 		// Candidate commit the run builds and verifies.
@@ -1300,8 +1309,13 @@ type (
 		Review *VerificationReview
 		// Verification run identifier; get_verification takes it.
 		RunID string
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID string
+		// Exact build target Highbay accepted for this run.
+		TargetID BuildTargetID
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummary
 		// Change Card revision the run verifies.
 		RequestRevision string
 		// Candidate commit the run builds and verifies.
@@ -1558,8 +1572,13 @@ type (
 	VerifyChangeResult = struct {
 		// Verification run identifier; get_verification takes it.
 		RunID string
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID string
+		// Exact build target Highbay accepted for this run.
+		TargetID BuildTargetID
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummary
 		// Change Card revision the run verifies.
 		RequestRevision string
 		// Candidate commit the run builds and verifies.
@@ -1656,6 +1675,15 @@ type (
 		// Always: These tests were written by a separate agent on this machine and are
 		// not isolated from the builder.
 		Notice string
+	}
+	// AgreedChangeSummary is a nested type used by the generated JSON contract.
+	AgreedChangeSummary = struct {
+		// Summary the owner saw at Agreement.
+		Summary string
+		// Identifier of the Change Card.
+		ChangeID string
+		// Identifier of the exact saved revision.
+		RequestRevision string
 	}
 	// AmbiguityQuestion is a nested type used by the generated JSON contract.
 	AmbiguityQuestion = struct {
@@ -1761,6 +1789,15 @@ type (
 		// verified.
 		Branch string
 	}
+	// BuildRunSummary is a nested type used by the generated JSON contract.
+	BuildRunSummary = struct {
+		// Verification run identifier; review_verification takes it.
+		RunID string
+		// Running until the run ends, then its observed verdict or absence of a report.
+		Status string
+		// When the server accepted this verification run.
+		AcceptedAt string
+	}
 	// BuildSetupPreparing is a nested type used by the generated JSON contract.
 	BuildSetupPreparing = struct {
 	}
@@ -1803,9 +1840,12 @@ type (
 		RunningAttachedWorkers []*BuildWorker
 		// Assigned workers observed unavailable after setup completed.
 		UnavailableWorkers []*BuildWorker
-		// Identifier of a verification run currently running for this exact target.
-		// Omitted when no verification of this target is running.
-		VerifyingRunID *string
+		// Exact candidate available for verification or trial when the target has
+		// assembled.
+		AssembledCommit *string
+		// Most recently accepted verification run of this target, including its
+		// observed state.
+		LatestRun *BuildRunSummary
 	}
 	// BuildTargetSetup is a nested type used by the generated JSON contract.
 	BuildTargetSetup = struct {
@@ -2358,6 +2398,27 @@ type (
 		// When the start began.
 		Since string
 	}
+	// ModelConnection is a nested type used by the generated JSON contract.
+	ModelConnection = struct {
+		// none when no model is chosen; direct with a provider and model name; gateway
+		// with a model gateway address.
+		Connection ModelEndpoint
+	}
+	// ModelDirect is a nested type used by the generated JSON contract.
+	ModelDirect = struct {
+		// Direct model provider.
+		Provider string
+		// Provider model identifier.
+		ModelName string
+	}
+	// ModelGateway is a nested type used by the generated JSON contract.
+	ModelGateway = struct {
+		// Plaintext gRPC host:port of the gateway.
+		GatewayAddr string
+	}
+	// ModelNone is a nested type used by the generated JSON contract.
+	ModelNone = struct {
+	}
 	// OpenBuildSummary is a nested type used by the generated JSON contract.
 	OpenBuildSummary = struct {
 		// Change whose evaluated design provides the build's source.
@@ -2374,6 +2435,12 @@ type (
 	PromotionApproval = struct {
 		// User who approved the result.
 		ApprovedBy string
+		// Exact verification run the owner approved.
+		RunID string
+		// Target whose verification run the owner approved.
+		TargetID BuildTargetID
+		// Agreements included in the approved run, in design order.
+		Agreements []*AgreedChangeSummary
 		// SHA-256 digest of the approved CP4 verification report.
 		ReportDigest string
 		// Candidate commit the report was checked against.
@@ -2463,6 +2530,12 @@ type (
 		// Stories as agreed for this run, in declaration order; empty when the
 		// agreement declares none.
 		Stories []*StorySummary
+		// Services whose agreed existing checks the run used, in design order.
+		CheckedServices []string
+		// Flow keys added or changed by any agreement included in the run.
+		ChangedFlowKeys []string
+		// What the agreements explicitly left out when the run was accepted.
+		ExcludedScope []string
 		// The owner's exact required-test mapping for written tests, or the explicit
 		// absence of such a mapping for an operator evaluator.
 		Mapping RunStoryTestMapping
@@ -2527,6 +2600,8 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []string
+		// Agreements that added or changed this flow, in build order.
+		TouchingAgreements []*BuildAgreement
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {
@@ -2561,6 +2636,13 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTarget
+		// Exact target selected at start. Absent only when a stored evaluator starts a
+		// confirmed change with no open build.
+		TargetID *BuildTargetID
+		// Dependency profile used for this start, when one was recorded.
+		Environment *string
+		// Model connection supplied when this result started.
+		ActiveModel *ModelConnection
 	}
 	// SkepticDissentResponse is a nested type used by the generated JSON contract.
 	SkepticDissentResponse = struct {
@@ -3563,6 +3645,9 @@ type (
 	VerificationReview = struct {
 		// The run's immutable Story context, or the explicit fact it was not recorded.
 		StoryContext RunStoryEvidence
+		// SHA-256 digests of the binaries this run built and exercised, keyed by
+		// binary name. Empty until a report is available.
+		BinaryDigests map[string]string
 		// The owner's current observation for this exact report, independent of
 		// inputs_current.
 		Approval RunApprovalObservation
@@ -3571,8 +3656,13 @@ type (
 	VerificationRun = struct {
 		// Verification run identifier; get_verification takes it.
 		RunID string
-		// Change Card the run verifies.
+		// Change Card whose agreement closes the ordered set checked by this run.
 		ChangeID string
+		// Exact build target Highbay accepted for this run.
+		TargetID BuildTargetID
+		// Agreements checked by this run in design order, including after another
+		// target replaces it.
+		Agreements []*AgreedChangeSummary
 		// Change Card revision the run verifies.
 		RequestRevision string
 		// Candidate commit the run builds and verifies.
