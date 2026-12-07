@@ -69,6 +69,7 @@ var WorkspaceVerdict = Type("WorkspaceVerdict", func() {
 	Extend(WorkspaceProposal)
 	Attribute("started_at", String, "When this build was started.", func() { Format(FormatDateTime) })
 	Attribute("run_id", String, "Passing verification result; get_verification takes this identifier.")
+	Attribute("early_agreement_review", EarlyAgreementReview, "The review that was waived when agreeing to this build, with any findings received after agreement.")
 	Required("started_at", "run_id")
 })
 

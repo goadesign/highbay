@@ -9,9 +9,10 @@ import { BriefView } from "./features/brief/brief-view";
 import { NeedsYou, ProjectHome, WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./features/project/session-view";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
+import { VerdictView } from "./features/verdict/verdict-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
-import { Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, WorkspaceBar } from "./ui";
+import { Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, WorkspaceBar, WorkspaceLink } from "./ui";
 import { ROLE_TITLES, type AgentRole } from "./domain/roles";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -184,7 +185,7 @@ export function bootstrapViewsPage() {
     }
     const latest = overview.result;
 
-    if (current.kind === "change") {
+    if (current.kind === "change" || current.kind === "verdict") {
       if (latest.unreadable.some((item) => item.change_id === current.id)) {
         subjectError = "Retry or ask the Architect to check the saved design.";
       } else {
@@ -618,9 +619,20 @@ export function bootstrapViewsPage() {
     const launch = briefLaunch();
     const missingArchitect = launch.roles.includes("guide") &&
       installedClient(launch.agents, launch.choices.guide) === undefined;
-    const current = address.kind === "change" ? address.id : null;
+    const current = address.kind === "change" || address.kind === "verdict" ? address.id : null;
     const subject = changes.find((change) => change.change_id === current)?.summary ??
       unreadable.find((change) => change.change_id === current)?.summary;
+    const card = selected?.proposal;
+    const successor = card?.proposed_revision;
+    const requestedProposal = address.kind === "change" ? address.proposal?.revision : undefined;
+    const wantsVerdict = address.kind === "verdict" ||
+      (address.kind === "change" && requestedProposal === undefined && successor === undefined);
+    const waitingVerdict = wantsVerdict && card !== undefined
+      ? waiting.find(({ request }) => request.type === "verdict" &&
+        request.value.change_id === current && request.value.request_revision === card.request_revision &&
+        (address.kind !== "verdict" || request.value.run_id === address.runID))?.request
+      : undefined;
+    const verdict = waitingVerdict?.type === "verdict" ? waitingVerdict.value : undefined;
     const composer = (
       <BriefComposer first={!projectHasChanges}
         draft={draft} files={files} saving={saving} disabled={disabled || !draft.attempted && missingArchitect}
@@ -658,14 +670,27 @@ export function bootstrapViewsPage() {
         onRetry={() => void refresh()} />;
     } else if (selected?.brief && (subjectError === null || reconnecting)) {
       const changeID = selected.brief.change_id;
-      const revision = selected.proposal?.proposed_revision?.request_revision ?? selected.proposal?.request_revision;
-      const proposalReady = waiting.some(({ request }) => request.type === "proposal" &&
-        request.value.change_id === changeID && request.value.request_revision === revision);
-      body = <BriefView key={changeID} brief={selected.brief} proposal={selected.proposal}
-        proposalReady={proposalReady}
-        team={team} disabled={disabled || subjectError !== null} sending={waking} message={wakeMessage}
-        onSend={() => void sendBrief(changeID)}
-        onOpenChannel={openAgents} />;
+      const revision = requestedProposal === card?.request_revision
+        ? card?.request_revision
+        : successor?.request_revision ?? card?.request_revision;
+      if (verdict !== undefined) {
+        body = <VerdictView verdict={verdict} onNavigate={navigate} nextProposal={successor === undefined ? undefined :
+          { kind: "change", id: changeID, proposal: { revision: successor.request_revision } }} />;
+      } else if (address.kind === "verdict" || (requestedProposal !== undefined && requestedProposal !== revision)) {
+        body = <main className="workspace-main workspace-project">
+          <h1>{address.kind === "verdict" ? "This result is no longer awaiting review." : "This proposal is no longer current."}</h1>
+          <WorkspaceLink address={{ kind: "change", id: changeID }} onNavigate={navigate}>Open the current change</WorkspaceLink>
+        </main>;
+      } else {
+        const proposalReady = waiting.some(({ request }) => request.type === "proposal" &&
+          request.value.change_id === changeID && request.value.request_revision === revision);
+        const agreed = card?.status === "confirmed" && revision === card.request_revision;
+        body = <BriefView key={changeID} brief={selected.brief} proposal={card}
+          proposalReady={proposalReady} agreed={agreed}
+          team={team} disabled={disabled || subjectError !== null} sending={waking} message={wakeMessage}
+          onSend={() => void sendBrief(changeID)}
+          onOpenChannel={openAgents} />;
+      }
     } else {
       body = <main className="workspace-main">
         {subjectError === null ? <p>Opening change…</p> : (
@@ -693,10 +718,12 @@ export function bootstrapViewsPage() {
       change.change_id === openBuild?.change_id && change.state === "building");
     viewRoot.render(<>
       <WorkspaceBar project={projectHasChanges ? session.project_name : "Highbay"} subject={subject} address={address}
-        stage={address.kind === "change"
-          ? selected?.proposal === undefined ? "Brief"
-            : openBuild?.change_id === address.id ? "Build" : "Proposal"
-          : address.kind === "project" && !projectHasChanges ? "Brief" : undefined}
+        stage={verdict !== undefined || address.kind === "verdict" ? "Verdict"
+          : address.kind === "change"
+            ? card === undefined ? "Brief"
+              : requestedProposal === undefined && successor === undefined && openBuild?.change_id === address.id
+                ? "Build" : "Proposal"
+            : address.kind === "project" && !projectHasChanges ? "Brief" : undefined}
         showAgents={projectHasChanges || hasActiveAgent || agentsOpen}
         building={building} statusUnknown={unreadable.length > 0}
         disconnected={sessionStatus === "ended" || reconnecting}

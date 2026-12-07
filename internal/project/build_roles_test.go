@@ -249,7 +249,8 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			}
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
 				operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" ||
-				operation == "defects_to_recheck") {
+				operation == "defects_to_recheck" || operation == "early_agreement_review" ||
+				operation == "proposal_revision") {
 				continue
 			}
 			if role == "builder" && (operation == "working_folder" || operation == "since_version" ||
@@ -336,7 +337,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
 			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
-			"find every Change Card revision whose skeptic_status is pending or running",
+			"if its skeptic_status is pending or running",
+			"any early_agreement_review whose reported field is false",
+			"submit your review for that proposal_revision with empty rechecks",
 			"get_studio_snapshot",
 			"submit_design_review",
 			"wait on `chorus watch` once none remain",

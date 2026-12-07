@@ -51,21 +51,18 @@ type (
 	}
 )
 
-// reportLatest completes out, the caller's own copy of record's revision in
-// force, with what reads report about the change's latest revision: the
-// proposal when one waits, and the answers the user chose on the latest
-// revision, on the proposal when one waits and on out otherwise. A saved
-// design source that does not decode is an error.
+// reportLatest completes the caller's copy of the revision in force with its
+// review record, any waiting proposal, and the answers the user has chosen
+// on the latest revision. A saved design source that does not decode is an error.
 func reportLatest(record storedChangeCard, out *genhighbay.ChangeCardResult) error {
+	out.EarlyAgreementReview = earlyAgreementReviewItem(record.earlyAgreementReview)
 	if record.skepticStatus != "" {
 		s := record.skepticStatus
 		out.SkepticStatus = &s
 	}
-	if len(record.skepticFindings) > 0 || record.skepticStatus != "" {
-		out.SkepticFindings = cloneSkepticFindings(record.skepticFindings)
-		if out.SkepticFindings == nil {
-			out.SkepticFindings = []*genhighbay.SkepticFindingItem{}
-		}
+	if len(record.skepticFindings)+len(record.earlyAgreementReview.Findings) > 0 || record.skepticStatus != "" {
+		findings := slices.Concat(record.skepticFindings, record.earlyAgreementReview.Findings)
+		out.SkepticFindings = nonNilSlice(cloneSkepticFindings(findings))
 	}
 	if record.proposed == nil {
 		out.DraftAnswers, out.PendingAnswers = record.answers.views(out.Ambiguities)

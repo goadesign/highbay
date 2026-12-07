@@ -165,6 +165,17 @@ var BuilderSliceProgressItem = Type("BuilderSliceProgressItem", func() {
 	Required("service_key", "state", "base_generation", "finding_count")
 })
 
+// EarlyAgreementReview reports the review the person waived and evidence received after they agreed.
+var EarlyAgreementReview = Type("EarlyAgreementReview", func() {
+	Description("Review evidence for an agreement made before the Skeptic finished. The findings describe design risks and checks observed after agreement. The verification result still describes the built candidate.")
+	Attribute("proposal_revision", String, "Exact proposal revision the person accepted before its review finished.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	Attribute("reported", Boolean, "True after the Skeptic submitted the waived review, including a review with no findings.")
+	Attribute("late_findings", ArrayOf(SkepticFindingItem), "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.")
+	Required("proposal_revision", "reported", "late_findings")
+})
+
 // StartedBuild is a change's build as the user started it.
 var StartedBuild = Type("StartedBuild", func() {
 	Description("The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.")
@@ -182,6 +193,7 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("answers", ArrayOfRequired(ConfirmedAnswer), "Confirmed answers saved when this build started; later revisions do not replace them.")
 	Attribute("examples", ArrayOfRequired(ExampleItem), "Examples saved when this build started; later revisions do not replace them.")
 	Attribute("coverage_statements", ArrayOfRequired(TestCoverageStatement), "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.")
+	Attribute("early_agreement_review", EarlyAgreementReview, "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.")
 	OneOf("taking", "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")

@@ -43,6 +43,8 @@ type (
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticFindings lists Skeptic findings on the revision in force.
 		SkepticFindings []*genhighbay.SkepticFindingItem `json:"skeptic_findings,omitempty"`
+		// EarlyAgreementReview tracks whether the waived review has reported.
+		EarlyAgreementReview savedEarlyAgreementReview `json:"early_agreement_review,omitzero"`
 		// DecisionAnswers lists Decision answers on the revision in force.
 		DecisionAnswers []*genhighbay.DecisionAnswerStateItem `json:"decision_answers,omitempty"`
 		// DiagramLayouts holds C4 view layouts saved on the Change Card.
@@ -239,6 +241,12 @@ func (c *ControlPlane) SubmitDesignReview(
 	latestRev := latest.card.RequestRevision
 	current := p.ReviewedRevision == latestRev
 	agreed := record.proposed == nil && record.card.Status == StatusConfirmed
+	if waived := record.earlyAgreementReview; waived.ProposalRevision != "" && p.ReviewedRevision == record.agreedRevision() {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"read and report the waived review on proposal_revision %q from early_agreement_review",
+			waived.ProposalRevision,
+		))
+	}
 	if len(p.Rechecks) > 0 && (!current || agreed) {
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"reviewed revision %q is no longer the proposal on offer; read the current proposal before rechecking",
@@ -261,6 +269,15 @@ func (c *ControlPlane) SubmitDesignReview(
 		))
 	}
 
+	submitted, err := skepticReviewDigest(p)
+	if err != nil {
+		return nil, err
+	}
+	if early := record.earlyAgreementReview; early.ProposalRevision == p.ReviewedRevision && len(p.Rechecks) == 0 &&
+		(early.ReportDigest == "" || early.ReportDigest == submitted || !current || latest.skepticStatus == skepticStatusWaivedWhileRunning) {
+		return c.submitEarlyAgreementReview(ctx, record, p, reviewedTargets, submitted, reviewedStatus)
+	}
+
 	// Retain the exact evidence of the accepted submission. A retry returns
 	// that evidence without creating another finding or recheck.
 	findings := cloneSkepticFindings(latest.skepticFindings)
@@ -271,12 +288,7 @@ func (c *ControlPlane) SubmitDesignReview(
 	status := latest.skepticStatus
 	pass := latest.skepticPass
 	var recorded, matches bool
-	var submitted string
 	if current && !agreed && pass.DraftSeq != 0 {
-		submitted, err = skepticReviewDigest(p)
-		if err != nil {
-			return nil, err
-		}
 		matches = submitted == pass.ReportDigest
 	} else {
 		recorded, matches = recordedSkepticReview(findings, p)
@@ -526,11 +538,12 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 // ChangeList.Version so wait_for_changes wakes the browser on Studio updates.
 func studioCardVersionDigest(record storedChangeCard) (string, error) {
 	payload := studioCardVersionPayload{
-		ChangeID:        record.card.ChangeID,
-		SkepticStatus:   record.skepticStatus,
-		SkepticFindings: record.skepticFindings,
-		DecisionAnswers: record.decisionAnswers,
-		DiagramLayouts:  record.diagramLayouts,
+		ChangeID:             record.card.ChangeID,
+		SkepticStatus:        record.skepticStatus,
+		SkepticFindings:      record.skepticFindings,
+		EarlyAgreementReview: record.earlyAgreementReview,
+		DecisionAnswers:      record.decisionAnswers,
+		DiagramLayouts:       record.diagramLayouts,
 	}
 	if record.proposed != nil {
 		payload.ProposedSkepticStatus = record.proposed.skepticStatus

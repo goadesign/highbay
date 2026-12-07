@@ -567,6 +567,21 @@ func assignmentGeneration(identity any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+// appendSkepticAssignment keeps one wake identity for the pass through
+// summary edits and early agreement. A newly assigned pass has a new draft sequence.
+func appendSkepticAssignment(
+	unread []AssignmentGeneration, changeID string, draftSeq uint64,
+) ([]AssignmentGeneration, error) {
+	generation, err := assignmentGeneration(struct {
+		Change   string
+		DraftSeq uint64
+	}{Change: changeID, DraftSeq: draftSeq})
+	if err != nil {
+		return nil, err
+	}
+	return append(unread, AssignmentGeneration{Role: "skeptic", Generation: generation}), nil
+}
+
 // buildFolders seals the Studio slice-builders case to this package.
 func (SliceBuilders) buildFolders() {}
 
@@ -661,7 +676,21 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			if rec.owner != c.team.Owner {
 				continue
 			}
+			waived := rec.earlyAgreementReview
+			if waived.ProposalRevision != "" && waived.ReportDigest == "" {
+				studioUnread, loadErr = appendSkepticAssignment(
+					studioUnread, rec.card.ChangeID, cmp.Or(rec.skepticPass.DraftSeq, rec.draftSeq),
+				)
+				if loadErr != nil {
+					break
+				}
+				result.SkepticHasWork = true
+			}
 			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
+				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, waived.Findings)
+				if loadErr != nil {
+					break
+				}
 				continue
 			}
 			latest := rec.latest()
@@ -670,22 +699,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			switch latest.skepticStatus {
 			case skepticStatusPending, skepticStatusRunning:
-				// The draft that triggered this pass survives summary edits.
-				// Restoring an older design can still create a new pass.
-				generation, err := assignmentGeneration(struct {
-					Change   string
-					DraftSeq uint64
-				}{
-					Change:   rec.card.ChangeID,
-					DraftSeq: cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
-				})
-				if err != nil {
-					loadErr = err
-					break
-				}
+				studioUnread, loadErr = appendSkepticAssignment(
+					studioUnread, rec.card.ChangeID, cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
+				)
 				result.SkepticHasWork = true
-				studioUnread = append(studioUnread, AssignmentGeneration{Role: "skeptic", Generation: generation})
-			case skepticStatusReviewed, skepticStatusSameModelFamily:
+			case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
 				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, latest.skepticFindings)
 			}
 			if loadErr != nil {

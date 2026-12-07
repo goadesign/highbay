@@ -74,6 +74,7 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
 
 // ProjectHome shows bands only when they contain real work.
 export function ProjectHome({ workspace, composer, onNavigate, onRetry }: ProjectHomeProps) {
+  const verdict = workspace.waiting.find(({ request }) => request.type === "verdict")?.request;
   const bands = [
     { label: "Designing", rows: workspace.designing },
     { label: "In the build", rows: workspace.building },
@@ -94,6 +95,8 @@ export function ProjectHome({ workspace, composer, onNavigate, onRetry }: Projec
           <ul className="workspace-rows">
             {rows.map((change) => (
               <ProjectChangeRow key={change.change_id} change={change} state={changeStates[change.state]}
+                verdictRunID={verdict?.type === "verdict" && verdict.value.change_id === change.change_id
+                  ? verdict.value.run_id : undefined}
                 onNavigate={onNavigate} />
             ))}
           </ul>
@@ -104,14 +107,17 @@ export function ProjectHome({ workspace, composer, onNavigate, onRetry }: Projec
   );
 }
 
-function ProjectChangeRow({ change, state, onNavigate }: {
+function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
   state: string;
+  verdictRunID?: string;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return (
     <li>
-      <WorkspaceLink address={{ kind: "change", id: change.change_id }} onNavigate={onNavigate}>
+      <WorkspaceLink address={verdictRunID === undefined
+        ? { kind: "change", id: change.change_id }
+        : { kind: "verdict", id: change.change_id, runID: verdictRunID }} onNavigate={onNavigate}>
         <strong>{change.summary}</strong>
         <span>{state}</span>
       </WorkspaceLink>
@@ -159,7 +165,15 @@ export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onO
             </li>
           ) : (
             <li key={waitingKey(request)}>
-              <WorkspaceLink address={{ kind: "change", id: request.value.change_id }} onNavigate={onNavigate}>
+              <WorkspaceLink address={request.type === "verdict"
+                ? { kind: "verdict", id: request.value.change_id, runID: request.value.run_id }
+                : {
+                  kind: "change", id: request.value.change_id,
+                  proposal: {
+                    revision: request.value.request_revision,
+                    decision: request.type === "question" ? request.value.decision_key : undefined,
+                  },
+                }} onNavigate={onNavigate}>
                 <Badge variant={request.type === "question" ? "accent" : "success"}>
                   {request.type === "question" ? "Question" : request.type === "verdict" ? "Verdict" : "Proposal"}
                 </Badge>
