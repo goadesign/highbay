@@ -101,6 +101,8 @@ type (
 		Transports []string
 		// Methods lists the operations exposed by those protocols.
 		Methods []evaluatedMethod
+		// Types lists named Goa values used by the service contract.
+		Types []*genhighbay.StudioContractType
 		// MethodKeys includes unmounted Goa methods for structural comparison.
 		MethodKeys []string
 	}
@@ -108,7 +110,7 @@ type (
 	// evaluatedMethod identifies the Go method behind a possibly renamed MCP
 	// operation so structural changes use the owning method's signature.
 	evaluatedMethod struct {
-		genhighbay.StudioMethodSummaryItem
+		genhighbay.StudioMethodItem
 		// GoaMethod names the declaration behind the displayed operation.
 		GoaMethod string
 		// HTTPClientBlocker explains which mounted contract the C4 wrapper cannot call.
@@ -126,11 +128,6 @@ type (
 		PulseStreams []*genhighbay.StudioPulseStreamItem
 		// PulsePools enumerates the worker-pool jobs declared in the design.
 		PulsePools []*genhighbay.StudioPulsePoolItem
-		// UnresolvedPayloads records Pulse references to absent Goa types.
-		UnresolvedPayloads []struct {
-			Key  string
-			Type string
-		}
 	}
 
 	// StorySummary describes one evaluated domain Story in declaration order.

@@ -13418,13 +13418,21 @@ func unmarshalStudioServiceContractItemResponseBodyToHighbayStudioServiceContrac
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*highbay.StudioMethodSummaryItem, len(v.Methods))
+	res.Methods = make([]*highbay.StudioMethodItem, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = unmarshalStudioMethodSummaryItemResponseBodyToHighbayStudioMethodSummaryItem(val)
+		res.Methods[i] = unmarshalStudioMethodItemResponseBodyToHighbayStudioMethodItem(val)
+	}
+	res.Types = make([]*highbay.StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType(val)
 	}
 	res.Agents = make([]*highbay.AgentPolicyItem, len(v.Agents))
 	for i, val := range v.Agents {
@@ -13486,22 +13494,353 @@ func unmarshalStudioServiceContractItemResponseBodyToHighbayStudioServiceContrac
 	return res
 }
 
-// unmarshalStudioMethodSummaryItemResponseBodyToHighbayStudioMethodSummaryItem
-// builds a value of type *highbay.StudioMethodSummaryItem from a value of type
-// *StudioMethodSummaryItemResponseBody.
-func unmarshalStudioMethodSummaryItemResponseBodyToHighbayStudioMethodSummaryItem(v *StudioMethodSummaryItemResponseBody) *highbay.StudioMethodSummaryItem {
-	res := &highbay.StudioMethodSummaryItem{
-		Name:           *v.Name,
-		Kind:           *v.Kind,
-		Description:    v.Description,
-		PayloadSummary: v.PayloadSummary,
-		ResultSummary:  v.ResultSummary,
-		DocSymbol:      *v.DocSymbol,
+// unmarshalStudioMethodItemResponseBodyToHighbayStudioMethodItem builds a
+// value of type *highbay.StudioMethodItem from a value of type
+// *StudioMethodItemResponseBody.
+func unmarshalStudioMethodItemResponseBodyToHighbayStudioMethodItem(v *StudioMethodItemResponseBody) *highbay.StudioMethodItem {
+	res := &highbay.StudioMethodItem{
+		Name:        *v.Name,
+		ExposureKey: *v.ExposureKey,
+		Kind:        *v.Kind,
+		Description: v.Description,
+		DocSymbol:   *v.DocSymbol,
 	}
-	res.Errors = make([]string, len(v.Errors))
+	if v.Payload != nil {
+		res.Payload = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Payload)
+	}
+	if v.Result != nil {
+		res.Result = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Result)
+	}
+	if v.StreamingPayload != nil {
+		res.StreamingPayload = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.StreamingPayload)
+	}
+	if v.StreamingResult != nil {
+		res.StreamingResult = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.StreamingResult)
+	}
+	res.Errors = make([]*highbay.StudioContractError, len(v.Errors))
 	for i, val := range v.Errors {
-		res.Errors[i] = val
+		if val == nil {
+			res.Errors[i] = nil
+			continue
+		}
+		res.Errors[i] = unmarshalStudioContractErrorResponseBodyToHighbayStudioContractError(val)
 	}
+	res.Access = make([]*highbay.StudioContractAccess, len(v.Access))
+	for i, val := range v.Access {
+		if val == nil {
+			res.Access[i] = nil
+			continue
+		}
+		res.Access[i] = unmarshalStudioContractAccessResponseBodyToHighbayStudioContractAccess(val)
+	}
+	res.Wire = unmarshalStudioMethodWireResponseBodyToHighbayStudioMethodWire(v.Wire)
+	res.Callers = make([]*highbay.StudioMethodCaller, len(v.Callers))
+	for i, val := range v.Callers {
+		if val == nil {
+			res.Callers[i] = nil
+			continue
+		}
+		res.Callers[i] = unmarshalStudioMethodCallerResponseBodyToHighbayStudioMethodCaller(val)
+	}
+
+	return res
+}
+
+// unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue builds
+// a value of type *highbay.StudioContractValue from a value of type
+// *StudioContractValueResponseBody.
+func unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v *StudioContractValueResponseBody) *highbay.StudioContractValue {
+	res := &highbay.StudioContractValue{
+		Type:             *v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*highbay.StudioContractField, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = unmarshalStudioContractFieldResponseBodyToHighbayStudioContractField(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = unmarshalStudioContractUnionResponseBodyToHighbayStudioContractUnion(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = unmarshalStudioContractValidationResponseBodyToHighbayStudioContractValidation(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*highbay.StudioContractExample, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = unmarshalStudioContractExampleResponseBodyToHighbayStudioContractExample(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalStudioContractFieldResponseBodyToHighbayStudioContractField builds
+// a value of type *highbay.StudioContractField from a value of type
+// *StudioContractFieldResponseBody.
+func unmarshalStudioContractFieldResponseBodyToHighbayStudioContractField(v *StudioContractFieldResponseBody) *highbay.StudioContractField {
+	res := &highbay.StudioContractField{
+		Name:     *v.Name,
+		Required: *v.Required,
+		Number:   v.Number,
+	}
+	res.Value = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Value)
+
+	return res
+}
+
+// unmarshalStudioContractUnionResponseBodyToHighbayStudioContractUnion builds
+// a value of type *highbay.StudioContractUnion from a value of type
+// *StudioContractUnionResponseBody.
+func unmarshalStudioContractUnionResponseBodyToHighbayStudioContractUnion(v *StudioContractUnionResponseBody) *highbay.StudioContractUnion {
+	res := &highbay.StudioContractUnion{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    *v.Flatten,
+		Untagged:   *v.Untagged,
+	}
+
+	return res
+}
+
+// unmarshalStudioContractValidationResponseBodyToHighbayStudioContractValidation
+// builds a value of type *highbay.StudioContractValidation from a value of
+// type *StudioContractValidationResponseBody.
+func unmarshalStudioContractValidationResponseBodyToHighbayStudioContractValidation(v *StudioContractValidationResponseBody) *highbay.StudioContractValidation {
+	res := &highbay.StudioContractValidation{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+// unmarshalStudioContractExampleResponseBodyToHighbayStudioContractExample
+// builds a value of type *highbay.StudioContractExample from a value of type
+// *StudioContractExampleResponseBody.
+func unmarshalStudioContractExampleResponseBodyToHighbayStudioContractExample(v *StudioContractExampleResponseBody) *highbay.StudioContractExample {
+	res := &highbay.StudioContractExample{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   *v.ValueJSON,
+	}
+
+	return res
+}
+
+// unmarshalStudioContractErrorResponseBodyToHighbayStudioContractError builds
+// a value of type *highbay.StudioContractError from a value of type
+// *StudioContractErrorResponseBody.
+func unmarshalStudioContractErrorResponseBodyToHighbayStudioContractError(v *StudioContractErrorResponseBody) *highbay.StudioContractError {
+	res := &highbay.StudioContractError{
+		Name:        *v.Name,
+		Description: v.Description,
+	}
+	res.Value = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Value)
+
+	return res
+}
+
+// unmarshalStudioContractAccessResponseBodyToHighbayStudioContractAccess
+// builds a value of type *highbay.StudioContractAccess from a value of type
+// *StudioContractAccessResponseBody.
+func unmarshalStudioContractAccessResponseBodyToHighbayStudioContractAccess(v *StudioContractAccessResponseBody) *highbay.StudioContractAccess {
+	res := &highbay.StudioContractAccess{}
+	res.Schemes = make([]*highbay.StudioContractScheme, len(v.Schemes))
+	for i, val := range v.Schemes {
+		if val == nil {
+			res.Schemes[i] = nil
+			continue
+		}
+		res.Schemes[i] = unmarshalStudioContractSchemeResponseBodyToHighbayStudioContractScheme(val)
+	}
+	res.Scopes = make([]string, len(v.Scopes))
+	for i, val := range v.Scopes {
+		res.Scopes[i] = val
+	}
+
+	return res
+}
+
+// unmarshalStudioContractSchemeResponseBodyToHighbayStudioContractScheme
+// builds a value of type *highbay.StudioContractScheme from a value of type
+// *StudioContractSchemeResponseBody.
+func unmarshalStudioContractSchemeResponseBodyToHighbayStudioContractScheme(v *StudioContractSchemeResponseBody) *highbay.StudioContractScheme {
+	res := &highbay.StudioContractScheme{
+		Name:     v.Name,
+		Kind:     *v.Kind,
+		Location: v.Location,
+		WireName: v.WireName,
+	}
+
+	return res
+}
+
+// unmarshalStudioMethodWireResponseBodyToHighbayStudioMethodWire builds a
+// value of type *highbay.StudioMethodWire from a value of type
+// *StudioMethodWireResponseBody.
+func unmarshalStudioMethodWireResponseBodyToHighbayStudioMethodWire(v *StudioMethodWireResponseBody) *highbay.StudioMethodWire {
+	res := &highbay.StudioMethodWire{
+		BodyAttribute:     v.BodyAttribute,
+		QueryMapAttribute: v.QueryMapAttribute,
+		RequestEncoding:   v.RequestEncoding,
+		ProtocolMethod:    v.ProtocolMethod,
+		ResourceURI:       v.ResourceURI,
+		ResourceMimeType:  v.ResourceMimeType,
+	}
+	if v.Routes != nil {
+		res.Routes = make([]*highbay.StudioMethodRoute, len(v.Routes))
+		for i, val := range v.Routes {
+			if val == nil {
+				res.Routes[i] = nil
+				continue
+			}
+			res.Routes[i] = unmarshalStudioMethodRouteResponseBodyToHighbayStudioMethodRoute(val)
+		}
+	}
+	res.RequestFields = make([]*highbay.StudioWireField, len(v.RequestFields))
+	for i, val := range v.RequestFields {
+		if val == nil {
+			res.RequestFields[i] = nil
+			continue
+		}
+		res.RequestFields[i] = unmarshalStudioWireFieldResponseBodyToHighbayStudioWireField(val)
+	}
+	if v.Request != nil {
+		res.Request = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Request)
+	}
+	if v.StreamRequest != nil {
+		res.StreamRequest = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.StreamRequest)
+	}
+	res.Responses = make([]*highbay.StudioWireResponse, len(v.Responses))
+	for i, val := range v.Responses {
+		if val == nil {
+			res.Responses[i] = nil
+			continue
+		}
+		res.Responses[i] = unmarshalStudioWireResponseResponseBodyToHighbayStudioWireResponse(val)
+	}
+
+	return res
+}
+
+// unmarshalStudioMethodRouteResponseBodyToHighbayStudioMethodRoute builds a
+// value of type *highbay.StudioMethodRoute from a value of type
+// *StudioMethodRouteResponseBody.
+func unmarshalStudioMethodRouteResponseBodyToHighbayStudioMethodRoute(v *StudioMethodRouteResponseBody) *highbay.StudioMethodRoute {
+	res := &highbay.StudioMethodRoute{
+		Verb: *v.Verb,
+		Path: *v.Path,
+	}
+
+	return res
+}
+
+// unmarshalStudioWireFieldResponseBodyToHighbayStudioWireField builds a value
+// of type *highbay.StudioWireField from a value of type
+// *StudioWireFieldResponseBody.
+func unmarshalStudioWireFieldResponseBodyToHighbayStudioWireField(v *StudioWireFieldResponseBody) *highbay.StudioWireField {
+	res := &highbay.StudioWireField{
+		Location:  *v.Location,
+		Attribute: *v.Attribute,
+		WireName:  *v.WireName,
+		Required:  *v.Required,
+	}
+	res.Value = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Value)
+
+	return res
+}
+
+// unmarshalStudioWireResponseResponseBodyToHighbayStudioWireResponse builds a
+// value of type *highbay.StudioWireResponse from a value of type
+// *StudioWireResponseResponseBody.
+func unmarshalStudioWireResponseResponseBodyToHighbayStudioWireResponse(v *StudioWireResponseResponseBody) *highbay.StudioWireResponse {
+	res := &highbay.StudioWireResponse{
+		Code:          v.Code,
+		ErrorName:     v.ErrorName,
+		Description:   v.Description,
+		ContentType:   v.ContentType,
+		Attribute:     v.Attribute,
+		WhenAttribute: v.WhenAttribute,
+		WhenValue:     v.WhenValue,
+	}
+	res.Fields = make([]*highbay.StudioWireField, len(v.Fields))
+	for i, val := range v.Fields {
+		if val == nil {
+			res.Fields[i] = nil
+			continue
+		}
+		res.Fields[i] = unmarshalStudioWireFieldResponseBodyToHighbayStudioWireField(val)
+	}
+	if v.Body != nil {
+		res.Body = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Body)
+	}
+
+	return res
+}
+
+// unmarshalStudioMethodCallerResponseBodyToHighbayStudioMethodCaller builds a
+// value of type *highbay.StudioMethodCaller from a value of type
+// *StudioMethodCallerResponseBody.
+func unmarshalStudioMethodCallerResponseBodyToHighbayStudioMethodCaller(v *StudioMethodCallerResponseBody) *highbay.StudioMethodCaller {
+	res := &highbay.StudioMethodCaller{
+		CallerKey:       *v.CallerKey,
+		ServiceKey:      v.ServiceKey,
+		RelationshipKey: *v.RelationshipKey,
+	}
+
+	return res
+}
+
+// unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType builds a
+// value of type *highbay.StudioContractType from a value of type
+// *StudioContractTypeResponseBody.
+func unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType(v *StudioContractTypeResponseBody) *highbay.StudioContractType {
+	res := &highbay.StudioContractType{
+		TypeKey:   *v.TypeKey,
+		Name:      *v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = unmarshalStudioContractValueResponseBodyToHighbayStudioContractValue(v.Value)
 
 	return res
 }
@@ -13535,11 +13874,35 @@ func unmarshalStudioPulseStreamItemResponseBodyToHighbayStudioPulseStreamItem(v 
 		MaxLen:      *v.MaxLen,
 		Unbounded:   *v.Unbounded,
 	}
-	res.Topics = make(map[string]string, len(v.Topics))
+	res.Topics = make(map[string]*highbay.StudioPulsePayload, len(v.Topics))
 	for key, val := range v.Topics {
 		tk := key
-		tv := val
-		res.Topics[tk] = tv
+		if val == nil {
+			res.Topics[tk] = nil
+			continue
+		}
+		res.Topics[tk] = unmarshalStudioPulsePayloadResponseBodyToHighbayStudioPulsePayload(val)
+	}
+	res.Types = make([]*highbay.StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType(val)
+	}
+
+	return res
+}
+
+// unmarshalStudioPulsePayloadResponseBodyToHighbayStudioPulsePayload builds a
+// value of type *highbay.StudioPulsePayload from a value of type
+// *StudioPulsePayloadResponseBody.
+func unmarshalStudioPulsePayloadResponseBodyToHighbayStudioPulsePayload(v *StudioPulsePayloadResponseBody) *highbay.StudioPulsePayload {
+	res := &highbay.StudioPulsePayload{
+		TypeName:    *v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
 	}
 
 	return res
@@ -13555,11 +13918,22 @@ func unmarshalStudioPulsePoolItemResponseBodyToHighbayStudioPulsePoolItem(v *Stu
 		MaxQueuedJobs: *v.MaxQueuedJobs,
 		RecoveryGrace: v.RecoveryGrace,
 	}
-	res.Jobs = make(map[string]string, len(v.Jobs))
+	res.Jobs = make(map[string]*highbay.StudioPulsePayload, len(v.Jobs))
 	for key, val := range v.Jobs {
 		tk := key
-		tv := val
-		res.Jobs[tk] = tv
+		if val == nil {
+			res.Jobs[tk] = nil
+			continue
+		}
+		res.Jobs[tk] = unmarshalStudioPulsePayloadResponseBodyToHighbayStudioPulsePayload(val)
+	}
+	res.Types = make([]*highbay.StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = unmarshalStudioContractTypeResponseBodyToHighbayStudioContractType(val)
 	}
 
 	return res

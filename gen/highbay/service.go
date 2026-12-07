@@ -3248,6 +3248,140 @@ type StudioClientPackageItem struct {
 	DocSymbol string
 }
 
+// One alternative declared to satisfy the method's security requirements. All
+// schemes in this alternative apply together.
+type StudioContractAccess struct {
+	// Authentication schemes required together.
+	Schemes []*StudioContractScheme
+	// Scopes required by the design for this alternative.
+	Scopes []string
+}
+
+// An error declared by the Goa design. The method's wire responses describe
+// how its transport returns it.
+type StudioContractError struct {
+	// Declared error name.
+	Name string
+	// Condition that causes the service to return the error.
+	Description *string
+	// Shape of the error payload.
+	Value *StudioContractValue
+}
+
+// An example the author attached to the enclosing value.
+type StudioContractExample struct {
+	// Example caption.
+	Summary *string
+	// What the example demonstrates.
+	Description *string
+	// Example value encoded as JSON.
+	ValueJSON string
+}
+
+// A field or alternative with its own shape. Required describes the presence
+// of an object field.
+type StudioContractField struct {
+	// Evaluated field or alternative name.
+	Name string
+	// Whether the enclosing object requires this field.
+	Required bool
+	// Protobuf field number when the declaration assigns one.
+	Number *int
+	// Evaluated field or alternative value.
+	Value *StudioContractValue
+}
+
+// A named authentication scheme and its wire location when assigned by the
+// transport.
+type StudioContractScheme struct {
+	// Declared scheme name.
+	Name *string
+	// Goa scheme kind.
+	Kind string
+	// Location of the credential on the wire.
+	Location *string
+	// Credential field name at that location.
+	WireName *string
+}
+
+// An evaluated Goa named type. Recursive fields refer to this key.
+type StudioContractType struct {
+	// Key used by named values in this service.
+	TypeKey string
+	// Declared Goa type name.
+	Name string
+	// Media type identifier of a Goa result type.
+	MediaType *string
+	// Shape, validations, and examples of the type.
+	Value *StudioContractValue
+}
+
+// The declared discriminator and envelope of a Goa union.
+type StudioContractUnion struct {
+	// Name of the discriminator field when used.
+	TypeField *string
+	// Name of the value field when used.
+	ValueField *string
+	// Whether the discriminator is written beside the selected value's fields.
+	Flatten bool
+	// Whether the selected value is written without a discriminator.
+	Untagged bool
+}
+
+// The evaluated Goa constraints on one value. Length constrains the string,
+// byte sequence, or collection itself.
+type StudioContractValidation struct {
+	// Allowed values encoded as JSON.
+	EnumJSON []string
+	// Goa format name.
+	Format *string
+	// Required regular expression.
+	Pattern *string
+	// Inclusive lower bound.
+	Minimum *float64
+	// Inclusive upper bound.
+	Maximum *float64
+	// Exclusive lower bound.
+	ExclusiveMinimum *float64
+	// Exclusive upper bound.
+	ExclusiveMaximum *float64
+	// Minimum length.
+	MinLength *int
+	// Maximum length.
+	MaxLength *int
+	// Required fields on this use of a named object.
+	RequiredFields []string
+}
+
+// An evaluated value with its own validation, default, and examples. A named
+// value refers to one definition in the service's types.
+type StudioContractValue struct {
+	// Goa type name, or named for a type reference.
+	Type string
+	// Key of the named definition in the service's types.
+	TypeKey *string
+	// Description of this use of the value.
+	Description *string
+	// Object fields or union alternatives in declaration order.
+	Fields []*StudioContractField
+	// Shape and validation of each array item.
+	Item *StudioContractValue
+	// Shape and validation of each map key.
+	Key *StudioContractValue
+	// Shape and validation of each map value.
+	Value *StudioContractValue
+	// Whether the declaration rules out null array items.
+	NonNullableItems *bool
+	// How the declaration identifies a union alternative.
+	Union *StudioContractUnion
+	// Validation declared on this value.
+	Validation *StudioContractValidation
+	// The declared default encoded as JSON, including zero or false when declared.
+	DefaultJSON *string
+	// Examples attached to this value by the design.
+	Examples []*StudioContractExample
+}
+
 // Inline architectural or product Decision anchored to a Flow or Step. Early
 // drafts may hold 0 or 1 option until completed before Agreement.
 type StudioDecisionItem struct {
@@ -3463,23 +3597,82 @@ type StudioFlowStreamEventItem struct {
 	Topic string
 }
 
-// Evaluated Goa HTTP/gRPC method or MCP tool summary shown in a container's
-// Contract Sheet.
-type StudioMethodSummaryItem struct {
+// A caller and the Model relationship whose Calls declaration selects this
+// exposure.
+type StudioMethodCaller struct {
+	// Model key of the caller.
+	CallerKey string
+	// Goa service key when the caller is bound to a service.
+	ServiceKey *string
+	// Model relationship key for the declared call.
+	RelationshipKey string
+}
+
+// A Goa method as exposed over one transport, with the evaluated declaration
+// and wire mappings.
+type StudioMethodItem struct {
 	// Method or tool name.
 	Name string
+	// Stable transport kind and operation name within this service.
+	ExposureKey string
 	// Transport/exposure kind.
 	Kind string
 	// Concise domain description.
 	Description *string
-	// Compact payload type/field summary.
-	PayloadSummary *string
-	// Compact result type/field summary.
-	ResultSummary *string
-	// Declared domain error names.
-	Errors []string
+	// Initial Goa method input.
+	Payload *StudioContractValue
+	// Goa method result outside the stream, when declared.
+	Result *StudioContractValue
+	// Value received in each client stream item.
+	StreamingPayload *StudioContractValue
+	// Value sent in each server stream item.
+	StreamingResult *StudioContractValue
+	// Declared errors for this exposure.
+	Errors []*StudioContractError
+	// Alternative security requirements declared for this exposure.
+	Access []*StudioContractAccess
+	// Names and shapes that this transport exchanges.
+	Wire *StudioMethodWire
+	// Model relationships that call this operation on this transport.
+	Callers []*StudioMethodCaller
 	// @method:<svc>.<op> symbol anchor.
 	DocSymbol string
+}
+
+// An evaluated HTTP verb and complete path.
+type StudioMethodRoute struct {
+	// HTTP verb.
+	Verb string
+	// Full route with its declared parameter names.
+	Path string
+}
+
+// Evaluated transport mappings for one method exposure. Request fields and
+// responses describe values at the wire boundary.
+type StudioMethodWire struct {
+	// HTTP routes, including inherited path prefixes.
+	Routes []*StudioMethodRoute
+	// Path, query, cookie, header, or metadata mappings.
+	RequestFields []*StudioWireField
+	// Body, params, or initial request message.
+	Request *StudioContractValue
+	// Request item as encoded on the stream.
+	StreamRequest *StudioContractValue
+	// Payload field used as the whole request body.
+	BodyAttribute *string
+	// Payload field receiving the query map, or the empty string for the entire
+	// payload.
+	QueryMapAttribute *string
+	// Declared multipart, URL-encoded or raw request body.
+	RequestEncoding *string
+	// Success and declared error responses for this exposure.
+	Responses []*StudioWireResponse
+	// MCP request method that selects the tool or resource.
+	ProtocolMethod *string
+	// Address of a declared MCP resource.
+	ResourceURI *string
+	// Media type of a declared MCP resource.
+	ResourceMimeType *string
 }
 
 // An authored Model view available at the selected evaluated revision.
@@ -3512,6 +3705,17 @@ type StudioProposedDeltaItem struct {
 	Summary *string
 }
 
+// The Goa type declared for a Pulse event or worker job and its definition key
+// when the draft resolves it.
+type StudioPulsePayload struct {
+	// Goa type name given by the Pulse declaration.
+	TypeName string
+	// Named type definition in the stream or worker pool's types.
+	TypeKey *string
+	// When the event is published or what the worker does.
+	Description *string
+}
+
 // Declared Pulse consistent-hash worker pool and its job types.
 type StudioPulsePoolItem struct {
 	// Pool key.
@@ -3522,8 +3726,10 @@ type StudioPulsePoolItem struct {
 	MaxQueuedJobs int
 	// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 	RecoveryGrace *string
-	// Map of job type to Goa payload type name.
-	Jobs map[string]string
+	// Evaluated payload contract for each job type.
+	Jobs map[string]*StudioPulsePayload
+	// Named values in the pool's job payloads.
+	Types []*StudioContractType
 }
 
 // Declared Pulse durable event stream and its typed topics.
@@ -3536,8 +3742,10 @@ type StudioPulseStreamItem struct {
 	MaxLen int
 	// True when the stream explicitly retains events without a MaxLen trim.
 	Unbounded bool
-	// Map of topic name to Goa payload type name.
-	Topics map[string]string
+	// Evaluated payload contract for each topic name.
+	Topics map[string]*StudioPulsePayload
+	// Named values in the stream's topic payloads.
+	Types []*StudioContractType
 }
 
 // Complete evaluated contract summary of one service container for the C4
@@ -3558,8 +3766,10 @@ type StudioServiceContractItem struct {
 	AreaKeys []string
 	// Union of durable state owned by this service's Areas.
 	OwnedState []string
-	// Declared HTTP/gRPC methods and MCP tools.
-	Methods []*StudioMethodSummaryItem
+	// Declared HTTP/gRPC methods and MCP tools and resources.
+	Methods []*StudioMethodItem
+	// Named types used by this service's method exposures.
+	Types []*StudioContractType
 	// Goa-AI durable Agents hosted in this service.
 	Agents []*AgentPolicyItem
 	// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -3619,6 +3829,9 @@ type StudioSnapshotResult struct {
 	Areas []*StudioAreaItem
 	// Declared causal Flows.
 	Flows []*StudioFlowItem
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string
 	// All declared Decisions across Flows.
 	Decisions []*StudioDecisionItem
 	// Revision-bound Decision answer records.
@@ -3654,6 +3867,42 @@ type StudioSnapshotResult struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChangeItem
+}
+
+// A declared mapping between a service attribute and its transport field.
+type StudioWireField struct {
+	// Part of the message carrying the field.
+	Location string
+	// Name in the Goa payload, result or error.
+	Attribute string
+	// Name transmitted by the client or server.
+	WireName string
+	// Whether this transport field must be present.
+	Required bool
+	// Evaluated field type and constraints.
+	Value *StudioContractValue
+}
+
+// A transport response with its status or error code and encoded fields.
+type StudioWireResponse struct {
+	// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+	Code *int
+	// Declared Goa error returned by this response.
+	ErrorName *string
+	// Condition or purpose of the response.
+	Description *string
+	// Declared response media type.
+	ContentType *string
+	// Result or error field used as the entire body.
+	Attribute *string
+	// Result field that selects this response.
+	WhenAttribute *string
+	// Value of that field for which the response is selected.
+	WhenValue *string
+	// Mapped response headers, cookies, or trailers.
+	Fields []*StudioWireField
+	// Response body or message shape.
+	Body *StudioContractValue
 }
 
 // SubmitBriefPayload is the payload type of the highbay service submit_brief
@@ -11209,6 +11458,338 @@ func validatejsonStudioClientPackageItemTransport(value *jsonStudioClientPackage
 	return err
 }
 
+// jsonStudioContractAccessTransport stores JSON fields until they have been validated.
+type jsonStudioContractAccessTransport struct {
+	// Authentication schemes required together.
+	Schemes []*jsonStudioContractSchemeTransport `json:"schemes"`
+	// Scopes required by the design for this alternative.
+	Scopes []string `json:"scopes"`
+}
+
+// validatejsonStudioContractAccessTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractAccessTransport(value *jsonStudioContractAccessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Schemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schemes", "body"))
+	}
+	if value.Scopes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scopes", "body"))
+	}
+	for _, e := range value.Schemes {
+		if e != nil {
+			if err2 := validatejsonStudioContractSchemeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonStudioContractErrorTransport stores JSON fields until they have been validated.
+type jsonStudioContractErrorTransport struct {
+	// Declared error name.
+	Name *string `json:"name"`
+	// Condition that causes the service to return the error.
+	Description *string `json:"description,omitempty"`
+	// Shape of the error payload.
+	Value *jsonStudioContractValueTransport `json:"value"`
+}
+
+// validatejsonStudioContractErrorTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractErrorTransport(value *jsonStudioContractErrorTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonStudioContractExampleTransport stores JSON fields until they have been validated.
+type jsonStudioContractExampleTransport struct {
+	// Example caption.
+	Summary *string `json:"summary,omitempty"`
+	// What the example demonstrates.
+	Description *string `json:"description,omitempty"`
+	// Example value encoded as JSON.
+	ValueJSON *string `json:"value_json"`
+}
+
+// validatejsonStudioContractExampleTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractExampleTransport(value *jsonStudioContractExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ValueJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value_json", "body"))
+	}
+	return err
+}
+
+// jsonStudioContractFieldTransport stores JSON fields until they have been validated.
+type jsonStudioContractFieldTransport struct {
+	// Evaluated field or alternative name.
+	Name *string `json:"name"`
+	// Whether the enclosing object requires this field.
+	Required *bool `json:"required"`
+	// Protobuf field number when the declaration assigns one.
+	Number *studioContractErrorIntTransport `json:"number,omitempty"`
+	// Evaluated field or alternative value.
+	Value *jsonStudioContractValueTransport `json:"value"`
+}
+
+// validatejsonStudioContractFieldTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractFieldTransport(value *jsonStudioContractFieldTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonStudioContractSchemeTransport stores JSON fields until they have been validated.
+type jsonStudioContractSchemeTransport struct {
+	// Declared scheme name.
+	Name *string `json:"name,omitempty"`
+	// Goa scheme kind.
+	Kind *string `json:"kind"`
+	// Location of the credential on the wire.
+	Location *string `json:"location,omitempty"`
+	// Credential field name at that location.
+	WireName *string `json:"wire_name,omitempty"`
+}
+
+// validatejsonStudioContractSchemeTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractSchemeTransport(value *jsonStudioContractSchemeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Kind != nil {
+		if utf8.RuneCountInString(*value.Kind) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.kind", *value.Kind, utf8.RuneCountInString(*value.Kind), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonStudioContractTypeTransport stores JSON fields until they have been validated.
+type jsonStudioContractTypeTransport struct {
+	// Key used by named values in this service.
+	TypeKey *string `json:"type_key"`
+	// Declared Goa type name.
+	Name *string `json:"name"`
+	// Media type identifier of a Goa result type.
+	MediaType *string `json:"media_type,omitempty"`
+	// Shape, validations, and examples of the type.
+	Value *jsonStudioContractValueTransport `json:"value"`
+}
+
+// validatejsonStudioContractTypeTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractTypeTransport(value *jsonStudioContractTypeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TypeKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_key", "body"))
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.TypeKey != nil {
+		if utf8.RuneCountInString(*value.TypeKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type_key", *value.TypeKey, utf8.RuneCountInString(*value.TypeKey), 1, true))
+		}
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonStudioContractUnionTransport stores JSON fields until they have been validated.
+type jsonStudioContractUnionTransport struct {
+	// Name of the discriminator field when used.
+	TypeField *string `json:"type_field,omitempty"`
+	// Name of the value field when used.
+	ValueField *string `json:"value_field,omitempty"`
+	// Whether the discriminator is written beside the selected value's fields.
+	Flatten *bool `json:"flatten"`
+	// Whether the selected value is written without a discriminator.
+	Untagged *bool `json:"untagged"`
+}
+
+// validatejsonStudioContractUnionTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractUnionTransport(value *jsonStudioContractUnionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Flatten == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flatten", "body"))
+	}
+	if value.Untagged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("untagged", "body"))
+	}
+	return err
+}
+
+// jsonStudioContractValidationTransport stores JSON fields until they have been validated.
+type jsonStudioContractValidationTransport struct {
+	// Allowed values encoded as JSON.
+	EnumJSON []string `json:"enum_json,omitempty"`
+	// Goa format name.
+	Format *string `json:"format,omitempty"`
+	// Required regular expression.
+	Pattern *string `json:"pattern,omitempty"`
+	// Inclusive lower bound.
+	Minimum *float64 `json:"minimum,omitempty"`
+	// Inclusive upper bound.
+	Maximum *float64 `json:"maximum,omitempty"`
+	// Exclusive lower bound.
+	ExclusiveMinimum *float64 `json:"exclusive_minimum,omitempty"`
+	// Exclusive upper bound.
+	ExclusiveMaximum *float64 `json:"exclusive_maximum,omitempty"`
+	// Minimum length.
+	MinLength *studioContractErrorIntTransport `json:"min_length,omitempty"`
+	// Maximum length.
+	MaxLength *studioContractErrorIntTransport `json:"max_length,omitempty"`
+	// Required fields on this use of a named object.
+	RequiredFields []string `json:"required_fields,omitempty"`
+}
+
+// validatejsonStudioContractValidationTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractValidationTransport(value *jsonStudioContractValidationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonStudioContractValueTransport stores JSON fields until they have been validated.
+type jsonStudioContractValueTransport struct {
+	// Goa type name, or named for a type reference.
+	Type *string `json:"type"`
+	// Key of the named definition in the service's types.
+	TypeKey *string `json:"type_key,omitempty"`
+	// Description of this use of the value.
+	Description *string `json:"description,omitempty"`
+	// Object fields or union alternatives in declaration order.
+	Fields []*jsonStudioContractFieldTransport `json:"fields,omitempty"`
+	// Shape and validation of each array item.
+	Item *jsonStudioContractValueTransport `json:"item,omitempty"`
+	// Shape and validation of each map key.
+	Key *jsonStudioContractValueTransport `json:"key,omitempty"`
+	// Shape and validation of each map value.
+	Value *jsonStudioContractValueTransport `json:"value,omitempty"`
+	// Whether the declaration rules out null array items.
+	NonNullableItems *bool `json:"non_nullable_items,omitempty"`
+	// How the declaration identifies a union alternative.
+	Union *jsonStudioContractUnionTransport `json:"union,omitempty"`
+	// Validation declared on this value.
+	Validation *jsonStudioContractValidationTransport `json:"validation,omitempty"`
+	// The declared default encoded as JSON, including zero or false when declared.
+	DefaultJSON *string `json:"default_json,omitempty"`
+	// Examples attached to this value by the design.
+	Examples []*jsonStudioContractExampleTransport `json:"examples,omitempty"`
+}
+
+// validatejsonStudioContractValueTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioContractValueTransport(value *jsonStudioContractValueTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if value.Type != nil {
+		if utf8.RuneCountInString(*value.Type) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type", *value.Type, utf8.RuneCountInString(*value.Type), 1, true))
+		}
+	}
+	for _, e := range value.Fields {
+		if e != nil {
+			if err2 := validatejsonStudioContractFieldTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Item != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Item); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Key != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Key); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Value != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Union != nil {
+		if err2 := validatejsonStudioContractUnionTransport(value.Union); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := validatejsonStudioContractExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonStudioDecisionItemTransport stores JSON fields until they have been validated.
 type jsonStudioDecisionItemTransport struct {
 	// Stable Decision key.
@@ -11882,37 +12463,95 @@ func validatejsonStudioFlowStreamEventItemTransport(value *jsonStudioFlowStreamE
 	return err
 }
 
-// jsonStudioMethodSummaryItemTransport stores JSON fields until they have been validated.
-type jsonStudioMethodSummaryItemTransport struct {
+// jsonStudioMethodCallerTransport stores JSON fields until they have been validated.
+type jsonStudioMethodCallerTransport struct {
+	// Model key of the caller.
+	CallerKey *string `json:"caller_key"`
+	// Goa service key when the caller is bound to a service.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Model relationship key for the declared call.
+	RelationshipKey *string `json:"relationship_key"`
+}
+
+// validatejsonStudioMethodCallerTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioMethodCallerTransport(value *jsonStudioMethodCallerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CallerKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("caller_key", "body"))
+	}
+	if value.RelationshipKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("relationship_key", "body"))
+	}
+	if value.CallerKey != nil {
+		if utf8.RuneCountInString(*value.CallerKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.caller_key", *value.CallerKey, utf8.RuneCountInString(*value.CallerKey), 1, true))
+		}
+	}
+	if value.RelationshipKey != nil {
+		if utf8.RuneCountInString(*value.RelationshipKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.relationship_key", *value.RelationshipKey, utf8.RuneCountInString(*value.RelationshipKey), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonStudioMethodItemTransport stores JSON fields until they have been validated.
+type jsonStudioMethodItemTransport struct {
 	// Method or tool name.
 	Name *string `json:"name"`
+	// Stable transport kind and operation name within this service.
+	ExposureKey *string `json:"exposure_key"`
 	// Transport/exposure kind.
 	Kind *string `json:"kind"`
 	// Concise domain description.
 	Description *string `json:"description,omitempty"`
-	// Compact payload type/field summary.
-	PayloadSummary *string `json:"payload_summary,omitempty"`
-	// Compact result type/field summary.
-	ResultSummary *string `json:"result_summary,omitempty"`
-	// Declared domain error names.
-	Errors []string `json:"errors"`
+	// Initial Goa method input.
+	Payload *jsonStudioContractValueTransport `json:"payload,omitempty"`
+	// Goa method result outside the stream, when declared.
+	Result *jsonStudioContractValueTransport `json:"result,omitempty"`
+	// Value received in each client stream item.
+	StreamingPayload *jsonStudioContractValueTransport `json:"streaming_payload,omitempty"`
+	// Value sent in each server stream item.
+	StreamingResult *jsonStudioContractValueTransport `json:"streaming_result,omitempty"`
+	// Declared errors for this exposure.
+	Errors []*jsonStudioContractErrorTransport `json:"errors"`
+	// Alternative security requirements declared for this exposure.
+	Access []*jsonStudioContractAccessTransport `json:"access"`
+	// Names and shapes that this transport exchanges.
+	Wire *jsonStudioMethodWireTransport `json:"wire"`
+	// Model relationships that call this operation on this transport.
+	Callers []*jsonStudioMethodCallerTransport `json:"callers"`
 	// @method:<svc>.<op> symbol anchor.
 	DocSymbol *string `json:"doc_symbol"`
 }
 
-// validatejsonStudioMethodSummaryItemTransport checks decoded JSON before it becomes a service value.
-func validatejsonStudioMethodSummaryItemTransport(value *jsonStudioMethodSummaryItemTransport) (err error) {
+// validatejsonStudioMethodItemTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioMethodItemTransport(value *jsonStudioMethodItemTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
+	if value.ExposureKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("exposure_key", "body"))
+	}
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Errors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("errors", "body"))
+	}
+	if value.Access == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("access", "body"))
+	}
+	if value.Wire == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire", "body"))
+	}
+	if value.Callers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callers", "body"))
 	}
 	if value.DocSymbol == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("doc_symbol", "body"))
@@ -11922,14 +12561,169 @@ func validatejsonStudioMethodSummaryItemTransport(value *jsonStudioMethodSummary
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
 		}
 	}
+	if value.ExposureKey != nil {
+		if utf8.RuneCountInString(*value.ExposureKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.exposure_key", *value.ExposureKey, utf8.RuneCountInString(*value.ExposureKey), 1, true))
+		}
+	}
 	if value.Kind != nil {
-		if !(*value.Kind == "http" || *value.Kind == "grpc" || *value.Kind == "http_sse" || *value.Kind == "grpc_stream" || *value.Kind == "mcp_tool" || *value.Kind == "mcp_resource") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"http", "grpc", "http_sse", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		if !(*value.Kind == "http" || *value.Kind == "http_sse" || *value.Kind == "http_websocket" || *value.Kind == "grpc" || *value.Kind == "grpc_stream" || *value.Kind == "mcp_tool" || *value.Kind == "mcp_resource") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"http", "http_sse", "http_websocket", "grpc", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		}
+	}
+	if value.Payload != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Payload); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Result != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Result); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamingPayload != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.StreamingPayload); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamingResult != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.StreamingResult); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Errors {
+		if e != nil {
+			if err2 := validatejsonStudioContractErrorTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Access {
+		if e != nil {
+			if err2 := validatejsonStudioContractAccessTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Wire != nil {
+		if err2 := validatejsonStudioMethodWireTransport(value.Wire); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Callers {
+		if e != nil {
+			if err2 := validatejsonStudioMethodCallerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.DocSymbol != nil {
 		if utf8.RuneCountInString(*value.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.doc_symbol", *value.DocSymbol, utf8.RuneCountInString(*value.DocSymbol), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonStudioMethodRouteTransport stores JSON fields until they have been validated.
+type jsonStudioMethodRouteTransport struct {
+	// HTTP verb.
+	Verb *string `json:"verb"`
+	// Full route with its declared parameter names.
+	Path *string `json:"path"`
+}
+
+// validatejsonStudioMethodRouteTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioMethodRouteTransport(value *jsonStudioMethodRouteTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Verb == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verb", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Verb != nil {
+		if utf8.RuneCountInString(*value.Verb) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verb", *value.Verb, utf8.RuneCountInString(*value.Verb), 1, true))
+		}
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonStudioMethodWireTransport stores JSON fields until they have been validated.
+type jsonStudioMethodWireTransport struct {
+	// HTTP routes, including inherited path prefixes.
+	Routes []*jsonStudioMethodRouteTransport `json:"routes,omitempty"`
+	// Path, query, cookie, header, or metadata mappings.
+	RequestFields []*jsonStudioWireFieldTransport `json:"request_fields"`
+	// Body, params, or initial request message.
+	Request *jsonStudioContractValueTransport `json:"request,omitempty"`
+	// Request item as encoded on the stream.
+	StreamRequest *jsonStudioContractValueTransport `json:"stream_request,omitempty"`
+	// Payload field used as the whole request body.
+	BodyAttribute *string `json:"body_attribute,omitempty"`
+	// Payload field receiving the query map, or the empty string for the entire
+	// payload.
+	QueryMapAttribute *string `json:"query_map_attribute,omitempty"`
+	// Declared multipart, URL-encoded or raw request body.
+	RequestEncoding *string `json:"request_encoding,omitempty"`
+	// Success and declared error responses for this exposure.
+	Responses []*jsonStudioWireResponseTransport `json:"responses"`
+	// MCP request method that selects the tool or resource.
+	ProtocolMethod *string `json:"protocol_method,omitempty"`
+	// Address of a declared MCP resource.
+	ResourceURI *string `json:"resource_uri,omitempty"`
+	// Media type of a declared MCP resource.
+	ResourceMimeType *string `json:"resource_mime_type,omitempty"`
+}
+
+// validatejsonStudioMethodWireTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioMethodWireTransport(value *jsonStudioMethodWireTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_fields", "body"))
+	}
+	if value.Responses == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responses", "body"))
+	}
+	for _, e := range value.Routes {
+		if e != nil {
+			if err2 := validatejsonStudioMethodRouteTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.RequestFields {
+		if e != nil {
+			if err2 := validatejsonStudioWireFieldTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Request != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Request); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamRequest != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.StreamRequest); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Responses {
+		if e != nil {
+			if err2 := validatejsonStudioWireResponseTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -12013,6 +12807,32 @@ func validatejsonStudioProposedDeltaItemTransport(value *jsonStudioProposedDelta
 	return err
 }
 
+// jsonStudioPulsePayloadTransport stores JSON fields until they have been validated.
+type jsonStudioPulsePayloadTransport struct {
+	// Goa type name given by the Pulse declaration.
+	TypeName *string `json:"type_name"`
+	// Named type definition in the stream or worker pool's types.
+	TypeKey *string `json:"type_key,omitempty"`
+	// When the event is published or what the worker does.
+	Description *string `json:"description,omitempty"`
+}
+
+// validatejsonStudioPulsePayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioPulsePayloadTransport(value *jsonStudioPulsePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TypeName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_name", "body"))
+	}
+	if value.TypeName != nil {
+		if utf8.RuneCountInString(*value.TypeName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type_name", *value.TypeName, utf8.RuneCountInString(*value.TypeName), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonStudioPulsePoolItemTransport stores JSON fields until they have been validated.
 type jsonStudioPulsePoolItemTransport struct {
 	// Pool key.
@@ -12023,8 +12843,10 @@ type jsonStudioPulsePoolItemTransport struct {
 	MaxQueuedJobs *studioPulsePoolItemIntTransport `json:"max_queued_jobs"`
 	// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 	RecoveryGrace *string `json:"recovery_grace,omitempty"`
-	// Map of job type to Goa payload type name.
-	Jobs map[string]string `json:"jobs"`
+	// Evaluated payload contract for each job type.
+	Jobs map[string]*jsonStudioPulsePayloadTransport `json:"jobs"`
+	// Named values in the pool's job payloads.
+	Types []*jsonStudioContractTypeTransport `json:"types"`
 }
 
 // validatejsonStudioPulsePoolItemTransport checks decoded JSON before it becomes a service value.
@@ -12041,6 +12863,9 @@ func validatejsonStudioPulsePoolItemTransport(value *jsonStudioPulsePoolItemTran
 	if value.Jobs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("jobs", "body"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
@@ -12049,6 +12874,20 @@ func validatejsonStudioPulsePoolItemTransport(value *jsonStudioPulsePoolItemTran
 	if value.MaxQueuedJobs != nil {
 		if int(*value.MaxQueuedJobs) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_queued_jobs", int(*value.MaxQueuedJobs), 0, true))
+		}
+	}
+	for _, v := range value.Jobs {
+		if v != nil {
+			if err2 := validatejsonStudioPulsePayloadTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validatejsonStudioContractTypeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -12064,8 +12903,10 @@ type jsonStudioPulseStreamItemTransport struct {
 	MaxLen *studioPulseStreamItemIntTransport `json:"max_len"`
 	// True when the stream explicitly retains events without a MaxLen trim.
 	Unbounded *bool `json:"unbounded"`
-	// Map of topic name to Goa payload type name.
-	Topics map[string]string `json:"topics"`
+	// Evaluated payload contract for each topic name.
+	Topics map[string]*jsonStudioPulsePayloadTransport `json:"topics"`
+	// Named values in the stream's topic payloads.
+	Types []*jsonStudioContractTypeTransport `json:"types"`
 }
 
 // validatejsonStudioPulseStreamItemTransport checks decoded JSON before it becomes a service value.
@@ -12085,6 +12926,9 @@ func validatejsonStudioPulseStreamItemTransport(value *jsonStudioPulseStreamItem
 	if value.Topics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("topics", "body"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
@@ -12093,6 +12937,20 @@ func validatejsonStudioPulseStreamItemTransport(value *jsonStudioPulseStreamItem
 	if value.MaxLen != nil {
 		if int(*value.MaxLen) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_len", int(*value.MaxLen), 0, true))
+		}
+	}
+	for _, v := range value.Topics {
+		if v != nil {
+			if err2 := validatejsonStudioPulsePayloadTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validatejsonStudioContractTypeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -12114,8 +12972,10 @@ type jsonStudioServiceContractItemTransport struct {
 	AreaKeys []string `json:"area_keys"`
 	// Union of durable state owned by this service's Areas.
 	OwnedState []string `json:"owned_state"`
-	// Declared HTTP/gRPC methods and MCP tools.
-	Methods []*jsonStudioMethodSummaryItemTransport `json:"methods"`
+	// Declared HTTP/gRPC methods and MCP tools and resources.
+	Methods []*jsonStudioMethodItemTransport `json:"methods"`
+	// Named types used by this service's method exposures.
+	Types []*jsonStudioContractTypeTransport `json:"types"`
 	// Goa-AI durable Agents hosted in this service.
 	Agents []*jsonAgentPolicyItemTransport `json:"agents"`
 	// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -12157,6 +13017,9 @@ func validatejsonStudioServiceContractItemTransport(value *jsonStudioServiceCont
 	if value.Methods == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("methods", "body"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if value.Agents == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agents", "body"))
 	}
@@ -12195,7 +13058,14 @@ func validatejsonStudioServiceContractItemTransport(value *jsonStudioServiceCont
 	}
 	for _, e := range value.Methods {
 		if e != nil {
-			if err2 := validatejsonStudioMethodSummaryItemTransport(e); err2 != nil {
+			if err2 := validatejsonStudioMethodItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validatejsonStudioContractTypeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -12292,6 +13162,9 @@ type jsonStudioSnapshotResultTransport struct {
 	Areas []*jsonStudioAreaItemTransport `json:"areas"`
 	// Declared causal Flows.
 	Flows []*jsonStudioFlowItemTransport `json:"flows"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `json:"proposal_flow_keys"`
 	// All declared Decisions across Flows.
 	Decisions []*jsonStudioDecisionItemTransport `json:"decisions"`
 	// Revision-bound Decision answer records.
@@ -12369,6 +13242,9 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 	}
 	if value.Flows == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	if value.ProposalFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_flow_keys", "body"))
 	}
 	if value.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
@@ -12533,6 +13409,108 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 			if err2 := validatejsonStudioChangeItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// jsonStudioWireFieldTransport stores JSON fields until they have been validated.
+type jsonStudioWireFieldTransport struct {
+	// Part of the message carrying the field.
+	Location *string `json:"location"`
+	// Name in the Goa payload, result or error.
+	Attribute *string `json:"attribute"`
+	// Name transmitted by the client or server.
+	WireName *string `json:"wire_name"`
+	// Whether this transport field must be present.
+	Required *bool `json:"required"`
+	// Evaluated field type and constraints.
+	Value *jsonStudioContractValueTransport `json:"value"`
+}
+
+// validatejsonStudioWireFieldTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioWireFieldTransport(value *jsonStudioWireFieldTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Location == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("location", "body"))
+	}
+	if value.Attribute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attribute", "body"))
+	}
+	if value.WireName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire_name", "body"))
+	}
+	if value.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.Location != nil {
+		if !(*value.Location == "path" || *value.Location == "query" || *value.Location == "header" || *value.Location == "cookie" || *value.Location == "metadata" || *value.Location == "trailer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location", *value.Location, []any{"path", "query", "header", "cookie", "metadata", "trailer"}))
+		}
+	}
+	if value.Attribute != nil {
+		if utf8.RuneCountInString(*value.Attribute) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.attribute", *value.Attribute, utf8.RuneCountInString(*value.Attribute), 1, true))
+		}
+	}
+	if value.WireName != nil {
+		if utf8.RuneCountInString(*value.WireName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.wire_name", *value.WireName, utf8.RuneCountInString(*value.WireName), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonStudioWireResponseTransport stores JSON fields until they have been validated.
+type jsonStudioWireResponseTransport struct {
+	// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+	Code *studioMethodItemIntTransport `json:"code,omitempty"`
+	// Declared Goa error returned by this response.
+	ErrorName *string `json:"error_name,omitempty"`
+	// Condition or purpose of the response.
+	Description *string `json:"description,omitempty"`
+	// Declared response media type.
+	ContentType *string `json:"content_type,omitempty"`
+	// Result or error field used as the entire body.
+	Attribute *string `json:"attribute,omitempty"`
+	// Result field that selects this response.
+	WhenAttribute *string `json:"when_attribute,omitempty"`
+	// Value of that field for which the response is selected.
+	WhenValue *string `json:"when_value,omitempty"`
+	// Mapped response headers, cookies, or trailers.
+	Fields []*jsonStudioWireFieldTransport `json:"fields"`
+	// Response body or message shape.
+	Body *jsonStudioContractValueTransport `json:"body,omitempty"`
+}
+
+// validatejsonStudioWireResponseTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioWireResponseTransport(value *jsonStudioWireResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Fields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fields", "body"))
+	}
+	for _, e := range value.Fields {
+		if e != nil {
+			if err2 := validatejsonStudioWireFieldTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Body != nil {
+		if err2 := validatejsonStudioContractValueTransport(value.Body); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -15434,6 +16412,26 @@ func ValidatestoryRefreshResultIntTransport(value storyRefreshResultIntTransport
 	return err
 }
 
+// studioContractErrorIntTransport stores JSON fields until they have been validated.
+type studioContractErrorIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *studioContractErrorIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode studioContractErrorIntTransport integer: %w", err)
+	}
+	*value = studioContractErrorIntTransport(number)
+	return nil
+}
+
+// ValidatestudioContractErrorIntTransport checks decoded JSON before it becomes a service value.
+func ValidatestudioContractErrorIntTransport(value studioContractErrorIntTransport) (err error) {
+
+	return err
+}
+
 // studioDesignDocRefItemIntTransport stores JSON fields until they have been validated.
 type studioDesignDocRefItemIntTransport int
 
@@ -15450,6 +16448,26 @@ func (value *studioDesignDocRefItemIntTransport) UnmarshalJSON(data []byte) erro
 
 // ValidatestudioDesignDocRefItemIntTransport checks decoded JSON before it becomes a service value.
 func ValidatestudioDesignDocRefItemIntTransport(value studioDesignDocRefItemIntTransport) (err error) {
+
+	return err
+}
+
+// studioMethodItemIntTransport stores JSON fields until they have been validated.
+type studioMethodItemIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *studioMethodItemIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode studioMethodItemIntTransport integer: %w", err)
+	}
+	*value = studioMethodItemIntTransport(number)
+	return nil
+}
+
+// ValidatestudioMethodItemIntTransport checks decoded JSON before it becomes a service value.
+func ValidatestudioMethodItemIntTransport(value studioMethodItemIntTransport) (err error) {
 
 	return err
 }
@@ -18066,6 +19084,113 @@ func validateStudioClientPackageItemOriginal(value *StudioClientPackageItem) (er
 	return err
 }
 
+// validateStudioContractAccessOriginal checks the original typed value before JSON conversion.
+func validateStudioContractAccessOriginal(value *StudioContractAccess) (err error) {
+	if value.Schemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schemes", "value"))
+	}
+	if value.Scopes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scopes", "value"))
+	}
+	for _, e := range value.Schemes {
+		if e != nil {
+			if err2 := validateStudioContractSchemeOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateStudioContractSchemeOriginal checks the original typed value before JSON conversion.
+func validateStudioContractSchemeOriginal(value *StudioContractScheme) (err error) {
+	if utf8.RuneCountInString(value.Kind) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.kind", value.Kind, utf8.RuneCountInString(value.Kind), 1, true))
+	}
+	return err
+}
+
+// validateStudioContractErrorOriginal checks the original typed value before JSON conversion.
+func validateStudioContractErrorOriginal(value *StudioContractError) (err error) {
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "value"))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if value.Value != nil {
+		if err2 := validateStudioContractValueOriginal(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateStudioContractValueOriginal checks the original typed value before JSON conversion.
+func validateStudioContractValueOriginal(value *StudioContractValue) (err error) {
+	if utf8.RuneCountInString(value.Type) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.type", value.Type, utf8.RuneCountInString(value.Type), 1, true))
+	}
+	for _, e := range value.Fields {
+		if e != nil {
+			if err2 := validateStudioContractFieldOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Item != nil {
+		if err2 := validateStudioContractValueOriginal(value.Item); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Key != nil {
+		if err2 := validateStudioContractValueOriginal(value.Key); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Value != nil {
+		if err2 := validateStudioContractValueOriginal(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateStudioContractFieldOriginal checks the original typed value before JSON conversion.
+func validateStudioContractFieldOriginal(value *StudioContractField) (err error) {
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "value"))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if value.Value != nil {
+		if err2 := validateStudioContractValueOriginal(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateStudioContractTypeOriginal checks the original typed value before JSON conversion.
+func validateStudioContractTypeOriginal(value *StudioContractType) (err error) {
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "value"))
+	}
+	if utf8.RuneCountInString(value.TypeKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.type_key", value.TypeKey, utf8.RuneCountInString(value.TypeKey), 1, true))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if value.Value != nil {
+		if err2 := validateStudioContractValueOriginal(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // validateStudioDecisionItemOriginal checks the original typed value before JSON conversion.
 func validateStudioDecisionItemOriginal(value *StudioDecisionItem) (err error) {
 	if value.Options == nil {
@@ -18356,19 +19481,183 @@ func validateStudioFlowPoolJobItemOriginal(value *StudioFlowPoolJobItem) (err er
 	return err
 }
 
-// validateStudioMethodSummaryItemOriginal checks the original typed value before JSON conversion.
-func validateStudioMethodSummaryItemOriginal(value *StudioMethodSummaryItem) (err error) {
+// validateStudioMethodCallerOriginal checks the original typed value before JSON conversion.
+func validateStudioMethodCallerOriginal(value *StudioMethodCaller) (err error) {
+	if utf8.RuneCountInString(value.CallerKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.caller_key", value.CallerKey, utf8.RuneCountInString(value.CallerKey), 1, true))
+	}
+	if utf8.RuneCountInString(value.RelationshipKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.relationship_key", value.RelationshipKey, utf8.RuneCountInString(value.RelationshipKey), 1, true))
+	}
+	return err
+}
+
+// validateStudioMethodItemOriginal checks the original typed value before JSON conversion.
+func validateStudioMethodItemOriginal(value *StudioMethodItem) (err error) {
 	if value.Errors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("errors", "value"))
+	}
+	if value.Access == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("access", "value"))
+	}
+	if value.Wire == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire", "value"))
+	}
+	if value.Callers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callers", "value"))
 	}
 	if utf8.RuneCountInString(value.Name) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
 	}
-	if !(value.Kind == "http" || value.Kind == "grpc" || value.Kind == "http_sse" || value.Kind == "grpc_stream" || value.Kind == "mcp_tool" || value.Kind == "mcp_resource") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"http", "grpc", "http_sse", "grpc_stream", "mcp_tool", "mcp_resource"}))
+	if utf8.RuneCountInString(value.ExposureKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.exposure_key", value.ExposureKey, utf8.RuneCountInString(value.ExposureKey), 1, true))
+	}
+	if !(value.Kind == "http" || value.Kind == "http_sse" || value.Kind == "http_websocket" || value.Kind == "grpc" || value.Kind == "grpc_stream" || value.Kind == "mcp_tool" || value.Kind == "mcp_resource") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"http", "http_sse", "http_websocket", "grpc", "grpc_stream", "mcp_tool", "mcp_resource"}))
+	}
+	if value.Payload != nil {
+		if err2 := validateStudioContractValueOriginal(value.Payload); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Result != nil {
+		if err2 := validateStudioContractValueOriginal(value.Result); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamingPayload != nil {
+		if err2 := validateStudioContractValueOriginal(value.StreamingPayload); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamingResult != nil {
+		if err2 := validateStudioContractValueOriginal(value.StreamingResult); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Errors {
+		if e != nil {
+			if err2 := validateStudioContractErrorOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Access {
+		if e != nil {
+			if err2 := validateStudioContractAccessOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Wire != nil {
+		if err2 := validateStudioMethodWireOriginal(value.Wire); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Callers {
+		if e != nil {
+			if err2 := validateStudioMethodCallerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	if utf8.RuneCountInString(value.DocSymbol) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.doc_symbol", value.DocSymbol, utf8.RuneCountInString(value.DocSymbol), 1, true))
+	}
+	return err
+}
+
+// validateStudioMethodWireOriginal checks the original typed value before JSON conversion.
+func validateStudioMethodWireOriginal(value *StudioMethodWire) (err error) {
+	if value.RequestFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_fields", "value"))
+	}
+	if value.Responses == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responses", "value"))
+	}
+	for _, e := range value.Routes {
+		if e != nil {
+			if err2 := validateStudioMethodRouteOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.RequestFields {
+		if e != nil {
+			if err2 := validateStudioWireFieldOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Request != nil {
+		if err2 := validateStudioContractValueOriginal(value.Request); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamRequest != nil {
+		if err2 := validateStudioContractValueOriginal(value.StreamRequest); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Responses {
+		if e != nil {
+			if err2 := validateStudioWireResponseOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateStudioMethodRouteOriginal checks the original typed value before JSON conversion.
+func validateStudioMethodRouteOriginal(value *StudioMethodRoute) (err error) {
+	if utf8.RuneCountInString(value.Verb) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.verb", value.Verb, utf8.RuneCountInString(value.Verb), 1, true))
+	}
+	if utf8.RuneCountInString(value.Path) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.path", value.Path, utf8.RuneCountInString(value.Path), 1, true))
+	}
+	return err
+}
+
+// validateStudioWireFieldOriginal checks the original typed value before JSON conversion.
+func validateStudioWireFieldOriginal(value *StudioWireField) (err error) {
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "value"))
+	}
+	if !(value.Location == "path" || value.Location == "query" || value.Location == "header" || value.Location == "cookie" || value.Location == "metadata" || value.Location == "trailer") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.location", value.Location, []any{"path", "query", "header", "cookie", "metadata", "trailer"}))
+	}
+	if utf8.RuneCountInString(value.Attribute) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.attribute", value.Attribute, utf8.RuneCountInString(value.Attribute), 1, true))
+	}
+	if utf8.RuneCountInString(value.WireName) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.wire_name", value.WireName, utf8.RuneCountInString(value.WireName), 1, true))
+	}
+	if value.Value != nil {
+		if err2 := validateStudioContractValueOriginal(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateStudioWireResponseOriginal checks the original typed value before JSON conversion.
+func validateStudioWireResponseOriginal(value *StudioWireResponse) (err error) {
+	if value.Fields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fields", "value"))
+	}
+	for _, e := range value.Fields {
+		if e != nil {
+			if err2 := validateStudioWireFieldOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Body != nil {
+		if err2 := validateStudioContractValueOriginal(value.Body); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -18381,16 +19670,41 @@ func validateStudioModelViewItemOriginal(value *StudioModelViewItem) (err error)
 	return err
 }
 
+// validateStudioPulsePayloadOriginal checks the original typed value before JSON conversion.
+func validateStudioPulsePayloadOriginal(value *StudioPulsePayload) (err error) {
+	if utf8.RuneCountInString(value.TypeName) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.type_name", value.TypeName, utf8.RuneCountInString(value.TypeName), 1, true))
+	}
+	return err
+}
+
 // validateStudioPulsePoolItemOriginal checks the original typed value before JSON conversion.
 func validateStudioPulsePoolItemOriginal(value *StudioPulsePoolItem) (err error) {
 	if value.Jobs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("jobs", "value"))
+	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "value"))
 	}
 	if utf8.RuneCountInString(value.Key) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
 	}
 	if value.MaxQueuedJobs < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.max_queued_jobs", value.MaxQueuedJobs, 0, true))
+	}
+	for _, v := range value.Jobs {
+		if v != nil {
+			if err2 := validateStudioPulsePayloadOriginal(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -18400,11 +19714,28 @@ func validateStudioPulseStreamItemOriginal(value *StudioPulseStreamItem) (err er
 	if value.Topics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("topics", "value"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "value"))
+	}
 	if utf8.RuneCountInString(value.Key) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
 	}
 	if value.MaxLen < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.max_len", value.MaxLen, 0, true))
+	}
+	for _, v := range value.Topics {
+		if v != nil {
+			if err2 := validateStudioPulsePayloadOriginal(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -18422,6 +19753,9 @@ func validateStudioServiceContractItemOriginal(value *StudioServiceContractItem)
 	}
 	if value.Methods == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("methods", "value"))
+	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "value"))
 	}
 	if value.Agents == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agents", "value"))
@@ -18457,7 +19791,14 @@ func validateStudioServiceContractItemOriginal(value *StudioServiceContractItem)
 	}
 	for _, e := range value.Methods {
 		if e != nil {
-			if err2 := validateStudioMethodSummaryItemOriginal(e); err2 != nil {
+			if err2 := validateStudioMethodItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validateStudioContractTypeOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -18523,6 +19864,9 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 	}
 	if value.Flows == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "value"))
+	}
+	if value.ProposalFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_flow_keys", "value"))
 	}
 	if value.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "value"))
@@ -39473,6 +40817,1014 @@ func DecodeStudioClientPackageItem(data []byte) (out *StudioClientPackageItem, e
 	return out, nil
 }
 
+// EncodeStudioContractAccess turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractAccess(in *StudioContractAccess) ([]byte, error) {
+	if err := checkStudioContractAccessValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractAccess JSON: %w", err)
+	}
+	if err := validateStudioContractAccessOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioContractAccess value: %w", err)
+	}
+	var body *jsonStudioContractAccessTransport
+	{
+		body = &jsonStudioContractAccessTransport{}
+		body.Schemes = make([]*jsonStudioContractSchemeTransport, len(in.Schemes))
+		for i, val := range in.Schemes {
+			if val == nil {
+				body.Schemes[i] = nil
+				continue
+			}
+			body.Schemes[i] = encodeStudioContractSchemeToStudioContractSchemeTransport(val)
+		}
+		body.Scopes = make([]string, len(in.Scopes))
+		for i, val := range in.Scopes {
+			body.Scopes[i] = val
+		}
+	}
+	if err := validatejsonStudioContractAccessTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractAccess JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractAccess JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractAccessValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractAccessValue(in *StudioContractAccess) error {
+	if err := checkStudioContractAccessValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractAccess value: %w", err)
+	}
+	if err := validateStudioContractAccessOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioContractAccess value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractAccess")
+	}
+
+	var body *jsonStudioContractAccessTransport
+	{
+		body = &jsonStudioContractAccessTransport{}
+		body.Schemes = make([]*jsonStudioContractSchemeTransport, len(in.Schemes))
+		for i, val := range in.Schemes {
+			if val == nil {
+				body.Schemes[i] = nil
+				continue
+			}
+			body.Schemes[i] = encodeStudioContractSchemeToStudioContractSchemeTransport(val)
+		}
+		body.Scopes = make([]string, len(in.Scopes))
+		for i, val := range in.Scopes {
+			body.Scopes[i] = val
+		}
+	}
+	if err := validatejsonStudioContractAccessTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractAccess value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractAccess checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractAccess(data []byte) (out *StudioContractAccess, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractAccess JSON: %w", err)
+	}
+	if err := validateStudioContractAccessJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractAccess JSON: %w", err)
+	}
+	var body *jsonStudioContractAccessTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractAccess JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractAccess JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractAccess JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractAccessTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractAccess JSON: %w", err)
+	}
+	{
+		out = &StudioContractAccess{}
+		out.Schemes = make([]*StudioContractScheme, len(body.Schemes))
+		for i, val := range body.Schemes {
+			if val == nil {
+				out.Schemes[i] = nil
+				continue
+			}
+			out.Schemes[i] = decodeStudioContractSchemeTransportToStudioContractScheme(val)
+		}
+		out.Scopes = make([]string, len(body.Scopes))
+		for i, val := range body.Scopes {
+			out.Scopes[i] = val
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioContractError turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractError(in *StudioContractError) ([]byte, error) {
+	if err := checkStudioContractErrorValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractError JSON: %w", err)
+	}
+	if err := validateStudioContractErrorOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioContractError value: %w", err)
+	}
+	var body *jsonStudioContractErrorTransport
+	{
+		body = &jsonStudioContractErrorTransport{
+			Name:        &in.Name,
+			Description: in.Description,
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport(in.Value)
+	}
+	if err := validatejsonStudioContractErrorTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractError JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractError JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractErrorValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractErrorValue(in *StudioContractError) error {
+	if err := checkStudioContractErrorValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractError value: %w", err)
+	}
+	if err := validateStudioContractErrorOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioContractError value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractError")
+	}
+
+	var body *jsonStudioContractErrorTransport
+	{
+		body = &jsonStudioContractErrorTransport{
+			Name:        &in.Name,
+			Description: in.Description,
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport(in.Value)
+	}
+	if err := validatejsonStudioContractErrorTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractError value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractError checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractError(data []byte) (out *StudioContractError, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractError JSON: %w", err)
+	}
+	if err := validateStudioContractErrorJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractError JSON: %w", err)
+	}
+	var body *jsonStudioContractErrorTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractError JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractError JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractError JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractErrorTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractError JSON: %w", err)
+	}
+	{
+		out = &StudioContractError{
+			Name:        *body.Name,
+			Description: body.Description,
+		}
+		out.Value = decodeStudioContractValueTransportToStudioContractValue(body.Value)
+	}
+	return out, nil
+}
+
+// EncodeStudioContractExample turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractExample(in *StudioContractExample) ([]byte, error) {
+	if err := checkStudioContractExampleValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractExample JSON: %w", err)
+	}
+	var body *jsonStudioContractExampleTransport
+	{
+		body = &jsonStudioContractExampleTransport{
+			Summary:     in.Summary,
+			Description: in.Description,
+			ValueJSON:   &in.ValueJSON,
+		}
+	}
+	if err := validatejsonStudioContractExampleTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractExample JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractExample JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractExampleValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractExampleValue(in *StudioContractExample) error {
+	if err := checkStudioContractExampleValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractExample value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractExample")
+	}
+
+	var body *jsonStudioContractExampleTransport
+	{
+		body = &jsonStudioContractExampleTransport{
+			Summary:     in.Summary,
+			Description: in.Description,
+			ValueJSON:   &in.ValueJSON,
+		}
+	}
+	if err := validatejsonStudioContractExampleTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractExample value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractExample checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractExample(data []byte) (out *StudioContractExample, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractExample JSON: %w", err)
+	}
+	if err := validateStudioContractErrorJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractExample JSON: %w", err)
+	}
+	var body *jsonStudioContractExampleTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractExample JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractExample JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractExample JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractExampleTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractExample JSON: %w", err)
+	}
+	{
+		out = &StudioContractExample{
+			Summary:     body.Summary,
+			Description: body.Description,
+			ValueJSON:   *body.ValueJSON,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioContractField turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractField(in *StudioContractField) ([]byte, error) {
+	if err := checkStudioContractFieldValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractField JSON: %w", err)
+	}
+	if err := validateStudioContractFieldOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioContractField value: %w", err)
+	}
+	var body *jsonStudioContractFieldTransport
+	{
+		body = &jsonStudioContractFieldTransport{
+			Name:     &in.Name,
+			Required: &in.Required,
+		}
+		if in.Number != nil {
+			number := studioContractErrorIntTransport(*in.Number)
+			body.Number = &number
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport2(in.Value)
+	}
+	if err := validatejsonStudioContractFieldTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractField JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractField JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractFieldValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractFieldValue(in *StudioContractField) error {
+	if err := checkStudioContractFieldValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractField value: %w", err)
+	}
+	if err := validateStudioContractFieldOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioContractField value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractField")
+	}
+
+	var body *jsonStudioContractFieldTransport
+	{
+		body = &jsonStudioContractFieldTransport{
+			Name:     &in.Name,
+			Required: &in.Required,
+		}
+		if in.Number != nil {
+			number := studioContractErrorIntTransport(*in.Number)
+			body.Number = &number
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport2(in.Value)
+	}
+	if err := validatejsonStudioContractFieldTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractField value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractField checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractField(data []byte) (out *StudioContractField, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractField JSON: %w", err)
+	}
+	if err := validateStudioContractErrorJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractField JSON: %w", err)
+	}
+	var body *jsonStudioContractFieldTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractField JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractField JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractField JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractFieldTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractField JSON: %w", err)
+	}
+	{
+		out = &StudioContractField{
+			Name:     *body.Name,
+			Required: *body.Required,
+		}
+		if body.Number != nil {
+			number := int(*body.Number)
+			out.Number = &number
+		}
+		out.Value = decodeStudioContractValueTransportToStudioContractValue(body.Value)
+	}
+	return out, nil
+}
+
+// EncodeStudioContractScheme turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractScheme(in *StudioContractScheme) ([]byte, error) {
+	if err := checkStudioContractSchemeValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractScheme JSON: %w", err)
+	}
+	if err := validateStudioContractSchemeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioContractScheme value: %w", err)
+	}
+	var body *jsonStudioContractSchemeTransport
+	{
+		body = &jsonStudioContractSchemeTransport{
+			Name:     in.Name,
+			Kind:     &in.Kind,
+			Location: in.Location,
+			WireName: in.WireName,
+		}
+	}
+	if err := validatejsonStudioContractSchemeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractScheme JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractScheme JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractSchemeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractSchemeValue(in *StudioContractScheme) error {
+	if err := checkStudioContractSchemeValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractScheme value: %w", err)
+	}
+	if err := validateStudioContractSchemeOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioContractScheme value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractScheme")
+	}
+
+	var body *jsonStudioContractSchemeTransport
+	{
+		body = &jsonStudioContractSchemeTransport{
+			Name:     in.Name,
+			Kind:     &in.Kind,
+			Location: in.Location,
+			WireName: in.WireName,
+		}
+	}
+	if err := validatejsonStudioContractSchemeTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractScheme value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractScheme checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractScheme(data []byte) (out *StudioContractScheme, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractScheme JSON: %w", err)
+	}
+	if err := validateStudioContractAccessJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractScheme JSON: %w", err)
+	}
+	var body *jsonStudioContractSchemeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractScheme JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractScheme JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractScheme JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractSchemeTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractScheme JSON: %w", err)
+	}
+	{
+		out = &StudioContractScheme{
+			Name:     body.Name,
+			Kind:     *body.Kind,
+			Location: body.Location,
+			WireName: body.WireName,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioContractType turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractType(in *StudioContractType) ([]byte, error) {
+	if err := checkStudioContractTypeValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractType JSON: %w", err)
+	}
+	if err := validateStudioContractTypeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioContractType value: %w", err)
+	}
+	var body *jsonStudioContractTypeTransport
+	{
+		body = &jsonStudioContractTypeTransport{
+			TypeKey:   &in.TypeKey,
+			Name:      &in.Name,
+			MediaType: in.MediaType,
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport3(in.Value)
+	}
+	if err := validatejsonStudioContractTypeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractType JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractType JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractTypeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractTypeValue(in *StudioContractType) error {
+	if err := checkStudioContractTypeValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractType value: %w", err)
+	}
+	if err := validateStudioContractTypeOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioContractType value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractType")
+	}
+
+	var body *jsonStudioContractTypeTransport
+	{
+		body = &jsonStudioContractTypeTransport{
+			TypeKey:   &in.TypeKey,
+			Name:      &in.Name,
+			MediaType: in.MediaType,
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport3(in.Value)
+	}
+	if err := validatejsonStudioContractTypeTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractType value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractType checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractType(data []byte) (out *StudioContractType, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractType JSON: %w", err)
+	}
+	if err := validateStudioContractTypeJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractType JSON: %w", err)
+	}
+	var body *jsonStudioContractTypeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractType JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractType JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractType JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractTypeTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractType JSON: %w", err)
+	}
+	{
+		out = &StudioContractType{
+			TypeKey:   *body.TypeKey,
+			Name:      *body.Name,
+			MediaType: body.MediaType,
+		}
+		out.Value = decodeStudioContractValueTransportToStudioContractValue(body.Value)
+	}
+	return out, nil
+}
+
+// EncodeStudioContractUnion turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractUnion(in *StudioContractUnion) ([]byte, error) {
+	if err := checkStudioContractUnionValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractUnion JSON: %w", err)
+	}
+	var body *jsonStudioContractUnionTransport
+	{
+		body = &jsonStudioContractUnionTransport{
+			TypeField:  in.TypeField,
+			ValueField: in.ValueField,
+			Flatten:    &in.Flatten,
+			Untagged:   &in.Untagged,
+		}
+	}
+	if err := validatejsonStudioContractUnionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractUnion JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractUnion JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractUnionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractUnionValue(in *StudioContractUnion) error {
+	if err := checkStudioContractUnionValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractUnion value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractUnion")
+	}
+
+	var body *jsonStudioContractUnionTransport
+	{
+		body = &jsonStudioContractUnionTransport{
+			TypeField:  in.TypeField,
+			ValueField: in.ValueField,
+			Flatten:    &in.Flatten,
+			Untagged:   &in.Untagged,
+		}
+	}
+	if err := validatejsonStudioContractUnionTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractUnion value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractUnion checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractUnion(data []byte) (out *StudioContractUnion, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractUnion JSON: %w", err)
+	}
+	if err := validateStudioContractErrorJSONValue8("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractUnion JSON: %w", err)
+	}
+	var body *jsonStudioContractUnionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractUnion JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractUnion JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractUnion JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractUnionTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractUnion JSON: %w", err)
+	}
+	{
+		out = &StudioContractUnion{
+			TypeField:  body.TypeField,
+			ValueField: body.ValueField,
+			Flatten:    *body.Flatten,
+			Untagged:   *body.Untagged,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioContractValidation turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractValidation(in *StudioContractValidation) ([]byte, error) {
+	if err := checkStudioContractValidationValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractValidation JSON: %w", err)
+	}
+	var body *jsonStudioContractValidationTransport
+	{
+		body = &jsonStudioContractValidationTransport{
+			Format:           in.Format,
+			Pattern:          in.Pattern,
+			Minimum:          in.Minimum,
+			Maximum:          in.Maximum,
+			ExclusiveMinimum: in.ExclusiveMinimum,
+			ExclusiveMaximum: in.ExclusiveMaximum,
+		}
+		if in.MinLength != nil {
+			minLength := studioContractErrorIntTransport(*in.MinLength)
+			body.MinLength = &minLength
+		}
+		if in.MaxLength != nil {
+			maxLength := studioContractErrorIntTransport(*in.MaxLength)
+			body.MaxLength = &maxLength
+		}
+		if in.EnumJSON != nil {
+			body.EnumJSON = make([]string, len(in.EnumJSON))
+			for i, val := range in.EnumJSON {
+				body.EnumJSON[i] = val
+			}
+		}
+		if in.RequiredFields != nil {
+			body.RequiredFields = make([]string, len(in.RequiredFields))
+			for i, val := range in.RequiredFields {
+				body.RequiredFields[i] = val
+			}
+		}
+	}
+	if err := validatejsonStudioContractValidationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractValidation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractValidation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractValidationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractValidationValue(in *StudioContractValidation) error {
+	if err := checkStudioContractValidationValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractValidation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractValidation")
+	}
+
+	var body *jsonStudioContractValidationTransport
+	{
+		body = &jsonStudioContractValidationTransport{
+			Format:           in.Format,
+			Pattern:          in.Pattern,
+			Minimum:          in.Minimum,
+			Maximum:          in.Maximum,
+			ExclusiveMinimum: in.ExclusiveMinimum,
+			ExclusiveMaximum: in.ExclusiveMaximum,
+		}
+		if in.MinLength != nil {
+			minLength := studioContractErrorIntTransport(*in.MinLength)
+			body.MinLength = &minLength
+		}
+		if in.MaxLength != nil {
+			maxLength := studioContractErrorIntTransport(*in.MaxLength)
+			body.MaxLength = &maxLength
+		}
+		if in.EnumJSON != nil {
+			body.EnumJSON = make([]string, len(in.EnumJSON))
+			for i, val := range in.EnumJSON {
+				body.EnumJSON[i] = val
+			}
+		}
+		if in.RequiredFields != nil {
+			body.RequiredFields = make([]string, len(in.RequiredFields))
+			for i, val := range in.RequiredFields {
+				body.RequiredFields[i] = val
+			}
+		}
+	}
+	if err := validatejsonStudioContractValidationTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractValidation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractValidation checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractValidation(data []byte) (out *StudioContractValidation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractValidation JSON: %w", err)
+	}
+	if err := validateStudioContractErrorJSONValue9("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractValidation JSON: %w", err)
+	}
+	var body *jsonStudioContractValidationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractValidation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractValidation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractValidation JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractValidationTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractValidation JSON: %w", err)
+	}
+	{
+		out = &StudioContractValidation{
+			Format:           body.Format,
+			Pattern:          body.Pattern,
+			Minimum:          body.Minimum,
+			Maximum:          body.Maximum,
+			ExclusiveMinimum: body.ExclusiveMinimum,
+			ExclusiveMaximum: body.ExclusiveMaximum,
+		}
+		if body.MinLength != nil {
+			minLength := int(*body.MinLength)
+			out.MinLength = &minLength
+		}
+		if body.MaxLength != nil {
+			maxLength := int(*body.MaxLength)
+			out.MaxLength = &maxLength
+		}
+		if body.EnumJSON != nil {
+			out.EnumJSON = make([]string, len(body.EnumJSON))
+			for i, val := range body.EnumJSON {
+				out.EnumJSON[i] = val
+			}
+		}
+		if body.RequiredFields != nil {
+			out.RequiredFields = make([]string, len(body.RequiredFields))
+			for i, val := range body.RequiredFields {
+				out.RequiredFields[i] = val
+			}
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioContractValue turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioContractValue(in *StudioContractValue) ([]byte, error) {
+	if err := checkStudioContractValueValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioContractValue JSON: %w", err)
+	}
+	if err := validateStudioContractValueOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioContractValue value: %w", err)
+	}
+	var body *jsonStudioContractValueTransport
+	{
+		body = &jsonStudioContractValueTransport{
+			Type:             &in.Type,
+			TypeKey:          in.TypeKey,
+			Description:      in.Description,
+			NonNullableItems: in.NonNullableItems,
+			DefaultJSON:      in.DefaultJSON,
+		}
+		if in.Fields != nil {
+			body.Fields = make([]*jsonStudioContractFieldTransport, len(in.Fields))
+			for i, val := range in.Fields {
+				if val == nil {
+					body.Fields[i] = nil
+					continue
+				}
+				body.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport2(val)
+			}
+		}
+		if in.Item != nil {
+			body.Item = encodeStudioContractValueToStudioContractValueTransport4(in.Item)
+		}
+		if in.Key != nil {
+			body.Key = encodeStudioContractValueToStudioContractValueTransport5(in.Key)
+		}
+		if in.Value != nil {
+			body.Value = encodeStudioContractValueToStudioContractValueTransport6(in.Value)
+		}
+		if in.Union != nil {
+			body.Union = encodeStudioContractUnionToStudioContractUnionTransport(in.Union)
+		}
+		if in.Validation != nil {
+			body.Validation = encodeStudioContractValidationToStudioContractValidationTransport(in.Validation)
+		}
+		if in.Examples != nil {
+			body.Examples = make([]*jsonStudioContractExampleTransport, len(in.Examples))
+			for i, val := range in.Examples {
+				if val == nil {
+					body.Examples[i] = nil
+					continue
+				}
+				body.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+			}
+		}
+	}
+	if err := validatejsonStudioContractValueTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioContractValue JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioContractValue JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioContractValueValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioContractValueValue(in *StudioContractValue) error {
+	if err := checkStudioContractValueValue(in); err != nil {
+		return fmt.Errorf("validate StudioContractValue value: %w", err)
+	}
+	if err := validateStudioContractValueOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioContractValue value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioContractValue")
+	}
+
+	var body *jsonStudioContractValueTransport
+	{
+		body = &jsonStudioContractValueTransport{
+			Type:             &in.Type,
+			TypeKey:          in.TypeKey,
+			Description:      in.Description,
+			NonNullableItems: in.NonNullableItems,
+			DefaultJSON:      in.DefaultJSON,
+		}
+		if in.Fields != nil {
+			body.Fields = make([]*jsonStudioContractFieldTransport, len(in.Fields))
+			for i, val := range in.Fields {
+				if val == nil {
+					body.Fields[i] = nil
+					continue
+				}
+				body.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport2(val)
+			}
+		}
+		if in.Item != nil {
+			body.Item = encodeStudioContractValueToStudioContractValueTransport4(in.Item)
+		}
+		if in.Key != nil {
+			body.Key = encodeStudioContractValueToStudioContractValueTransport5(in.Key)
+		}
+		if in.Value != nil {
+			body.Value = encodeStudioContractValueToStudioContractValueTransport6(in.Value)
+		}
+		if in.Union != nil {
+			body.Union = encodeStudioContractUnionToStudioContractUnionTransport(in.Union)
+		}
+		if in.Validation != nil {
+			body.Validation = encodeStudioContractValidationToStudioContractValidationTransport(in.Validation)
+		}
+		if in.Examples != nil {
+			body.Examples = make([]*jsonStudioContractExampleTransport, len(in.Examples))
+			for i, val := range in.Examples {
+				if val == nil {
+					body.Examples[i] = nil
+					continue
+				}
+				body.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+			}
+		}
+	}
+	if err := validatejsonStudioContractValueTransport(body); err != nil {
+		return fmt.Errorf("validate StudioContractValue value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioContractValue checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioContractValue(data []byte) (out *StudioContractValue, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioContractValue JSON: %w", err)
+	}
+	if err := validateStudioContractErrorJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioContractValue JSON: %w", err)
+	}
+	var body *jsonStudioContractValueTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioContractValue JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioContractValue JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioContractValue JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioContractValueTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioContractValue JSON: %w", err)
+	}
+	{
+		out = &StudioContractValue{
+			Type:             *body.Type,
+			TypeKey:          body.TypeKey,
+			Description:      body.Description,
+			NonNullableItems: body.NonNullableItems,
+			DefaultJSON:      body.DefaultJSON,
+		}
+		if body.Fields != nil {
+			out.Fields = make([]*StudioContractField, len(body.Fields))
+			for i, val := range body.Fields {
+				if val == nil {
+					out.Fields[i] = nil
+					continue
+				}
+				out.Fields[i] = decodeStudioContractFieldTransportToStudioContractField(val)
+			}
+		}
+		if body.Item != nil {
+			out.Item = decodeStudioContractValueTransportToStudioContractValue(body.Item)
+		}
+		if body.Key != nil {
+			out.Key = decodeStudioContractValueTransportToStudioContractValue(body.Key)
+		}
+		if body.Value != nil {
+			out.Value = decodeStudioContractValueTransportToStudioContractValue(body.Value)
+		}
+		if body.Union != nil {
+			out.Union = decodeStudioContractUnionTransportToStudioContractUnion(body.Union)
+		}
+		if body.Validation != nil {
+			out.Validation = decodeStudioContractValidationTransportToStudioContractValidation(body.Validation)
+		}
+		if body.Examples != nil {
+			out.Examples = make([]*StudioContractExample, len(body.Examples))
+			for i, val := range body.Examples {
+				if val == nil {
+					out.Examples[i] = nil
+					continue
+				}
+				out.Examples[i] = decodeStudioContractExampleTransportToStudioContractExample(val)
+			}
+		}
+	}
+	return out, nil
+}
+
 // EncodeStudioDecisionItem turns a service value into JSON using the field names in the Goa design.
 func EncodeStudioDecisionItem(in *StudioDecisionItem) ([]byte, error) {
 	if err := checkStudioDecisionItemValue(in); err != nil {
@@ -41011,111 +43363,576 @@ func DecodeStudioFlowStreamEventItem(data []byte) (out *StudioFlowStreamEventIte
 	return out, nil
 }
 
-// EncodeStudioMethodSummaryItem turns a service value into JSON using the field names in the Goa design.
-func EncodeStudioMethodSummaryItem(in *StudioMethodSummaryItem) ([]byte, error) {
-	if err := checkStudioMethodSummaryItemValue(in); err != nil {
-		return nil, fmt.Errorf("encode StudioMethodSummaryItem JSON: %w", err)
+// EncodeStudioMethodCaller turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioMethodCaller(in *StudioMethodCaller) ([]byte, error) {
+	if err := checkStudioMethodCallerValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioMethodCaller JSON: %w", err)
 	}
-	if err := validateStudioMethodSummaryItemOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate StudioMethodSummaryItem value: %w", err)
+	if err := validateStudioMethodCallerOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodCaller value: %w", err)
 	}
-	var body *jsonStudioMethodSummaryItemTransport
+	var body *jsonStudioMethodCallerTransport
 	{
-		body = &jsonStudioMethodSummaryItemTransport{
-			Name:           &in.Name,
-			Kind:           &in.Kind,
-			Description:    in.Description,
-			PayloadSummary: in.PayloadSummary,
-			ResultSummary:  in.ResultSummary,
-			DocSymbol:      &in.DocSymbol,
-		}
-		body.Errors = make([]string, len(in.Errors))
-		for i, val := range in.Errors {
-			body.Errors[i] = val
+		body = &jsonStudioMethodCallerTransport{
+			CallerKey:       &in.CallerKey,
+			ServiceKey:      in.ServiceKey,
+			RelationshipKey: &in.RelationshipKey,
 		}
 	}
-	if err := validatejsonStudioMethodSummaryItemTransport(body); err != nil {
-		return nil, fmt.Errorf("validate StudioMethodSummaryItem JSON: %w", err)
+	if err := validatejsonStudioMethodCallerTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodCaller JSON: %w", err)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode StudioMethodSummaryItem JSON: %w", err)
+		return nil, fmt.Errorf("encode StudioMethodCaller JSON: %w", err)
 	}
 	return data, nil
 }
 
-// ValidateStudioMethodSummaryItemValue checks the original Go fields against their declared constraints.
+// ValidateStudioMethodCallerValue checks the original Go fields against their declared constraints.
 // It returns validation errors without encoding the value as JSON.
 
-func ValidateStudioMethodSummaryItemValue(in *StudioMethodSummaryItem) error {
-	if err := checkStudioMethodSummaryItemValue(in); err != nil {
-		return fmt.Errorf("validate StudioMethodSummaryItem value: %w", err)
+func ValidateStudioMethodCallerValue(in *StudioMethodCaller) error {
+	if err := checkStudioMethodCallerValue(in); err != nil {
+		return fmt.Errorf("validate StudioMethodCaller value: %w", err)
 	}
-	if err := validateStudioMethodSummaryItemOriginal(in); err != nil {
-		return fmt.Errorf("validate StudioMethodSummaryItem value: %w", err)
+	if err := validateStudioMethodCallerOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioMethodCaller value: %w", err)
 	}
 
 	if in == nil {
-		return goa.MissingFieldError("result", "StudioMethodSummaryItem")
+		return goa.MissingFieldError("result", "StudioMethodCaller")
 	}
 
-	var body *jsonStudioMethodSummaryItemTransport
+	var body *jsonStudioMethodCallerTransport
 	{
-		body = &jsonStudioMethodSummaryItemTransport{
-			Name:           &in.Name,
-			Kind:           &in.Kind,
-			Description:    in.Description,
-			PayloadSummary: in.PayloadSummary,
-			ResultSummary:  in.ResultSummary,
-			DocSymbol:      &in.DocSymbol,
-		}
-		body.Errors = make([]string, len(in.Errors))
-		for i, val := range in.Errors {
-			body.Errors[i] = val
+		body = &jsonStudioMethodCallerTransport{
+			CallerKey:       &in.CallerKey,
+			ServiceKey:      in.ServiceKey,
+			RelationshipKey: &in.RelationshipKey,
 		}
 	}
-	if err := validatejsonStudioMethodSummaryItemTransport(body); err != nil {
-		return fmt.Errorf("validate StudioMethodSummaryItem value: %w", err)
+	if err := validatejsonStudioMethodCallerTransport(body); err != nil {
+		return fmt.Errorf("validate StudioMethodCaller value: %w", err)
 	}
 	return nil
 }
 
-// DecodeStudioMethodSummaryItem checks JSON field names from the Goa design and returns a service value.
-func DecodeStudioMethodSummaryItem(data []byte) (out *StudioMethodSummaryItem, err error) {
+// DecodeStudioMethodCaller checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioMethodCaller(data []byte) (out *StudioMethodCaller, err error) {
 	root, err := readStrictJSON(data)
 	if err != nil {
-		return out, fmt.Errorf("decode StudioMethodSummaryItem JSON: %w", err)
+		return out, fmt.Errorf("decode StudioMethodCaller JSON: %w", err)
 	}
-	if err := validateStudioMethodSummaryItemJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode StudioMethodSummaryItem JSON: %w", err)
+	if err := validateStudioMethodCallerJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioMethodCaller JSON: %w", err)
 	}
-	var body *jsonStudioMethodSummaryItemTransport
+	var body *jsonStudioMethodCallerTransport
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode StudioMethodSummaryItem JSON: %w", err)
+		return out, fmt.Errorf("decode StudioMethodCaller JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
-			return out, fmt.Errorf("decode StudioMethodSummaryItem JSON: multiple JSON values")
+			return out, fmt.Errorf("decode StudioMethodCaller JSON: multiple JSON values")
 		}
-		return out, fmt.Errorf("decode StudioMethodSummaryItem JSON after first value: %w", err)
+		return out, fmt.Errorf("decode StudioMethodCaller JSON after first value: %w", err)
 	}
-	if err := validatejsonStudioMethodSummaryItemTransport(body); err != nil {
-		return out, fmt.Errorf("validate StudioMethodSummaryItem JSON: %w", err)
+	if err := validatejsonStudioMethodCallerTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioMethodCaller JSON: %w", err)
 	}
 	{
-		out = &StudioMethodSummaryItem{
-			Name:           *body.Name,
-			Kind:           *body.Kind,
-			Description:    body.Description,
-			PayloadSummary: body.PayloadSummary,
-			ResultSummary:  body.ResultSummary,
-			DocSymbol:      *body.DocSymbol,
+		out = &StudioMethodCaller{
+			CallerKey:       *body.CallerKey,
+			ServiceKey:      body.ServiceKey,
+			RelationshipKey: *body.RelationshipKey,
 		}
-		out.Errors = make([]string, len(body.Errors))
+	}
+	return out, nil
+}
+
+// EncodeStudioMethodItem turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioMethodItem(in *StudioMethodItem) ([]byte, error) {
+	if err := checkStudioMethodItemValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioMethodItem JSON: %w", err)
+	}
+	if err := validateStudioMethodItemOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodItem value: %w", err)
+	}
+	var body *jsonStudioMethodItemTransport
+	{
+		body = &jsonStudioMethodItemTransport{
+			Name:        &in.Name,
+			ExposureKey: &in.ExposureKey,
+			Kind:        &in.Kind,
+			Description: in.Description,
+			DocSymbol:   &in.DocSymbol,
+		}
+		if in.Payload != nil {
+			body.Payload = encodeStudioContractValueToStudioContractValueTransport7(in.Payload)
+		}
+		if in.Result != nil {
+			body.Result = encodeStudioContractValueToStudioContractValueTransport8(in.Result)
+		}
+		if in.StreamingPayload != nil {
+			body.StreamingPayload = encodeStudioContractValueToStudioContractValueTransport9(in.StreamingPayload)
+		}
+		if in.StreamingResult != nil {
+			body.StreamingResult = encodeStudioContractValueToStudioContractValueTransport10(in.StreamingResult)
+		}
+		body.Errors = make([]*jsonStudioContractErrorTransport, len(in.Errors))
+		for i, val := range in.Errors {
+			if val == nil {
+				body.Errors[i] = nil
+				continue
+			}
+			body.Errors[i] = encodeStudioContractErrorToStudioContractErrorTransport(val)
+		}
+		body.Access = make([]*jsonStudioContractAccessTransport, len(in.Access))
+		for i, val := range in.Access {
+			if val == nil {
+				body.Access[i] = nil
+				continue
+			}
+			body.Access[i] = encodeStudioContractAccessToStudioContractAccessTransport(val)
+		}
+		body.Wire = encodeStudioMethodWireToStudioMethodWireTransport(in.Wire)
+		body.Callers = make([]*jsonStudioMethodCallerTransport, len(in.Callers))
+		for i, val := range in.Callers {
+			if val == nil {
+				body.Callers[i] = nil
+				continue
+			}
+			body.Callers[i] = encodeStudioMethodCallerToStudioMethodCallerTransport(val)
+		}
+	}
+	if err := validatejsonStudioMethodItemTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodItem JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioMethodItem JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioMethodItemValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioMethodItemValue(in *StudioMethodItem) error {
+	if err := checkStudioMethodItemValue(in); err != nil {
+		return fmt.Errorf("validate StudioMethodItem value: %w", err)
+	}
+	if err := validateStudioMethodItemOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioMethodItem value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioMethodItem")
+	}
+
+	var body *jsonStudioMethodItemTransport
+	{
+		body = &jsonStudioMethodItemTransport{
+			Name:        &in.Name,
+			ExposureKey: &in.ExposureKey,
+			Kind:        &in.Kind,
+			Description: in.Description,
+			DocSymbol:   &in.DocSymbol,
+		}
+		if in.Payload != nil {
+			body.Payload = encodeStudioContractValueToStudioContractValueTransport7(in.Payload)
+		}
+		if in.Result != nil {
+			body.Result = encodeStudioContractValueToStudioContractValueTransport8(in.Result)
+		}
+		if in.StreamingPayload != nil {
+			body.StreamingPayload = encodeStudioContractValueToStudioContractValueTransport9(in.StreamingPayload)
+		}
+		if in.StreamingResult != nil {
+			body.StreamingResult = encodeStudioContractValueToStudioContractValueTransport10(in.StreamingResult)
+		}
+		body.Errors = make([]*jsonStudioContractErrorTransport, len(in.Errors))
+		for i, val := range in.Errors {
+			if val == nil {
+				body.Errors[i] = nil
+				continue
+			}
+			body.Errors[i] = encodeStudioContractErrorToStudioContractErrorTransport(val)
+		}
+		body.Access = make([]*jsonStudioContractAccessTransport, len(in.Access))
+		for i, val := range in.Access {
+			if val == nil {
+				body.Access[i] = nil
+				continue
+			}
+			body.Access[i] = encodeStudioContractAccessToStudioContractAccessTransport(val)
+		}
+		body.Wire = encodeStudioMethodWireToStudioMethodWireTransport(in.Wire)
+		body.Callers = make([]*jsonStudioMethodCallerTransport, len(in.Callers))
+		for i, val := range in.Callers {
+			if val == nil {
+				body.Callers[i] = nil
+				continue
+			}
+			body.Callers[i] = encodeStudioMethodCallerToStudioMethodCallerTransport(val)
+		}
+	}
+	if err := validatejsonStudioMethodItemTransport(body); err != nil {
+		return fmt.Errorf("validate StudioMethodItem value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioMethodItem checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioMethodItem(data []byte) (out *StudioMethodItem, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioMethodItem JSON: %w", err)
+	}
+	if err := validateStudioMethodItemJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioMethodItem JSON: %w", err)
+	}
+	var body *jsonStudioMethodItemTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioMethodItem JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioMethodItem JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioMethodItem JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioMethodItemTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioMethodItem JSON: %w", err)
+	}
+	{
+		out = &StudioMethodItem{
+			Name:        *body.Name,
+			ExposureKey: *body.ExposureKey,
+			Kind:        *body.Kind,
+			Description: body.Description,
+			DocSymbol:   *body.DocSymbol,
+		}
+		if body.Payload != nil {
+			out.Payload = decodeStudioContractValueTransportToStudioContractValue(body.Payload)
+		}
+		if body.Result != nil {
+			out.Result = decodeStudioContractValueTransportToStudioContractValue(body.Result)
+		}
+		if body.StreamingPayload != nil {
+			out.StreamingPayload = decodeStudioContractValueTransportToStudioContractValue(body.StreamingPayload)
+		}
+		if body.StreamingResult != nil {
+			out.StreamingResult = decodeStudioContractValueTransportToStudioContractValue(body.StreamingResult)
+		}
+		out.Errors = make([]*StudioContractError, len(body.Errors))
 		for i, val := range body.Errors {
-			out.Errors[i] = val
+			if val == nil {
+				out.Errors[i] = nil
+				continue
+			}
+			out.Errors[i] = decodeStudioContractErrorTransportToStudioContractError(val)
+		}
+		out.Access = make([]*StudioContractAccess, len(body.Access))
+		for i, val := range body.Access {
+			if val == nil {
+				out.Access[i] = nil
+				continue
+			}
+			out.Access[i] = decodeStudioContractAccessTransportToStudioContractAccess(val)
+		}
+		out.Wire = decodeStudioMethodWireTransportToStudioMethodWire(body.Wire)
+		out.Callers = make([]*StudioMethodCaller, len(body.Callers))
+		for i, val := range body.Callers {
+			if val == nil {
+				out.Callers[i] = nil
+				continue
+			}
+			out.Callers[i] = decodeStudioMethodCallerTransportToStudioMethodCaller(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioMethodRoute turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioMethodRoute(in *StudioMethodRoute) ([]byte, error) {
+	if err := checkStudioMethodRouteValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioMethodRoute JSON: %w", err)
+	}
+	if err := validateStudioMethodRouteOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodRoute value: %w", err)
+	}
+	var body *jsonStudioMethodRouteTransport
+	{
+		body = &jsonStudioMethodRouteTransport{
+			Verb: &in.Verb,
+			Path: &in.Path,
+		}
+	}
+	if err := validatejsonStudioMethodRouteTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodRoute JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioMethodRoute JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioMethodRouteValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioMethodRouteValue(in *StudioMethodRoute) error {
+	if err := checkStudioMethodRouteValue(in); err != nil {
+		return fmt.Errorf("validate StudioMethodRoute value: %w", err)
+	}
+	if err := validateStudioMethodRouteOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioMethodRoute value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioMethodRoute")
+	}
+
+	var body *jsonStudioMethodRouteTransport
+	{
+		body = &jsonStudioMethodRouteTransport{
+			Verb: &in.Verb,
+			Path: &in.Path,
+		}
+	}
+	if err := validatejsonStudioMethodRouteTransport(body); err != nil {
+		return fmt.Errorf("validate StudioMethodRoute value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioMethodRoute checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioMethodRoute(data []byte) (out *StudioMethodRoute, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioMethodRoute JSON: %w", err)
+	}
+	if err := validateStudioMethodItemJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioMethodRoute JSON: %w", err)
+	}
+	var body *jsonStudioMethodRouteTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioMethodRoute JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioMethodRoute JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioMethodRoute JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioMethodRouteTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioMethodRoute JSON: %w", err)
+	}
+	{
+		out = &StudioMethodRoute{
+			Verb: *body.Verb,
+			Path: *body.Path,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioMethodWire turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioMethodWire(in *StudioMethodWire) ([]byte, error) {
+	if err := checkStudioMethodWireValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioMethodWire JSON: %w", err)
+	}
+	if err := validateStudioMethodWireOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodWire value: %w", err)
+	}
+	var body *jsonStudioMethodWireTransport
+	{
+		body = &jsonStudioMethodWireTransport{
+			BodyAttribute:     in.BodyAttribute,
+			QueryMapAttribute: in.QueryMapAttribute,
+			RequestEncoding:   in.RequestEncoding,
+			ProtocolMethod:    in.ProtocolMethod,
+			ResourceURI:       in.ResourceURI,
+			ResourceMimeType:  in.ResourceMimeType,
+		}
+		if in.Routes != nil {
+			body.Routes = make([]*jsonStudioMethodRouteTransport, len(in.Routes))
+			for i, val := range in.Routes {
+				if val == nil {
+					body.Routes[i] = nil
+					continue
+				}
+				body.Routes[i] = encodeStudioMethodRouteToStudioMethodRouteTransport(val)
+			}
+		}
+		body.RequestFields = make([]*jsonStudioWireFieldTransport, len(in.RequestFields))
+		for i, val := range in.RequestFields {
+			if val == nil {
+				body.RequestFields[i] = nil
+				continue
+			}
+			body.RequestFields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+		}
+		if in.Request != nil {
+			body.Request = encodeStudioContractValueToStudioContractValueTransport11(in.Request)
+		}
+		if in.StreamRequest != nil {
+			body.StreamRequest = encodeStudioContractValueToStudioContractValueTransport14(in.StreamRequest)
+		}
+		body.Responses = make([]*jsonStudioWireResponseTransport, len(in.Responses))
+		for i, val := range in.Responses {
+			if val == nil {
+				body.Responses[i] = nil
+				continue
+			}
+			body.Responses[i] = encodeStudioWireResponseToStudioWireResponseTransport(val)
+		}
+	}
+	if err := validatejsonStudioMethodWireTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioMethodWire JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioMethodWire JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioMethodWireValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioMethodWireValue(in *StudioMethodWire) error {
+	if err := checkStudioMethodWireValue(in); err != nil {
+		return fmt.Errorf("validate StudioMethodWire value: %w", err)
+	}
+	if err := validateStudioMethodWireOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioMethodWire value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioMethodWire")
+	}
+
+	var body *jsonStudioMethodWireTransport
+	{
+		body = &jsonStudioMethodWireTransport{
+			BodyAttribute:     in.BodyAttribute,
+			QueryMapAttribute: in.QueryMapAttribute,
+			RequestEncoding:   in.RequestEncoding,
+			ProtocolMethod:    in.ProtocolMethod,
+			ResourceURI:       in.ResourceURI,
+			ResourceMimeType:  in.ResourceMimeType,
+		}
+		if in.Routes != nil {
+			body.Routes = make([]*jsonStudioMethodRouteTransport, len(in.Routes))
+			for i, val := range in.Routes {
+				if val == nil {
+					body.Routes[i] = nil
+					continue
+				}
+				body.Routes[i] = encodeStudioMethodRouteToStudioMethodRouteTransport(val)
+			}
+		}
+		body.RequestFields = make([]*jsonStudioWireFieldTransport, len(in.RequestFields))
+		for i, val := range in.RequestFields {
+			if val == nil {
+				body.RequestFields[i] = nil
+				continue
+			}
+			body.RequestFields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+		}
+		if in.Request != nil {
+			body.Request = encodeStudioContractValueToStudioContractValueTransport11(in.Request)
+		}
+		if in.StreamRequest != nil {
+			body.StreamRequest = encodeStudioContractValueToStudioContractValueTransport14(in.StreamRequest)
+		}
+		body.Responses = make([]*jsonStudioWireResponseTransport, len(in.Responses))
+		for i, val := range in.Responses {
+			if val == nil {
+				body.Responses[i] = nil
+				continue
+			}
+			body.Responses[i] = encodeStudioWireResponseToStudioWireResponseTransport(val)
+		}
+	}
+	if err := validatejsonStudioMethodWireTransport(body); err != nil {
+		return fmt.Errorf("validate StudioMethodWire value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioMethodWire checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioMethodWire(data []byte) (out *StudioMethodWire, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioMethodWire JSON: %w", err)
+	}
+	if err := validateStudioMethodItemJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioMethodWire JSON: %w", err)
+	}
+	var body *jsonStudioMethodWireTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioMethodWire JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioMethodWire JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioMethodWire JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioMethodWireTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioMethodWire JSON: %w", err)
+	}
+	{
+		out = &StudioMethodWire{
+			BodyAttribute:     body.BodyAttribute,
+			QueryMapAttribute: body.QueryMapAttribute,
+			RequestEncoding:   body.RequestEncoding,
+			ProtocolMethod:    body.ProtocolMethod,
+			ResourceURI:       body.ResourceURI,
+			ResourceMimeType:  body.ResourceMimeType,
+		}
+		if body.Routes != nil {
+			out.Routes = make([]*StudioMethodRoute, len(body.Routes))
+			for i, val := range body.Routes {
+				if val == nil {
+					out.Routes[i] = nil
+					continue
+				}
+				out.Routes[i] = decodeStudioMethodRouteTransportToStudioMethodRoute(val)
+			}
+		}
+		out.RequestFields = make([]*StudioWireField, len(body.RequestFields))
+		for i, val := range body.RequestFields {
+			if val == nil {
+				out.RequestFields[i] = nil
+				continue
+			}
+			out.RequestFields[i] = decodeStudioWireFieldTransportToStudioWireField(val)
+		}
+		if body.Request != nil {
+			out.Request = decodeStudioContractValueTransportToStudioContractValue(body.Request)
+		}
+		if body.StreamRequest != nil {
+			out.StreamRequest = decodeStudioContractValueTransportToStudioContractValue(body.StreamRequest)
+		}
+		out.Responses = make([]*StudioWireResponse, len(body.Responses))
+		for i, val := range body.Responses {
+			if val == nil {
+				out.Responses[i] = nil
+				continue
+			}
+			out.Responses[i] = decodeStudioWireResponseTransportToStudioWireResponse(val)
 		}
 	}
 	return out, nil
@@ -41308,6 +44125,95 @@ func DecodeStudioProposedDeltaItem(data []byte) (out *StudioProposedDeltaItem, e
 	return out, nil
 }
 
+// EncodeStudioPulsePayload turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioPulsePayload(in *StudioPulsePayload) ([]byte, error) {
+	if err := checkStudioPulsePayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioPulsePayload JSON: %w", err)
+	}
+	if err := validateStudioPulsePayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioPulsePayload value: %w", err)
+	}
+	var body *jsonStudioPulsePayloadTransport
+	{
+		body = &jsonStudioPulsePayloadTransport{
+			TypeName:    &in.TypeName,
+			TypeKey:     in.TypeKey,
+			Description: in.Description,
+		}
+	}
+	if err := validatejsonStudioPulsePayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioPulsePayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioPulsePayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioPulsePayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioPulsePayloadValue(in *StudioPulsePayload) error {
+	if err := checkStudioPulsePayloadValue(in); err != nil {
+		return fmt.Errorf("validate StudioPulsePayload value: %w", err)
+	}
+	if err := validateStudioPulsePayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioPulsePayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioPulsePayload")
+	}
+
+	var body *jsonStudioPulsePayloadTransport
+	{
+		body = &jsonStudioPulsePayloadTransport{
+			TypeName:    &in.TypeName,
+			TypeKey:     in.TypeKey,
+			Description: in.Description,
+		}
+	}
+	if err := validatejsonStudioPulsePayloadTransport(body); err != nil {
+		return fmt.Errorf("validate StudioPulsePayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioPulsePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioPulsePayload(data []byte) (out *StudioPulsePayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioPulsePayload JSON: %w", err)
+	}
+	if err := validateStudioPulsePayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioPulsePayload JSON: %w", err)
+	}
+	var body *jsonStudioPulsePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioPulsePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioPulsePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioPulsePayload JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioPulsePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioPulsePayload JSON: %w", err)
+	}
+	{
+		out = &StudioPulsePayload{
+			TypeName:    *body.TypeName,
+			TypeKey:     body.TypeKey,
+			Description: body.Description,
+		}
+	}
+	return out, nil
+}
+
 // EncodeStudioPulsePoolItem turns a service value into JSON using the field names in the Goa design.
 func EncodeStudioPulsePoolItem(in *StudioPulsePoolItem) ([]byte, error) {
 	if err := checkStudioPulsePoolItemValue(in); err != nil {
@@ -41325,11 +44231,22 @@ func EncodeStudioPulsePoolItem(in *StudioPulsePoolItem) ([]byte, error) {
 		}
 		maxQueuedJobs := studioPulsePoolItemIntTransport(in.MaxQueuedJobs)
 		body.MaxQueuedJobs = &maxQueuedJobs
-		body.Jobs = make(map[string]string, len(in.Jobs))
+		body.Jobs = make(map[string]*jsonStudioPulsePayloadTransport, len(in.Jobs))
 		for key, val := range in.Jobs {
 			tk := key
-			tv := val
-			body.Jobs[tk] = tv
+			if val == nil {
+				body.Jobs[tk] = nil
+				continue
+			}
+			body.Jobs[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+		}
+		body.Types = make([]*jsonStudioContractTypeTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 		}
 	}
 	if err := validatejsonStudioPulsePoolItemTransport(body); err != nil {
@@ -41366,11 +44283,22 @@ func ValidateStudioPulsePoolItemValue(in *StudioPulsePoolItem) error {
 		}
 		maxQueuedJobs := studioPulsePoolItemIntTransport(in.MaxQueuedJobs)
 		body.MaxQueuedJobs = &maxQueuedJobs
-		body.Jobs = make(map[string]string, len(in.Jobs))
+		body.Jobs = make(map[string]*jsonStudioPulsePayloadTransport, len(in.Jobs))
 		for key, val := range in.Jobs {
 			tk := key
-			tv := val
-			body.Jobs[tk] = tv
+			if val == nil {
+				body.Jobs[tk] = nil
+				continue
+			}
+			body.Jobs[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+		}
+		body.Types = make([]*jsonStudioContractTypeTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 		}
 	}
 	if err := validatejsonStudioPulsePoolItemTransport(body); err != nil {
@@ -41410,11 +44338,22 @@ func DecodeStudioPulsePoolItem(data []byte) (out *StudioPulsePoolItem, err error
 			MaxQueuedJobs: int(*body.MaxQueuedJobs),
 			RecoveryGrace: body.RecoveryGrace,
 		}
-		out.Jobs = make(map[string]string, len(body.Jobs))
+		out.Jobs = make(map[string]*StudioPulsePayload, len(body.Jobs))
 		for key, val := range body.Jobs {
 			tk := key
-			tv := val
-			out.Jobs[tk] = tv
+			if val == nil {
+				out.Jobs[tk] = nil
+				continue
+			}
+			out.Jobs[tk] = decodeStudioPulsePayloadTransportToStudioPulsePayload(val)
+		}
+		out.Types = make([]*StudioContractType, len(body.Types))
+		for i, val := range body.Types {
+			if val == nil {
+				out.Types[i] = nil
+				continue
+			}
+			out.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 		}
 	}
 	return out, nil
@@ -41437,11 +44376,22 @@ func EncodeStudioPulseStreamItem(in *StudioPulseStreamItem) ([]byte, error) {
 		}
 		maxLen := studioPulseStreamItemIntTransport(in.MaxLen)
 		body.MaxLen = &maxLen
-		body.Topics = make(map[string]string, len(in.Topics))
+		body.Topics = make(map[string]*jsonStudioPulsePayloadTransport, len(in.Topics))
 		for key, val := range in.Topics {
 			tk := key
-			tv := val
-			body.Topics[tk] = tv
+			if val == nil {
+				body.Topics[tk] = nil
+				continue
+			}
+			body.Topics[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+		}
+		body.Types = make([]*jsonStudioContractTypeTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 		}
 	}
 	if err := validatejsonStudioPulseStreamItemTransport(body); err != nil {
@@ -41478,11 +44428,22 @@ func ValidateStudioPulseStreamItemValue(in *StudioPulseStreamItem) error {
 		}
 		maxLen := studioPulseStreamItemIntTransport(in.MaxLen)
 		body.MaxLen = &maxLen
-		body.Topics = make(map[string]string, len(in.Topics))
+		body.Topics = make(map[string]*jsonStudioPulsePayloadTransport, len(in.Topics))
 		for key, val := range in.Topics {
 			tk := key
-			tv := val
-			body.Topics[tk] = tv
+			if val == nil {
+				body.Topics[tk] = nil
+				continue
+			}
+			body.Topics[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+		}
+		body.Types = make([]*jsonStudioContractTypeTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 		}
 	}
 	if err := validatejsonStudioPulseStreamItemTransport(body); err != nil {
@@ -41522,11 +44483,22 @@ func DecodeStudioPulseStreamItem(data []byte) (out *StudioPulseStreamItem, err e
 			MaxLen:      int(*body.MaxLen),
 			Unbounded:   *body.Unbounded,
 		}
-		out.Topics = make(map[string]string, len(body.Topics))
+		out.Topics = make(map[string]*StudioPulsePayload, len(body.Topics))
 		for key, val := range body.Topics {
 			tk := key
-			tv := val
-			out.Topics[tk] = tv
+			if val == nil {
+				out.Topics[tk] = nil
+				continue
+			}
+			out.Topics[tk] = decodeStudioPulsePayloadTransportToStudioPulsePayload(val)
+		}
+		out.Types = make([]*StudioContractType, len(body.Types))
+		for i, val := range body.Types {
+			if val == nil {
+				out.Types[i] = nil
+				continue
+			}
+			out.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 		}
 	}
 	return out, nil
@@ -41561,13 +44533,21 @@ func EncodeStudioServiceContractItem(in *StudioServiceContractItem) ([]byte, err
 		for i, val := range in.OwnedState {
 			body.OwnedState[i] = val
 		}
-		body.Methods = make([]*jsonStudioMethodSummaryItemTransport, len(in.Methods))
+		body.Methods = make([]*jsonStudioMethodItemTransport, len(in.Methods))
 		for i, val := range in.Methods {
 			if val == nil {
 				body.Methods[i] = nil
 				continue
 			}
-			body.Methods[i] = encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(val)
+			body.Methods[i] = encodeStudioMethodItemToStudioMethodItemTransport(val)
+		}
+		body.Types = make([]*jsonStudioContractTypeTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 		}
 		body.Agents = make([]*jsonAgentPolicyItemTransport, len(in.Agents))
 		for i, val := range in.Agents {
@@ -41672,13 +44652,21 @@ func ValidateStudioServiceContractItemValue(in *StudioServiceContractItem) error
 		for i, val := range in.OwnedState {
 			body.OwnedState[i] = val
 		}
-		body.Methods = make([]*jsonStudioMethodSummaryItemTransport, len(in.Methods))
+		body.Methods = make([]*jsonStudioMethodItemTransport, len(in.Methods))
 		for i, val := range in.Methods {
 			if val == nil {
 				body.Methods[i] = nil
 				continue
 			}
-			body.Methods[i] = encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(val)
+			body.Methods[i] = encodeStudioMethodItemToStudioMethodItemTransport(val)
+		}
+		body.Types = make([]*jsonStudioContractTypeTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 		}
 		body.Agents = make([]*jsonAgentPolicyItemTransport, len(in.Agents))
 		for i, val := range in.Agents {
@@ -41787,13 +44775,21 @@ func DecodeStudioServiceContractItem(data []byte) (out *StudioServiceContractIte
 		for i, val := range body.OwnedState {
 			out.OwnedState[i] = val
 		}
-		out.Methods = make([]*StudioMethodSummaryItem, len(body.Methods))
+		out.Methods = make([]*StudioMethodItem, len(body.Methods))
 		for i, val := range body.Methods {
 			if val == nil {
 				out.Methods[i] = nil
 				continue
 			}
-			out.Methods[i] = decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(val)
+			out.Methods[i] = decodeStudioMethodItemTransportToStudioMethodItem(val)
+		}
+		out.Types = make([]*StudioContractType, len(body.Types))
+		for i, val := range body.Types {
+			if val == nil {
+				out.Types[i] = nil
+				continue
+			}
+			out.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 		}
 		out.Agents = make([]*AgentPolicyItem, len(body.Agents))
 		for i, val := range body.Agents {
@@ -41920,6 +44916,10 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 				continue
 			}
 			body.Flows[i] = encodeStudioFlowItemToStudioFlowItemTransport(val)
+		}
+		body.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
+		for i, val := range in.ProposalFlowKeys {
+			body.ProposalFlowKeys[i] = val
 		}
 		body.Decisions = make([]*jsonStudioDecisionItemTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
@@ -42076,6 +45076,10 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 				continue
 			}
 			body.Flows[i] = encodeStudioFlowItemToStudioFlowItemTransport(val)
+		}
+		body.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
+		for i, val := range in.ProposalFlowKeys {
+			body.ProposalFlowKeys[i] = val
 		}
 		body.Decisions = make([]*jsonStudioDecisionItemTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
@@ -42237,6 +45241,10 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 			}
 			out.Flows[i] = decodeStudioFlowItemTransportToStudioFlowItem(val)
 		}
+		out.ProposalFlowKeys = make([]string, len(body.ProposalFlowKeys))
+		for i, val := range body.ProposalFlowKeys {
+			out.ProposalFlowKeys[i] = val
+		}
 		out.Decisions = make([]*StudioDecisionItem, len(body.Decisions))
 		for i, val := range body.Decisions {
 			if val == nil {
@@ -42308,6 +45316,244 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 				continue
 			}
 			out.Changes[i] = decodeStudioChangeItemTransportToStudioChangeItem(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioWireField turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioWireField(in *StudioWireField) ([]byte, error) {
+	if err := checkStudioWireFieldValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioWireField JSON: %w", err)
+	}
+	if err := validateStudioWireFieldOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioWireField value: %w", err)
+	}
+	var body *jsonStudioWireFieldTransport
+	{
+		body = &jsonStudioWireFieldTransport{
+			Location:  &in.Location,
+			Attribute: &in.Attribute,
+			WireName:  &in.WireName,
+			Required:  &in.Required,
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport12(in.Value)
+	}
+	if err := validatejsonStudioWireFieldTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioWireField JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioWireField JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioWireFieldValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioWireFieldValue(in *StudioWireField) error {
+	if err := checkStudioWireFieldValue(in); err != nil {
+		return fmt.Errorf("validate StudioWireField value: %w", err)
+	}
+	if err := validateStudioWireFieldOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioWireField value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioWireField")
+	}
+
+	var body *jsonStudioWireFieldTransport
+	{
+		body = &jsonStudioWireFieldTransport{
+			Location:  &in.Location,
+			Attribute: &in.Attribute,
+			WireName:  &in.WireName,
+			Required:  &in.Required,
+		}
+		body.Value = encodeStudioContractValueToStudioContractValueTransport12(in.Value)
+	}
+	if err := validatejsonStudioWireFieldTransport(body); err != nil {
+		return fmt.Errorf("validate StudioWireField value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioWireField checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioWireField(data []byte) (out *StudioWireField, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioWireField JSON: %w", err)
+	}
+	if err := validateStudioMethodItemJSONValue9("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioWireField JSON: %w", err)
+	}
+	var body *jsonStudioWireFieldTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioWireField JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioWireField JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioWireField JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioWireFieldTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioWireField JSON: %w", err)
+	}
+	{
+		out = &StudioWireField{
+			Location:  *body.Location,
+			Attribute: *body.Attribute,
+			WireName:  *body.WireName,
+			Required:  *body.Required,
+		}
+		out.Value = decodeStudioContractValueTransportToStudioContractValue(body.Value)
+	}
+	return out, nil
+}
+
+// EncodeStudioWireResponse turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioWireResponse(in *StudioWireResponse) ([]byte, error) {
+	if err := checkStudioWireResponseValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioWireResponse JSON: %w", err)
+	}
+	if err := validateStudioWireResponseOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioWireResponse value: %w", err)
+	}
+	var body *jsonStudioWireResponseTransport
+	{
+		body = &jsonStudioWireResponseTransport{
+			ErrorName:     in.ErrorName,
+			Description:   in.Description,
+			ContentType:   in.ContentType,
+			Attribute:     in.Attribute,
+			WhenAttribute: in.WhenAttribute,
+			WhenValue:     in.WhenValue,
+		}
+		if in.Code != nil {
+			code := studioMethodItemIntTransport(*in.Code)
+			body.Code = &code
+		}
+		body.Fields = make([]*jsonStudioWireFieldTransport, len(in.Fields))
+		for i, val := range in.Fields {
+			if val == nil {
+				body.Fields[i] = nil
+				continue
+			}
+			body.Fields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+		}
+		if in.Body != nil {
+			body.Body = encodeStudioContractValueToStudioContractValueTransport13(in.Body)
+		}
+	}
+	if err := validatejsonStudioWireResponseTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioWireResponse JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioWireResponse JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioWireResponseValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioWireResponseValue(in *StudioWireResponse) error {
+	if err := checkStudioWireResponseValue(in); err != nil {
+		return fmt.Errorf("validate StudioWireResponse value: %w", err)
+	}
+	if err := validateStudioWireResponseOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioWireResponse value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioWireResponse")
+	}
+
+	var body *jsonStudioWireResponseTransport
+	{
+		body = &jsonStudioWireResponseTransport{
+			ErrorName:     in.ErrorName,
+			Description:   in.Description,
+			ContentType:   in.ContentType,
+			Attribute:     in.Attribute,
+			WhenAttribute: in.WhenAttribute,
+			WhenValue:     in.WhenValue,
+		}
+		if in.Code != nil {
+			code := studioMethodItemIntTransport(*in.Code)
+			body.Code = &code
+		}
+		body.Fields = make([]*jsonStudioWireFieldTransport, len(in.Fields))
+		for i, val := range in.Fields {
+			if val == nil {
+				body.Fields[i] = nil
+				continue
+			}
+			body.Fields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+		}
+		if in.Body != nil {
+			body.Body = encodeStudioContractValueToStudioContractValueTransport13(in.Body)
+		}
+	}
+	if err := validatejsonStudioWireResponseTransport(body); err != nil {
+		return fmt.Errorf("validate StudioWireResponse value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioWireResponse checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioWireResponse(data []byte) (out *StudioWireResponse, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioWireResponse JSON: %w", err)
+	}
+	if err := validateStudioMethodItemJSONValue11("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioWireResponse JSON: %w", err)
+	}
+	var body *jsonStudioWireResponseTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioWireResponse JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioWireResponse JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioWireResponse JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioWireResponseTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioWireResponse JSON: %w", err)
+	}
+	{
+		out = &StudioWireResponse{
+			ErrorName:     body.ErrorName,
+			Description:   body.Description,
+			ContentType:   body.ContentType,
+			Attribute:     body.Attribute,
+			WhenAttribute: body.WhenAttribute,
+			WhenValue:     body.WhenValue,
+		}
+		if body.Code != nil {
+			code := int(*body.Code)
+			out.Code = &code
+		}
+		out.Fields = make([]*StudioWireField, len(body.Fields))
+		for i, val := range body.Fields {
+			if val == nil {
+				out.Fields[i] = nil
+				continue
+			}
+			out.Fields[i] = decodeStudioWireFieldTransportToStudioWireField(val)
+		}
+		if body.Body != nil {
+			out.Body = decodeStudioContractValueTransportToStudioContractValue(body.Body)
 		}
 	}
 	return out, nil
@@ -46549,7 +49795,7 @@ func DecodeTraceStepCueItem(data []byte) (out *TraceStepCueItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue10("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue11("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
 	var body *jsonTraceStepCueItemTransport
@@ -46665,7 +49911,7 @@ func DecodeTraceTickItem(data []byte) (out *TraceTickItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue8("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
 	var body *jsonTraceTickItemTransport
@@ -50992,6 +54238,171 @@ func decodeStudioClientPackageItemTransportToStudioClientPackageItem(v *jsonStud
 	return res
 }
 
+func decodeStudioContractAccessTransportToStudioContractAccess(v *jsonStudioContractAccessTransport) *StudioContractAccess {
+	res := &StudioContractAccess{}
+	res.Schemes = make([]*StudioContractScheme, len(v.Schemes))
+	for i, val := range v.Schemes {
+		if val == nil {
+			res.Schemes[i] = nil
+			continue
+		}
+		res.Schemes[i] = decodeStudioContractSchemeTransportToStudioContractScheme(val)
+	}
+	res.Scopes = make([]string, len(v.Scopes))
+	for i, val := range v.Scopes {
+		res.Scopes[i] = val
+	}
+
+	return res
+}
+
+func decodeStudioContractErrorTransportToStudioContractError(v *jsonStudioContractErrorTransport) *StudioContractError {
+	res := &StudioContractError{
+		Name:        *v.Name,
+		Description: v.Description,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+
+func decodeStudioContractExampleTransportToStudioContractExample(v *jsonStudioContractExampleTransport) *StudioContractExample {
+	res := &StudioContractExample{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   *v.ValueJSON,
+	}
+
+	return res
+}
+
+func decodeStudioContractFieldTransportToStudioContractField(v *jsonStudioContractFieldTransport) *StudioContractField {
+	res := &StudioContractField{
+		Name:     *v.Name,
+		Required: *v.Required,
+	}
+	if v.Number != nil {
+		number := int(*v.Number)
+		res.Number = &number
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+
+func decodeStudioContractSchemeTransportToStudioContractScheme(v *jsonStudioContractSchemeTransport) *StudioContractScheme {
+	res := &StudioContractScheme{
+		Name:     v.Name,
+		Kind:     *v.Kind,
+		Location: v.Location,
+		WireName: v.WireName,
+	}
+
+	return res
+}
+
+func decodeStudioContractTypeTransportToStudioContractType(v *jsonStudioContractTypeTransport) *StudioContractType {
+	res := &StudioContractType{
+		TypeKey:   *v.TypeKey,
+		Name:      *v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+
+func decodeStudioContractUnionTransportToStudioContractUnion(v *jsonStudioContractUnionTransport) *StudioContractUnion {
+	res := &StudioContractUnion{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    *v.Flatten,
+		Untagged:   *v.Untagged,
+	}
+
+	return res
+}
+
+func decodeStudioContractValidationTransportToStudioContractValidation(v *jsonStudioContractValidationTransport) *StudioContractValidation {
+	res := &StudioContractValidation{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+	}
+	if v.MinLength != nil {
+		minLength := int(*v.MinLength)
+		res.MinLength = &minLength
+	}
+	if v.MaxLength != nil {
+		maxLength := int(*v.MaxLength)
+		res.MaxLength = &maxLength
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func decodeStudioContractValueTransportToStudioContractValue(v *jsonStudioContractValueTransport) *StudioContractValue {
+	res := &StudioContractValue{
+		Type:             *v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*StudioContractField, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = decodeStudioContractFieldTransportToStudioContractField(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = decodeStudioContractValueTransportToStudioContractValue(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = decodeStudioContractValueTransportToStudioContractValue(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = decodeStudioContractUnionTransportToStudioContractUnion(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = decodeStudioContractValidationTransportToStudioContractValidation(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*StudioContractExample, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = decodeStudioContractExampleTransportToStudioContractExample(val)
+		}
+	}
+
+	return res
+}
+
 func decodeStudioDecisionItemTransportToStudioDecisionItem(v *jsonStudioDecisionItemTransport) *StudioDecisionItem {
 	res := &StudioDecisionItem{
 		Key:                *v.Key,
@@ -51268,18 +54679,114 @@ func decodeStudioFlowStreamEventItemTransportToStudioFlowStreamEventItem(v *json
 	return res
 }
 
-func decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(v *jsonStudioMethodSummaryItemTransport) *StudioMethodSummaryItem {
-	res := &StudioMethodSummaryItem{
-		Name:           *v.Name,
-		Kind:           *v.Kind,
-		Description:    v.Description,
-		PayloadSummary: v.PayloadSummary,
-		ResultSummary:  v.ResultSummary,
-		DocSymbol:      *v.DocSymbol,
+func decodeStudioMethodCallerTransportToStudioMethodCaller(v *jsonStudioMethodCallerTransport) *StudioMethodCaller {
+	res := &StudioMethodCaller{
+		CallerKey:       *v.CallerKey,
+		ServiceKey:      v.ServiceKey,
+		RelationshipKey: *v.RelationshipKey,
 	}
-	res.Errors = make([]string, len(v.Errors))
+
+	return res
+}
+
+func decodeStudioMethodItemTransportToStudioMethodItem(v *jsonStudioMethodItemTransport) *StudioMethodItem {
+	res := &StudioMethodItem{
+		Name:        *v.Name,
+		ExposureKey: *v.ExposureKey,
+		Kind:        *v.Kind,
+		Description: v.Description,
+		DocSymbol:   *v.DocSymbol,
+	}
+	if v.Payload != nil {
+		res.Payload = decodeStudioContractValueTransportToStudioContractValue(v.Payload)
+	}
+	if v.Result != nil {
+		res.Result = decodeStudioContractValueTransportToStudioContractValue(v.Result)
+	}
+	if v.StreamingPayload != nil {
+		res.StreamingPayload = decodeStudioContractValueTransportToStudioContractValue(v.StreamingPayload)
+	}
+	if v.StreamingResult != nil {
+		res.StreamingResult = decodeStudioContractValueTransportToStudioContractValue(v.StreamingResult)
+	}
+	res.Errors = make([]*StudioContractError, len(v.Errors))
 	for i, val := range v.Errors {
-		res.Errors[i] = val
+		if val == nil {
+			res.Errors[i] = nil
+			continue
+		}
+		res.Errors[i] = decodeStudioContractErrorTransportToStudioContractError(val)
+	}
+	res.Access = make([]*StudioContractAccess, len(v.Access))
+	for i, val := range v.Access {
+		if val == nil {
+			res.Access[i] = nil
+			continue
+		}
+		res.Access[i] = decodeStudioContractAccessTransportToStudioContractAccess(val)
+	}
+	res.Wire = decodeStudioMethodWireTransportToStudioMethodWire(v.Wire)
+	res.Callers = make([]*StudioMethodCaller, len(v.Callers))
+	for i, val := range v.Callers {
+		if val == nil {
+			res.Callers[i] = nil
+			continue
+		}
+		res.Callers[i] = decodeStudioMethodCallerTransportToStudioMethodCaller(val)
+	}
+
+	return res
+}
+
+func decodeStudioMethodRouteTransportToStudioMethodRoute(v *jsonStudioMethodRouteTransport) *StudioMethodRoute {
+	res := &StudioMethodRoute{
+		Verb: *v.Verb,
+		Path: *v.Path,
+	}
+
+	return res
+}
+
+func decodeStudioMethodWireTransportToStudioMethodWire(v *jsonStudioMethodWireTransport) *StudioMethodWire {
+	res := &StudioMethodWire{
+		BodyAttribute:     v.BodyAttribute,
+		QueryMapAttribute: v.QueryMapAttribute,
+		RequestEncoding:   v.RequestEncoding,
+		ProtocolMethod:    v.ProtocolMethod,
+		ResourceURI:       v.ResourceURI,
+		ResourceMimeType:  v.ResourceMimeType,
+	}
+	if v.Routes != nil {
+		res.Routes = make([]*StudioMethodRoute, len(v.Routes))
+		for i, val := range v.Routes {
+			if val == nil {
+				res.Routes[i] = nil
+				continue
+			}
+			res.Routes[i] = decodeStudioMethodRouteTransportToStudioMethodRoute(val)
+		}
+	}
+	res.RequestFields = make([]*StudioWireField, len(v.RequestFields))
+	for i, val := range v.RequestFields {
+		if val == nil {
+			res.RequestFields[i] = nil
+			continue
+		}
+		res.RequestFields[i] = decodeStudioWireFieldTransportToStudioWireField(val)
+	}
+	if v.Request != nil {
+		res.Request = decodeStudioContractValueTransportToStudioContractValue(v.Request)
+	}
+	if v.StreamRequest != nil {
+		res.StreamRequest = decodeStudioContractValueTransportToStudioContractValue(v.StreamRequest)
+	}
+	res.Responses = make([]*StudioWireResponse, len(v.Responses))
+	for i, val := range v.Responses {
+		if val == nil {
+			res.Responses[i] = nil
+			continue
+		}
+		res.Responses[i] = decodeStudioWireResponseTransportToStudioWireResponse(val)
 	}
 
 	return res
@@ -51308,6 +54815,16 @@ func decodeStudioProposedDeltaItemTransportToStudioProposedDeltaItem(v *jsonStud
 	return res
 }
 
+func decodeStudioPulsePayloadTransportToStudioPulsePayload(v *jsonStudioPulsePayloadTransport) *StudioPulsePayload {
+	res := &StudioPulsePayload{
+		TypeName:    *v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(v *jsonStudioPulsePoolItemTransport) *StudioPulsePoolItem {
 	res := &StudioPulsePoolItem{
 		Key:           *v.Key,
@@ -51315,11 +54832,22 @@ func decodeStudioPulsePoolItemTransportToStudioPulsePoolItem(v *jsonStudioPulseP
 		MaxQueuedJobs: int(*v.MaxQueuedJobs),
 		RecoveryGrace: v.RecoveryGrace,
 	}
-	res.Jobs = make(map[string]string, len(v.Jobs))
+	res.Jobs = make(map[string]*StudioPulsePayload, len(v.Jobs))
 	for key, val := range v.Jobs {
 		tk := key
-		tv := val
-		res.Jobs[tk] = tv
+		if val == nil {
+			res.Jobs[tk] = nil
+			continue
+		}
+		res.Jobs[tk] = decodeStudioPulsePayloadTransportToStudioPulsePayload(val)
+	}
+	res.Types = make([]*StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 	}
 
 	return res
@@ -51332,11 +54860,22 @@ func decodeStudioPulseStreamItemTransportToStudioPulseStreamItem(v *jsonStudioPu
 		MaxLen:      int(*v.MaxLen),
 		Unbounded:   *v.Unbounded,
 	}
-	res.Topics = make(map[string]string, len(v.Topics))
+	res.Topics = make(map[string]*StudioPulsePayload, len(v.Topics))
 	for key, val := range v.Topics {
 		tk := key
-		tv := val
-		res.Topics[tk] = tv
+		if val == nil {
+			res.Topics[tk] = nil
+			continue
+		}
+		res.Topics[tk] = decodeStudioPulsePayloadTransportToStudioPulsePayload(val)
+	}
+	res.Types = make([]*StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 	}
 
 	return res
@@ -51362,13 +54901,21 @@ func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *json
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*StudioMethodSummaryItem, len(v.Methods))
+	res.Methods = make([]*StudioMethodItem, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(val)
+		res.Methods[i] = decodeStudioMethodItemTransportToStudioMethodItem(val)
+	}
+	res.Types = make([]*StudioContractType, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = decodeStudioContractTypeTransportToStudioContractType(val)
 	}
 	res.Agents = make([]*AgentPolicyItem, len(v.Agents))
 	for i, val := range v.Agents {
@@ -51425,6 +54972,46 @@ func decodeStudioServiceContractItemTransportToStudioServiceContractItem(v *json
 			continue
 		}
 		res.Clients[i] = decodeStudioClientPackageItemTransportToStudioClientPackageItem(val)
+	}
+
+	return res
+}
+
+func decodeStudioWireFieldTransportToStudioWireField(v *jsonStudioWireFieldTransport) *StudioWireField {
+	res := &StudioWireField{
+		Location:  *v.Location,
+		Attribute: *v.Attribute,
+		WireName:  *v.WireName,
+		Required:  *v.Required,
+	}
+	res.Value = decodeStudioContractValueTransportToStudioContractValue(v.Value)
+
+	return res
+}
+
+func decodeStudioWireResponseTransportToStudioWireResponse(v *jsonStudioWireResponseTransport) *StudioWireResponse {
+	res := &StudioWireResponse{
+		ErrorName:     v.ErrorName,
+		Description:   v.Description,
+		ContentType:   v.ContentType,
+		Attribute:     v.Attribute,
+		WhenAttribute: v.WhenAttribute,
+		WhenValue:     v.WhenValue,
+	}
+	if v.Code != nil {
+		code := int(*v.Code)
+		res.Code = &code
+	}
+	res.Fields = make([]*StudioWireField, len(v.Fields))
+	for i, val := range v.Fields {
+		if val == nil {
+			res.Fields[i] = nil
+			continue
+		}
+		res.Fields[i] = decodeStudioWireFieldTransportToStudioWireField(val)
+	}
+	if v.Body != nil {
+		res.Body = decodeStudioContractValueTransportToStudioContractValue(v.Body)
 	}
 
 	return res
@@ -53942,6 +57529,964 @@ func encodeStudioClientPackageItemToStudioClientPackageItemTransport(v *StudioCl
 	return res
 }
 
+func encodeStudioContractAccessToStudioContractAccessTransport(v *StudioContractAccess) *jsonStudioContractAccessTransport {
+	res := &jsonStudioContractAccessTransport{}
+	res.Schemes = make([]*jsonStudioContractSchemeTransport, len(v.Schemes))
+	for i, val := range v.Schemes {
+		if val == nil {
+			res.Schemes[i] = nil
+			continue
+		}
+		res.Schemes[i] = encodeStudioContractSchemeToStudioContractSchemeTransport(val)
+	}
+	res.Scopes = make([]string, len(v.Scopes))
+	for i, val := range v.Scopes {
+		res.Scopes[i] = val
+	}
+
+	return res
+}
+
+func encodeStudioContractErrorToStudioContractErrorTransport(v *StudioContractError) *jsonStudioContractErrorTransport {
+	res := &jsonStudioContractErrorTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+
+	return res
+}
+
+func encodeStudioContractExampleToStudioContractExampleTransport(v *StudioContractExample) *jsonStudioContractExampleTransport {
+	res := &jsonStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport10(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport10(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport11(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport11(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport12(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport12(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport13(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport13(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport14(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport14(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport2(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport2(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport3(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport3(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport4(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport4(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport5(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport5(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport6(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport6(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport7(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport7(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport8(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport8(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToStudioContractFieldTransport9(v *StudioContractField) *jsonStudioContractFieldTransport {
+	res := &jsonStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+	}
+	if v.Number != nil {
+		number := studioContractErrorIntTransport(*v.Number)
+		res.Number = &number
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport9(v.Value)
+
+	return res
+}
+
+func encodeStudioContractSchemeToStudioContractSchemeTransport(v *StudioContractScheme) *jsonStudioContractSchemeTransport {
+	res := &jsonStudioContractSchemeTransport{
+		Name:     v.Name,
+		Kind:     &v.Kind,
+		Location: v.Location,
+		WireName: v.WireName,
+	}
+
+	return res
+}
+
+func encodeStudioContractTypeToStudioContractTypeTransport(v *StudioContractType) *jsonStudioContractTypeTransport {
+	res := &jsonStudioContractTypeTransport{
+		TypeKey:   &v.TypeKey,
+		Name:      &v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport3(v.Value)
+
+	return res
+}
+
+func encodeStudioContractUnionToStudioContractUnionTransport(v *StudioContractUnion) *jsonStudioContractUnionTransport {
+	res := &jsonStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToStudioContractValidationTransport(v *StudioContractValidation) *jsonStudioContractValidationTransport {
+	res := &jsonStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+	}
+	if v.MinLength != nil {
+		minLength := studioContractErrorIntTransport(*v.MinLength)
+		res.MinLength = &minLength
+	}
+	if v.MaxLength != nil {
+		maxLength := studioContractErrorIntTransport(*v.MaxLength)
+		res.MaxLength = &maxLength
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport10(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport10(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport10(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport10(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport10(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport11(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport11(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport11(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport11(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport11(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport12(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport12(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport12(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport12(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport12(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport13(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport13(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport13(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport13(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport13(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport14(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport14(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport14(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport14(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport14(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport2(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport2(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport2(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport2(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport2(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport3(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport3(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport3(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport3(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport3(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport4(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport4(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport4(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport4(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport4(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport5(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport5(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport5(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport5(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport5(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport6(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport6(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport6(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport6(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport6(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport7(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport7(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport7(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport7(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport7(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport8(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport8(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport8(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport8(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport8(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToStudioContractValueTransport9(v *StudioContractValue) *jsonStudioContractValueTransport {
+	res := &jsonStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*jsonStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToStudioContractFieldTransport9(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToStudioContractValueTransport9(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToStudioContractValueTransport9(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToStudioContractValueTransport9(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*jsonStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
 func encodeStudioDecisionItemToStudioDecisionItemTransport(v *StudioDecisionItem) *jsonStudioDecisionItemTransport {
 	res := &jsonStudioDecisionItemTransport{
 		Key:                &v.Key,
@@ -54219,18 +58764,114 @@ func encodeStudioFlowStreamEventItemToStudioFlowStreamEventItemTransport(v *Stud
 	return res
 }
 
-func encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(v *StudioMethodSummaryItem) *jsonStudioMethodSummaryItemTransport {
-	res := &jsonStudioMethodSummaryItemTransport{
-		Name:           &v.Name,
-		Kind:           &v.Kind,
-		Description:    v.Description,
-		PayloadSummary: v.PayloadSummary,
-		ResultSummary:  v.ResultSummary,
-		DocSymbol:      &v.DocSymbol,
+func encodeStudioMethodCallerToStudioMethodCallerTransport(v *StudioMethodCaller) *jsonStudioMethodCallerTransport {
+	res := &jsonStudioMethodCallerTransport{
+		CallerKey:       &v.CallerKey,
+		ServiceKey:      v.ServiceKey,
+		RelationshipKey: &v.RelationshipKey,
 	}
-	res.Errors = make([]string, len(v.Errors))
+
+	return res
+}
+
+func encodeStudioMethodItemToStudioMethodItemTransport(v *StudioMethodItem) *jsonStudioMethodItemTransport {
+	res := &jsonStudioMethodItemTransport{
+		Name:        &v.Name,
+		ExposureKey: &v.ExposureKey,
+		Kind:        &v.Kind,
+		Description: v.Description,
+		DocSymbol:   &v.DocSymbol,
+	}
+	if v.Payload != nil {
+		res.Payload = encodeStudioContractValueToStudioContractValueTransport7(v.Payload)
+	}
+	if v.Result != nil {
+		res.Result = encodeStudioContractValueToStudioContractValueTransport8(v.Result)
+	}
+	if v.StreamingPayload != nil {
+		res.StreamingPayload = encodeStudioContractValueToStudioContractValueTransport9(v.StreamingPayload)
+	}
+	if v.StreamingResult != nil {
+		res.StreamingResult = encodeStudioContractValueToStudioContractValueTransport10(v.StreamingResult)
+	}
+	res.Errors = make([]*jsonStudioContractErrorTransport, len(v.Errors))
 	for i, val := range v.Errors {
-		res.Errors[i] = val
+		if val == nil {
+			res.Errors[i] = nil
+			continue
+		}
+		res.Errors[i] = encodeStudioContractErrorToStudioContractErrorTransport(val)
+	}
+	res.Access = make([]*jsonStudioContractAccessTransport, len(v.Access))
+	for i, val := range v.Access {
+		if val == nil {
+			res.Access[i] = nil
+			continue
+		}
+		res.Access[i] = encodeStudioContractAccessToStudioContractAccessTransport(val)
+	}
+	res.Wire = encodeStudioMethodWireToStudioMethodWireTransport(v.Wire)
+	res.Callers = make([]*jsonStudioMethodCallerTransport, len(v.Callers))
+	for i, val := range v.Callers {
+		if val == nil {
+			res.Callers[i] = nil
+			continue
+		}
+		res.Callers[i] = encodeStudioMethodCallerToStudioMethodCallerTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioMethodRouteToStudioMethodRouteTransport(v *StudioMethodRoute) *jsonStudioMethodRouteTransport {
+	res := &jsonStudioMethodRouteTransport{
+		Verb: &v.Verb,
+		Path: &v.Path,
+	}
+
+	return res
+}
+
+func encodeStudioMethodWireToStudioMethodWireTransport(v *StudioMethodWire) *jsonStudioMethodWireTransport {
+	res := &jsonStudioMethodWireTransport{
+		BodyAttribute:     v.BodyAttribute,
+		QueryMapAttribute: v.QueryMapAttribute,
+		RequestEncoding:   v.RequestEncoding,
+		ProtocolMethod:    v.ProtocolMethod,
+		ResourceURI:       v.ResourceURI,
+		ResourceMimeType:  v.ResourceMimeType,
+	}
+	if v.Routes != nil {
+		res.Routes = make([]*jsonStudioMethodRouteTransport, len(v.Routes))
+		for i, val := range v.Routes {
+			if val == nil {
+				res.Routes[i] = nil
+				continue
+			}
+			res.Routes[i] = encodeStudioMethodRouteToStudioMethodRouteTransport(val)
+		}
+	}
+	res.RequestFields = make([]*jsonStudioWireFieldTransport, len(v.RequestFields))
+	for i, val := range v.RequestFields {
+		if val == nil {
+			res.RequestFields[i] = nil
+			continue
+		}
+		res.RequestFields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+	}
+	if v.Request != nil {
+		res.Request = encodeStudioContractValueToStudioContractValueTransport11(v.Request)
+	}
+	if v.StreamRequest != nil {
+		res.StreamRequest = encodeStudioContractValueToStudioContractValueTransport14(v.StreamRequest)
+	}
+	res.Responses = make([]*jsonStudioWireResponseTransport, len(v.Responses))
+	for i, val := range v.Responses {
+		if val == nil {
+			res.Responses[i] = nil
+			continue
+		}
+		res.Responses[i] = encodeStudioWireResponseToStudioWireResponseTransport(val)
 	}
 
 	return res
@@ -54259,6 +58900,16 @@ func encodeStudioProposedDeltaItemToStudioProposedDeltaItemTransport(v *StudioPr
 	return res
 }
 
+func encodeStudioPulsePayloadToStudioPulsePayloadTransport(v *StudioPulsePayload) *jsonStudioPulsePayloadTransport {
+	res := &jsonStudioPulsePayloadTransport{
+		TypeName:    &v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(v *StudioPulsePoolItem) *jsonStudioPulsePoolItemTransport {
 	res := &jsonStudioPulsePoolItemTransport{
 		Key:           &v.Key,
@@ -54267,11 +58918,22 @@ func encodeStudioPulsePoolItemToStudioPulsePoolItemTransport(v *StudioPulsePoolI
 	}
 	maxQueuedJobs := studioPulsePoolItemIntTransport(v.MaxQueuedJobs)
 	res.MaxQueuedJobs = &maxQueuedJobs
-	res.Jobs = make(map[string]string, len(v.Jobs))
+	res.Jobs = make(map[string]*jsonStudioPulsePayloadTransport, len(v.Jobs))
 	for key, val := range v.Jobs {
 		tk := key
-		tv := val
-		res.Jobs[tk] = tv
+		if val == nil {
+			res.Jobs[tk] = nil
+			continue
+		}
+		res.Jobs[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+	}
+	res.Types = make([]*jsonStudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 	}
 
 	return res
@@ -54285,11 +58947,22 @@ func encodeStudioPulseStreamItemToStudioPulseStreamItemTransport(v *StudioPulseS
 	}
 	maxLen := studioPulseStreamItemIntTransport(v.MaxLen)
 	res.MaxLen = &maxLen
-	res.Topics = make(map[string]string, len(v.Topics))
+	res.Topics = make(map[string]*jsonStudioPulsePayloadTransport, len(v.Topics))
 	for key, val := range v.Topics {
 		tk := key
-		tv := val
-		res.Topics[tk] = tv
+		if val == nil {
+			res.Topics[tk] = nil
+			continue
+		}
+		res.Topics[tk] = encodeStudioPulsePayloadToStudioPulsePayloadTransport(val)
+	}
+	res.Types = make([]*jsonStudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 	}
 
 	return res
@@ -54315,13 +58988,21 @@ func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *Stud
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*jsonStudioMethodSummaryItemTransport, len(v.Methods))
+	res.Methods = make([]*jsonStudioMethodItemTransport, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(val)
+		res.Methods[i] = encodeStudioMethodItemToStudioMethodItemTransport(val)
+	}
+	res.Types = make([]*jsonStudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToStudioContractTypeTransport(val)
 	}
 	res.Agents = make([]*jsonAgentPolicyItemTransport, len(v.Agents))
 	for i, val := range v.Agents {
@@ -54378,6 +59059,46 @@ func encodeStudioServiceContractItemToStudioServiceContractItemTransport(v *Stud
 			continue
 		}
 		res.Clients[i] = encodeStudioClientPackageItemToStudioClientPackageItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioWireFieldToStudioWireFieldTransport(v *StudioWireField) *jsonStudioWireFieldTransport {
+	res := &jsonStudioWireFieldTransport{
+		Location:  &v.Location,
+		Attribute: &v.Attribute,
+		WireName:  &v.WireName,
+		Required:  &v.Required,
+	}
+	res.Value = encodeStudioContractValueToStudioContractValueTransport12(v.Value)
+
+	return res
+}
+
+func encodeStudioWireResponseToStudioWireResponseTransport(v *StudioWireResponse) *jsonStudioWireResponseTransport {
+	res := &jsonStudioWireResponseTransport{
+		ErrorName:     v.ErrorName,
+		Description:   v.Description,
+		ContentType:   v.ContentType,
+		Attribute:     v.Attribute,
+		WhenAttribute: v.WhenAttribute,
+		WhenValue:     v.WhenValue,
+	}
+	if v.Code != nil {
+		code := studioMethodItemIntTransport(*v.Code)
+		res.Code = &code
+	}
+	res.Fields = make([]*jsonStudioWireFieldTransport, len(v.Fields))
+	for i, val := range v.Fields {
+		if val == nil {
+			res.Fields[i] = nil
+			continue
+		}
+		res.Fields[i] = encodeStudioWireFieldToStudioWireFieldTransport(val)
+	}
+	if v.Body != nil {
+		res.Body = encodeStudioContractValueToStudioContractValueTransport13(v.Body)
 	}
 
 	return res
@@ -67629,6 +72350,795 @@ func validateStudioClientPackageItemJSONValue2(path string, value any, descripti
 	return nil
 }
 
+// validateStudioContractAccessJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractAccessJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "schemes":
+			if err := validateStudioContractAccessJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authentication schemes required together.",
+			); err != nil {
+				return err
+			}
+		case "scopes":
+			if err := validateStudioContractAccessJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Scopes required by the design for this alternative.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"schemes",
+				"scopes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractAccessJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractAccessJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractAccessJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioContractAccessJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractAccessJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "kind":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa scheme kind.",
+			); err != nil {
+				return err
+			}
+		case "location":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Location of the credential on the wire.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared scheme name.",
+			); err != nil {
+				return err
+			}
+		case "wire_name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Credential field name at that location.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"kind",
+				"location",
+				"name",
+				"wire_name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractAccessJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractAccessJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Condition that causes the service to return the error.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared error name.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape of the error payload.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"name",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "default_json":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The declared default encoded as JSON, including zero or false when declared.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Description of this use of the value.",
+			); err != nil {
+				return err
+			}
+		case "examples":
+			if err := validateStudioContractErrorJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Examples attached to this value by the design.",
+			); err != nil {
+				return err
+			}
+		case "fields":
+			if err := validateStudioContractErrorJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Object fields or union alternatives in declaration order.",
+			); err != nil {
+				return err
+			}
+		case "item":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape and validation of each array item.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape and validation of each map key.",
+			); err != nil {
+				return err
+			}
+		case "non_nullable_items":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the declaration rules out null array items.",
+			); err != nil {
+				return err
+			}
+		case "type":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa type name, or named for a type reference.",
+			); err != nil {
+				return err
+			}
+		case "type_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the named definition in the service's types.",
+			); err != nil {
+				return err
+			}
+		case "union":
+			if err := validateStudioContractErrorJSONValue8(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the declaration identifies a union alternative.",
+			); err != nil {
+				return err
+			}
+		case "validation":
+			if err := validateStudioContractErrorJSONValue9(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Validation declared on this value.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape and validation of each map value.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"default_json",
+				"description",
+				"examples",
+				"fields",
+				"item",
+				"key",
+				"non_nullable_items",
+				"type",
+				"type_key",
+				"union",
+				"validation",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractErrorJSONValue5(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the example demonstrates.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Example caption.",
+			); err != nil {
+				return err
+			}
+		case "value_json":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Example value encoded as JSON.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"summary",
+				"value_json",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractErrorJSONValue7(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated field or alternative name.",
+			); err != nil {
+				return err
+			}
+		case "number":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Protobuf field number when the declaration assigns one.",
+			); err != nil {
+				return err
+			}
+		case "required":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the enclosing object requires this field.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated field or alternative value.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"name",
+				"number",
+				"required",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flatten":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the discriminator is written beside the selected value's fields.",
+			); err != nil {
+				return err
+			}
+		case "type_field":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the discriminator field when used.",
+			); err != nil {
+				return err
+			}
+		case "untagged":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the selected value is written without a discriminator.",
+			); err != nil {
+				return err
+			}
+		case "value_field":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the value field when used.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flatten",
+				"type_field",
+				"untagged",
+				"value_field",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "enum_json":
+			if err := validateStudioContractErrorJSONValue10(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Allowed values encoded as JSON.",
+			); err != nil {
+				return err
+			}
+		case "exclusive_maximum":
+			if err := validateStudioContractErrorJSONValue11(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exclusive upper bound.",
+			); err != nil {
+				return err
+			}
+		case "exclusive_minimum":
+			if err := validateStudioContractErrorJSONValue11(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exclusive lower bound.",
+			); err != nil {
+				return err
+			}
+		case "format":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa format name.",
+			); err != nil {
+				return err
+			}
+		case "max_length":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Maximum length.",
+			); err != nil {
+				return err
+			}
+		case "maximum":
+			if err := validateStudioContractErrorJSONValue11(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Inclusive upper bound.",
+			); err != nil {
+				return err
+			}
+		case "min_length":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Minimum length.",
+			); err != nil {
+				return err
+			}
+		case "minimum":
+			if err := validateStudioContractErrorJSONValue11(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Inclusive lower bound.",
+			); err != nil {
+				return err
+			}
+		case "pattern":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Required regular expression.",
+			); err != nil {
+				return err
+			}
+		case "required_fields":
+			if err := validateStudioContractErrorJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Required fields on this use of a named object.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"enum_json",
+				"exclusive_maximum",
+				"exclusive_minimum",
+				"format",
+				"max_length",
+				"maximum",
+				"min_length",
+				"minimum",
+				"pattern",
+				"required_fields",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "number", "null", description)
+	}
+	_, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "number", decodedJSONType(value), description)
+	}
+	return nil
+}
+
+// validateStudioContractErrorJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractErrorJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioContractTypeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioContractTypeJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "media_type":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Media type identifier of a Goa result type.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared Goa type name.",
+			); err != nil {
+				return err
+			}
+		case "type_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key used by named values in this service.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Shape, validations, and examples of the type.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"media_type",
+				"name",
+				"type_key",
+				"value",
+			})
+		}
+	}
+	return nil
+}
+
 // validateStudioDecisionItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioDecisionItemJSONValue(path string, value any, description string) error {
 	field := path
@@ -69111,8 +74621,8 @@ func validateStudioFlowItemJSONValue6(path string, value any, description string
 	return nil
 }
 
-// validateStudioMethodSummaryItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioMethodSummaryItemJSONValue(path string, value any, description string) error {
+// validateStudioMethodCallerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodCallerJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69131,6 +74641,72 @@ func validateStudioMethodSummaryItemJSONValue(path string, value any, descriptio
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "caller_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model key of the caller.",
+			); err != nil {
+				return err
+			}
+		case "relationship_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model relationship key for the declared call.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa service key when the caller is bound to a service.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"caller_key",
+				"relationship_key",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "access":
+			if err := validateStudioMethodItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Alternative security requirements declared for this exposure.",
+			); err != nil {
+				return err
+			}
+		case "callers":
+			if err := validateStudioMethodItemJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model relationships that call this operation on this transport.",
+			); err != nil {
+				return err
+			}
 		case "description":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -69146,9 +74722,16 @@ func validateStudioMethodSummaryItemJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "errors":
-			if err := validateStudioMethodSummaryItemJSONValue2(
+			if err := validateStudioMethodItemJSONValue6(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Declared domain error names.",
+				typed[key], "Declared errors for this exposure.",
+			); err != nil {
+				return err
+			}
+		case "exposure_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable transport kind and operation name within this service.",
 			); err != nil {
 				return err
 			}
@@ -69166,37 +74749,64 @@ func validateStudioMethodSummaryItemJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
-		case "payload_summary":
-			if err := validateAgentPolicyItemJSONValue2(
+		case "payload":
+			if err := validateStudioContractErrorJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Compact payload type/field summary.",
+				typed[key], "Initial Goa method input.",
 			); err != nil {
 				return err
 			}
-		case "result_summary":
-			if err := validateAgentPolicyItemJSONValue2(
+		case "result":
+			if err := validateStudioContractErrorJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Compact result type/field summary.",
+				typed[key], "Goa method result outside the stream, when declared.",
+			); err != nil {
+				return err
+			}
+		case "streaming_payload":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Value received in each client stream item.",
+			); err != nil {
+				return err
+			}
+		case "streaming_result":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Value sent in each server stream item.",
+			); err != nil {
+				return err
+			}
+		case "wire":
+			if err := validateStudioMethodItemJSONValue7(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Names and shapes that this transport exchanges.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"access",
+				"callers",
 				"description",
 				"doc_symbol",
 				"errors",
+				"exposure_key",
 				"kind",
 				"name",
-				"payload_summary",
-				"result_summary",
+				"payload",
+				"result",
+				"streaming_payload",
+				"streaming_result",
+				"wire",
 			})
 		}
 	}
 	return nil
 }
 
-// validateStudioMethodSummaryItemJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioMethodSummaryItemJSONValue2(path string, value any, description string) error {
+// validateStudioMethodItemJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue2(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69209,11 +74819,504 @@ func validateStudioMethodSummaryItemJSONValue2(path string, value any, descripti
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractAccessJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioMethodCallerJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractErrorJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "body_attribute":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Payload field used as the whole request body.",
+			); err != nil {
+				return err
+			}
+		case "protocol_method":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "MCP request method that selects the tool or resource.",
+			); err != nil {
+				return err
+			}
+		case "query_map_attribute":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Payload field receiving the query map, or the empty string for the entire payload.",
+			); err != nil {
+				return err
+			}
+		case "request":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Body, params, or initial request message.",
+			); err != nil {
+				return err
+			}
+		case "request_encoding":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared multipart, URL-encoded or raw request body.",
+			); err != nil {
+				return err
+			}
+		case "request_fields":
+			if err := validateStudioMethodItemJSONValue8(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path, query, cookie, header, or metadata mappings.",
+			); err != nil {
+				return err
+			}
+		case "resource_mime_type":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Media type of a declared MCP resource.",
+			); err != nil {
+				return err
+			}
+		case "resource_uri":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Address of a declared MCP resource.",
+			); err != nil {
+				return err
+			}
+		case "responses":
+			if err := validateStudioMethodItemJSONValue10(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Success and declared error responses for this exposure.",
+			); err != nil {
+				return err
+			}
+		case "routes":
+			if err := validateStudioMethodItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "HTTP routes, including inherited path prefixes.",
+			); err != nil {
+				return err
+			}
+		case "stream_request":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Request item as encoded on the stream.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"body_attribute",
+				"protocol_method",
+				"query_map_attribute",
+				"request",
+				"request_encoding",
+				"request_fields",
+				"resource_mime_type",
+				"resource_uri",
+				"responses",
+				"routes",
+				"stream_request",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioMethodItemJSONValue9(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attribute":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name in the Goa payload, result or error.",
+			); err != nil {
+				return err
+			}
+		case "location":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Part of the message carrying the field.",
+			); err != nil {
+				return err
+			}
+		case "required":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether this transport field must be present.",
+			); err != nil {
+				return err
+			}
+		case "value":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated field type and constraints.",
+			); err != nil {
+				return err
+			}
+		case "wire_name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name transmitted by the client or server.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attribute",
+				"location",
+				"required",
+				"value",
+				"wire_name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioMethodItemJSONValue11(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attribute":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Result or error field used as the entire body.",
+			); err != nil {
+				return err
+			}
+		case "body":
+			if err := validateStudioContractErrorJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Response body or message shape.",
+			); err != nil {
+				return err
+			}
+		case "code":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "HTTP status, gRPC status, or JSON-RPC error code when assigned.",
+			); err != nil {
+				return err
+			}
+		case "content_type":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared response media type.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Condition or purpose of the response.",
+			); err != nil {
+				return err
+			}
+		case "error_name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared Goa error returned by this response.",
+			); err != nil {
+				return err
+			}
+		case "fields":
+			if err := validateStudioMethodItemJSONValue12(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Mapped response headers, cookies, or trailers.",
+			); err != nil {
+				return err
+			}
+		case "when_attribute":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Result field that selects this response.",
+			); err != nil {
+				return err
+			}
+		case "when_value":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Value of that field for which the response is selected.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attribute",
+				"body",
+				"code",
+				"content_type",
+				"description",
+				"error_name",
+				"fields",
+				"when_attribute",
+				"when_value",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioMethodItemJSONValue9(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioMethodItemJSONValue4(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioMethodItemJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioMethodItemJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "path":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full route with its declared parameter names.",
+			); err != nil {
+				return err
+			}
+		case "verb":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "HTTP verb.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"path",
+				"verb",
+			})
 		}
 	}
 	return nil
@@ -69263,6 +75366,58 @@ func validateStudioModelViewItemJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateStudioPulsePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioPulsePayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the event is published or what the worker does.",
+			); err != nil {
+				return err
+			}
+		case "type_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named type definition in the stream or worker pool's types.",
+			); err != nil {
+				return err
+			}
+		case "type_name":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa type name given by the Pulse declaration.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"type_key",
+				"type_name",
+			})
+		}
+	}
+	return nil
+}
+
 // validateStudioPulsePoolItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioPulsePoolItemJSONValue(path string, value any, description string) error {
 	field := path
@@ -69293,7 +75448,7 @@ func validateStudioPulsePoolItemJSONValue(path string, value any, description st
 		case "jobs":
 			if err := validateStudioPulsePoolItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Map of job type to Goa payload type name.",
+				typed[key], "Evaluated payload contract for each job type.",
 			); err != nil {
 				return err
 			}
@@ -69318,6 +75473,13 @@ func validateStudioPulsePoolItemJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "types":
+			if err := validateStudioPulsePoolItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named values in the pool's job payloads.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"description",
@@ -69325,6 +75487,7 @@ func validateStudioPulsePoolItemJSONValue(path string, value any, description st
 				"key",
 				"max_queued_jobs",
 				"recovery_grace",
+				"types",
 			})
 		}
 	}
@@ -69350,9 +75513,39 @@ func validateStudioPulsePoolItemJSONValue2(path string, value any, description s
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		if err := validateAgentPolicyItemJSONValue2(
+		if typed[key] == nil {
+			continue
+		}
+		if err := validateStudioPulsePayloadJSONValue(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioPulsePoolItemJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioPulsePoolItemJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractTypeJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
 		); err != nil {
 			return err
 		}
@@ -69404,7 +75597,14 @@ func validateStudioPulseStreamItemJSONValue(path string, value any, description 
 		case "topics":
 			if err := validateStudioPulseStreamItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Map of topic name to Goa payload type name.",
+				typed[key], "Evaluated payload contract for each topic name.",
+			); err != nil {
+				return err
+			}
+		case "types":
+			if err := validateStudioPulseStreamItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named values in the stream's topic payloads.",
 			); err != nil {
 				return err
 			}
@@ -69421,6 +75621,7 @@ func validateStudioPulseStreamItemJSONValue(path string, value any, description 
 				"key",
 				"max_len",
 				"topics",
+				"types",
 				"unbounded",
 			})
 		}
@@ -69447,9 +75648,39 @@ func validateStudioPulseStreamItemJSONValue2(path string, value any, description
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		if err := validateAgentPolicyItemJSONValue2(
+		if typed[key] == nil {
+			continue
+		}
+		if err := validateStudioPulsePayloadJSONValue(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioPulseStreamItemJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioPulseStreamItemJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractTypeJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
 		); err != nil {
 			return err
 		}
@@ -69485,21 +75716,21 @@ func validateStudioServiceContractItemJSONValue(path string, value any, descript
 				return err
 			}
 		case "agents":
-			if err := validateStudioServiceContractItemJSONValue5(
+			if err := validateStudioServiceContractItemJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Goa-AI durable Agents hosted in this service.",
 			); err != nil {
 				return err
 			}
 		case "area_keys":
-			if err := validateStudioServiceContractItemJSONValue6(
+			if err := validateStudioServiceContractItemJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Nested domain Area keys hosted in this service.",
 			); err != nil {
 				return err
 			}
 		case "clients":
-			if err := validateStudioServiceContractItemJSONValue7(
+			if err := validateStudioServiceContractItemJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Generated services/<service_key>/clients/<pkg> wrappers.",
 			); err != nil {
@@ -69520,7 +75751,7 @@ func validateStudioServiceContractItemJSONValue(path string, value any, descript
 				return err
 			}
 		case "dispatches":
-			if err := validateStudioServiceContractItemJSONValue8(
+			if err := validateStudioServiceContractItemJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs dispatched by this service.",
 			); err != nil {
@@ -69534,28 +75765,28 @@ func validateStudioServiceContractItemJSONValue(path string, value any, descript
 				return err
 			}
 		case "methods":
-			if err := validateStudioServiceContractItemJSONValue9(
+			if err := validateStudioServiceContractItemJSONValue10(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Declared HTTP/gRPC methods and MCP tools.",
+				typed[key], "Declared HTTP/gRPC methods and MCP tools and resources.",
 			); err != nil {
 				return err
 			}
 		case "owned_state":
-			if err := validateStudioServiceContractItemJSONValue10(
+			if err := validateStudioServiceContractItemJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Union of durable state owned by this service's Areas.",
 			); err != nil {
 				return err
 			}
 		case "processes":
-			if err := validateStudioServiceContractItemJSONValue11(
+			if err := validateStudioServiceContractItemJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse pool jobs processed by this service.",
 			); err != nil {
 				return err
 			}
 		case "publishes":
-			if err := validateStudioServiceContractItemJSONValue12(
+			if err := validateStudioServiceContractItemJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pulse stream topics published by this service.",
 			); err != nil {
@@ -69589,6 +75820,13 @@ func validateStudioServiceContractItemJSONValue(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "types":
+			if err := validateStudioServiceContractItemJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Named types used by this service's method exposures.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"agent_tools",
@@ -69607,6 +75845,7 @@ func validateStudioServiceContractItemJSONValue(path string, value any, descript
 				"subscribes",
 				"title",
 				"transports",
+				"types",
 			})
 		}
 	}
@@ -69640,8 +75879,8 @@ func validateStudioServiceContractItemJSONValue2(path string, value any, descrip
 	return nil
 }
 
-// validateStudioServiceContractItemJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioServiceContractItemJSONValue5(path string, value any, description string) error {
+// validateStudioServiceContractItemJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioServiceContractItemJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69667,30 +75906,6 @@ func validateStudioServiceContractItemJSONValue5(path string, value any, descrip
 	return nil
 }
 
-// validateStudioServiceContractItemJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioServiceContractItemJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioServiceContractItemJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioServiceContractItemJSONValue7(path string, value any, description string) error {
 	field := path
@@ -69705,10 +75920,7 @@ func validateStudioServiceContractItemJSONValue7(path string, value any, descrip
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioClientPackageItemJSONValue(
+		if err := validateAgentPolicyItemJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69735,7 +75947,7 @@ func validateStudioServiceContractItemJSONValue8(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue3(
+		if err := validateStudioClientPackageItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69762,7 +75974,7 @@ func validateStudioServiceContractItemJSONValue9(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateStudioMethodSummaryItemJSONValue(
+		if err := validateStudioFlowItemJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69786,7 +75998,10 @@ func validateStudioServiceContractItemJSONValue10(path string, value any, descri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateStudioMethodItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69798,6 +76013,30 @@ func validateStudioServiceContractItemJSONValue10(path string, value any, descri
 
 // validateStudioServiceContractItemJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioServiceContractItemJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioServiceContractItemJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioServiceContractItemJSONValue12(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69823,8 +76062,8 @@ func validateStudioServiceContractItemJSONValue11(path string, value any, descri
 	return nil
 }
 
-// validateStudioServiceContractItemJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioServiceContractItemJSONValue12(path string, value any, description string) error {
+// validateStudioServiceContractItemJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioServiceContractItemJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69901,6 +76140,33 @@ func validateStudioServiceContractItemJSONValue4(path string, value any, descrip
 	return nil
 }
 
+// validateStudioServiceContractItemJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioServiceContractItemJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioContractTypeJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateStudioSnapshotResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -69957,7 +76223,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotResultJSONValue12(
+			if err := validateStudioSnapshotResultJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -69971,21 +76237,21 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotResultJSONValue13(
+			if err := validateStudioSnapshotResultJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotResultJSONValue14(
+			if err := validateStudioSnapshotResultJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All declared Decisions across Flows.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotResultJSONValue15(
+			if err := validateStudioSnapshotResultJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
@@ -69999,14 +76265,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotResultJSONValue16(
+			if err := validateStudioSnapshotResultJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
 		case "flows":
-			if err := validateStudioSnapshotResultJSONValue17(
+			if err := validateStudioSnapshotResultJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
 			); err != nil {
@@ -70040,6 +76306,13 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "proposal_flow_keys":
+			if err := validateStudioSnapshotResultJSONValue19(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
+			); err != nil {
+				return err
+			}
 		case "proposal_view_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -70048,14 +76321,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotResultJSONValue18(
+			if err := validateStudioSnapshotResultJSONValue20(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotResultJSONValue19(
+			if err := validateStudioSnapshotResultJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -70076,21 +76349,21 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "service_contracts":
-			if err := validateStudioSnapshotResultJSONValue3(
+			if err := validateStudioSnapshotResultJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Contract Sheet summaries.",
 			); err != nil {
 				return err
 			}
 		case "services_views":
-			if err := validateStudioSnapshotResultJSONValue4(
+			if err := validateStudioSnapshotResultJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
 			); err != nil {
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateStudioSnapshotResultJSONValue5(
+			if err := validateStudioSnapshotResultJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -70118,14 +76391,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "system_context_views":
-			if err := validateStudioSnapshotResultJSONValue6(
+			if err := validateStudioSnapshotResultJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
 			); err != nil {
 				return err
 			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotResultJSONValue7(
+			if err := validateStudioSnapshotResultJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -70150,6 +76423,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				"head_verified",
 				"layout_json",
 				"model_json",
+				"proposal_flow_keys",
 				"proposal_view_key",
 				"pulse_pools",
 				"pulse_streams",
@@ -70196,33 +76470,6 @@ func validateStudioSnapshotResultJSONValue2(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue12(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioChangeItemJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioSnapshotResultJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue13(path string, value any, description string) error {
 	field := path
@@ -70240,7 +76487,7 @@ func validateStudioSnapshotResultJSONValue13(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionAnswerStateItemJSONValue(
+		if err := validateStudioChangeItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70267,7 +76514,7 @@ func validateStudioSnapshotResultJSONValue14(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioDecisionItemJSONValue(
+		if err := validateDecisionAnswerStateItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70291,7 +76538,10 @@ func validateStudioSnapshotResultJSONValue15(path string, value any, description
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateStudioDecisionItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70315,10 +76565,7 @@ func validateStudioSnapshotResultJSONValue16(path string, value any, description
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStoryRefreshResultJSONValue3(
+		if err := validateAgentPolicyItemJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70345,7 +76592,7 @@ func validateStudioSnapshotResultJSONValue17(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowItemJSONValue(
+		if err := validateStoryRefreshResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70372,7 +76619,7 @@ func validateStudioSnapshotResultJSONValue18(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulsePoolItemJSONValue(
+		if err := validateStudioFlowItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70396,10 +76643,34 @@ func validateStudioSnapshotResultJSONValue19(path string, value any, description
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue20(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulseStreamItemJSONValue(
+		if err := validateStudioPulsePoolItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70426,7 +76697,7 @@ func validateStudioSnapshotResultJSONValue3(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioServiceContractItemJSONValue(
+		if err := validateStudioPulseStreamItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70453,7 +76724,7 @@ func validateStudioSnapshotResultJSONValue4(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewItemJSONValue(
+		if err := validateStudioServiceContractItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70480,7 +76751,7 @@ func validateStudioSnapshotResultJSONValue5(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue4(
+		if err := validateStudioModelViewItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70507,7 +76778,7 @@ func validateStudioSnapshotResultJSONValue6(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewItemJSONValue(
+		if err := validateChangeBuildJSONValue4(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70534,7 +76805,7 @@ func validateStudioSnapshotResultJSONValue7(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue8(
+		if err := validateStudioModelViewItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70546,6 +76817,33 @@ func validateStudioSnapshotResultJSONValue7(path string, value any, description 
 
 // validateStudioSnapshotResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotResultJSONValue9(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -70586,7 +76884,7 @@ func validateStudioSnapshotResultJSONValue8(path string, value any, description 
 				return err
 			}
 		case "steps":
-			if err := validateStudioSnapshotResultJSONValue9(
+			if err := validateStudioSnapshotResultJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -70612,8 +76910,8 @@ func validateStudioSnapshotResultJSONValue8(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -70629,7 +76927,7 @@ func validateStudioSnapshotResultJSONValue9(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue10(
+		if err := validateStudioSnapshotResultJSONValue11(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70639,8 +76937,8 @@ func validateStudioSnapshotResultJSONValue9(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue10(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -70667,7 +76965,7 @@ func validateStudioSnapshotResultJSONValue10(path string, value any, description
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotResultJSONValue11(
+			if err := validateStudioSnapshotResultJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -70723,8 +77021,8 @@ func validateStudioSnapshotResultJSONValue10(path string, value any, description
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue11(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue12(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -81034,6 +87332,406 @@ func checkStudioClientPackageItemStudioClientPackageItemValue(in *StudioClientPa
 	return nil
 }
 
+// checkStudioContractAccessValue checks text and cycles before conversion.
+func checkStudioContractAccessValue(in *StudioContractAccess) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractAccessStudioContractAccessValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractAccessStudioContractAccessValue checks one generated value on the active path.
+func checkStudioContractAccessStudioContractAccessValue(in *StudioContractAccess, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Schemes {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractAccessStudioContractSchemeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "schemes", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Scopes {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "scopes", false), strconv.Itoa(index1), true))
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioContractAccessStudioContractSchemeValue checks one generated value on the active path.
+func checkStudioContractAccessStudioContractSchemeValue(in *StudioContractScheme, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.Name != nil {
+			if !utf8.ValidString(string(*in.Name)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Kind)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
+		}
+		if in.Location != nil {
+			if !utf8.ValidString(string(*in.Location)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "location", false))
+			}
+		}
+		if in.WireName != nil {
+			if !utf8.ValidString(string(*in.WireName)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "wire_name", false))
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioContractErrorValue checks text and cycles before conversion.
+func checkStudioContractErrorValue(in *StudioContractError) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractErrorStudioContractErrorValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractErrorStudioContractErrorValue checks one generated value on the active path.
+func checkStudioContractErrorStudioContractErrorValue(in *StudioContractError, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if in.Description != nil {
+			if !utf8.ValidString(string(*in.Description)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
+			}
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Value, generatedJSONChildPath(field, "value", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkStudioContractErrorStudioContractValueValue checks one generated value on the active path.
+func checkStudioContractErrorStudioContractValueValue(in *StudioContractValue, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Type)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "type", false))
+		}
+		if in.TypeKey != nil {
+			if !utf8.ValidString(string(*in.TypeKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "type_key", false))
+			}
+		}
+		if in.Description != nil {
+			if !utf8.ValidString(string(*in.Description)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
+			}
+		}
+		for index1, item1 := range in.Fields {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractErrorStudioContractFieldValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "fields", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Item, generatedJSONChildPath(field, "item", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Key, generatedJSONChildPath(field, "key", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Value, generatedJSONChildPath(field, "value", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractUnionValue(in.Union, generatedJSONChildPath(field, "union", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractValidationValue(in.Validation, generatedJSONChildPath(field, "validation", false), active); err != nil {
+			return err
+		}
+		if in.DefaultJSON != nil {
+			if !utf8.ValidString(string(*in.DefaultJSON)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "default_json", false))
+			}
+		}
+		for index1, item1 := range in.Examples {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractErrorStudioContractExampleValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "examples", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioContractErrorStudioContractFieldValue checks one generated value on the active path.
+func checkStudioContractErrorStudioContractFieldValue(in *StudioContractField, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Value, generatedJSONChildPath(field, "value", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkStudioContractErrorStudioContractUnionValue checks one generated value on the active path.
+func checkStudioContractErrorStudioContractUnionValue(in *StudioContractUnion, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.TypeField != nil {
+			if !utf8.ValidString(string(*in.TypeField)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "type_field", false))
+			}
+		}
+		if in.ValueField != nil {
+			if !utf8.ValidString(string(*in.ValueField)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "value_field", false))
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioContractErrorStudioContractValidationValue checks one generated value on the active path.
+func checkStudioContractErrorStudioContractValidationValue(in *StudioContractValidation, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.EnumJSON {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "enum_json", false), strconv.Itoa(index1), true))
+			}
+		}
+		if in.Format != nil {
+			if !utf8.ValidString(string(*in.Format)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "format", false))
+			}
+		}
+		if in.Pattern != nil {
+			if !utf8.ValidString(string(*in.Pattern)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "pattern", false))
+			}
+		}
+		for index1, item1 := range in.RequiredFields {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "required_fields", false), strconv.Itoa(index1), true))
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioContractErrorStudioContractExampleValue checks one generated value on the active path.
+func checkStudioContractErrorStudioContractExampleValue(in *StudioContractExample, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.Summary != nil {
+			if !utf8.ValidString(string(*in.Summary)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+			}
+		}
+		if in.Description != nil {
+			if !utf8.ValidString(string(*in.Description)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
+			}
+		}
+		if !utf8.ValidString(string(in.ValueJSON)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "value_json", false))
+		}
+	}
+	return nil
+}
+
+// checkStudioContractExampleValue checks text and cycles before conversion.
+func checkStudioContractExampleValue(in *StudioContractExample) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractErrorStudioContractExampleValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractFieldValue checks text and cycles before conversion.
+func checkStudioContractFieldValue(in *StudioContractField) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractErrorStudioContractFieldValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractSchemeValue checks text and cycles before conversion.
+func checkStudioContractSchemeValue(in *StudioContractScheme) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractAccessStudioContractSchemeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractTypeValue checks text and cycles before conversion.
+func checkStudioContractTypeValue(in *StudioContractType) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractTypeStudioContractTypeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractTypeStudioContractTypeValue checks one generated value on the active path.
+func checkStudioContractTypeStudioContractTypeValue(in *StudioContractType, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.TypeKey)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "type_key", false))
+		}
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if in.MediaType != nil {
+			if !utf8.ValidString(string(*in.MediaType)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "media_type", false))
+			}
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Value, generatedJSONChildPath(field, "value", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkStudioContractUnionValue checks text and cycles before conversion.
+func checkStudioContractUnionValue(in *StudioContractUnion) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractErrorStudioContractUnionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractValidationValue checks text and cycles before conversion.
+func checkStudioContractValidationValue(in *StudioContractValidation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractErrorStudioContractValidationValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioContractValueValue checks text and cycles before conversion.
+func checkStudioContractValueValue(in *StudioContractValue) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioContractErrorStudioContractValueValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
 // checkStudioDecisionItemValue checks text and cycles before conversion.
 func checkStudioDecisionItemValue(in *StudioDecisionItem) error {
 	if in == nil {
@@ -81701,20 +88399,58 @@ func checkStudioFlowStreamEventItemValue(in *StudioFlowStreamEventItem) error {
 	return nil
 }
 
-// checkStudioMethodSummaryItemValue checks text and cycles before conversion.
-func checkStudioMethodSummaryItemValue(in *StudioMethodSummaryItem) error {
+// checkStudioMethodCallerValue checks text and cycles before conversion.
+func checkStudioMethodCallerValue(in *StudioMethodCaller) error {
 	if in == nil {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkStudioMethodSummaryItemStudioMethodSummaryItemValue(in, "$", active); err != nil {
+	if err := checkStudioMethodCallerStudioMethodCallerValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
 }
 
-// checkStudioMethodSummaryItemStudioMethodSummaryItemValue checks one generated value on the active path.
-func checkStudioMethodSummaryItemStudioMethodSummaryItemValue(in *StudioMethodSummaryItem, field string, active map[any]bool) error {
+// checkStudioMethodCallerStudioMethodCallerValue checks one generated value on the active path.
+func checkStudioMethodCallerStudioMethodCallerValue(in *StudioMethodCaller, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.CallerKey)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "caller_key", false))
+		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+			}
+		}
+		if !utf8.ValidString(string(in.RelationshipKey)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "relationship_key", false))
+		}
+	}
+	return nil
+}
+
+// checkStudioMethodItemValue checks text and cycles before conversion.
+func checkStudioMethodItemValue(in *StudioMethodItem) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioMethodItemStudioMethodItemValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioMethodItemStudioMethodItemValue checks one generated value on the active path.
+func checkStudioMethodItemStudioMethodItemValue(in *StudioMethodItem, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}
@@ -81727,6 +88463,9 @@ func checkStudioMethodSummaryItemStudioMethodSummaryItemValue(in *StudioMethodSu
 		if !utf8.ValidString(string(in.Name)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
 		}
+		if !utf8.ValidString(string(in.ExposureKey)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "exposure_key", false))
+		}
 		if !utf8.ValidString(string(in.Kind)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
 		}
@@ -81735,26 +88474,244 @@ func checkStudioMethodSummaryItemStudioMethodSummaryItemValue(in *StudioMethodSu
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
 			}
 		}
-		if in.PayloadSummary != nil {
-			if !utf8.ValidString(string(*in.PayloadSummary)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "payload_summary", false))
-			}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Payload, generatedJSONChildPath(field, "payload", false), active); err != nil {
+			return err
 		}
-		if in.ResultSummary != nil {
-			if !utf8.ValidString(string(*in.ResultSummary)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "result_summary", false))
-			}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Result, generatedJSONChildPath(field, "result", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.StreamingPayload, generatedJSONChildPath(field, "streaming_payload", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.StreamingResult, generatedJSONChildPath(field, "streaming_result", false), active); err != nil {
+			return err
 		}
 		for index1, item1 := range in.Errors {
 			_ = index1
 			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "errors", false), strconv.Itoa(index1), true))
+			if err := checkStudioContractErrorStudioContractErrorValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "errors", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Access {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractAccessStudioContractAccessValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "access", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if err := checkStudioMethodItemStudioMethodWireValue(in.Wire, generatedJSONChildPath(field, "wire", false), active); err != nil {
+			return err
+		}
+		for index1, item1 := range in.Callers {
+			_ = index1
+			_ = item1
+			if err := checkStudioMethodCallerStudioMethodCallerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "callers", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
 			}
 		}
 		if !utf8.ValidString(string(in.DocSymbol)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "doc_symbol", false))
 		}
+	}
+	return nil
+}
+
+// checkStudioMethodItemStudioMethodWireValue checks one generated value on the active path.
+func checkStudioMethodItemStudioMethodWireValue(in *StudioMethodWire, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Routes {
+			_ = index1
+			_ = item1
+			if err := checkStudioMethodItemStudioMethodRouteValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "routes", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.RequestFields {
+			_ = index1
+			_ = item1
+			if err := checkStudioMethodItemStudioWireFieldValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "request_fields", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Request, generatedJSONChildPath(field, "request", false), active); err != nil {
+			return err
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.StreamRequest, generatedJSONChildPath(field, "stream_request", false), active); err != nil {
+			return err
+		}
+		if in.BodyAttribute != nil {
+			if !utf8.ValidString(string(*in.BodyAttribute)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "body_attribute", false))
+			}
+		}
+		if in.QueryMapAttribute != nil {
+			if !utf8.ValidString(string(*in.QueryMapAttribute)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "query_map_attribute", false))
+			}
+		}
+		if in.RequestEncoding != nil {
+			if !utf8.ValidString(string(*in.RequestEncoding)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_encoding", false))
+			}
+		}
+		for index1, item1 := range in.Responses {
+			_ = index1
+			_ = item1
+			if err := checkStudioMethodItemStudioWireResponseValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "responses", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if in.ProtocolMethod != nil {
+			if !utf8.ValidString(string(*in.ProtocolMethod)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "protocol_method", false))
+			}
+		}
+		if in.ResourceURI != nil {
+			if !utf8.ValidString(string(*in.ResourceURI)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "resource_uri", false))
+			}
+		}
+		if in.ResourceMimeType != nil {
+			if !utf8.ValidString(string(*in.ResourceMimeType)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "resource_mime_type", false))
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioMethodItemStudioMethodRouteValue checks one generated value on the active path.
+func checkStudioMethodItemStudioMethodRouteValue(in *StudioMethodRoute, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Verb)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "verb", false))
+		}
+		if !utf8.ValidString(string(in.Path)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "path", false))
+		}
+	}
+	return nil
+}
+
+// checkStudioMethodItemStudioWireFieldValue checks one generated value on the active path.
+func checkStudioMethodItemStudioWireFieldValue(in *StudioWireField, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Location)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "location", false))
+		}
+		if !utf8.ValidString(string(in.Attribute)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attribute", false))
+		}
+		if !utf8.ValidString(string(in.WireName)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "wire_name", false))
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Value, generatedJSONChildPath(field, "value", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkStudioMethodItemStudioWireResponseValue checks one generated value on the active path.
+func checkStudioMethodItemStudioWireResponseValue(in *StudioWireResponse, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.ErrorName != nil {
+			if !utf8.ValidString(string(*in.ErrorName)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "error_name", false))
+			}
+		}
+		if in.Description != nil {
+			if !utf8.ValidString(string(*in.Description)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
+			}
+		}
+		if in.ContentType != nil {
+			if !utf8.ValidString(string(*in.ContentType)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "content_type", false))
+			}
+		}
+		if in.Attribute != nil {
+			if !utf8.ValidString(string(*in.Attribute)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attribute", false))
+			}
+		}
+		if in.WhenAttribute != nil {
+			if !utf8.ValidString(string(*in.WhenAttribute)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "when_attribute", false))
+			}
+		}
+		if in.WhenValue != nil {
+			if !utf8.ValidString(string(*in.WhenValue)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "when_value", false))
+			}
+		}
+		for index1, item1 := range in.Fields {
+			_ = index1
+			_ = item1
+			if err := checkStudioMethodItemStudioWireFieldValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "fields", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if err := checkStudioContractErrorStudioContractValueValue(in.Body, generatedJSONChildPath(field, "body", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkStudioMethodRouteValue checks text and cycles before conversion.
+func checkStudioMethodRouteValue(in *StudioMethodRoute) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioMethodItemStudioMethodRouteValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioMethodWireValue checks text and cycles before conversion.
+func checkStudioMethodWireValue(in *StudioMethodWire) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioMethodItemStudioMethodWireValue(in, "$", active); err != nil {
+		return err
 	}
 	return nil
 }
@@ -81806,6 +88763,46 @@ func checkStudioProposedDeltaItemValue(in *StudioProposedDeltaItem) error {
 	return nil
 }
 
+// checkStudioPulsePayloadValue checks text and cycles before conversion.
+func checkStudioPulsePayloadValue(in *StudioPulsePayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioPulsePayloadStudioPulsePayloadValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioPulsePayloadStudioPulsePayloadValue checks one generated value on the active path.
+func checkStudioPulsePayloadStudioPulsePayloadValue(in *StudioPulsePayload, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.TypeName)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "type_name", false))
+		}
+		if in.TypeKey != nil {
+			if !utf8.ValidString(string(*in.TypeKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "type_key", false))
+			}
+		}
+		if in.Description != nil {
+			if !utf8.ValidString(string(*in.Description)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
+			}
+		}
+	}
+	return nil
+}
+
 // checkStudioPulsePoolItemValue checks text and cycles before conversion.
 func checkStudioPulsePoolItemValue(in *StudioPulsePoolItem) error {
 	if in == nil {
@@ -81847,8 +88844,15 @@ func checkStudioPulsePoolItemStudioPulsePoolItemValue(in *StudioPulsePoolItem, f
 			if !utf8.ValidString(string(key1)) {
 				return fmt.Errorf("%s: invalid UTF-8 map key", generatedJSONChildPath(field, "jobs", false))
 			}
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "jobs", false), string(key1), true))
+			if err := checkStudioPulsePayloadStudioPulsePayloadValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "jobs", false), string(key1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Types {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractTypeStudioContractTypeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "types", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
 			}
 		}
 	}
@@ -81891,8 +88895,15 @@ func checkStudioPulseStreamItemStudioPulseStreamItemValue(in *StudioPulseStreamI
 			if !utf8.ValidString(string(key1)) {
 				return fmt.Errorf("%s: invalid UTF-8 map key", generatedJSONChildPath(field, "topics", false))
 			}
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "topics", false), string(key1), true))
+			if err := checkStudioPulsePayloadStudioPulsePayloadValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "topics", false), string(key1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Types {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractTypeStudioContractTypeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "types", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
 			}
 		}
 	}
@@ -81962,7 +88973,14 @@ func checkStudioServiceContractItemStudioServiceContractItemValue(in *StudioServ
 		for index1, item1 := range in.Methods {
 			_ = index1
 			_ = item1
-			if err := checkStudioMethodSummaryItemStudioMethodSummaryItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "methods", false), strconv.Itoa(index1), true), active); err != nil {
+			if err := checkStudioMethodItemStudioMethodItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "methods", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Types {
+			_ = index1
+			_ = item1
+			if err := checkStudioContractTypeStudioContractTypeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "types", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
@@ -82112,6 +89130,13 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 			_ = item1
 			if err := checkStudioFlowItemStudioFlowItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "flows", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
+			}
+		}
+		for index1, item1 := range in.ProposalFlowKeys {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "proposal_flow_keys", false), strconv.Itoa(index1), true))
 			}
 		}
 		for index1, item1 := range in.Decisions {
@@ -82274,6 +89299,30 @@ func checkStudioSnapshotResultTraceStepCueItemValue(in *TraceStepCueItem, field 
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "value_summary", false))
 			}
 		}
+	}
+	return nil
+}
+
+// checkStudioWireFieldValue checks text and cycles before conversion.
+func checkStudioWireFieldValue(in *StudioWireField) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioMethodItemStudioWireFieldValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioWireResponseValue checks text and cycles before conversion.
+func checkStudioWireResponseValue(in *StudioWireResponse) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioMethodItemStudioWireResponseValue(in, "$", active); err != nil {
+		return err
 	}
 	return nil
 }

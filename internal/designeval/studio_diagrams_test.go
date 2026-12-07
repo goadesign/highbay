@@ -21,11 +21,18 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	  "name":"Order tracking",
 	  "model":{
 	    "people":[{"id":"p","key":"operator","name":"Operator","relationships":[
-	      {"id":"r","key":"look_up","sourceId":"p","destinationId":"n","description":"Looks up an order","interactionStyle":"Synchronous"}
+	      {"id":"r","key":"look_up","sourceId":"p","destinationId":"n","description":"Looks up an order","interactionStyle":"Synchronous"},
+	      {"id":"rs","key":"uses_orders","sourceId":"p","destinationId":"s","description":"Uses Orders"},
+	      {"id":"rb","key":"audits","sourceId":"p","destinationId":"db","description":"Audits order history"}
 	    ]}],
-	    "softwareSystems":[{"id":"s","name":"Orders","containers":[
-	      {"id":"n","key":"orders","name":"Order service"},
-	      {"id":"u","key":"unrelated","name":"Unrelated service"}
+	    "softwareSystems":[{"id":"s","key":"system","name":"Orders","containers":[
+	      {"id":"n","key":"orders","name":"Order service","relationships":[
+	        {"id":"rd","key":"stores","sourceId":"n","destinationId":"db","description":"Stores orders"}
+	      ]},
+	      {"id":"db","key":"history","name":"Order history"},
+	      {"id":"u","key":"unrelated","name":"Unrelated service","relationships":[
+	        {"id":"ru","key":"reads_history","sourceId":"u","destinationId":"db","description":"Reads order history"}
+	      ]}
 	    ]}]
 	  },
 	  "views":{
@@ -40,8 +47,12 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 			{Key: "log", Summary: "The service records the request."},
 			{Key: "retry", Summary: "The operator retries the lookup."},
 			{Key: "offline", Summary: "The operator sees that orders are unavailable.", ActorKey: new("operator")},
+			{Key: "late", Summary: "The operator sees that the order is late.", ActorKey: new("operator")},
 		},
-		Branches: []*genhighbay.StudioFlowBranchItem{{Label: "Orders unavailable", StepKeys: []string{"offline"}}},
+		Branches: []*genhighbay.StudioFlowBranchItem{
+			{Label: "Orders unavailable", StepKeys: []string{"offline"}},
+			{Label: "Order late", StepKeys: []string{"late"}},
+		},
 		Examples: []*genhighbay.StudioFlowExampleItem{
 			{Key: "tracking_succeeds", StepValues: map[string]string{"log": "Lookup recorded"}},
 			{Key: "tracking_unavailable", StepValues: map[string]string{"offline": "Orders service unavailable"}},
@@ -54,12 +65,16 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	const layout = `{"services":{"orders":{"x":12,"y":34}}}`
 	snapshot := &genhighbay.StudioSnapshotResult{
 		SubjectKind: "proposal", ComparedWith: "base_commit", ModelJSON: model, LayoutJSON: layout,
-		Flows:   []*genhighbay.StudioFlowItem{flow},
-		Changes: []*genhighbay.StudioChangeItem{{Kind: "step", Key: "log", ParentKey: &flow.Key, Change: "added"}},
+		Flows: []*genhighbay.StudioFlowItem{flow},
+		Changes: []*genhighbay.StudioChangeItem{
+			{Kind: "step", Key: "log", ParentKey: &flow.Key, Change: "added"},
+			{Kind: "software_system", Key: "system", Change: "modified"},
+		},
 		TraceTicks: []*genhighbay.TraceTickItem{
 			{FlowKey: flow.Key, TickIndex: 0, Steps: []*genhighbay.TraceStepCueItem{read, log}},
 			{FlowKey: flow.Key, TickIndex: 1, Steps: []*genhighbay.TraceStepCueItem{retry}},
 			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[0].Label, Steps: []*genhighbay.TraceStepCueItem{offline}},
+			{FlowKey: flow.Key, TickIndex: 0, BranchLabel: &flow.Branches[1].Label, Steps: []*genhighbay.TraceStepCueItem{{StepKey: "late"}}},
 			{FlowKey: flow.Key, TickIndex: 0, ExampleKey: new("ordered"), Steps: []*genhighbay.TraceStepCueItem{read, log}},
 		},
 	}
@@ -68,13 +83,14 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	require.Len(t, snapshot.ServicesViews, 1)
 	assert.Equal(t, "overview", snapshot.SystemContextViews[0].ViewKey)
 	assert.Equal(t, "services", snapshot.ServicesViews[0].ViewKey)
+	assert.Equal(t, []string{flow.Key}, snapshot.ProposalFlowKeys)
 	assert.Equal(t, layout, snapshot.LayoutJSON)
 	assert.Nil(t, flow.DiagramViewKey, "the saved Flow keeps its authored data")
 	assert.Nil(t, flow.Branches[0].DiagramViewKey, "the saved branch keeps its authored data")
 
 	var rendered mdl.Design
 	require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
-	require.Len(t, rendered.Views.DynamicViews, 2)
+	require.Len(t, rendered.Views.DynamicViews, 3)
 	trunkIndex := slices.IndexFunc(rendered.Views.DynamicViews, func(view *mdl.DynamicView) bool {
 		return studioValue(snapshot.Flows[0].DiagramViewKey) == view.Key
 	})
@@ -92,6 +108,7 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	assert.Equal(t, []*mdl.DynamicViewNote{{ElementID: "n", Order: "1", Text: flow.Steps[1].Summary}}, trunk.Notes)
 	assert.Empty(t, branch.RelationshipViews)
 	assert.Equal(t, []*mdl.DynamicViewNote{{ElementID: "p", Order: "1", Text: flow.Steps[3].Summary}}, branch.Notes)
+	require.NotNil(t, snapshot.Flows[0].Branches[1].DiagramViewKey, "a path is available without an authored example")
 
 	require.Len(t, rendered.Views.ContainerViews, 2)
 	proposalIndex := slices.IndexFunc(rendered.Views.ContainerViews, func(view *mdl.ContainerView) bool {
@@ -99,6 +116,6 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	})
 	require.NotEqual(t, -1, proposalIndex)
 	proposal := rendered.Views.ContainerViews[proposalIndex]
-	assert.ElementsMatch(t, []*mdl.ElementView{{ID: "n"}, {ID: "p"}}, proposal.ElementViews)
-	assert.Equal(t, []*mdl.RelationshipView{{ID: "r"}}, proposal.RelationshipViews)
+	assert.ElementsMatch(t, []*mdl.ElementView{{ID: "n"}, {ID: "p"}, {ID: "db"}}, proposal.ElementViews)
+	assert.ElementsMatch(t, []*mdl.RelationshipView{{ID: "r"}, {ID: "rb"}, {ID: "rd"}}, proposal.RelationshipViews)
 }

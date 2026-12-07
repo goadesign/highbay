@@ -1876,6 +1876,15 @@ A Change Card keeps the evaluation of the draft it was made from. The
 [Story language reference](../story/README.md) defines the Story and Pulse
 functions.
 
+Each Studio method exposure has its own key, so a caller can open the HTTP,
+gRPC, or MCP contract for a method with the same name on several transports.
+The snapshot includes declared inputs, results, stream items, errors, security
+requirements, wire mappings, and callers linked through Model relationships.
+Named types retain their own fields, validation, defaults, and authored
+examples. Pulse topics and worker jobs link to their evaluated payload types.
+For a proposal, the same snapshot identifies its affected flows and returns
+Model view keys for the proposal scope and available flow paths.
+
 | Path | What it holds | Who writes it |
 | --- | --- | --- |
 | `go.mod`, `go.sum` | The system's module. | The Architect; Builders add runtime requirements with [`update_dependencies`](#update_dependencies). |

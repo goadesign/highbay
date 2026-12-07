@@ -31,6 +31,13 @@ type (
 // PopulateStudioDiagramViews adds navigable views to the returned snapshot.
 // The saved Model and layout remain authored, and each flow branch has its own path.
 func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error {
+	proposalFlows := proposalDiagramFlows(snapshot)
+	snapshot.ProposalFlowKeys = make([]string, 0, len(proposalFlows))
+	for _, flow := range snapshot.Flows {
+		if proposalFlows[flow.Key] {
+			snapshot.ProposalFlowKeys = append(snapshot.ProposalFlowKeys, flow.Key)
+		}
+	}
 	snapshot.SystemContextViews = []*genhighbay.StudioModelViewItem{}
 	snapshot.ServicesViews = []*genhighbay.StudioModelViewItem{}
 	if snapshot.ModelJSON == "" {
@@ -80,7 +87,6 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 	}
 
 	proposal := proposalDiagramMembership(snapshot, index)
-	proposalFlows := proposalDiagramFlows(snapshot)
 	renderedFlows := slices.Clone(snapshot.Flows)
 	for i, original := range snapshot.Flows {
 		if len(paths[original.Key]) == 0 {
@@ -106,17 +112,22 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshotResult) error
 	}
 	snapshot.Flows = renderedFlows
 
+	var systemID string
+	if len(views.ContainerViews) > 0 {
+		systemID = views.ContainerViews[0].SoftwareSystemID
+	}
+	proposal.expand(index.edges, systemID)
 	if len(proposal.nodes) > 0 {
 		key := index.newKey("proposal", "")
 		scope := &mdl.ViewProps{Title: "Proposal scope", Key: key, ElementViews: proposal.elements()}
 		for _, id := range slices.Sorted(maps.Keys(proposal.edges)) {
 			scope.RelationshipViews = append(scope.RelationshipViews, &mdl.RelationshipView{ID: id})
 		}
-		if len(views.ContainerViews) == 0 {
+		if systemID == "" {
 			views.LandscapeViews = append(views.LandscapeViews, &mdl.LandscapeView{ViewProps: scope})
 		} else {
 			views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-				ViewProps: scope, SoftwareSystemID: views.ContainerViews[0].SoftwareSystemID,
+				ViewProps: scope, SoftwareSystemID: systemID,
 			})
 		}
 		snapshot.ProposalViewKey = &key
@@ -324,6 +335,28 @@ func (scope studioDiagramMembership) addEdge(edge *mdl.Relationship) {
 	scope.edges[edge.ID] = true
 	scope.nodes[edge.SourceID] = true
 	scope.nodes[edge.DestinationID] = true
+}
+
+// expand adds the direct neighbors of the changed elements and the edges
+// between included elements. A container view draws its system as a boundary.
+func (scope studioDiagramMembership) expand(edges map[string]*mdl.Relationship, systemID string) {
+	var neighbors []string
+	for _, edge := range edges {
+		if scope.nodes[edge.SourceID] || scope.nodes[edge.DestinationID] {
+			neighbors = append(neighbors, edge.SourceID, edge.DestinationID)
+		}
+	}
+	for _, id := range neighbors {
+		scope.nodes[id] = true
+	}
+	delete(scope.nodes, systemID)
+	for _, edge := range edges {
+		if scope.nodes[edge.SourceID] && scope.nodes[edge.DestinationID] {
+			scope.edges[edge.ID] = true
+		} else {
+			delete(scope.edges, edge.ID)
+		}
+	}
 }
 
 // elements returns the stable Model IDs that the view draws as participants.

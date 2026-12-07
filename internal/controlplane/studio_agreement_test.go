@@ -545,7 +545,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				ContainerKey: &intakeKey,
 				AreaKeys:     []string{areaIngest},
 				Transports:   []string{"http", "sse"},
-				Methods:      []*genhighbay.StudioMethodSummaryItem{},
+				Methods:      []*genhighbay.StudioMethodItem{},
 				Agents:       []*genhighbay.AgentPolicyItem{},
 			},
 			{
@@ -553,7 +553,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 				ContainerKey: &commanderKey,
 				AreaKeys:     []string{areaMitigate},
 				Transports:   []string{"grpc"},
-				Methods:      []*genhighbay.StudioMethodSummaryItem{},
+				Methods:      []*genhighbay.StudioMethodItem{},
 				Agents:       []*genhighbay.AgentPolicyItem{},
 			},
 		},

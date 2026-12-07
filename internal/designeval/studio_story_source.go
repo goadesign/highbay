@@ -8,6 +8,7 @@ package designeval
 const studioStorySource = `package main
 
 import (
+	"fmt"
 	"slices"
 
 	storyexpr "github.com/goadesign/highbay/story/expr"
@@ -21,7 +22,6 @@ type (
 		Flows []studioFlow
 		PulseStreams []studioStream
 		PulsePools []studioPool
-		UnresolvedPayloads []studioPulsePayload
 	}
 	studioArea struct {
 		Key, Title string
@@ -79,18 +79,23 @@ type (
 		Description *string
 		MaxLen int
 		Unbounded bool
-		Topics map[string]string
+		Topics map[string]studioPulsePayload
+		Types []*studioNamedValue
 	}
 	studioPool struct {
 		Key string
 		Description, RecoveryGrace *string
 		MaxQueuedJobs int
-		Jobs map[string]string
+		Jobs map[string]studioPulsePayload
+		Types []*studioNamedValue
 	}
-	studioPulsePayload struct { Key, Type string }
+	studioPulsePayload struct {
+		TypeName string
+		TypeKey, Description *string
+	}
 )
 
-func snapshotStoryLayer() studioStoryLayer {
+func snapshotStoryLayer() (studioStoryLayer, error) {
 	layer := studioStoryLayer{}
 	for _, story := range storyexpr.Root.Stories {
 		for _, area := range story.Areas {
@@ -104,36 +109,47 @@ func snapshotStoryLayer() studioStoryLayer {
 		}
 	}
 	for _, stream := range pulse.Root.Streams {
+		contract := studioContract{named: make(map[string]*studioNamedValue)}
 		item := studioStream{
 			Key: stream.Key, Description: studioText(stream.Description), MaxLen: stream.MaxLen,
-			Unbounded: stream.Retention == pulse.RetentionUnbounded, Topics: map[string]string{},
+			Unbounded: stream.Retention == pulse.RetentionUnbounded, Topics: map[string]studioPulsePayload{},
 		}
 		for _, event := range stream.Events {
-			item.Topics[event.Topic] = event.PayloadTypeName
-			if event.PayloadType == nil && goaexpr.Root.UserType(event.PayloadTypeName) == nil {
-				layer.UnresolvedPayloads = append(layer.UnresolvedPayloads, studioPulsePayload{
-					Key: stream.Key + "." + event.Topic, Type: event.PayloadTypeName,
-				})
-			}
+			item.Topics[event.Topic] = contract.pulsePayload(event.PayloadType, event.PayloadTypeName, event.Description)
 		}
+		if contract.err != nil {
+			return layer, fmt.Errorf("read Pulse stream %q: %w", stream.Key, contract.err)
+		}
+		item.Types = contract.types()
 		layer.PulseStreams = append(layer.PulseStreams, item)
 	}
 	for _, pool := range pulse.Root.Pools {
+		contract := studioContract{named: make(map[string]*studioNamedValue)}
 		item := studioPool{
 			Key: pool.Key, Description: studioText(pool.Description), MaxQueuedJobs: pool.MaxQueuedJobs,
-			RecoveryGrace: studioText(pool.RecoveryGrace), Jobs: map[string]string{},
+			RecoveryGrace: studioText(pool.RecoveryGrace), Jobs: map[string]studioPulsePayload{},
 		}
 		for _, job := range pool.Jobs {
-			item.Jobs[job.Key] = job.PayloadTypeName
-			if job.PayloadType == nil && goaexpr.Root.UserType(job.PayloadTypeName) == nil {
-				layer.UnresolvedPayloads = append(layer.UnresolvedPayloads, studioPulsePayload{
-					Key: pool.Key + "." + job.Key, Type: job.PayloadTypeName,
-				})
-			}
+			item.Jobs[job.Key] = contract.pulsePayload(job.PayloadType, job.PayloadTypeName, job.Description)
 		}
+		if contract.err != nil {
+			return layer, fmt.Errorf("read Pulse worker pool %q: %w", pool.Key, contract.err)
+		}
+		item.Types = contract.types()
 		layer.PulsePools = append(layer.PulsePools, item)
 	}
-	return layer
+	return layer, nil
+}
+
+func (c *studioContract) pulsePayload(typ goaexpr.UserType, name, description string) studioPulsePayload {
+	payload := studioPulsePayload{TypeName: name, Description: studioText(description)}
+	if typ == nil {
+		typ = goaexpr.Root.UserType(name)
+	}
+	if typ != nil {
+		payload.TypeKey = c.typeReference(typ)
+	}
+	return payload
 }
 
 // studioSummaryStepKind reports the step's position in the coarse Story

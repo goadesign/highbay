@@ -20,7 +20,7 @@ type (
 		// services indexes the service contract rows by their authored Goa name.
 		services map[string]*genhighbay.StudioServiceContractItem
 		// methods selects the exposure mounted for a named callable operation.
-		methods map[studioMethodKey]evaluatedMethod
+		methods map[studioMethodKey]*evaluatedMethod
 		// clients assigns a single transport and target to each service import path.
 		clients studioClients
 		// streams and pools resolve Pulse declarations in separate namespaces.
@@ -42,7 +42,7 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign, authored map[s
 	c := studioCompiler{
 		out:      out,
 		services: make(map[string]*genhighbay.StudioServiceContractItem, len(design.Services)),
-		methods:  make(map[studioMethodKey]evaluatedMethod),
+		methods:  make(map[studioMethodKey]*evaluatedMethod),
 		clients:  make(studioClients),
 		streams:  make(map[string]*genhighbay.StudioPulseStreamItem, len(out.PulseStreams)),
 		pools:    make(map[string]*genhighbay.StudioPulsePoolItem, len(out.PulsePools)),
@@ -99,19 +99,20 @@ func (c *studioCompiler) readServices(services []evaluatedService) {
 		item := &genhighbay.StudioServiceContractItem{
 			ServiceKey: service.ServiceKey, Title: service.Title, Description: service.Description,
 			Transports: service.Transports, AreaKeys: []string{}, OwnedState: []string{},
-			Methods: []*genhighbay.StudioMethodSummaryItem{}, Agents: []*genhighbay.AgentPolicyItem{},
+			Methods: []*genhighbay.StudioMethodItem{}, Types: service.Types, Agents: []*genhighbay.AgentPolicyItem{},
 			AgentTools: []*genhighbay.ToolContractItem{}, Clients: []*genhighbay.StudioClientPackageItem{},
 			Publishes: []*genhighbay.StudioFlowStreamEventItem{}, Subscribes: []*genhighbay.StudioFlowStreamEventItem{},
 			Dispatches: []*genhighbay.StudioFlowPoolJobItem{}, Processes: []*genhighbay.StudioFlowPoolJobItem{},
 		}
 		for _, method := range service.Methods {
+			method.Callers = []*genhighbay.StudioMethodCaller{}
 			transport, _, _ := strings.Cut(method.Kind, "_")
 			key := studioMethodKey{service.ServiceKey, method.Name, transport}
 			if method.Kind != "mcp_resource" {
-				c.methods[key] = method
+				c.methods[key] = &method
 				c.out.Bindings.Operations[contractOperationKey("call", service.ServiceKey, method.Name)] = true
 			}
-			item.Methods = append(item.Methods, &method.StudioMethodSummaryItem)
+			item.Methods = append(item.Methods, &method.StudioMethodItem)
 		}
 		for _, agent := range c.out.AgentPolicies {
 			name, owns := strings.CutPrefix(agent.AgentID, "agent:"+service.ServiceKey+".")

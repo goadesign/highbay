@@ -7215,6 +7215,338 @@ func ValidateGetStudioSnapshotResultStudioClientPackageItemTransport(value *GetS
 	return err
 }
 
+// GetStudioSnapshotResultStudioContractAccessTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractAccessTransport struct {
+	// Authentication schemes required together.
+	Schemes []*GetStudioSnapshotResultStudioContractSchemeTransport `json:"schemes"`
+	// Scopes required by the design for this alternative.
+	Scopes []string `json:"scopes"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractAccessTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractAccessTransport(value *GetStudioSnapshotResultStudioContractAccessTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Schemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schemes", "body"))
+	}
+	if value.Scopes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scopes", "body"))
+	}
+	for _, e := range value.Schemes {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractSchemeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractErrorTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractErrorTransport struct {
+	// Declared error name.
+	Name *string `json:"name"`
+	// Condition that causes the service to return the error.
+	Description *string `json:"description,omitempty"`
+	// Shape of the error payload.
+	Value *GetStudioSnapshotResultStudioContractValueTransport `json:"value"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractErrorTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractErrorTransport(value *GetStudioSnapshotResultStudioContractErrorTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractExampleTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractExampleTransport struct {
+	// Example caption.
+	Summary *string `json:"summary,omitempty"`
+	// What the example demonstrates.
+	Description *string `json:"description,omitempty"`
+	// Example value encoded as JSON.
+	ValueJSON *string `json:"value_json"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractExampleTransport(value *GetStudioSnapshotResultStudioContractExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ValueJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value_json", "body"))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractFieldTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractFieldTransport struct {
+	// Evaluated field or alternative name.
+	Name *string `json:"name"`
+	// Whether the enclosing object requires this field.
+	Required *bool `json:"required"`
+	// Protobuf field number when the declaration assigns one.
+	Number *int `json:"number,omitempty"`
+	// Evaluated field or alternative value.
+	Value *GetStudioSnapshotResultStudioContractValueTransport `json:"value"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractFieldTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractFieldTransport(value *GetStudioSnapshotResultStudioContractFieldTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractSchemeTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractSchemeTransport struct {
+	// Declared scheme name.
+	Name *string `json:"name,omitempty"`
+	// Goa scheme kind.
+	Kind *string `json:"kind"`
+	// Location of the credential on the wire.
+	Location *string `json:"location,omitempty"`
+	// Credential field name at that location.
+	WireName *string `json:"wire_name,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractSchemeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractSchemeTransport(value *GetStudioSnapshotResultStudioContractSchemeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Kind != nil {
+		if utf8.RuneCountInString(*value.Kind) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.kind", *value.Kind, utf8.RuneCountInString(*value.Kind), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractTypeTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractTypeTransport struct {
+	// Key used by named values in this service.
+	TypeKey *string `json:"type_key"`
+	// Declared Goa type name.
+	Name *string `json:"name"`
+	// Media type identifier of a Goa result type.
+	MediaType *string `json:"media_type,omitempty"`
+	// Shape, validations, and examples of the type.
+	Value *GetStudioSnapshotResultStudioContractValueTransport `json:"value"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractTypeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractTypeTransport(value *GetStudioSnapshotResultStudioContractTypeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TypeKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_key", "body"))
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.TypeKey != nil {
+		if utf8.RuneCountInString(*value.TypeKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type_key", *value.TypeKey, utf8.RuneCountInString(*value.TypeKey), 1, true))
+		}
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractUnionTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractUnionTransport struct {
+	// Name of the discriminator field when used.
+	TypeField *string `json:"type_field,omitempty"`
+	// Name of the value field when used.
+	ValueField *string `json:"value_field,omitempty"`
+	// Whether the discriminator is written beside the selected value's fields.
+	Flatten *bool `json:"flatten"`
+	// Whether the selected value is written without a discriminator.
+	Untagged *bool `json:"untagged"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractUnionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractUnionTransport(value *GetStudioSnapshotResultStudioContractUnionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Flatten == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flatten", "body"))
+	}
+	if value.Untagged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("untagged", "body"))
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractValidationTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractValidationTransport struct {
+	// Allowed values encoded as JSON.
+	EnumJSON []string `json:"enum_json,omitempty"`
+	// Goa format name.
+	Format *string `json:"format,omitempty"`
+	// Required regular expression.
+	Pattern *string `json:"pattern,omitempty"`
+	// Inclusive lower bound.
+	Minimum *float64 `json:"minimum,omitempty"`
+	// Inclusive upper bound.
+	Maximum *float64 `json:"maximum,omitempty"`
+	// Exclusive lower bound.
+	ExclusiveMinimum *float64 `json:"exclusive_minimum,omitempty"`
+	// Exclusive upper bound.
+	ExclusiveMaximum *float64 `json:"exclusive_maximum,omitempty"`
+	// Minimum length.
+	MinLength *int `json:"min_length,omitempty"`
+	// Maximum length.
+	MaxLength *int `json:"max_length,omitempty"`
+	// Required fields on this use of a named object.
+	RequiredFields []string `json:"required_fields,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractValidationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractValidationTransport(value *GetStudioSnapshotResultStudioContractValidationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetStudioSnapshotResultStudioContractValueTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioContractValueTransport struct {
+	// Goa type name, or named for a type reference.
+	Type *string `json:"type"`
+	// Key of the named definition in the service's types.
+	TypeKey *string `json:"type_key,omitempty"`
+	// Description of this use of the value.
+	Description *string `json:"description,omitempty"`
+	// Object fields or union alternatives in declaration order.
+	Fields []*GetStudioSnapshotResultStudioContractFieldTransport `json:"fields,omitempty"`
+	// Shape and validation of each array item.
+	Item *GetStudioSnapshotResultStudioContractValueTransport `json:"item,omitempty"`
+	// Shape and validation of each map key.
+	Key *GetStudioSnapshotResultStudioContractValueTransport `json:"key,omitempty"`
+	// Shape and validation of each map value.
+	Value *GetStudioSnapshotResultStudioContractValueTransport `json:"value,omitempty"`
+	// Whether the declaration rules out null array items.
+	NonNullableItems *bool `json:"non_nullable_items,omitempty"`
+	// How the declaration identifies a union alternative.
+	Union *GetStudioSnapshotResultStudioContractUnionTransport `json:"union,omitempty"`
+	// Validation declared on this value.
+	Validation *GetStudioSnapshotResultStudioContractValidationTransport `json:"validation,omitempty"`
+	// The declared default encoded as JSON, including zero or false when declared.
+	DefaultJSON *string `json:"default_json,omitempty"`
+	// Examples attached to this value by the design.
+	Examples []*GetStudioSnapshotResultStudioContractExampleTransport `json:"examples,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioContractValueTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioContractValueTransport(value *GetStudioSnapshotResultStudioContractValueTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if value.Type != nil {
+		if utf8.RuneCountInString(*value.Type) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type", *value.Type, utf8.RuneCountInString(*value.Type), 1, true))
+		}
+	}
+	for _, e := range value.Fields {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractFieldTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Item != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Item); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Key != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Key); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Value != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Union != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractUnionTransport(value.Union); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultStudioDecisionItemTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioDecisionItemTransport struct {
 	// Stable Decision key.
@@ -7888,37 +8220,95 @@ func ValidateGetStudioSnapshotResultStudioFlowStreamEventItemTransport(value *Ge
 	return err
 }
 
-// GetStudioSnapshotResultStudioMethodSummaryItemTransport stores JSON fields until they have been validated.
-type GetStudioSnapshotResultStudioMethodSummaryItemTransport struct {
+// GetStudioSnapshotResultStudioMethodCallerTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioMethodCallerTransport struct {
+	// Model key of the caller.
+	CallerKey *string `json:"caller_key"`
+	// Goa service key when the caller is bound to a service.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Model relationship key for the declared call.
+	RelationshipKey *string `json:"relationship_key"`
+}
+
+// ValidateGetStudioSnapshotResultStudioMethodCallerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioMethodCallerTransport(value *GetStudioSnapshotResultStudioMethodCallerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CallerKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("caller_key", "body"))
+	}
+	if value.RelationshipKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("relationship_key", "body"))
+	}
+	if value.CallerKey != nil {
+		if utf8.RuneCountInString(*value.CallerKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.caller_key", *value.CallerKey, utf8.RuneCountInString(*value.CallerKey), 1, true))
+		}
+	}
+	if value.RelationshipKey != nil {
+		if utf8.RuneCountInString(*value.RelationshipKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.relationship_key", *value.RelationshipKey, utf8.RuneCountInString(*value.RelationshipKey), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioMethodItemTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioMethodItemTransport struct {
 	// Method or tool name.
 	Name *string `json:"name"`
+	// Stable transport kind and operation name within this service.
+	ExposureKey *string `json:"exposure_key"`
 	// Transport/exposure kind.
 	Kind *string `json:"kind"`
 	// Concise domain description.
 	Description *string `json:"description,omitempty"`
-	// Compact payload type/field summary.
-	PayloadSummary *string `json:"payload_summary,omitempty"`
-	// Compact result type/field summary.
-	ResultSummary *string `json:"result_summary,omitempty"`
-	// Declared domain error names.
-	Errors []string `json:"errors"`
+	// Initial Goa method input.
+	Payload *GetStudioSnapshotResultStudioContractValueTransport `json:"payload,omitempty"`
+	// Goa method result outside the stream, when declared.
+	Result *GetStudioSnapshotResultStudioContractValueTransport `json:"result,omitempty"`
+	// Value received in each client stream item.
+	StreamingPayload *GetStudioSnapshotResultStudioContractValueTransport `json:"streaming_payload,omitempty"`
+	// Value sent in each server stream item.
+	StreamingResult *GetStudioSnapshotResultStudioContractValueTransport `json:"streaming_result,omitempty"`
+	// Declared errors for this exposure.
+	Errors []*GetStudioSnapshotResultStudioContractErrorTransport `json:"errors"`
+	// Alternative security requirements declared for this exposure.
+	Access []*GetStudioSnapshotResultStudioContractAccessTransport `json:"access"`
+	// Names and shapes that this transport exchanges.
+	Wire *GetStudioSnapshotResultStudioMethodWireTransport `json:"wire"`
+	// Model relationships that call this operation on this transport.
+	Callers []*GetStudioSnapshotResultStudioMethodCallerTransport `json:"callers"`
 	// @method:<svc>.<op> symbol anchor.
 	DocSymbol *string `json:"doc_symbol"`
 }
 
-// ValidateGetStudioSnapshotResultStudioMethodSummaryItemTransport checks decoded JSON before it becomes a service value.
-func ValidateGetStudioSnapshotResultStudioMethodSummaryItemTransport(value *GetStudioSnapshotResultStudioMethodSummaryItemTransport) (err error) {
+// ValidateGetStudioSnapshotResultStudioMethodItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioMethodItemTransport(value *GetStudioSnapshotResultStudioMethodItemTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
+	if value.ExposureKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("exposure_key", "body"))
+	}
 	if value.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Errors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("errors", "body"))
+	}
+	if value.Access == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("access", "body"))
+	}
+	if value.Wire == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire", "body"))
+	}
+	if value.Callers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callers", "body"))
 	}
 	if value.DocSymbol == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("doc_symbol", "body"))
@@ -7928,14 +8318,169 @@ func ValidateGetStudioSnapshotResultStudioMethodSummaryItemTransport(value *GetS
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
 		}
 	}
+	if value.ExposureKey != nil {
+		if utf8.RuneCountInString(*value.ExposureKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.exposure_key", *value.ExposureKey, utf8.RuneCountInString(*value.ExposureKey), 1, true))
+		}
+	}
 	if value.Kind != nil {
-		if !(*value.Kind == "http" || *value.Kind == "grpc" || *value.Kind == "http_sse" || *value.Kind == "grpc_stream" || *value.Kind == "mcp_tool" || *value.Kind == "mcp_resource") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"http", "grpc", "http_sse", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		if !(*value.Kind == "http" || *value.Kind == "http_sse" || *value.Kind == "http_websocket" || *value.Kind == "grpc" || *value.Kind == "grpc_stream" || *value.Kind == "mcp_tool" || *value.Kind == "mcp_resource") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"http", "http_sse", "http_websocket", "grpc", "grpc_stream", "mcp_tool", "mcp_resource"}))
+		}
+	}
+	if value.Payload != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Payload); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Result != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Result); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamingPayload != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.StreamingPayload); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamingResult != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.StreamingResult); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Errors {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractErrorTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Access {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractAccessTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Wire != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioMethodWireTransport(value.Wire); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Callers {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioMethodCallerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.DocSymbol != nil {
 		if utf8.RuneCountInString(*value.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.doc_symbol", *value.DocSymbol, utf8.RuneCountInString(*value.DocSymbol), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioMethodRouteTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioMethodRouteTransport struct {
+	// HTTP verb.
+	Verb *string `json:"verb"`
+	// Full route with its declared parameter names.
+	Path *string `json:"path"`
+}
+
+// ValidateGetStudioSnapshotResultStudioMethodRouteTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioMethodRouteTransport(value *GetStudioSnapshotResultStudioMethodRouteTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Verb == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verb", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Verb != nil {
+		if utf8.RuneCountInString(*value.Verb) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.verb", *value.Verb, utf8.RuneCountInString(*value.Verb), 1, true))
+		}
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioMethodWireTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioMethodWireTransport struct {
+	// HTTP routes, including inherited path prefixes.
+	Routes []*GetStudioSnapshotResultStudioMethodRouteTransport `json:"routes,omitempty"`
+	// Path, query, cookie, header, or metadata mappings.
+	RequestFields []*GetStudioSnapshotResultStudioWireFieldTransport `json:"request_fields"`
+	// Body, params, or initial request message.
+	Request *GetStudioSnapshotResultStudioContractValueTransport `json:"request,omitempty"`
+	// Request item as encoded on the stream.
+	StreamRequest *GetStudioSnapshotResultStudioContractValueTransport `json:"stream_request,omitempty"`
+	// Payload field used as the whole request body.
+	BodyAttribute *string `json:"body_attribute,omitempty"`
+	// Payload field receiving the query map, or the empty string for the entire
+	// payload.
+	QueryMapAttribute *string `json:"query_map_attribute,omitempty"`
+	// Declared multipart, URL-encoded or raw request body.
+	RequestEncoding *string `json:"request_encoding,omitempty"`
+	// Success and declared error responses for this exposure.
+	Responses []*GetStudioSnapshotResultStudioWireResponseTransport `json:"responses"`
+	// MCP request method that selects the tool or resource.
+	ProtocolMethod *string `json:"protocol_method,omitempty"`
+	// Address of a declared MCP resource.
+	ResourceURI *string `json:"resource_uri,omitempty"`
+	// Media type of a declared MCP resource.
+	ResourceMimeType *string `json:"resource_mime_type,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioMethodWireTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioMethodWireTransport(value *GetStudioSnapshotResultStudioMethodWireTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_fields", "body"))
+	}
+	if value.Responses == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("responses", "body"))
+	}
+	for _, e := range value.Routes {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioMethodRouteTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.RequestFields {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioWireFieldTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Request != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Request); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StreamRequest != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.StreamRequest); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Responses {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioWireResponseTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -8019,6 +8564,32 @@ func ValidateGetStudioSnapshotResultStudioProposedDeltaItemTransport(value *GetS
 	return err
 }
 
+// GetStudioSnapshotResultStudioPulsePayloadTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioPulsePayloadTransport struct {
+	// Goa type name given by the Pulse declaration.
+	TypeName *string `json:"type_name"`
+	// Named type definition in the stream or worker pool's types.
+	TypeKey *string `json:"type_key,omitempty"`
+	// When the event is published or what the worker does.
+	Description *string `json:"description,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioPulsePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioPulsePayloadTransport(value *GetStudioSnapshotResultStudioPulsePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TypeName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type_name", "body"))
+	}
+	if value.TypeName != nil {
+		if utf8.RuneCountInString(*value.TypeName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.type_name", *value.TypeName, utf8.RuneCountInString(*value.TypeName), 1, true))
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultStudioPulsePoolItemTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioPulsePoolItemTransport struct {
 	// Pool key.
@@ -8029,8 +8600,10 @@ type GetStudioSnapshotResultStudioPulsePoolItemTransport struct {
 	MaxQueuedJobs *int `json:"max_queued_jobs"`
 	// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 	RecoveryGrace *string `json:"recovery_grace,omitempty"`
-	// Map of job type to Goa payload type name.
-	Jobs map[string]string `json:"jobs"`
+	// Evaluated payload contract for each job type.
+	Jobs map[string]*GetStudioSnapshotResultStudioPulsePayloadTransport `json:"jobs"`
+	// Named values in the pool's job payloads.
+	Types []*GetStudioSnapshotResultStudioContractTypeTransport `json:"types"`
 }
 
 // ValidateGetStudioSnapshotResultStudioPulsePoolItemTransport checks decoded JSON before it becomes a service value.
@@ -8047,6 +8620,9 @@ func ValidateGetStudioSnapshotResultStudioPulsePoolItemTransport(value *GetStudi
 	if value.Jobs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("jobs", "body"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
@@ -8055,6 +8631,20 @@ func ValidateGetStudioSnapshotResultStudioPulsePoolItemTransport(value *GetStudi
 	if value.MaxQueuedJobs != nil {
 		if *value.MaxQueuedJobs < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_queued_jobs", *value.MaxQueuedJobs, 0, true))
+		}
+	}
+	for _, v := range value.Jobs {
+		if v != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioPulsePayloadTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractTypeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -8070,8 +8660,10 @@ type GetStudioSnapshotResultStudioPulseStreamItemTransport struct {
 	MaxLen *int `json:"max_len"`
 	// True when the stream explicitly retains events without a MaxLen trim.
 	Unbounded *bool `json:"unbounded"`
-	// Map of topic name to Goa payload type name.
-	Topics map[string]string `json:"topics"`
+	// Evaluated payload contract for each topic name.
+	Topics map[string]*GetStudioSnapshotResultStudioPulsePayloadTransport `json:"topics"`
+	// Named values in the stream's topic payloads.
+	Types []*GetStudioSnapshotResultStudioContractTypeTransport `json:"types"`
 }
 
 // ValidateGetStudioSnapshotResultStudioPulseStreamItemTransport checks decoded JSON before it becomes a service value.
@@ -8091,6 +8683,9 @@ func ValidateGetStudioSnapshotResultStudioPulseStreamItemTransport(value *GetStu
 	if value.Topics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("topics", "body"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
@@ -8099,6 +8694,20 @@ func ValidateGetStudioSnapshotResultStudioPulseStreamItemTransport(value *GetStu
 	if value.MaxLen != nil {
 		if *value.MaxLen < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_len", *value.MaxLen, 0, true))
+		}
+	}
+	for _, v := range value.Topics {
+		if v != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioPulsePayloadTransport(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractTypeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -8120,8 +8729,10 @@ type GetStudioSnapshotResultStudioServiceContractItemTransport struct {
 	AreaKeys []string `json:"area_keys"`
 	// Union of durable state owned by this service's Areas.
 	OwnedState []string `json:"owned_state"`
-	// Declared HTTP/gRPC methods and MCP tools.
-	Methods []*GetStudioSnapshotResultStudioMethodSummaryItemTransport `json:"methods"`
+	// Declared HTTP/gRPC methods and MCP tools and resources.
+	Methods []*GetStudioSnapshotResultStudioMethodItemTransport `json:"methods"`
+	// Named types used by this service's method exposures.
+	Types []*GetStudioSnapshotResultStudioContractTypeTransport `json:"types"`
 	// Goa-AI durable Agents hosted in this service.
 	Agents []*GetStudioSnapshotResultAgentPolicyItemTransport `json:"agents"`
 	// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -8163,6 +8774,9 @@ func ValidateGetStudioSnapshotResultStudioServiceContractItemTransport(value *Ge
 	if value.Methods == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("methods", "body"))
 	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
 	if value.Agents == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agents", "body"))
 	}
@@ -8201,7 +8815,14 @@ func ValidateGetStudioSnapshotResultStudioServiceContractItemTransport(value *Ge
 	}
 	for _, e := range value.Methods {
 		if e != nil {
-			if err2 := ValidateGetStudioSnapshotResultStudioMethodSummaryItemTransport(e); err2 != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioMethodItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioContractTypeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -8253,6 +8874,108 @@ func ValidateGetStudioSnapshotResultStudioServiceContractItemTransport(value *Ge
 			if err2 := ValidateGetStudioSnapshotResultStudioClientPackageItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioWireFieldTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioWireFieldTransport struct {
+	// Part of the message carrying the field.
+	Location *string `json:"location"`
+	// Name in the Goa payload, result or error.
+	Attribute *string `json:"attribute"`
+	// Name transmitted by the client or server.
+	WireName *string `json:"wire_name"`
+	// Whether this transport field must be present.
+	Required *bool `json:"required"`
+	// Evaluated field type and constraints.
+	Value *GetStudioSnapshotResultStudioContractValueTransport `json:"value"`
+}
+
+// ValidateGetStudioSnapshotResultStudioWireFieldTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioWireFieldTransport(value *GetStudioSnapshotResultStudioWireFieldTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Location == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("location", "body"))
+	}
+	if value.Attribute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attribute", "body"))
+	}
+	if value.WireName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wire_name", "body"))
+	}
+	if value.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if value.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if value.Location != nil {
+		if !(*value.Location == "path" || *value.Location == "query" || *value.Location == "header" || *value.Location == "cookie" || *value.Location == "metadata" || *value.Location == "trailer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location", *value.Location, []any{"path", "query", "header", "cookie", "metadata", "trailer"}))
+		}
+	}
+	if value.Attribute != nil {
+		if utf8.RuneCountInString(*value.Attribute) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.attribute", *value.Attribute, utf8.RuneCountInString(*value.Attribute), 1, true))
+		}
+	}
+	if value.WireName != nil {
+		if utf8.RuneCountInString(*value.WireName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.wire_name", *value.WireName, utf8.RuneCountInString(*value.WireName), 1, true))
+		}
+	}
+	if value.Value != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Value); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioWireResponseTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioWireResponseTransport struct {
+	// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+	Code *int `json:"code,omitempty"`
+	// Declared Goa error returned by this response.
+	ErrorName *string `json:"error_name,omitempty"`
+	// Condition or purpose of the response.
+	Description *string `json:"description,omitempty"`
+	// Declared response media type.
+	ContentType *string `json:"content_type,omitempty"`
+	// Result or error field used as the entire body.
+	Attribute *string `json:"attribute,omitempty"`
+	// Result field that selects this response.
+	WhenAttribute *string `json:"when_attribute,omitempty"`
+	// Value of that field for which the response is selected.
+	WhenValue *string `json:"when_value,omitempty"`
+	// Mapped response headers, cookies, or trailers.
+	Fields []*GetStudioSnapshotResultStudioWireFieldTransport `json:"fields"`
+	// Response body or message shape.
+	Body *GetStudioSnapshotResultStudioContractValueTransport `json:"body,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioWireResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioWireResponseTransport(value *GetStudioSnapshotResultStudioWireResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Fields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fields", "body"))
+	}
+	for _, e := range value.Fields {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioWireFieldTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Body != nil {
+		if err2 := ValidateGetStudioSnapshotResultStudioContractValueTransport(value.Body); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -8495,6 +9218,9 @@ type GetStudioSnapshotResultTransport struct {
 	Areas []*GetStudioSnapshotResultStudioAreaItemTransport `json:"areas"`
 	// Declared causal Flows.
 	Flows []*GetStudioSnapshotResultStudioFlowItemTransport `json:"flows"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `json:"proposal_flow_keys"`
 	// All declared Decisions across Flows.
 	Decisions []*GetStudioSnapshotResultStudioDecisionItemTransport `json:"decisions"`
 	// Revision-bound Decision answer records.
@@ -8572,6 +9298,9 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	}
 	if value.Flows == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	if value.ProposalFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_flow_keys", "body"))
 	}
 	if value.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
@@ -23982,6 +24711,10 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 			}
 			body.Flows[i] = encodeStudioFlowItemToGetStudioSnapshotResultStudioFlowItemTransport(val)
 		}
+		body.ProposalFlowKeys = make([]string, len(in.ProposalFlowKeys))
+		for i, val := range in.ProposalFlowKeys {
+			body.ProposalFlowKeys[i] = val
+		}
 		body.Decisions = make([]*GetStudioSnapshotResultStudioDecisionItemTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
 			if val == nil {
@@ -31409,6 +32142,1456 @@ func encodeStudioClientPackageItemToGetStudioSnapshotResultStudioClientPackageIt
 	return res
 }
 
+func encodeStudioContractAccessToGetStudioSnapshotResultStudioContractAccessTransport(v *highbay.StudioContractAccess) *GetStudioSnapshotResultStudioContractAccessTransport {
+	res := &GetStudioSnapshotResultStudioContractAccessTransport{}
+	res.Schemes = make([]*GetStudioSnapshotResultStudioContractSchemeTransport, len(v.Schemes))
+	for i, val := range v.Schemes {
+		if val == nil {
+			res.Schemes[i] = nil
+			continue
+		}
+		res.Schemes[i] = encodeStudioContractSchemeToGetStudioSnapshotResultStudioContractSchemeTransport(val)
+	}
+	res.Scopes = make([]string, len(v.Scopes))
+	for i, val := range v.Scopes {
+		res.Scopes[i] = val
+	}
+
+	return res
+}
+
+func encodeStudioContractErrorToGetStudioSnapshotResultStudioContractErrorTransport(v *highbay.StudioContractError) *GetStudioSnapshotResultStudioContractErrorTransport {
+	res := &GetStudioSnapshotResultStudioContractErrorTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport5(v.Value)
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport10(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport11(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport12(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport13(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport2(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport3(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport4(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport5(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport6(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport7(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport8(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport9(v *highbay.StudioContractExample) *GetStudioSnapshotResultStudioContractExampleTransport {
+	res := &GetStudioSnapshotResultStudioContractExampleTransport{
+		Summary:     v.Summary,
+		Description: v.Description,
+		ValueJSON:   &v.ValueJSON,
+	}
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport10(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport11(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport11(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport12(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport12(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport13(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport13(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport2(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport2(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport3(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport3(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport4(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport4(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport5(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport5(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport6(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport6(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport7(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport7(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport8(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport8(v.Value)
+
+	return res
+}
+
+func encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport9(v *highbay.StudioContractField) *GetStudioSnapshotResultStudioContractFieldTransport {
+	res := &GetStudioSnapshotResultStudioContractFieldTransport{
+		Name:     &v.Name,
+		Required: &v.Required,
+		Number:   v.Number,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport9(v.Value)
+
+	return res
+}
+
+func encodeStudioContractSchemeToGetStudioSnapshotResultStudioContractSchemeTransport(v *highbay.StudioContractScheme) *GetStudioSnapshotResultStudioContractSchemeTransport {
+	res := &GetStudioSnapshotResultStudioContractSchemeTransport{
+		Name:     v.Name,
+		Kind:     &v.Kind,
+		Location: v.Location,
+		WireName: v.WireName,
+	}
+
+	return res
+}
+
+func encodeStudioContractTypeToGetStudioSnapshotResultStudioContractTypeTransport(v *highbay.StudioContractType) *GetStudioSnapshotResultStudioContractTypeTransport {
+	res := &GetStudioSnapshotResultStudioContractTypeTransport{
+		TypeKey:   &v.TypeKey,
+		Name:      &v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport11(v.Value)
+
+	return res
+}
+
+func encodeStudioContractTypeToGetStudioSnapshotResultStudioContractTypeTransport2(v *highbay.StudioContractType) *GetStudioSnapshotResultStudioContractTypeTransport {
+	res := &GetStudioSnapshotResultStudioContractTypeTransport{
+		TypeKey:   &v.TypeKey,
+		Name:      &v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport12(v.Value)
+
+	return res
+}
+
+func encodeStudioContractTypeToGetStudioSnapshotResultStudioContractTypeTransport3(v *highbay.StudioContractType) *GetStudioSnapshotResultStudioContractTypeTransport {
+	res := &GetStudioSnapshotResultStudioContractTypeTransport{
+		TypeKey:   &v.TypeKey,
+		Name:      &v.Name,
+		MediaType: v.MediaType,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport13(v.Value)
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport10(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport11(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport12(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport13(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport2(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport3(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport4(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport5(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport6(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport7(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport8(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport9(v *highbay.StudioContractUnion) *GetStudioSnapshotResultStudioContractUnionTransport {
+	res := &GetStudioSnapshotResultStudioContractUnionTransport{
+		TypeField:  v.TypeField,
+		ValueField: v.ValueField,
+		Flatten:    &v.Flatten,
+		Untagged:   &v.Untagged,
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport10(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport11(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport12(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport13(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport2(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport3(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport4(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport5(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport6(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport7(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport8(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport9(v *highbay.StudioContractValidation) *GetStudioSnapshotResultStudioContractValidationTransport {
+	res := &GetStudioSnapshotResultStudioContractValidationTransport{
+		Format:           v.Format,
+		Pattern:          v.Pattern,
+		Minimum:          v.Minimum,
+		Maximum:          v.Maximum,
+		ExclusiveMinimum: v.ExclusiveMinimum,
+		ExclusiveMaximum: v.ExclusiveMaximum,
+		MinLength:        v.MinLength,
+		MaxLength:        v.MaxLength,
+	}
+	if v.EnumJSON != nil {
+		res.EnumJSON = make([]string, len(v.EnumJSON))
+		for i, val := range v.EnumJSON {
+			res.EnumJSON[i] = val
+		}
+	}
+	if v.RequiredFields != nil {
+		res.RequiredFields = make([]string, len(v.RequiredFields))
+		for i, val := range v.RequiredFields {
+			res.RequiredFields[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport10(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport10(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport10(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport10(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport11(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport11(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport11(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport11(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport11(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport11(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport11(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport11(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport12(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport12(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport12(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport12(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport12(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport12(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport12(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport12(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport13(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport13(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport13(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport13(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport13(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport13(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport13(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport13(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport2(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport2(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport2(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport2(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport2(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport2(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport2(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport2(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport3(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport3(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport3(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport3(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport3(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport3(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport3(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport3(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport4(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport4(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport4(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport4(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport4(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport4(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport4(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport4(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport5(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport5(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport5(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport5(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport5(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport5(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport5(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport5(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport6(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport6(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport6(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport6(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport6(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport6(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport6(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport6(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport7(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport7(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport7(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport7(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport7(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport7(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport7(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport7(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport8(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport8(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport8(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport8(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport8(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport8(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport8(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport8(val)
+		}
+	}
+
+	return res
+}
+
+func encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport9(v *highbay.StudioContractValue) *GetStudioSnapshotResultStudioContractValueTransport {
+	res := &GetStudioSnapshotResultStudioContractValueTransport{
+		Type:             &v.Type,
+		TypeKey:          v.TypeKey,
+		Description:      v.Description,
+		NonNullableItems: v.NonNullableItems,
+		DefaultJSON:      v.DefaultJSON,
+	}
+	if v.Fields != nil {
+		res.Fields = make([]*GetStudioSnapshotResultStudioContractFieldTransport, len(v.Fields))
+		for i, val := range v.Fields {
+			if val == nil {
+				res.Fields[i] = nil
+				continue
+			}
+			res.Fields[i] = encodeStudioContractFieldToGetStudioSnapshotResultStudioContractFieldTransport9(val)
+		}
+	}
+	if v.Item != nil {
+		res.Item = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport9(v.Item)
+	}
+	if v.Key != nil {
+		res.Key = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport9(v.Key)
+	}
+	if v.Value != nil {
+		res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport9(v.Value)
+	}
+	if v.Union != nil {
+		res.Union = encodeStudioContractUnionToGetStudioSnapshotResultStudioContractUnionTransport9(v.Union)
+	}
+	if v.Validation != nil {
+		res.Validation = encodeStudioContractValidationToGetStudioSnapshotResultStudioContractValidationTransport9(v.Validation)
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*GetStudioSnapshotResultStudioContractExampleTransport, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = encodeStudioContractExampleToGetStudioSnapshotResultStudioContractExampleTransport9(val)
+		}
+	}
+
+	return res
+}
+
 func encodeStudioDecisionItemToGetStudioSnapshotResultStudioDecisionItemTransport(v *highbay.StudioDecisionItem) *GetStudioSnapshotResultStudioDecisionItemTransport {
 	res := &GetStudioSnapshotResultStudioDecisionItemTransport{
 		Key:                &v.Key,
@@ -31794,18 +33977,114 @@ func encodeStudioFlowStreamEventItemToGetStudioSnapshotResultStudioFlowStreamEve
 	return res
 }
 
-func encodeStudioMethodSummaryItemToGetStudioSnapshotResultStudioMethodSummaryItemTransport(v *highbay.StudioMethodSummaryItem) *GetStudioSnapshotResultStudioMethodSummaryItemTransport {
-	res := &GetStudioSnapshotResultStudioMethodSummaryItemTransport{
-		Name:           &v.Name,
-		Kind:           &v.Kind,
-		Description:    v.Description,
-		PayloadSummary: v.PayloadSummary,
-		ResultSummary:  v.ResultSummary,
-		DocSymbol:      &v.DocSymbol,
+func encodeStudioMethodCallerToGetStudioSnapshotResultStudioMethodCallerTransport(v *highbay.StudioMethodCaller) *GetStudioSnapshotResultStudioMethodCallerTransport {
+	res := &GetStudioSnapshotResultStudioMethodCallerTransport{
+		CallerKey:       &v.CallerKey,
+		ServiceKey:      v.ServiceKey,
+		RelationshipKey: &v.RelationshipKey,
 	}
-	res.Errors = make([]string, len(v.Errors))
+
+	return res
+}
+
+func encodeStudioMethodItemToGetStudioSnapshotResultStudioMethodItemTransport(v *highbay.StudioMethodItem) *GetStudioSnapshotResultStudioMethodItemTransport {
+	res := &GetStudioSnapshotResultStudioMethodItemTransport{
+		Name:        &v.Name,
+		ExposureKey: &v.ExposureKey,
+		Kind:        &v.Kind,
+		Description: v.Description,
+		DocSymbol:   &v.DocSymbol,
+	}
+	if v.Payload != nil {
+		res.Payload = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport(v.Payload)
+	}
+	if v.Result != nil {
+		res.Result = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport2(v.Result)
+	}
+	if v.StreamingPayload != nil {
+		res.StreamingPayload = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport3(v.StreamingPayload)
+	}
+	if v.StreamingResult != nil {
+		res.StreamingResult = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport4(v.StreamingResult)
+	}
+	res.Errors = make([]*GetStudioSnapshotResultStudioContractErrorTransport, len(v.Errors))
 	for i, val := range v.Errors {
-		res.Errors[i] = val
+		if val == nil {
+			res.Errors[i] = nil
+			continue
+		}
+		res.Errors[i] = encodeStudioContractErrorToGetStudioSnapshotResultStudioContractErrorTransport(val)
+	}
+	res.Access = make([]*GetStudioSnapshotResultStudioContractAccessTransport, len(v.Access))
+	for i, val := range v.Access {
+		if val == nil {
+			res.Access[i] = nil
+			continue
+		}
+		res.Access[i] = encodeStudioContractAccessToGetStudioSnapshotResultStudioContractAccessTransport(val)
+	}
+	res.Wire = encodeStudioMethodWireToGetStudioSnapshotResultStudioMethodWireTransport(v.Wire)
+	res.Callers = make([]*GetStudioSnapshotResultStudioMethodCallerTransport, len(v.Callers))
+	for i, val := range v.Callers {
+		if val == nil {
+			res.Callers[i] = nil
+			continue
+		}
+		res.Callers[i] = encodeStudioMethodCallerToGetStudioSnapshotResultStudioMethodCallerTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioMethodRouteToGetStudioSnapshotResultStudioMethodRouteTransport(v *highbay.StudioMethodRoute) *GetStudioSnapshotResultStudioMethodRouteTransport {
+	res := &GetStudioSnapshotResultStudioMethodRouteTransport{
+		Verb: &v.Verb,
+		Path: &v.Path,
+	}
+
+	return res
+}
+
+func encodeStudioMethodWireToGetStudioSnapshotResultStudioMethodWireTransport(v *highbay.StudioMethodWire) *GetStudioSnapshotResultStudioMethodWireTransport {
+	res := &GetStudioSnapshotResultStudioMethodWireTransport{
+		BodyAttribute:     v.BodyAttribute,
+		QueryMapAttribute: v.QueryMapAttribute,
+		RequestEncoding:   v.RequestEncoding,
+		ProtocolMethod:    v.ProtocolMethod,
+		ResourceURI:       v.ResourceURI,
+		ResourceMimeType:  v.ResourceMimeType,
+	}
+	if v.Routes != nil {
+		res.Routes = make([]*GetStudioSnapshotResultStudioMethodRouteTransport, len(v.Routes))
+		for i, val := range v.Routes {
+			if val == nil {
+				res.Routes[i] = nil
+				continue
+			}
+			res.Routes[i] = encodeStudioMethodRouteToGetStudioSnapshotResultStudioMethodRouteTransport(val)
+		}
+	}
+	res.RequestFields = make([]*GetStudioSnapshotResultStudioWireFieldTransport, len(v.RequestFields))
+	for i, val := range v.RequestFields {
+		if val == nil {
+			res.RequestFields[i] = nil
+			continue
+		}
+		res.RequestFields[i] = encodeStudioWireFieldToGetStudioSnapshotResultStudioWireFieldTransport(val)
+	}
+	if v.Request != nil {
+		res.Request = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport7(v.Request)
+	}
+	if v.StreamRequest != nil {
+		res.StreamRequest = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport8(v.StreamRequest)
+	}
+	res.Responses = make([]*GetStudioSnapshotResultStudioWireResponseTransport, len(v.Responses))
+	for i, val := range v.Responses {
+		if val == nil {
+			res.Responses[i] = nil
+			continue
+		}
+		res.Responses[i] = encodeStudioWireResponseToGetStudioSnapshotResultStudioWireResponseTransport(val)
 	}
 
 	return res
@@ -31857,6 +34136,26 @@ func encodeStudioProposedDeltaItemToGetStudioSnapshotResultStudioProposedDeltaIt
 	return res
 }
 
+func encodeStudioPulsePayloadToGetStudioSnapshotResultStudioPulsePayloadTransport(v *highbay.StudioPulsePayload) *GetStudioSnapshotResultStudioPulsePayloadTransport {
+	res := &GetStudioSnapshotResultStudioPulsePayloadTransport{
+		TypeName:    &v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
+	}
+
+	return res
+}
+
+func encodeStudioPulsePayloadToGetStudioSnapshotResultStudioPulsePayloadTransport2(v *highbay.StudioPulsePayload) *GetStudioSnapshotResultStudioPulsePayloadTransport {
+	res := &GetStudioSnapshotResultStudioPulsePayloadTransport{
+		TypeName:    &v.TypeName,
+		TypeKey:     v.TypeKey,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func encodeStudioPulsePoolItemToGetStudioSnapshotResultStudioPulsePoolItemTransport(v *highbay.StudioPulsePoolItem) *GetStudioSnapshotResultStudioPulsePoolItemTransport {
 	res := &GetStudioSnapshotResultStudioPulsePoolItemTransport{
 		Key:           &v.Key,
@@ -31864,11 +34163,22 @@ func encodeStudioPulsePoolItemToGetStudioSnapshotResultStudioPulsePoolItemTransp
 		MaxQueuedJobs: &v.MaxQueuedJobs,
 		RecoveryGrace: v.RecoveryGrace,
 	}
-	res.Jobs = make(map[string]string, len(v.Jobs))
+	res.Jobs = make(map[string]*GetStudioSnapshotResultStudioPulsePayloadTransport, len(v.Jobs))
 	for key, val := range v.Jobs {
 		tk := key
-		tv := val
-		res.Jobs[tk] = tv
+		if val == nil {
+			res.Jobs[tk] = nil
+			continue
+		}
+		res.Jobs[tk] = encodeStudioPulsePayloadToGetStudioSnapshotResultStudioPulsePayloadTransport2(val)
+	}
+	res.Types = make([]*GetStudioSnapshotResultStudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToGetStudioSnapshotResultStudioContractTypeTransport3(val)
 	}
 
 	return res
@@ -31881,11 +34191,22 @@ func encodeStudioPulseStreamItemToGetStudioSnapshotResultStudioPulseStreamItemTr
 		MaxLen:      &v.MaxLen,
 		Unbounded:   &v.Unbounded,
 	}
-	res.Topics = make(map[string]string, len(v.Topics))
+	res.Topics = make(map[string]*GetStudioSnapshotResultStudioPulsePayloadTransport, len(v.Topics))
 	for key, val := range v.Topics {
 		tk := key
-		tv := val
-		res.Topics[tk] = tv
+		if val == nil {
+			res.Topics[tk] = nil
+			continue
+		}
+		res.Topics[tk] = encodeStudioPulsePayloadToGetStudioSnapshotResultStudioPulsePayloadTransport(val)
+	}
+	res.Types = make([]*GetStudioSnapshotResultStudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToGetStudioSnapshotResultStudioContractTypeTransport2(val)
 	}
 
 	return res
@@ -31911,13 +34232,21 @@ func encodeStudioServiceContractItemToGetStudioSnapshotResultStudioServiceContra
 	for i, val := range v.OwnedState {
 		res.OwnedState[i] = val
 	}
-	res.Methods = make([]*GetStudioSnapshotResultStudioMethodSummaryItemTransport, len(v.Methods))
+	res.Methods = make([]*GetStudioSnapshotResultStudioMethodItemTransport, len(v.Methods))
 	for i, val := range v.Methods {
 		if val == nil {
 			res.Methods[i] = nil
 			continue
 		}
-		res.Methods[i] = encodeStudioMethodSummaryItemToGetStudioSnapshotResultStudioMethodSummaryItemTransport(val)
+		res.Methods[i] = encodeStudioMethodItemToGetStudioSnapshotResultStudioMethodItemTransport(val)
+	}
+	res.Types = make([]*GetStudioSnapshotResultStudioContractTypeTransport, len(v.Types))
+	for i, val := range v.Types {
+		if val == nil {
+			res.Types[i] = nil
+			continue
+		}
+		res.Types[i] = encodeStudioContractTypeToGetStudioSnapshotResultStudioContractTypeTransport(val)
 	}
 	res.Agents = make([]*GetStudioSnapshotResultAgentPolicyItemTransport, len(v.Agents))
 	for i, val := range v.Agents {
@@ -31974,6 +34303,55 @@ func encodeStudioServiceContractItemToGetStudioSnapshotResultStudioServiceContra
 			continue
 		}
 		res.Clients[i] = encodeStudioClientPackageItemToGetStudioSnapshotResultStudioClientPackageItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioWireFieldToGetStudioSnapshotResultStudioWireFieldTransport(v *highbay.StudioWireField) *GetStudioSnapshotResultStudioWireFieldTransport {
+	res := &GetStudioSnapshotResultStudioWireFieldTransport{
+		Location:  &v.Location,
+		Attribute: &v.Attribute,
+		WireName:  &v.WireName,
+		Required:  &v.Required,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport6(v.Value)
+
+	return res
+}
+
+func encodeStudioWireFieldToGetStudioSnapshotResultStudioWireFieldTransport2(v *highbay.StudioWireField) *GetStudioSnapshotResultStudioWireFieldTransport {
+	res := &GetStudioSnapshotResultStudioWireFieldTransport{
+		Location:  &v.Location,
+		Attribute: &v.Attribute,
+		WireName:  &v.WireName,
+		Required:  &v.Required,
+	}
+	res.Value = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport9(v.Value)
+
+	return res
+}
+
+func encodeStudioWireResponseToGetStudioSnapshotResultStudioWireResponseTransport(v *highbay.StudioWireResponse) *GetStudioSnapshotResultStudioWireResponseTransport {
+	res := &GetStudioSnapshotResultStudioWireResponseTransport{
+		Code:          v.Code,
+		ErrorName:     v.ErrorName,
+		Description:   v.Description,
+		ContentType:   v.ContentType,
+		Attribute:     v.Attribute,
+		WhenAttribute: v.WhenAttribute,
+		WhenValue:     v.WhenValue,
+	}
+	res.Fields = make([]*GetStudioSnapshotResultStudioWireFieldTransport, len(v.Fields))
+	for i, val := range v.Fields {
+		if val == nil {
+			res.Fields[i] = nil
+			continue
+		}
+		res.Fields[i] = encodeStudioWireFieldToGetStudioSnapshotResultStudioWireFieldTransport2(val)
+	}
+	if v.Body != nil {
+		res.Body = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v.Body)
 	}
 
 	return res

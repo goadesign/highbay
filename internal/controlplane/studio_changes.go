@@ -325,7 +325,7 @@ func collectStudioDiffEntries(
 				summary:     summarizeStudioServiceContract(sc),
 				fingerprint: serviceContractDiffFingerprint(sysEval, peerEval, sc),
 			})
-			methodsByName := make(map[string][]*genhighbay.StudioMethodSummaryItem)
+			methodsByName := make(map[string][]*genhighbay.StudioMethodItem)
 			var methodNames []string
 			for _, m := range sc.Methods {
 				if m == nil || m.Name == "" {
@@ -338,17 +338,8 @@ func collectStudioDiffEntries(
 			}
 			for _, name := range methodNames {
 				exposures := slices.Clone(methodsByName[name])
-				slices.SortFunc(exposures, func(a, b *genhighbay.StudioMethodSummaryItem) int {
-					if c := cmp.Compare(a.Kind, b.Kind); c != 0 {
-						return c
-					}
-					if c := cmp.Compare(derefStr(a.PayloadSummary), derefStr(b.PayloadSummary)); c != 0 {
-						return c
-					}
-					if c := cmp.Compare(derefStr(a.ResultSummary), derefStr(b.ResultSummary)); c != 0 {
-						return c
-					}
-					return cmp.Compare(derefStr(a.Description), derefStr(b.Description))
+				slices.SortFunc(exposures, func(a, b *genhighbay.StudioMethodItem) int {
+					return cmp.Compare(a.ExposureKey, b.ExposureKey)
 				})
 				goaMethod := cmp.Or(
 					sysEval.Declarations["MCPMethodTarget:"+sc.ServiceKey+"/"+name],
@@ -361,11 +352,11 @@ func collectStudioDiffEntries(
 					key:       name,
 					parentKey: sc.ServiceKey,
 					title:     name,
-					summary:   summarizeStudioMethodExposures(exposures),
+					summary:   summarizeStudioMethodExposures(exposures, sc.Types),
 					detail:    summarizeMethodDeclaration(declJSON),
 					fingerprint: jsonFingerprint(struct {
-						Exposures   []*genhighbay.StudioMethodSummaryItem `json:"exposures"`
-						Declaration string                                `json:"declaration,omitempty"`
+						Exposures   []*genhighbay.StudioMethodItem `json:"exposures"`
+						Declaration string                         `json:"declaration,omitempty"`
 					}{
 						Exposures:   exposures,
 						Declaration: declJSON,
@@ -418,8 +409,8 @@ func collectStudioDiffEntries(
 				continue
 			}
 			topicTypes := make(map[string]string, len(st.Topics))
-			for topic, typeName := range st.Topics {
-				if decl := sysEval.Declarations["Type:"+typeName]; decl != "" {
+			for topic, payload := range st.Topics {
+				if decl := sysEval.Declarations["Type:"+payload.TypeName]; decl != "" {
 					topicTypes[topic] = decl
 				}
 			}
@@ -443,8 +434,8 @@ func collectStudioDiffEntries(
 				continue
 			}
 			jobTypes := make(map[string]string, len(pl.Jobs))
-			for job, typeName := range pl.Jobs {
-				if decl := sysEval.Declarations["Type:"+typeName]; decl != "" {
+			for job, payload := range pl.Jobs {
+				if decl := sysEval.Declarations["Type:"+payload.TypeName]; decl != "" {
 					jobTypes[job] = decl
 				}
 			}
@@ -523,8 +514,8 @@ func serviceContractDiffFingerprint(
 					continue
 				}
 				if st := streamsByKey[ev.StreamKey]; st != nil {
-					if typeName := st.Topics[ev.Topic]; typeName != "" {
-						typeKey := "Type:" + typeName
+					if payload := st.Topics[ev.Topic]; payload != nil {
+						typeKey := "Type:" + payload.TypeName
 						if decl := sysEval.Declarations[typeKey]; decl != "" {
 							decls[typeKey] = decl
 						}
@@ -544,8 +535,8 @@ func serviceContractDiffFingerprint(
 					continue
 				}
 				if pl := poolsByKey[job.PoolKey]; pl != nil {
-					if typeName := pl.Jobs[job.JobType]; typeName != "" {
-						typeKey := "Type:" + typeName
+					if payload := pl.Jobs[job.JobType]; payload != nil {
+						typeKey := "Type:" + payload.TypeName
 						if decl := sysEval.Declarations[typeKey]; decl != "" {
 							decls[typeKey] = decl
 						}

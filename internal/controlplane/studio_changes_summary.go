@@ -412,23 +412,29 @@ func summarizeStudioServiceContract(sc *genhighbay.StudioServiceContractItem) st
 }
 
 // summarizeStudioMethodExposures formats each protocol exposure's payload, result, errors, and description.
-func summarizeStudioMethodExposures(exposures []*genhighbay.StudioMethodSummaryItem) string {
+func summarizeStudioMethodExposures(
+	exposures []*genhighbay.StudioMethodItem, types []*genhighbay.StudioContractType,
+) string {
+	named := make(map[string]*genhighbay.StudioContractType, len(types))
+	for _, typ := range types {
+		named[typ.TypeKey] = typ
+	}
 	items := make([]string, 0, len(exposures))
 	for _, ex := range exposures {
-		if ex == nil {
-			continue
+		sig := ex.Kind + " (" + summarizeStudioValue(ex.Payload, named) + ")"
+		result := ex.Result
+		if ex.StreamingResult != nil {
+			result = ex.StreamingResult
 		}
-		sig := ex.Kind
-		if p := strings.TrimSpace(derefStr(ex.PayloadSummary)); p != "" {
-			sig += " (" + p + ")"
-		} else {
-			sig += " ()"
-		}
-		if r := strings.TrimSpace(derefStr(ex.ResultSummary)); r != "" {
-			sig += " -> " + r
+		if result != nil {
+			sig += " -> " + summarizeStudioValue(result, named)
 		}
 		if len(ex.Errors) > 0 {
-			sig += " [errors: " + strings.Join(ex.Errors, ", ") + "]"
+			errNames := make([]string, 0, len(ex.Errors))
+			for _, declared := range ex.Errors {
+				errNames = append(errNames, declared.Name)
+			}
+			sig += " [errors: " + strings.Join(errNames, ", ") + "]"
 		}
 		if d := strings.TrimSpace(derefStr(ex.Description)); d != "" {
 			sig += " — " + d
@@ -436,6 +442,27 @@ func summarizeStudioMethodExposures(exposures []*genhighbay.StudioMethodSummaryI
 		items = append(items, sig)
 	}
 	return strings.Join(items, "; ")
+}
+
+// summarizeStudioValue derives the compact Before/After label from the same value shown in Contracts.
+func summarizeStudioValue(
+	value *genhighbay.StudioContractValue, named map[string]*genhighbay.StudioContractType,
+) string {
+	if value == nil {
+		return ""
+	}
+	label := value.Type
+	if typ := named[derefStr(value.TypeKey)]; typ != nil {
+		label, value = typ.Name, typ.Value
+	}
+	if value.Type == "object" && len(value.Fields) > 0 {
+		fields := make([]string, 0, len(value.Fields))
+		for _, field := range value.Fields {
+			fields = append(fields, field.Name)
+		}
+		return strings.Join(fields, ", ")
+	}
+	return label
 }
 
 // summarizeAgentPolicy formats RunPolicy execution bounds, compression, and caching flags.
@@ -479,7 +506,7 @@ func summarizePulseStream(st *genhighbay.StudioPulseStreamItem) string {
 	slices.Sort(keys)
 	topics := make([]string, 0, len(keys))
 	for _, k := range keys {
-		topics = append(topics, k+" ("+st.Topics[k]+")")
+		topics = append(topics, k+" ("+st.Topics[k].TypeName+")")
 	}
 	var parts []string
 	if st.Unbounded {
@@ -505,7 +532,7 @@ func summarizePulsePool(pl *genhighbay.StudioPulsePoolItem) string {
 	slices.Sort(keys)
 	jobs := make([]string, 0, len(keys))
 	for _, k := range keys {
-		jobs = append(jobs, k+" ("+pl.Jobs[k]+")")
+		jobs = append(jobs, k+" ("+pl.Jobs[k].TypeName+")")
 	}
 	parts := []string{fmt.Sprintf("max %d queued", pl.MaxQueuedJobs)}
 	if pl.RecoveryGrace != nil && *pl.RecoveryGrace != "" {

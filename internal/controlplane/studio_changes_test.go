@@ -118,8 +118,8 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 				Transports:   []string{"http"},
 				AreaKeys:     []string{"ingestion"},
 				OwnedState:   []string{"alerts"},
-				Methods: []*genhighbay.StudioMethodSummaryItem{
-					{Name: "ingest", Kind: "http", Errors: []string{}, DocSymbol: "@method:alpha.ingest"},
+				Methods: []*genhighbay.StudioMethodItem{
+					{Name: "ingest", Kind: "http", ExposureKey: "http/ingest", Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.ingest"},
 				},
 				Agents: []*genhighbay.AgentPolicyItem{
 					{AgentID: "alpha.triage_agent", MaxExecutionSeconds: 60},
@@ -142,7 +142,7 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 				Transports:   []string{"grpc"},
 				AreaKeys:     []string{},
 				OwnedState:   []string{},
-				Methods:      []*genhighbay.StudioMethodSummaryItem{},
+				Methods:      []*genhighbay.StudioMethodItem{},
 				Agents:       []*genhighbay.AgentPolicyItem{},
 				AgentTools:   []*genhighbay.ToolContractItem{},
 				Clients:      []*genhighbay.StudioClientPackageItem{},
@@ -153,10 +153,10 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 			},
 		},
 		PulseStreams: []*genhighbay.StudioPulseStreamItem{
-			{Key: "events", MaxLen: 1000, Topics: map[string]string{"opened": "OpenedEvent"}},
+			{Key: "events", MaxLen: 1000, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 		},
 		PulsePools: []*genhighbay.StudioPulsePoolItem{
-			{Key: "workers", MaxQueuedJobs: 64, Jobs: map[string]string{"process": "Job"}},
+			{Key: "workers", MaxQueuedJobs: 64, Jobs: map[string]*genhighbay.StudioPulsePayload{"process": {TypeName: "Job"}}},
 		},
 		StudioDocs: &genhighbay.StudioDesignDocsItem{
 			MarkdownFiles: map[string]string{
@@ -197,9 +197,9 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 				Transports:   []string{"http"},
 				AreaKeys:     []string{"ingestion"},
 				OwnedState:   []string{"alerts", "dedup_keys"},
-				Methods: []*genhighbay.StudioMethodSummaryItem{
-					{Name: "ingest", Kind: "http", Description: &updatedDesc, Errors: []string{}, DocSymbol: "@method:alpha.ingest"},
-					{Name: "ack", Kind: "http", Errors: []string{}, DocSymbol: "@method:alpha.ack"},
+				Methods: []*genhighbay.StudioMethodItem{
+					{Name: "ingest", Kind: "http", ExposureKey: "http/ingest", Description: &updatedDesc, Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.ingest"},
+					{Name: "ack", Kind: "http", ExposureKey: "http/ack", Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.ack"},
 				},
 				Agents: []*genhighbay.AgentPolicyItem{
 					{AgentID: "alpha.triage_agent", MaxExecutionSeconds: 120},
@@ -215,7 +215,7 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 			},
 		},
 		PulseStreams: []*genhighbay.StudioPulseStreamItem{
-			{Key: "events", MaxLen: 2000, Topics: map[string]string{"opened": "OpenedEvent"}},
+			{Key: "events", MaxLen: 2000, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 		},
 		PulsePools: []*genhighbay.StudioPulsePoolItem{},
 		StudioDocs: &genhighbay.StudioDesignDocsItem{
@@ -380,9 +380,9 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 				ContainerKey: &alphaKey,
 				Title:        "Alpha",
 				Transports:   []string{"http", "mcp"},
-				Methods: []*genhighbay.StudioMethodSummaryItem{
-					{Name: "read_spans", Kind: "http", Description: &httpDesc, Errors: []string{}, DocSymbol: "@method:alpha.read_spans"},
-					{Name: "read_spans", Kind: "mcp_tool", Description: &mcpDesc, Errors: []string{}, DocSymbol: "@method:alpha.read_spans"},
+				Methods: []*genhighbay.StudioMethodItem{
+					{Name: "read_spans", Kind: "http", ExposureKey: "http/read_spans", Description: &httpDesc, Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.read_spans"},
+					{Name: "read_spans", Kind: "mcp_tool", ExposureKey: "mcp_tool/read_spans", Description: &mcpDesc, Errors: []*genhighbay.StudioContractError{}, DocSymbol: "@method:alpha.read_spans"},
 				},
 				Publishes: []*genhighbay.StudioFlowStreamEventItem{
 					{StreamKey: "events", Topic: "opened"},
@@ -392,10 +392,10 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 				},
 			}},
 			PulseStreams: []*genhighbay.StudioPulseStreamItem{
-				{Key: "events", MaxLen: 100, Topics: map[string]string{"opened": "OpenedEvent"}},
+				{Key: "events", MaxLen: 100, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 			},
 			PulsePools: []*genhighbay.StudioPulsePoolItem{
-				{Key: "jobs", MaxQueuedJobs: 10, Jobs: map[string]string{"rollout": "RolloutJob"}},
+				{Key: "jobs", MaxQueuedJobs: 10, Jobs: map[string]*genhighbay.StudioPulsePayload{"rollout": {TypeName: "RolloutJob"}}},
 			},
 		}
 	}

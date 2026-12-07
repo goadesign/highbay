@@ -691,6 +691,9 @@ type (
 		Areas []*StudioAreaItem
 		// Declared causal Flows.
 		Flows []*StudioFlowItem
+		// Flows still present in the proposal that changed relative to its base, in
+		// Flow order. All Flows on an initial proposal and empty for repository_head.
+		ProposalFlowKeys []string
 		// All declared Decisions across Flows.
 		Decisions []*StudioDecisionItem
 		// Revision-bound Decision answer records.
@@ -2540,6 +2543,125 @@ type (
 		// @client:<caller>.<pkg> symbol anchor.
 		DocSymbol string
 	}
+	// StudioContractAccess is a nested type used by the generated JSON contract.
+	StudioContractAccess = struct {
+		// Authentication schemes required together.
+		Schemes []*StudioContractScheme
+		// Scopes required by the design for this alternative.
+		Scopes []string
+	}
+	// StudioContractError is a nested type used by the generated JSON contract.
+	StudioContractError = struct {
+		// Declared error name.
+		Name string
+		// Condition that causes the service to return the error.
+		Description *string
+		// Shape of the error payload.
+		Value *StudioContractValue
+	}
+	// StudioContractExample is a nested type used by the generated JSON contract.
+	StudioContractExample = struct {
+		// Example caption.
+		Summary *string
+		// What the example demonstrates.
+		Description *string
+		// Example value encoded as JSON.
+		ValueJSON string
+	}
+	// StudioContractField is a nested type used by the generated JSON contract.
+	StudioContractField struct {
+		// Evaluated field or alternative name.
+		Name string
+		// Whether the enclosing object requires this field.
+		Required bool
+		// Protobuf field number when the declaration assigns one.
+		Number *int
+		// Evaluated field or alternative value.
+		Value *StudioContractValue
+	}
+	// StudioContractScheme is a nested type used by the generated JSON contract.
+	StudioContractScheme = struct {
+		// Declared scheme name.
+		Name *string
+		// Goa scheme kind.
+		Kind string
+		// Location of the credential on the wire.
+		Location *string
+		// Credential field name at that location.
+		WireName *string
+	}
+	// StudioContractType is a nested type used by the generated JSON contract.
+	StudioContractType = struct {
+		// Key used by named values in this service.
+		TypeKey string
+		// Declared Goa type name.
+		Name string
+		// Media type identifier of a Goa result type.
+		MediaType *string
+		// Shape, validations, and examples of the type.
+		Value *StudioContractValue
+	}
+	// StudioContractUnion is a nested type used by the generated JSON contract.
+	StudioContractUnion = struct {
+		// Name of the discriminator field when used.
+		TypeField *string
+		// Name of the value field when used.
+		ValueField *string
+		// Whether the discriminator is written beside the selected value's fields.
+		Flatten bool
+		// Whether the selected value is written without a discriminator.
+		Untagged bool
+	}
+	// StudioContractValidation is a nested type used by the generated JSON contract.
+	StudioContractValidation = struct {
+		// Allowed values encoded as JSON.
+		EnumJSON []string
+		// Goa format name.
+		Format *string
+		// Required regular expression.
+		Pattern *string
+		// Inclusive lower bound.
+		Minimum *float64
+		// Inclusive upper bound.
+		Maximum *float64
+		// Exclusive lower bound.
+		ExclusiveMinimum *float64
+		// Exclusive upper bound.
+		ExclusiveMaximum *float64
+		// Minimum length.
+		MinLength *int
+		// Maximum length.
+		MaxLength *int
+		// Required fields on this use of a named object.
+		RequiredFields []string
+	}
+	// StudioContractValue is a nested type used by the generated JSON contract.
+	StudioContractValue struct {
+		// Goa type name, or named for a type reference.
+		Type string
+		// Key of the named definition in the service's types.
+		TypeKey *string
+		// Description of this use of the value.
+		Description *string
+		// Object fields or union alternatives in declaration order.
+		Fields []*StudioContractField
+		// Shape and validation of each array item.
+		Item *StudioContractValue
+		// Shape and validation of each map key.
+		Key *StudioContractValue
+		// Shape and validation of each map value.
+		Value *StudioContractValue
+		// Whether the declaration rules out null array items.
+		NonNullableItems *bool
+		// How the declaration identifies a union alternative.
+		Union *StudioContractUnion
+		// Validation declared on this value.
+		Validation *StudioContractValidation
+		// The declared default encoded as JSON, including zero or false when declared.
+		DefaultJSON *string
+		// Examples attached to this value by the design.
+		Examples []*StudioContractExample
+	}
 	// StudioDecisionItem is a nested type used by the generated JSON contract.
 	StudioDecisionItem = struct {
 		// Stable Decision key.
@@ -2734,22 +2856,76 @@ type (
 		// Published event topic.
 		Topic string
 	}
-	// StudioMethodSummaryItem is a nested type used by the generated JSON contract.
-	StudioMethodSummaryItem = struct {
+	// StudioMethodCaller is a nested type used by the generated JSON contract.
+	StudioMethodCaller = struct {
+		// Model key of the caller.
+		CallerKey string
+		// Goa service key when the caller is bound to a service.
+		ServiceKey *string
+		// Model relationship key for the declared call.
+		RelationshipKey string
+	}
+	// StudioMethodItem is a nested type used by the generated JSON contract.
+	StudioMethodItem = struct {
 		// Method or tool name.
 		Name string
+		// Stable transport kind and operation name within this service.
+		ExposureKey string
 		// Transport/exposure kind.
 		Kind string
 		// Concise domain description.
 		Description *string
-		// Compact payload type/field summary.
-		PayloadSummary *string
-		// Compact result type/field summary.
-		ResultSummary *string
-		// Declared domain error names.
-		Errors []string
+		// Initial Goa method input.
+		Payload *StudioContractValue
+		// Goa method result outside the stream, when declared.
+		Result *StudioContractValue
+		// Value received in each client stream item.
+		StreamingPayload *StudioContractValue
+		// Value sent in each server stream item.
+		StreamingResult *StudioContractValue
+		// Declared errors for this exposure.
+		Errors []*StudioContractError
+		// Alternative security requirements declared for this exposure.
+		Access []*StudioContractAccess
+		// Names and shapes that this transport exchanges.
+		Wire *StudioMethodWire
+		// Model relationships that call this operation on this transport.
+		Callers []*StudioMethodCaller
 		// @method:<svc>.<op> symbol anchor.
 		DocSymbol string
+	}
+	// StudioMethodRoute is a nested type used by the generated JSON contract.
+	StudioMethodRoute = struct {
+		// HTTP verb.
+		Verb string
+		// Full route with its declared parameter names.
+		Path string
+	}
+	// StudioMethodWire is a nested type used by the generated JSON contract.
+	StudioMethodWire = struct {
+		// HTTP routes, including inherited path prefixes.
+		Routes []*StudioMethodRoute
+		// Path, query, cookie, header, or metadata mappings.
+		RequestFields []*StudioWireField
+		// Body, params, or initial request message.
+		Request *StudioContractValue
+		// Request item as encoded on the stream.
+		StreamRequest *StudioContractValue
+		// Payload field used as the whole request body.
+		BodyAttribute *string
+		// Payload field receiving the query map, or the empty string for the entire
+		// payload.
+		QueryMapAttribute *string
+		// Declared multipart, URL-encoded or raw request body.
+		RequestEncoding *string
+		// Success and declared error responses for this exposure.
+		Responses []*StudioWireResponse
+		// MCP request method that selects the tool or resource.
+		ProtocolMethod *string
+		// Address of a declared MCP resource.
+		ResourceURI *string
+		// Media type of a declared MCP resource.
+		ResourceMimeType *string
 	}
 	// StudioModelViewItem is a nested type used by the generated JSON contract.
 	StudioModelViewItem = struct {
@@ -2777,6 +2953,15 @@ type (
 		// Optional human-facing label shown in the delta preview.
 		Summary *string
 	}
+	// StudioPulsePayload is a nested type used by the generated JSON contract.
+	StudioPulsePayload = struct {
+		// Goa type name given by the Pulse declaration.
+		TypeName string
+		// Named type definition in the stream or worker pool's types.
+		TypeKey *string
+		// When the event is published or what the worker does.
+		Description *string
+	}
 	// StudioPulsePoolItem is a nested type used by the generated JSON contract.
 	StudioPulsePoolItem = struct {
 		// Pool key.
@@ -2787,8 +2972,10 @@ type (
 		MaxQueuedJobs int
 		// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
 		RecoveryGrace *string
-		// Map of job type to Goa payload type name.
-		Jobs map[string]string
+		// Evaluated payload contract for each job type.
+		Jobs map[string]*StudioPulsePayload
+		// Named values in the pool's job payloads.
+		Types []*StudioContractType
 	}
 	// StudioPulseStreamItem is a nested type used by the generated JSON contract.
 	StudioPulseStreamItem = struct {
@@ -2800,8 +2987,10 @@ type (
 		MaxLen int
 		// True when the stream explicitly retains events without a MaxLen trim.
 		Unbounded bool
-		// Map of topic name to Goa payload type name.
-		Topics map[string]string
+		// Evaluated payload contract for each topic name.
+		Topics map[string]*StudioPulsePayload
+		// Named values in the stream's topic payloads.
+		Types []*StudioContractType
 	}
 	// StudioServiceContractItem is a nested type used by the generated JSON contract.
 	StudioServiceContractItem = struct {
@@ -2819,8 +3008,10 @@ type (
 		AreaKeys []string
 		// Union of durable state owned by this service's Areas.
 		OwnedState []string
-		// Declared HTTP/gRPC methods and MCP tools.
-		Methods []*StudioMethodSummaryItem
+		// Declared HTTP/gRPC methods and MCP tools and resources.
+		Methods []*StudioMethodItem
+		// Named types used by this service's method exposures.
+		Types []*StudioContractType
 		// Goa-AI durable Agents hosted in this service.
 		Agents []*AgentPolicyItem
 		// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
@@ -2837,6 +3028,40 @@ type (
 		Clients []*StudioClientPackageItem
 		// Path to docs/design/<service_key>.md when present.
 		DocFile *string
+	}
+	// StudioWireField is a nested type used by the generated JSON contract.
+	StudioWireField = struct {
+		// Part of the message carrying the field.
+		Location string
+		// Name in the Goa payload, result or error.
+		Attribute string
+		// Name transmitted by the client or server.
+		WireName string
+		// Whether this transport field must be present.
+		Required bool
+		// Evaluated field type and constraints.
+		Value *StudioContractValue
+	}
+	// StudioWireResponse is a nested type used by the generated JSON contract.
+	StudioWireResponse = struct {
+		// HTTP status, gRPC status, or JSON-RPC error code when assigned.
+		Code *int
+		// Declared Goa error returned by this response.
+		ErrorName *string
+		// Condition or purpose of the response.
+		Description *string
+		// Declared response media type.
+		ContentType *string
+		// Result or error field used as the entire body.
+		Attribute *string
+		// Result field that selects this response.
+		WhenAttribute *string
+		// Value of that field for which the response is selected.
+		WhenValue *string
+		// Mapped response headers, cookies, or trailers.
+		Fields []*StudioWireField
+		// Response body or message shape.
+		Body *StudioContractValue
 	}
 	// TestCoverageNotRecorded is a nested type used by the generated JSON contract.
 	TestCoverageNotRecorded = struct {
