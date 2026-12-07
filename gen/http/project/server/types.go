@@ -671,6 +671,8 @@ type TeamRoleStateResponseBody struct {
 	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Coding-agent client observed for a session the person attached, when known.
+	AttachedClient *string `form:"attached_client,omitempty" json:"attached_client,omitempty" xml:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
 	// a user-attached session.
 	Launched *ManagedAgentLaunchResponseBody `form:"launched,omitempty" json:"launched,omitempty" xml:"launched,omitempty"`

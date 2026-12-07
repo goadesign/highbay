@@ -323,6 +323,7 @@ export interface TeamRoleState {
   active_change_id?: string;
   activity?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
+  attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
   choice?: RoleAgentChoice;
   handle: string;
@@ -2308,6 +2309,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "nothing_owed",
           "no_work",
           "unknown"
+        ]
+      },
+      "attached_client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
         ]
       },
       "attention": {

@@ -36,6 +36,9 @@ var TeamRoleState = Type("TeamRoleState", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")
 	})
 	Attribute("choice", RoleAgentChoice, "Configured coding-agent CLI selection for this role when saved.")
+	Attribute("attached_client", String, "Coding-agent client observed for a session the person attached, when known.", func() {
+		Enum("claude", "codex", "antigravity", "cursor", "opencode")
+	})
 	Attribute("launched", ManagedAgentLaunch, "Options used to start this live managed terminal, when observed. Absent for a user-attached session.")
 	Attribute("active_change_id", String, "Saved change the role is currently working on, when Highbay knows it.")
 	Attribute("activity", String, "Latest observed work step for an active role, when Highbay knows it.")

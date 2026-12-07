@@ -537,6 +537,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		snapBefore, err := server.ReadTeam(t.Context())
 		require.NoError(t, err)
+		require.NoError(t, genhighbay.ValidateTeamSnapshotValue(snapBefore))
 		require.NotNil(t, snapBefore.SavedChoices["guide"])
 		assert.Equal(t, "codex", snapBefore.SavedChoices["guide"].Client, "saved guide preference must remain untouched")
 		var guideRole *genhighbay.TeamRoleState
@@ -547,7 +548,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		}
 		require.NotNil(t, guideRole)
 		require.NotNil(t, guideRole.Choice)
-		assert.Equal(t, "claude", guideRole.Choice.Client)
+		assert.Equal(t, snapBefore.SavedChoices["guide"], guideRole.Choice)
+		assert.Equal(t, &claudeClient, guideRole.AttachedClient)
 
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
 		require.Len(t, fakes.core.runs, 1)

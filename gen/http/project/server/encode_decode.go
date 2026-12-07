@@ -737,6 +737,7 @@ func marshalProjectTeamRoleStateToTeamRoleStateResponseBody(v *project.TeamRoleS
 		State:           v.State,
 		Attention:       v.Attention,
 		Assignment:      v.Assignment,
+		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}

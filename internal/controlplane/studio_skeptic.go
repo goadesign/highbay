@@ -727,6 +727,8 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 			var client string
 			if role.Launched != nil {
 				client = role.Launched.Client
+			} else if role.AttachedClient != nil {
+				client = *role.AttachedClient
 			} else if role.Choice != nil {
 				client = role.Choice.Client
 			}

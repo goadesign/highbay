@@ -52,8 +52,8 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 	for _, role := range roles {
 		state := s.team.observed.roleState(now, role, s.team.dependencies.Shell)
 		state.Choice = result.SavedChoices[role.Role]
-		if role.Role == "guide" && guideClient != "" && (state.Choice == nil || state.Choice.Client != guideClient) {
-			state.Choice = &genhighbay.RoleAgentChoice{Client: guideClient}
+		if role.Role == "guide" && guideClient != "" {
+			state.AttachedClient = &guideClient
 		}
 		result.Roles = append(result.Roles, state)
 	}

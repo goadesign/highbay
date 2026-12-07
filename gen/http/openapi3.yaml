@@ -24502,6 +24502,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -24523,6 +24524,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -24544,6 +24546,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -24565,6 +24568,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26926,6 +26930,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26947,6 +26952,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26968,6 +26974,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26989,6 +26996,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -29088,6 +29096,7 @@ paths:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
                                           assignment: nothing_owed
+                                          attached_client: cursor
                                           attention: permission
                                           choice:
                                             client: antigravity
@@ -29109,6 +29118,7 @@ paths:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
                                           assignment: nothing_owed
+                                          attached_client: cursor
                                           attention: permission
                                           choice:
                                             client: antigravity
@@ -39267,6 +39277,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -39288,6 +39299,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -39309,6 +39321,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -39330,6 +39343,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -39374,6 +39388,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -39395,6 +39410,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -39416,6 +39432,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -39437,6 +39454,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -53791,6 +53809,16 @@ components:
                         - nothing_owed
                         - no_work
                         - unknown
+                attached_client:
+                    type: string
+                    description: Coding-agent client observed for a session the person attached, when known.
+                    example: cursor
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
                 attention:
                     type: string
                     description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
@@ -53850,6 +53878,7 @@ components:
                 active_change_id: Doloribus numquam aliquam.
                 activity: Error placeat amet atque et.
                 assignment: nothing_owed
+                attached_client: cursor
                 attention: permission
                 choice:
                     client: antigravity
@@ -53917,6 +53946,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -53938,6 +53968,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -53959,6 +53990,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -53980,6 +54012,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -54032,6 +54065,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -54053,6 +54087,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -54074,6 +54109,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -54095,6 +54131,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -61708,6 +61745,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -61729,6 +61767,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity

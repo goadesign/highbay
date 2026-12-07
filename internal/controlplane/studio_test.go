@@ -493,6 +493,13 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.Len(t, nextProp.ProposedRevision.SkepticFindings, 4, "deferred post-Agreement finding must attach to next Proposed Revision")
 
 	// Also verify same_model_family status on exact revision review AND did_not_run when EnsureSkeptic fails.
+	team.mu.Lock()
+	savedGuide := &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
+	team.snapshot.SavedChoices["guide"] = savedGuide
+	team.snapshot.Roles = []*genhighbay.TeamRoleState{
+		{Role: "guide", AttachedClient: new("claude"), Choice: savedGuide},
+	}
+	team.mu.Unlock()
 	evalC := baseStudioSystemEval()
 	evalC.Decisions = nil
 	opC := seedStudioRefreshOp(t, cp, studioOwner, "cccccccccccccccccccccccccccccccc", "design-c", evalC)
