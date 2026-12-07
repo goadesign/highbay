@@ -508,8 +508,8 @@ func (c *ControlPlane) confirmLocked(
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
-	if record.firstUnfinishedDesignUpdate() != nil {
-		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New("pending Design updates must finish before you can agree"))
+	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
 	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {

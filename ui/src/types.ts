@@ -386,7 +386,7 @@ export interface StorySummaryItem {
 }
 
 export interface StudioAgreementBlockerItem {
-  kind: "evaluation_not_run" | "evaluation_failed" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
+  kind: "pending_design_updates" | "evaluation_not_run" | "evaluation_failed" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
   message: string;
   target_key?: string;
 }
@@ -3564,6 +3564,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kind": {
         "type": "string",
         "enum": [
+          "pending_design_updates",
           "evaluation_not_run",
           "evaluation_failed",
           "diagnostic",

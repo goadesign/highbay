@@ -6570,16 +6570,16 @@ paths:
                             example:
                                 agreement:
                                     blockers:
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
                                     state: blocked
@@ -28290,16 +28290,16 @@ paths:
                             example:
                                 agreement:
                                     blockers:
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_specification
+                                        - kind: decision
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
                                     state: blocked
@@ -52874,8 +52874,9 @@ components:
                 kind:
                     type: string
                     description: Blocker category.
-                    example: missing_specification
+                    example: decision
                     enum:
+                        - pending_design_updates
                         - evaluation_not_run
                         - evaluation_failed
                         - diagnostic
@@ -52892,11 +52893,11 @@ components:
                     minLength: 1
                 target_key:
                     type: string
-                    description: Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
+                    description: Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
                     example: Delectus dicta excepturi quas molestiae veniam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
-                kind: missing_specification
+                kind: decision
                 message: t4x
                 target_key: Delectus dicta excepturi quas molestiae veniam.
             required:
@@ -52909,18 +52910,18 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioAgreementBlockerItem'
-                    description: 'Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).'
+                    description: 'Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.'
                     example:
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
                 state:
@@ -52934,16 +52935,16 @@ components:
             description: 'Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent''s gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.'
             example:
                 blockers:
-                    - kind: missing_specification
+                    - kind: decision
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
-                    - kind: missing_specification
+                    - kind: decision
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
-                    - kind: missing_specification
+                    - kind: decision
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
-                    - kind: missing_specification
+                    - kind: decision
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
                 state: blocked
@@ -59709,16 +59710,16 @@ components:
             example:
                 agreement:
                     blockers:
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_specification
+                        - kind: decision
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
                     state: blocked

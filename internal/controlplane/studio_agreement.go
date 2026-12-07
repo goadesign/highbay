@@ -76,6 +76,7 @@ func validateStudioAgreementGate(
 		refreshState,
 		allDiagnostics,
 		status,
+		nil,
 	)
 	switch readiness.State {
 	case "blocked":
@@ -126,8 +127,8 @@ func effectiveProposalRefreshState(
 }
 
 // computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
-// for a proposed revision, ordering blockers by priority: user choices first
-// (decision, review_note), then evaluation state (evaluation_failed,
+// for a proposed revision, ordering blockers by priority: unfinished Design
+// updates, user choices (decision, review_note), evaluation state (evaluation_failed,
 // evaluation_not_run), then team obligations (defect, diagnostic,
 // missing_specification, missing_flow_or_example), and skeptic_running last
 // only when no other blocker exists.
@@ -138,8 +139,12 @@ func computeStudioAgreementReadiness(
 	refreshState string,
 	allDiagnostics []*genhighbay.StudioDesignDiagnosticItem,
 	skepticStatus string,
+	updateBlocker *genhighbay.StudioAgreementBlockerItem,
 ) *genhighbay.StudioAgreementReadiness {
 	blockers := []*genhighbay.StudioAgreementBlockerItem{}
+	if updateBlocker != nil {
+		blockers = append(blockers, updateBlocker)
+	}
 	decisions, answersByKey, unfinishedFlows := decisionsForAgreement(base)
 
 	// 1. User decisions on finished Flows.

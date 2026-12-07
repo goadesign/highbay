@@ -2661,8 +2661,8 @@ type (
 	StudioAgreementBlockerItem = struct {
 		// Blocker category.
 		Kind string
-		// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-		// applicable.
+		// Design update ID, decision key, Skeptic finding ID, service key, or
+		// diagnostic target key when applicable.
 		TargetKey *string
 		// Plain-English explanation of what needs attention before Agreement.
 		Message string
@@ -2673,11 +2673,11 @@ type (
 		// blockers holds only skeptic_running (Agree without review enabled); blocked
 		// when any other blocker is present.
 		State string
-		// Conditions ordered by priority: user choices first (decision, review_note),
-		// then evaluation state (evaluation_failed, evaluation_not_run), then team
-		// obligations (defect, diagnostic, missing_specification,
-		// missing_flow_or_example), and skeptic_running last (only when no other
-		// blocker exists).
+		// Conditions ordered by priority: unfinished Design updates, user choices
+		// (decision, review_note), evaluation state (evaluation_failed,
+		// evaluation_not_run), team obligations (defect, diagnostic,
+		// missing_specification, missing_flow_or_example), and skeptic_running only
+		// when no other blocker exists.
 		Blockers []*StudioAgreementBlockerItem
 	}
 	// StudioAreaItem is a nested type used by the generated JSON contract.

@@ -440,6 +440,7 @@ var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
 	Description("One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.")
 	Attribute("kind", String, "Blocker category.", func() {
 		Enum(
+			"pending_design_updates",
 			"evaluation_not_run",
 			"evaluation_failed",
 			"diagnostic",
@@ -451,7 +452,7 @@ var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
 			"skeptic_running",
 		)
 	})
-	Attribute("target_key", String, "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
+	Attribute("target_key", String, "Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
 	Attribute("message", String, "Plain-English explanation of what needs attention before Agreement.", func() { MinLength(1) })
 	Required("kind", "message")
 })
@@ -462,7 +463,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
 		Enum("ready", "skeptic_running", "blocked")
 	})
-	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).")
+	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.")
 	Required("state", "blockers")
 })
 

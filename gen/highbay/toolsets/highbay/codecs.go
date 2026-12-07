@@ -12536,12 +12536,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers")},
 		JSONType:    "array",
-		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+		Description: "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+		Description: "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("kind")},
@@ -12551,7 +12551,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
-		Description: "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+		Description: "Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("message")},
@@ -47963,7 +47963,7 @@ func validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(p
 		case "blockers":
 			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+				typed[key], "Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.",
 			); err != nil {
 				return err
 			}
@@ -48045,7 +48045,7 @@ func validateGetStudioSnapshotResultStudioAgreementBlockerItemTransportJSONValue
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+				typed[key], "Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
 			); err != nil {
 				return err
 			}

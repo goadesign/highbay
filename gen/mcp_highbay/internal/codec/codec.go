@@ -9406,8 +9406,8 @@ func ValidateGetStudioSnapshotResultSkepticRecheckOutcomeTransport(value GetStud
 type GetStudioSnapshotResultStudioAgreementBlockerItemTransport struct {
 	// Blocker category.
 	Kind *string `json:"kind"`
-	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-	// applicable.
+	// Design update ID, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `json:"message"`
@@ -9425,8 +9425,8 @@ func ValidateGetStudioSnapshotResultStudioAgreementBlockerItemTransport(value *G
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -9443,11 +9443,11 @@ type GetStudioSnapshotResultStudioAgreementReadinessTransport struct {
 	// blockers holds only skeptic_running (Agree without review enabled); blocked
 	// when any other blocker is present.
 	State *string `json:"state"`
-	// Conditions ordered by priority: user choices first (decision, review_note),
-	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (defect, diagnostic, missing_specification,
-	// missing_flow_or_example), and skeptic_running last (only when no other
-	// blocker exists).
+	// Conditions ordered by priority: unfinished Design updates, user choices
+	// (decision, review_note), evaluation state (evaluation_failed,
+	// evaluation_not_run), team obligations (defect, diagnostic,
+	// missing_specification, missing_flow_or_example), and skeptic_running only
+	// when no other blocker exists.
 	Blockers []*GetStudioSnapshotResultStudioAgreementBlockerItemTransport `json:"blockers"`
 }
 

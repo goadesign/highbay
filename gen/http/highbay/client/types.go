@@ -10055,11 +10055,11 @@ type StudioAgreementReadinessResponseBody struct {
 	// blockers holds only skeptic_running (Agree without review enabled); blocked
 	// when any other blocker is present.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Conditions ordered by priority: user choices first (decision, review_note),
-	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (defect, diagnostic, missing_specification,
-	// missing_flow_or_example), and skeptic_running last (only when no other
-	// blocker exists).
+	// Conditions ordered by priority: unfinished Design updates, user choices
+	// (decision, review_note), evaluation state (evaluation_failed,
+	// evaluation_not_run), team obligations (defect, diagnostic,
+	// missing_specification, missing_flow_or_example), and skeptic_running only
+	// when no other blocker exists.
 	Blockers []*StudioAgreementBlockerItemResponseBody `form:"blockers,omitempty" json:"blockers,omitempty" xml:"blockers,omitempty"`
 }
 
@@ -10068,8 +10068,8 @@ type StudioAgreementReadinessResponseBody struct {
 type StudioAgreementBlockerItemResponseBody struct {
 	// Blocker category.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-	// applicable.
+	// Design update ID, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
@@ -43721,8 +43721,8 @@ func ValidateStudioAgreementBlockerItemResponseBody(body *StudioAgreementBlocker
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
@@ -43744,8 +43744,8 @@ func validateStudioAgreementBlockerItemResponseBody(body *StudioAgreementBlocker
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {

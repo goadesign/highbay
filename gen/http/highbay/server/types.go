@@ -10055,11 +10055,11 @@ type StudioAgreementReadinessResponseBody struct {
 	// blockers holds only skeptic_running (Agree without review enabled); blocked
 	// when any other blocker is present.
 	State string `form:"state" json:"state" xml:"state"`
-	// Conditions ordered by priority: user choices first (decision, review_note),
-	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (defect, diagnostic, missing_specification,
-	// missing_flow_or_example), and skeptic_running last (only when no other
-	// blocker exists).
+	// Conditions ordered by priority: unfinished Design updates, user choices
+	// (decision, review_note), evaluation state (evaluation_failed,
+	// evaluation_not_run), team obligations (defect, diagnostic,
+	// missing_specification, missing_flow_or_example), and skeptic_running only
+	// when no other blocker exists.
 	Blockers []*StudioAgreementBlockerItemResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
 }
 
@@ -10068,8 +10068,8 @@ type StudioAgreementReadinessResponseBody struct {
 type StudioAgreementBlockerItemResponseBody struct {
 	// Blocker category.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Decision key, Skeptic finding ID, service key, or diagnostic target key when
-	// applicable.
+	// Design update ID, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message string `form:"message" json:"message" xml:"message"`

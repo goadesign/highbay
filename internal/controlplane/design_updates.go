@@ -331,6 +331,20 @@ func (record storedChangeCard) firstUnfinishedDesignUpdate() *savedDesignUpdate 
 	return nil
 }
 
+// designUpdateAgreementBlocker gives the proposal and the agreement operation
+// the same reason to wait for the next accepted Design update.
+func (record storedChangeCard) designUpdateAgreementBlocker() *genhighbay.StudioAgreementBlockerItem {
+	update := record.firstUnfinishedDesignUpdate()
+	if update == nil {
+		return nil
+	}
+	return &genhighbay.StudioAgreementBlockerItem{
+		Kind:      "pending_design_updates",
+		TargetKey: &update.Item.UpdateID,
+		Message:   "Pending Design updates must finish before you can agree.",
+	}
+}
+
 // designUpdateForRevision binds a result to the current assignment. An
 // unrelated proposal cannot replace a revision the Architect is updating.
 func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChangePayload) (*savedDesignUpdate, error) {

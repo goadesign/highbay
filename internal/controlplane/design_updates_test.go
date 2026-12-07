@@ -4,6 +4,7 @@ package controlplane
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,21 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.Equal(t, first.UpdateID, working.UpdateID)
 	appliedFirst := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
 	assert.Equal(t, firstText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedFirst.RequestRevision, document))
+	proposal, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &agreed.ChangeID, RequestRevision: &appliedFirst.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, proposal.Agreement)
+	assert.Equal(t, "blocked", proposal.Agreement.State)
+	require.NotEmpty(t, proposal.Agreement.Blockers)
+	blocker := proposal.Agreement.Blockers[0]
+	assert.Equal(t, "pending_design_updates", blocker.Kind)
+	assert.Equal(t, &second.UpdateID, blocker.TargetKey)
+	_, err = reopened.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: appliedFirst.RequestRevision,
+		Answers: map[string]string{}, Examples: agreed.Examples,
+	})
+	require.ErrorContains(t, err, blocker.Message)
 	assignment, err = reopened.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	working, ok = assignment.Work.AsApplying()
@@ -102,6 +118,10 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	workspace, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Contains(t, waitingDesignUpdateIDs(workspace.Waiting), third.UpdateID)
+	assert.False(t, slices.ContainsFunc(workspace.Waiting, func(item *genhighbay.WorkspaceWaitingItem) bool {
+		proposal, ok := item.Request.AsProposal()
+		return ok && proposal.ChangeID == agreed.ChangeID
+	}))
 	_, err = reopened.ResolveDesignUpdate(user, &genhighbay.ResolveDesignUpdatePayload{
 		ChangeID: agreed.ChangeID, UpdateID: third.UpdateID, Resolution: "use_user_edit",
 	})
@@ -118,6 +138,45 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	assert.Equal(t, outside, string(editable))
 	assert.Equal(t, original, readDesignUpdateDocument(t, reopened, agreed.ChangeID, agreed.RequestRevision, document))
 	assert.Equal(t, firstText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedFirst.RequestRevision, document))
+}
+
+// TestDesignUpdateKeepsLaterEditAfterCancellation verifies that accepted edits
+// retain their exact base. A second edit can apply without carrying an earlier
+// cancelled change into the proposal.
+func TestDesignUpdateKeepsLaterEditAfterCancellation(t *testing.T) {
+	const document = "docs/design/notes.md"
+	const original = "# Order notes\n\nTimeout 5 minutes.\n\nThe owner keeps receipts.\n\nRetry once.\n"
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Checker, opts.CheckHelper = nil, nil
+	})
+	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	files[document] = original
+	agreed := confirmStudioChange(t, cp, "cancel-order-edit", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
+	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	firstText := strings.Replace(original, "5 minutes", "10 minutes", 1)
+	first, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, Base: designRevisionBase(agreed.RequestRevision),
+		Path: document, Markdown: firstText, IdempotencyKey: "first-save",
+	})
+	require.NoError(t, err)
+	second, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: agreed.ChangeID,
+		Base:     &genhighbay.DesignUpdateBase{From: genhighbay.NewFromUpdate(&genhighbay.FromBranchUpdate{UpdateID: first.UpdateID})},
+		Path:     document, Markdown: strings.Replace(firstText, "Retry once", "Retry twice", 1),
+		IdempotencyKey: "second-save",
+	})
+	require.NoError(t, err)
+	_, err = cp.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{ChangeID: agreed.ChangeID, UpdateID: first.UpdateID})
+	require.NoError(t, err)
+	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, second.UpdateID, work.UpdateID)
+	result, err := os.ReadFile(filepath.Join(work.InputDirectory, document))
+	require.NoError(t, err)
+	assert.Equal(t, strings.Replace(original, "Retry once", "Retry twice", 1), string(result))
 }
 
 // applyAssignedDesignFixture uses the Architect's normal draft, refresh, and
