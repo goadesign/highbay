@@ -102,7 +102,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
-	return target, len(saved.PendingTargets) > 0, nil
+	return target, saved.PendingBaseGen != nil || len(saved.PendingTargets) > 0, nil
 }
 
 // projectCheckout returns a local branch name or an empty name on a detached

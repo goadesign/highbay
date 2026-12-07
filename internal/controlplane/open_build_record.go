@@ -110,6 +110,8 @@ type (
 	pendingBaseGeneration struct {
 		// Generation is the target k+1 base generation number.
 		Generation int `json:"generation"`
+		// Target pins the accepted build inputs while the manifests are published.
+		Target *buildTarget `json:"target,omitempty"`
 		// GoMod is the tidied root go.mod text for Generation.
 		GoMod string `json:"go_mod"`
 		// GoSum is the tidied root go.sum text for Generation.
@@ -446,6 +448,9 @@ func (state *projectBuilds) finishCurrentBuild(merged bool) {
 		}
 		for _, target := range current.Targets {
 			build.Targets = append(build.Targets, target.buildTarget)
+		}
+		if current.PendingBaseGen != nil && current.PendingBaseGen.Target != nil {
+			build.Targets = append(build.Targets, *current.PendingBaseGen.Target)
 		}
 		for _, transition := range current.PendingTargets {
 			build.Targets = append(build.Targets, transition.buildTarget)

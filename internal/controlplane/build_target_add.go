@@ -178,6 +178,9 @@ func (c *ControlPlane) replayedAddition(
 		}
 		previous = target.buildTarget
 	}
+	if saved.PendingBaseGen != nil && saved.PendingBaseGen.Target != nil {
+		previous = *saved.PendingBaseGen.Target
+	}
 	for _, target := range saved.PendingTargets {
 		if target.Cause == buildTargetAgreement && previous.ID == predecessorID &&
 			slices.Equal(target.Agreements, addAgreementMembers(previous.Agreements, selected)) &&

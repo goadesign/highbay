@@ -29,6 +29,9 @@ func (c *ControlPlane) prepareAcceptedTargets(ctx context.Context, finish func()
 	}
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
+	if err == nil {
+		found, err = c.activeBuildFound(saved, found)
+	}
 	c.mu.RUnlock()
 	if err == nil && found && !saved.Paused && saved.TargetSetup.State == "ready" {
 		target := saved.newestAcceptedTarget()
@@ -74,11 +77,22 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	defer c.baseGenMu.Unlock()
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
+	if err == nil {
+		found, err = c.activeBuildFound(saved, found)
+	}
 	if err != nil {
 		c.mu.RUnlock()
 		return err
 	}
-	if !found || len(saved.PendingTargets) == 0 {
+	if !found {
+		c.mu.RUnlock()
+		return errNoTargetTransition
+	}
+	if saved.PendingBaseGen != nil {
+		c.mu.RUnlock()
+		return c.resumePendingBaseGeneration(ctx, c.currentWorkspaceDir())
+	}
+	if len(saved.PendingTargets) == 0 {
 		c.mu.RUnlock()
 		return errNoTargetTransition
 	}
@@ -108,7 +122,9 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		if err := checkDesignBase(ctx, workspace, next.ProjectCommit, revision.madeFrom); err != nil {
 			return err
 		}
-		next.BaseCommit, next.Services, err = c.synthesizeBuildTargetBase(ctx, revision, source, repo, prefix, next.ProjectCommit, number, generation)
+		next.BaseCommit, next.Services, err = c.synthesizeBuildTargetBase(
+			ctx, revision, source, repo, prefix, next.ProjectCommit, number, generation, saved,
+		)
 		if err != nil {
 			return err
 		}

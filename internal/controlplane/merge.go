@@ -256,7 +256,7 @@ func (c *ControlPlane) mergeBuild(principal Principal, p *genhighbay.MergeChange
 		saved.CandidateCommit != p.CandidateCommit || saved.ReportDigest != p.ReportDigest {
 		return heldBuild{}, mergeNotApproved()
 	}
-	if held.file.StudioBuild && (len(held.file.PendingTargets) != 0 || held.file.AssembledCommit != p.CandidateCommit ||
+	if held.file.StudioBuild && (held.file.PendingBaseGen != nil || len(held.file.PendingTargets) != 0 || held.file.AssembledCommit != p.CandidateCommit ||
 		(!held.file.TestWriterOnly && !allSlicesCheckedAt(held.file))) {
 		return heldBuild{}, mergeNotApproved()
 	}

@@ -225,8 +225,8 @@ func (c *ControlPlane) publishPendingStudioBase(
 	base, err := c.commitManifestBaseGeneration(
 		work, repo, prefix, saved.CurrentBaseCommit(), saved.Number, nextGen, pending.GoMod, pending.GoSum,
 	)
-	if err == nil {
-		return base, nil
+	if err == nil || pending.Target != nil {
+		return base, err
 	}
 	// Git can publish the ref before an error or cancellation reaches us.
 	// Only a successful exact ref listing can establish that it is absent.

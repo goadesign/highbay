@@ -24,6 +24,8 @@ import (
 
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -371,7 +373,7 @@ func (c *ControlPlane) startStudioBuild(
 	if !local {
 		projectBranch = ""
 	}
-	g0Commit, affected, err := c.synthesizeBuildTargetBase(work, record.revisionInForce(), source, repo, prefix, base, number, 0)
+	g0Commit, affected, err := c.synthesizeBuildTargetBase(work, record.revisionInForce(), source, repo, prefix, base, number, 0, buildFile{})
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "synthesize build base")
 	}
@@ -556,6 +558,7 @@ func (c *ControlPlane) startStudioBuild(
 func (c *ControlPlane) synthesizeBuildTargetBase(
 	ctx context.Context, revision storedRevision, source testSource,
 	repo, prefix, projectCommit string, number, generation int,
+	previousBuild buildFile,
 ) (_ string, _ []string, resultErr error) {
 	agreedFiles, err := c.cards.readDesignCommit(ctx, revision.designCommit)
 	if err != nil {
@@ -605,19 +608,92 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			"Only Flows or Examples changed and this project uses operator-stored verification tests, so no worker has changes to build.",
 		))
 	}
-	if agreedSum := manifests["go.sum"]; agreedSum != "" {
-		// Generation runs with -mod=readonly and needs the checksums from
-		// both the evaluated design and the project it builds on.
-		lines := strings.Split(strings.TrimSpace(previousManifests["go.sum"]+"\n"+agreedSum), "\n")
+	var runtimeSum []byte
+	var runtimeChanged bool
+	if previousBase := previousBuild.CurrentBaseCommit(); previousBase != "" {
+		runtimeSum, _, err = readGitBlob(ctx, repo, previousBase, path.Join(prefix, "go.sum"))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the current build's go.sum: %w", err)
+		}
+		runtimeMod, found, err := readGitBlob(ctx, repo, previousBase, path.Join(prefix, "go.mod"))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the current build's go.mod: %w", err)
+		}
+		if !found {
+			return "", nil, errors.New("the current build base has no go.mod")
+		}
+		manifests["go.mod"], runtimeChanged, err = carryStudioRuntimeRequirements(
+			manifests["go.mod"], runtimeMod, previousBuild.DesignDeps, revision.designDeps,
+		)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	// The generator needs the checksums of the project, the agreed design and
+	// any runtime dependencies kept from an earlier target.
+	sums := strings.TrimSpace(previousManifests["go.sum"] + "\n" + manifests["go.sum"] + "\n" + string(runtimeSum))
+	if sums != "" {
+		lines := strings.Split(sums, "\n")
 		lines = slices.DeleteFunc(lines, func(line string) bool { return line == "" })
 		slices.Sort(lines)
 		manifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
+	}
+	if runtimeChanged {
+		combined, err := c.evaluator.EvaluateSystem(ctx, authored, manifests)
+		if err != nil {
+			return "", nil, fmt.Errorf("evaluate the agreed design with the carried runtime dependencies: %w", err)
+		}
+		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
+			return "", nil, genhighbay.MakeUnprocessable(errors.New("The carried runtime dependencies conflict with the agreed design dependencies. Ask the Architect to reconcile the requirements before finishing setup."))
+		}
 	}
 	commit, err := c.generateStudioBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
 		authored, manifests, revision.systemEval, number, generation,
 	)
 	return commit, affected, err
+}
+
+// carryStudioRuntimeRequirements keeps additive requirements without replacing
+// either design's pinned dependencies or the selected design's directives.
+func carryStudioRuntimeRequirements(
+	agreed string, runtime []byte, priorDesignDeps, nextDesignDeps map[string]string,
+) (string, bool, error) {
+	next, err := modfile.Parse("go.mod", []byte(agreed), nil)
+	if err != nil {
+		return "", false, fmt.Errorf("parse the agreed go.mod: %w", err)
+	}
+	previous, err := modfile.Parse("go.mod", runtime, nil)
+	if err != nil {
+		return "", false, fmt.Errorf("parse the current build's go.mod: %w", err)
+	}
+	versions := make(map[string]string, len(next.Require))
+	for _, req := range next.Require {
+		versions[req.Mod.Path] = req.Mod.Version
+	}
+	changed := false
+	for _, req := range previous.Require {
+		module := req.Mod.Path
+		if priorDesignDeps[module] != "" || nextDesignDeps[module] != "" {
+			continue
+		}
+		if version, found := versions[module]; found {
+			if semver.Compare(req.Mod.Version, version) <= 0 {
+				continue
+			}
+			if err := next.AddRequire(module, req.Mod.Version); err != nil {
+				return "", false, err
+			}
+		} else {
+			next.AddNewRequire(module, req.Mod.Version, req.Indirect)
+		}
+		changed = true
+	}
+	if !changed {
+		return agreed, false, nil
+	}
+	next.Cleanup()
+	return string(modfile.Format(next.Syntax)), true, nil
 }
 
 // generateStudioBase writes the agreed design and manifests, generates code

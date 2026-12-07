@@ -612,14 +612,20 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 
 	// 4. Simulate interrupted PendingBaseGen (g2) before server crash and verify startup reconciliation.
 	cardsDir := cp.cards.dir
+	recoveryID, err := newStudioAttemptID()
+	require.NoError(t, err)
 	cp.mu.Lock()
 	saved, found, err := cp.cards.loadOpenBuild()
 	var saveOpenErr error
 	if err == nil && found {
+		target := *saved.newestAcceptedTarget()
+		target.ID, target.Cause = recoveryID, buildTargetDependencies
 		saved.PendingBaseGen = &pendingBaseGeneration{
 			Generation: 2,
+			Target:     &target,
 			GoMod:      readDesignFixture(t, cp, saved.DesignCommit)["go.mod"] + "// recovered g2\n",
 		}
+		saved.TargetSetup = buildTargetSetup{State: "preparing"}
 		saveOpenErr = cp.cards.saveOpenBuild(saved)
 	}
 	cp.mu.Unlock()
@@ -648,6 +654,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	assert.Equal(t, 2, *startedG2.BaseGeneration)
 	g2Commit := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2)))
 	assert.NotEmpty(t, g2Commit)
+	assert.Equal(t, genhighbay.BuildTargetID(recoveryID), startedG2.TargetProgress.Target.ID)
+	current := mustOpenBuildFile(t, reopened)
+	assert.Equal(t, g2Commit, current.Targets[len(current.Targets)-1].BaseCommit)
 	require.Len(t, startedG2.Slices, 5)
 	for _, sl := range startedG2.Slices {
 		assert.Equal(t, "checked", sl.State, "startup recovery must preserve checked slice %s on g2", sl.ServiceKey)

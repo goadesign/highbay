@@ -515,7 +515,7 @@ func studioProvenanceRequired(record storedChangeCard, build buildFile, req *ver
 // Studio build provenance (build number, start time, attempt ID, base
 // generation, and accepted-at bound) matching build.
 func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool {
-	return len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
+	return build.PendingBaseGen == nil && len(build.PendingTargets) == 0 && !req.AcceptedAt.Before(build.StartedAt) &&
 		req.StoryContext.State == verifyrun.StoryRecorded &&
 		req.StoryContext.BuildNumber == build.Number &&
 		req.StoryContext.BuildStartedAt.Equal(build.StartedAt) &&

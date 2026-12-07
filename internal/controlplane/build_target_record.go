@@ -81,6 +81,9 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 	if count := len(build.PendingTargets); count > 0 {
 		return &build.PendingTargets[count-1].buildTarget
 	}
+	if build.PendingBaseGen != nil && build.PendingBaseGen.Target != nil {
+		return build.PendingBaseGen.Target
+	}
 	if count := len(build.Targets); count > 0 {
 		return &build.Targets[count-1].buildTarget
 	}
@@ -195,6 +198,16 @@ func validateBuildTargets(build buildFile) error {
 			return errors.New("a published build target has an invalid base commit")
 		}
 		if err := validateBuildTargetInputs(target.buildTarget, ids); err != nil {
+			return err
+		}
+		predecessor = target.ID
+	}
+	if build.PendingBaseGen != nil && build.PendingBaseGen.Target != nil {
+		target := build.PendingBaseGen.Target
+		if predecessor == "" || target.Cause != buildTargetDependencies {
+			return errors.New("a dependency target does not follow a published build target")
+		}
+		if err := validateBuildTargetInputs(*target, ids); err != nil {
 			return err
 		}
 		predecessor = target.ID

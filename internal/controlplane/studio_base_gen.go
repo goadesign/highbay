@@ -269,6 +269,12 @@ func (c *ControlPlane) reconcilePendingBaseGeneration(ctx context.Context) error
 	workspace := c.currentWorkspaceDir()
 	c.baseGenMu.Lock()
 	defer c.baseGenMu.Unlock()
+	c.mu.RLock()
+	saved, found, err := c.cards.loadOpenBuild()
+	c.mu.RUnlock()
+	if err != nil || !found || saved.PendingBaseGen == nil || saved.TargetSetup.State == "stopped" {
+		return err
+	}
 
 	timeout := layoutReadTimeout
 	if c.checkTimeout > 0 {
@@ -276,7 +282,17 @@ func (c *ControlPlane) reconcilePendingBaseGeneration(ctx context.Context) error
 	}
 	work, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return c.resumePendingBaseGeneration(work, workspace)
+	err = c.resumePendingBaseGeneration(work, workspace)
+	if err == nil {
+		return nil
+	}
+	c.mu.RLock()
+	saved, found, savedErr := c.cards.loadOpenBuild()
+	c.mu.RUnlock()
+	if savedErr == nil && found && saved.PendingBaseGen != nil && saved.PendingBaseGen.Target != nil && saved.TargetSetup.State == "stopped" {
+		return nil
+	}
+	return errors.Join(err, savedErr)
 }
 
 // resumePendingBaseGeneration replays a saved transition before new dependency
@@ -293,6 +309,9 @@ func (c *ControlPlane) resumePendingBaseGeneration(ctx context.Context, workspac
 	}
 	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
+		if target := saved.PendingBaseGen.Target; target != nil {
+			err = errors.Join(err, c.stopDependencyTarget(target.ID, "prepare_base", err))
+		}
 		return err
 	}
 	_, _, err = c.completePendingBaseGeneration(ctx, workspace, repo, prefix, saved, -1, "")
@@ -326,7 +345,7 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	if err != nil {
 		return err
 	}
-	if saved.BaseGeneration != ready.build.file.BaseGeneration || saved.PendingBaseGen != nil {
+	if saved.BaseGeneration != ready.build.file.BaseGeneration || saved.PendingBaseGen != nil || len(saved.PendingTargets) != 0 {
 		return genhighbay.MakeConflict(errors.New(
 			"The shared Studio base changed while update_dependencies ran. Read the current assignment before retrying.",
 		))
@@ -353,11 +372,16 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 		c.mu.Unlock()
 		return loadErr
 	}
-	if !curFound || current.AttemptID != saved.AttemptID || current.BaseGeneration != prevGen || current.PendingBaseGen != nil {
+	if !curFound || current.AttemptID != saved.AttemptID || current.BaseGeneration != prevGen ||
+		current.PendingBaseGen != nil || len(current.PendingTargets) != 0 {
 		c.mu.Unlock()
 		return genhighbay.MakeConflict(errors.New(
 			"Another base_generation transition completed concurrently; call update_dependencies again.",
 		))
+	}
+	if current.Paused {
+		c.mu.Unlock()
+		return pausedBuildWork()
 	}
 	active, activeErr := c.activeBuildFound(current, curFound)
 	if activeErr != nil || !active {
@@ -375,6 +399,17 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 		Generation: nextGen,
 		GoMod:      newManifests["go.mod"],
 		GoSum:      newManifests["go.sum"],
+	}
+	if target := current.newestAcceptedTarget(); target != nil {
+		id, err := newStudioAttemptID()
+		if err != nil {
+			c.mu.Unlock()
+			return err
+		}
+		dependencyTarget := *target
+		dependencyTarget.ID, dependencyTarget.Cause = id, buildTargetDependencies
+		current.PendingBaseGen.Target = &dependencyTarget
+		current.TargetSetup = buildTargetSetup{State: "preparing"}
 	}
 	if saveErr := c.cards.saveOpenBuild(current); saveErr != nil {
 		c.mu.Unlock()
@@ -425,11 +460,18 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	prevGen := current.BaseGeneration
 	prevBaseCommit := current.BaseCommits[prevGen]
 	nextGen := pending.Generation
+	step := "prepare_base"
+	defer func() {
+		if err != nil && pending.Target != nil && c.serverCtx.Err() == nil {
+			err = errors.Join(err, c.stopDependencyTarget(pending.Target.ID, step, err))
+		}
+	}()
 
 	nextBaseCommit, err = c.publishPendingStudioBase(ctx, repo, prefix, current.AttemptID, nextGen)
 	if err != nil {
 		return "", false, err
 	}
+	step = "carry_work"
 
 	// Resolve and test each transplant before taking the state lock for Git
 	// publication. The user can drop the build during these checks.
@@ -491,6 +533,14 @@ func (c *ControlPlane) completePendingBaseGeneration(
 		return "", false, err
 	}
 	applyCommittedBaseGeneration(&latest, prevGen, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted)
+	if pending.Target != nil {
+		latest.Targets = append(latest.Targets, publishedBuildTarget{buildTarget: *pending.Target, BaseCommit: nextBaseCommit})
+		latest.TestWriter, latest.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
+		latest.TargetSetup = buildTargetSetup{State: "preparing"}
+		if len(latest.PendingTargets) == 0 {
+			latest.TargetSetup.State = "ready"
+		}
+	}
 	if allSlicesCheckedAt(latest) {
 		assembled, asmErr := assembleStudioCandidate(work, repo, latest)
 		if asmErr != nil {
@@ -502,6 +552,22 @@ func (c *ControlPlane) completePendingBaseGeneration(
 		return "", false, err
 	}
 	return nextBaseCommit, callerRebased, nil
+}
+
+// stopDependencyTarget keeps the accepted manifests and records where their
+// preparation stopped, even if another agreement was accepted meanwhile.
+func (c *ControlPlane) stopDependencyTarget(id, step string, failure error) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil || !found || saved.PendingBaseGen == nil || saved.PendingBaseGen.Target == nil ||
+		saved.PendingBaseGen.Target.ID != id {
+		return err
+	}
+	saved.TargetSetup = buildTargetSetup{
+		State: "stopped", Step: step, Reason: boundedBuildReason(testwriter.WithoutAbsolutePaths(failure.Error())),
+	}
+	return c.cards.saveOpenBuild(saved)
 }
 
 // verifyExportedSliceTest exports sliceCommit into a scratch tree and runs the

@@ -67,7 +67,7 @@ func (c *ControlPlane) FinishBuildSetup(
 		return nil, err
 	}
 	var prepareErr error
-	if len(saved.PendingTargets) > 0 {
+	if saved.PendingBaseGen != nil || len(saved.PendingTargets) > 0 {
 		release()
 		prepareErr = c.prepareTargetTransitions(accepted, team)
 	} else {
