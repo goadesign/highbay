@@ -87,6 +87,7 @@ var StudioFlowBranchItem = Type("StudioFlowBranchItem", func() {
 	Description("Named alternate or failure branch inside a Studio Flow, addressed by its authored label.")
 	Attribute("label", String, "Authored branch condition label.", func() { MinLength(1) })
 	Attribute("step_keys", ArrayOf(String), "Ordered step keys declared inside this branch.")
+	Attribute("diagram_view_key", String, "Exact Model dynamic view for this alternate path when at least one step is bound to the model.", func() { MinLength(1) })
 	Required("label", "step_keys")
 })
 
@@ -97,6 +98,8 @@ var StudioFlowExampleItem = Type("StudioFlowExampleItem", func() {
 	Attribute("title", String, "Short domain scenario title.")
 	Attribute("input", String, "Concrete starting request and state.")
 	Attribute("step_values", MapOf(String, String), "Concrete intermediate payloads or observations keyed by step_key.")
+	Attribute("branch_label", String, "Exact alternate path when the example names steps in a single branch.", func() { MinLength(1) })
+	Attribute("diagram_view_key", String, "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.", func() { MinLength(1) })
 	Attribute("expect", String, "Expected observable outcome or refusal.")
 	Attribute("verification_kind", String, "deterministic or model_judged check classification.", func() {
 		Enum("deterministic", "model_judged")
@@ -166,6 +169,7 @@ var StudioFlowItem = Type("StudioFlowItem", func() {
 	Attribute("key", String, "Stable Flow key.", func() { MinLength(1) })
 	Attribute("title", String, "Human-facing Flow title.")
 	Attribute("description", String, "Optional summary of the Flow.")
+	Attribute("diagram_view_key", String, "Exact Model dynamic view for the trunk path when at least one step is bound to the model.", func() { MinLength(1) })
 	Attribute("complete", Boolean, "True when every trunk and branch path has a reachable outcome from the trunk Trigger.")
 	Attribute("steps", ArrayOf(StudioFlowStepItem), "All trunk and branch steps in declaration order.")
 	Attribute("branches", ArrayOf(StudioFlowBranchItem), "Declared alternate/failure branches.")
@@ -499,6 +503,14 @@ var StudioChangeItem = Type("StudioChangeItem", func() {
 	Required("kind", "key", "change", "title")
 })
 
+// StudioModelViewItem identifies an authored view in the returned Model JSON.
+var StudioModelViewItem = Type("StudioModelViewItem", func() {
+	Description("An authored Model view available at the selected evaluated revision.")
+	Attribute("view_key", String, "Exact key to pass to the Model viewer.", func() { MinLength(1) })
+	Attribute("title", String, "Authored title that describes the view's scope.")
+	Required("view_key")
+})
+
 // StudioSnapshotResult is the complete live twin payload rendered by the System Studio.
 var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
@@ -514,7 +526,10 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 	})
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnosticItem), "Structured system design evaluation diagnostics.")
-	Attribute("model_json", String, "Generated goa.design/model JSON string consumed directly by ModelViewer.")
+	Attribute("model_json", String, "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.")
+	Attribute("system_context_views", ArrayOf(StudioModelViewItem), "Authored System context views in model order. Empty when there is no System context view.")
+	Attribute("services_views", ArrayOf(StudioModelViewItem), "Authored Services views in model order. Empty when there is no Services view.")
+	Attribute("proposal_view_key", String, "Exact Model view for elements and connections reached by this proposal, when any are known.", func() { MinLength(1) })
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
 	Attribute("baseline_layout_dirty", Boolean, "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.")
 	Attribute("areas", ArrayOf(StudioAreaItem), "Declared domain Areas.")
@@ -546,6 +561,8 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		"stale",
 		"diagnostics",
 		"model_json",
+		"system_context_views",
+		"services_views",
 		"layout_json",
 		"baseline_layout_dirty",
 		"areas",

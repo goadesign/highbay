@@ -2043,8 +2043,17 @@ type GetStudioSnapshotResponseBody struct {
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views,omitempty" json:"system_context_views,omitempty" xml:"system_context_views,omitempty"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views,omitempty" json:"services_views,omitempty" xml:"services_views,omitempty"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `form:"layout_json,omitempty" json:"layout_json,omitempty" xml:"layout_json,omitempty"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2112,8 +2121,17 @@ type AnswerDecisionResponseBody struct {
 	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views,omitempty" json:"system_context_views,omitempty" xml:"system_context_views,omitempty"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views,omitempty" json:"services_views,omitempty" xml:"services_views,omitempty"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `form:"layout_json,omitempty" json:"layout_json,omitempty" xml:"layout_json,omitempty"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -8837,6 +8855,15 @@ type RunApprovalBlockedResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// StudioModelViewItemResponseBody is used to define fields on response body
+// types.
+type StudioModelViewItemResponseBody struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey *string `form:"view_key,omitempty" json:"view_key,omitempty" xml:"view_key,omitempty"`
+	// Authored title that describes the view's scope.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+}
+
 // StudioAreaItemResponseBody is used to define fields on response body types.
 type StudioAreaItemResponseBody struct {
 	// Stable Area identifier.
@@ -8860,6 +8887,9 @@ type StudioFlowItemResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Optional summary of the Flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete *bool `form:"complete,omitempty" json:"complete,omitempty" xml:"complete,omitempty"`
@@ -8951,6 +8981,9 @@ type StudioFlowBranchItemResponseBody struct {
 	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
 	// Ordered step keys declared inside this branch.
 	StepKeys []string `form:"step_keys,omitempty" json:"step_keys,omitempty" xml:"step_keys,omitempty"`
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 }
 
 // StudioFlowExampleItemResponseBody is used to define fields on response body
@@ -8964,6 +8997,11 @@ type StudioFlowExampleItemResponseBody struct {
 	Input *string `form:"input,omitempty" json:"input,omitempty" xml:"input,omitempty"`
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string `form:"step_values,omitempty" json:"step_values,omitempty" xml:"step_values,omitempty"`
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string `form:"branch_label,omitempty" json:"branch_label,omitempty" xml:"branch_label,omitempty"`
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// Expected observable outcome or refusal.
 	Expect *string `form:"expect,omitempty" json:"expect,omitempty" xml:"expect,omitempty"`
 	// deterministic or model_judged check classification.
@@ -20710,6 +20748,7 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 		RefreshState:        *body.RefreshState,
 		Stale:               *body.Stale,
 		ModelJSON:           *body.ModelJSON,
+		ProposalViewKey:     body.ProposalViewKey,
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		SkepticStatus:       *body.SkepticStatus,
@@ -20723,6 +20762,22 @@ func NewGetStudioSnapshotResultOK(body *GetStudioSnapshotResponseBody) *highbay.
 			continue
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+	}
+	v.SystemContextViews = make([]*highbay.StudioModelViewItem, len(body.SystemContextViews))
+	for i, val := range body.SystemContextViews {
+		if val == nil {
+			v.SystemContextViews[i] = nil
+			continue
+		}
+		v.SystemContextViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
+	}
+	v.ServicesViews = make([]*highbay.StudioModelViewItem, len(body.ServicesViews))
+	for i, val := range body.ServicesViews {
+		if val == nil {
+			v.ServicesViews[i] = nil
+			continue
+		}
+		v.ServicesViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
 	}
 	v.Areas = make([]*highbay.StudioAreaItem, len(body.Areas))
 	for i, val := range body.Areas {
@@ -20873,6 +20928,7 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 		RefreshState:        *body.RefreshState,
 		Stale:               *body.Stale,
 		ModelJSON:           *body.ModelJSON,
+		ProposalViewKey:     body.ProposalViewKey,
 		LayoutJSON:          *body.LayoutJSON,
 		BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		SkepticStatus:       *body.SkepticStatus,
@@ -20886,6 +20942,22 @@ func NewAnswerDecisionStudioSnapshotResultOK(body *AnswerDecisionResponseBody) *
 			continue
 		}
 		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticItemResponseBodyToHighbayStudioDesignDiagnosticItem(val)
+	}
+	v.SystemContextViews = make([]*highbay.StudioModelViewItem, len(body.SystemContextViews))
+	for i, val := range body.SystemContextViews {
+		if val == nil {
+			v.SystemContextViews[i] = nil
+			continue
+		}
+		v.SystemContextViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
+	}
+	v.ServicesViews = make([]*highbay.StudioModelViewItem, len(body.ServicesViews))
+	for i, val := range body.ServicesViews {
+		if val == nil {
+			v.ServicesViews[i] = nil
+			continue
+		}
+		v.ServicesViews[i] = unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(val)
 	}
 	v.Areas = make([]*highbay.StudioAreaItem, len(body.Areas))
 	for i, val := range body.Areas {
@@ -23725,6 +23797,12 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if body.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if body.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if body.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -23788,6 +23866,25 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 			if err2 := validateStudioDesignDiagnosticItemResponseBody(e, "body.diagnostics[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range body.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.system_context_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicesViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.services_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*body.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *body.ProposalViewKey, utf8.RuneCountInString(*body.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Areas {
@@ -23907,6 +24004,12 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 	if body.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if body.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if body.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if body.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -23970,6 +24073,25 @@ func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err e
 			if err2 := validateStudioDesignDiagnosticItemResponseBody(e, "body.diagnostics[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range body.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.system_context_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicesViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemResponseBody(e, "body.services_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*body.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *body.ProposalViewKey, utf8.RuneCountInString(*body.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Areas {
@@ -36393,6 +36515,34 @@ func validateRunApprovalBlockedResponseBody(body *RunApprovalBlockedResponseBody
 	return
 }
 
+// ValidateStudioModelViewItemResponseBody runs the validations defined on
+// StudioModelViewItem
+func ValidateStudioModelViewItemResponseBody(body *StudioModelViewItemResponseBody) (err error) {
+	if body.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if body.ViewKey != nil {
+		if utf8.RuneCountInString(*body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *body.ViewKey, utf8.RuneCountInString(*body.ViewKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateStudioModelViewItemResponseBody checks StudioModelViewItem and
+// reports errors using the path supplied by its caller
+func validateStudioModelViewItemResponseBody(body *StudioModelViewItemResponseBody, path string) (err error) {
+	if body.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", path))
+	}
+	if body.ViewKey != nil {
+		if utf8.RuneCountInString(*body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".view_key", *body.ViewKey, utf8.RuneCountInString(*body.ViewKey), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateStudioAreaItemResponseBody runs the validations defined on
 // StudioAreaItem
 func ValidateStudioAreaItemResponseBody(body *StudioAreaItemResponseBody) (err error) {
@@ -36472,6 +36622,11 @@ func ValidateStudioFlowItemResponseBody(body *StudioFlowItemResponseBody) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
 		}
 	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	for _, e := range body.Steps {
 		if e != nil {
 			if err2 := validateStudioFlowStepItemResponseBody(e, "body.steps[*]"); err2 != nil {
@@ -36530,6 +36685,11 @@ func validateStudioFlowItemResponseBody(body *StudioFlowItemResponseBody, path s
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Steps {
@@ -36864,6 +37024,11 @@ func ValidateStudioFlowBranchItemResponseBody(body *StudioFlowBranchItemResponse
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
 		}
 	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	return
 }
 
@@ -36879,6 +37044,11 @@ func validateStudioFlowBranchItemResponseBody(body *StudioFlowBranchItemResponse
 	if body.Label != nil {
 		if utf8.RuneCountInString(*body.Label) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	return
@@ -36908,6 +37078,16 @@ func ValidateStudioFlowExampleItemResponseBody(body *StudioFlowExampleItemRespon
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.BranchLabel != nil {
+		if utf8.RuneCountInString(*body.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch_label", *body.BranchLabel, utf8.RuneCountInString(*body.BranchLabel), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	if body.VerificationKind != nil {
@@ -36942,6 +37122,16 @@ func validateStudioFlowExampleItemResponseBody(body *StudioFlowExampleItemRespon
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.BranchLabel != nil {
+		if utf8.RuneCountInString(*body.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch_label", *body.BranchLabel, utf8.RuneCountInString(*body.BranchLabel), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	if body.VerificationKind != nil {

@@ -2043,8 +2043,17 @@ type GetStudioSnapshotResponseBody struct {
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2112,8 +2121,17 @@ type AnswerDecisionResponseBody struct {
 	Stale bool `form:"stale" json:"stale" xml:"stale"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItemResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItemResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItemResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -8837,6 +8855,15 @@ type RunApprovalBlockedResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
+// StudioModelViewItemResponseBody is used to define fields on response body
+// types.
+type StudioModelViewItemResponseBody struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey string `form:"view_key" json:"view_key" xml:"view_key"`
+	// Authored title that describes the view's scope.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+}
+
 // StudioAreaItemResponseBody is used to define fields on response body types.
 type StudioAreaItemResponseBody struct {
 	// Stable Area identifier.
@@ -8860,6 +8887,9 @@ type StudioFlowItemResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Optional summary of the Flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete bool `form:"complete" json:"complete" xml:"complete"`
@@ -8951,6 +8981,9 @@ type StudioFlowBranchItemResponseBody struct {
 	Label string `form:"label" json:"label" xml:"label"`
 	// Ordered step keys declared inside this branch.
 	StepKeys []string `form:"step_keys" json:"step_keys" xml:"step_keys"`
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 }
 
 // StudioFlowExampleItemResponseBody is used to define fields on response body
@@ -8964,6 +8997,11 @@ type StudioFlowExampleItemResponseBody struct {
 	Input string `form:"input" json:"input" xml:"input"`
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string `form:"step_values" json:"step_values" xml:"step_values"`
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string `form:"branch_label,omitempty" json:"branch_label,omitempty" xml:"branch_label,omitempty"`
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// Expected observable outcome or refusal.
 	Expect string `form:"expect" json:"expect" xml:"expect"`
 	// deterministic or model_judged check classification.
@@ -16485,6 +16523,7 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		RefreshState:        res.RefreshState,
 		Stale:               res.Stale,
 		ModelJSON:           res.ModelJSON,
+		ProposalViewKey:     res.ProposalViewKey,
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
 		SkepticStatus:       res.SkepticStatus,
@@ -16502,6 +16541,30 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshotResult) *GetStu
 		}
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+	}
+	if res.SystemContextViews != nil {
+		body.SystemContextViews = make([]*StudioModelViewItemResponseBody, len(res.SystemContextViews))
+		for i, val := range res.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.SystemContextViews = []*StudioModelViewItemResponseBody{}
+	}
+	if res.ServicesViews != nil {
+		body.ServicesViews = make([]*StudioModelViewItemResponseBody, len(res.ServicesViews))
+		for i, val := range res.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.ServicesViews = []*StudioModelViewItemResponseBody{}
 	}
 	if res.Areas != nil {
 		body.Areas = make([]*StudioAreaItemResponseBody, len(res.Areas))
@@ -16652,6 +16715,7 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		RefreshState:        res.RefreshState,
 		Stale:               res.Stale,
 		ModelJSON:           res.ModelJSON,
+		ProposalViewKey:     res.ProposalViewKey,
 		LayoutJSON:          res.LayoutJSON,
 		BaselineLayoutDirty: res.BaselineLayoutDirty,
 		SkepticStatus:       res.SkepticStatus,
@@ -16669,6 +16733,30 @@ func NewAnswerDecisionResponseBody(res *highbay.StudioSnapshotResult) *AnswerDec
 		}
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticItemResponseBody{}
+	}
+	if res.SystemContextViews != nil {
+		body.SystemContextViews = make([]*StudioModelViewItemResponseBody, len(res.SystemContextViews))
+		for i, val := range res.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.SystemContextViews = []*StudioModelViewItemResponseBody{}
+	}
+	if res.ServicesViews != nil {
+		body.ServicesViews = make([]*StudioModelViewItemResponseBody, len(res.ServicesViews))
+		for i, val := range res.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = marshalHighbayStudioModelViewItemToStudioModelViewItemResponseBody(val)
+		}
+	} else {
+		body.ServicesViews = []*StudioModelViewItemResponseBody{}
 	}
 	if res.Areas != nil {
 		body.Areas = make([]*StudioAreaItemResponseBody, len(res.Areas))

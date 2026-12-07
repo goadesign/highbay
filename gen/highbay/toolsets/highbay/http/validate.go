@@ -860,6 +860,12 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	if body.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if body.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if body.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if body.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -923,6 +929,25 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 			if err2 := ValidateStudioDesignDiagnosticItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range body.SystemContextViews {
+		if e != nil {
+			if err2 := ValidateStudioModelViewItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicesViews {
+		if e != nil {
+			if err2 := ValidateStudioModelViewItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*body.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *body.ProposalViewKey, utf8.RuneCountInString(*body.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Areas {
@@ -4479,6 +4504,11 @@ func ValidateStudioFlowBranchItemTransport(body *StudioFlowBranchItemTransport) 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
 		}
 	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	return
 }
 
@@ -4528,6 +4558,16 @@ func ValidateStudioFlowExampleItemTransport(body *StudioFlowExampleItemTransport
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
 		}
 	}
+	if body.BranchLabel != nil {
+		if utf8.RuneCountInString(*body.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch_label", *body.BranchLabel, utf8.RuneCountInString(*body.BranchLabel), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	if body.VerificationKind != nil {
 		if !(*body.VerificationKind == "deterministic" || *body.VerificationKind == "model_judged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *body.VerificationKind, []any{"deterministic", "model_judged"}))
@@ -4562,6 +4602,11 @@ func ValidateStudioFlowItemTransport(body *StudioFlowItemTransport) (err error) 
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
 		}
 	}
 	for _, e := range body.Steps {
@@ -4740,6 +4785,19 @@ func ValidateStudioMethodSummaryItemTransport(body *StudioMethodSummaryItemTrans
 	if body.DocSymbol != nil {
 		if utf8.RuneCountInString(*body.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.doc_symbol", *body.DocSymbol, utf8.RuneCountInString(*body.DocSymbol), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioModelViewItemTransport runs the validations defined on StudioModelViewItemTransport.
+func ValidateStudioModelViewItemTransport(body *StudioModelViewItemTransport) (err error) {
+	if body.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if body.ViewKey != nil {
+		if utf8.RuneCountInString(*body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *body.ViewKey, utf8.RuneCountInString(*body.ViewKey), 1, true))
 		}
 	}
 	return

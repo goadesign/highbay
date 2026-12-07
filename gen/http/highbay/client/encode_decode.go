@@ -13026,6 +13026,18 @@ func unmarshalRunApprovalBlockedResponseBodyToHighbayRunApprovalBlocked(v *RunAp
 	return res
 }
 
+// unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem builds
+// a value of type *highbay.StudioModelViewItem from a value of type
+// *StudioModelViewItemResponseBody.
+func unmarshalStudioModelViewItemResponseBodyToHighbayStudioModelViewItem(v *StudioModelViewItemResponseBody) *highbay.StudioModelViewItem {
+	res := &highbay.StudioModelViewItem{
+		ViewKey: *v.ViewKey,
+		Title:   v.Title,
+	}
+
+	return res
+}
+
 // unmarshalStudioAreaItemResponseBodyToHighbayStudioAreaItem builds a value of
 // type *highbay.StudioAreaItem from a value of type
 // *StudioAreaItemResponseBody.
@@ -13049,10 +13061,11 @@ func unmarshalStudioAreaItemResponseBodyToHighbayStudioAreaItem(v *StudioAreaIte
 // *StudioFlowItemResponseBody.
 func unmarshalStudioFlowItemResponseBodyToHighbayStudioFlowItem(v *StudioFlowItemResponseBody) *highbay.StudioFlowItem {
 	res := &highbay.StudioFlowItem{
-		Key:         *v.Key,
-		Title:       *v.Title,
-		Description: v.Description,
-		Complete:    *v.Complete,
+		Key:            *v.Key,
+		Title:          *v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       *v.Complete,
 	}
 	res.Steps = make([]*highbay.StudioFlowStepItem, len(v.Steps))
 	for i, val := range v.Steps {
@@ -13194,7 +13207,8 @@ func unmarshalStudioFlowPoolJobItemResponseBodyToHighbayStudioFlowPoolJobItem(v 
 // *StudioFlowBranchItemResponseBody.
 func unmarshalStudioFlowBranchItemResponseBodyToHighbayStudioFlowBranchItem(v *StudioFlowBranchItemResponseBody) *highbay.StudioFlowBranchItem {
 	res := &highbay.StudioFlowBranchItem{
-		Label: *v.Label,
+		Label:          *v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -13212,6 +13226,8 @@ func unmarshalStudioFlowExampleItemResponseBodyToHighbayStudioFlowExampleItem(v 
 		Key:              *v.Key,
 		Title:            *v.Title,
 		Input:            *v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           *v.Expect,
 		VerificationKind: *v.VerificationKind,
 	}

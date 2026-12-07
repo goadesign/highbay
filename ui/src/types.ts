@@ -418,6 +418,7 @@ export interface StudioDesignDocsItem {
 }
 
 export interface StudioFlowBranchItem {
+  diagram_view_key?: string;
   label: string;
   step_keys: string[];
 }
@@ -428,6 +429,8 @@ export interface StudioFlowCallItem {
 }
 
 export interface StudioFlowExampleItem {
+  branch_label?: string;
+  diagram_view_key?: string;
   expect: string;
   input: string;
   key: string;
@@ -441,6 +444,7 @@ export interface StudioFlowItem {
   complete: boolean;
   decisions: StudioDecisionItem[];
   description?: string;
+  diagram_view_key?: string;
   examples: StudioFlowExampleItem[];
   key: string;
   steps: StudioFlowStepItem[];
@@ -487,6 +491,11 @@ export interface StudioMethodSummaryItem {
   name: string;
   payload_summary?: string;
   result_summary?: string;
+}
+
+export interface StudioModelViewItem {
+  title?: string;
+  view_key: string;
 }
 
 export interface StudioProposedDeltaItem {
@@ -552,15 +561,18 @@ export interface StudioSnapshotResult {
   head_verified: boolean;
   layout_json: string;
   model_json: string;
+  proposal_view_key?: string;
   pulse_pools: StudioPulsePoolItem[];
   pulse_streams: StudioPulseStreamItem[];
   refresh_state: "none" | "running" | "succeeded" | "succeeded_with_diagnostics" | "failed";
   request_revision?: string;
   service_contracts: StudioServiceContractItem[];
+  services_views: StudioModelViewItem[];
   skeptic_findings: SkepticFindingItem[];
   skeptic_status: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
   stale: boolean;
   subject_kind: "repository_head" | "proposal" | "confirmed";
+  system_context_views: StudioModelViewItem[];
   trace_ticks: TraceTickItem[];
 }
 
@@ -3125,6 +3137,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "step_keys"
     ],
     "properties": {
+      "diagram_view_key": {
+        "type": "string"
+      },
       "label": {
         "type": "string"
       },
@@ -3164,6 +3179,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "verification_kind"
     ],
     "properties": {
+      "branch_label": {
+        "type": "string"
+      },
+      "diagram_view_key": {
+        "type": "string"
+      },
       "expect": {
         "type": "string"
       },
@@ -3220,6 +3241,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "description": {
+        "type": "string"
+      },
+      "diagram_view_key": {
         "type": "string"
       },
       "examples": {
@@ -3413,6 +3437,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "result_summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioModelViewItem": {
+    "type": "object",
+    "required": [
+      "view_key"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "view_key": {
         "type": "string"
       }
     },
@@ -3644,6 +3683,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "stale",
       "diagnostics",
       "model_json",
+      "system_context_views",
+      "services_views",
       "layout_json",
       "baseline_layout_dirty",
       "areas",
@@ -3739,6 +3780,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "model_json": {
         "type": "string"
       },
+      "proposal_view_key": {
+        "type": "string"
+      },
       "pulse_pools": {
         "type": "array",
         "items": {
@@ -3770,6 +3814,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioServiceContractItem"
         }
       },
+      "services_views": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioModelViewItem"
+        }
+      },
       "skeptic_findings": {
         "type": "array",
         "items": {
@@ -3797,6 +3847,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "proposal",
           "confirmed"
         ]
+      },
+      "system_context_views": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioModelViewItem"
+        }
       },
       "trace_ticks": {
         "type": "array",

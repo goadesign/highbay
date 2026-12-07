@@ -1599,7 +1599,9 @@ Builders use it to see the same design.
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
-| `model_json`, `layout_json`, `baseline_layout_dirty` | The generated C4 model, its layout (the repository's `diagram/layout.json` with saved layouts merged in), and whether the repository's design has saved layout changes not yet written (see [`save_diagram_layout`](#save_diagram_layout); always `false` for a Change Card). |
+| `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with the views this snapshot can open, the authored views' saved layout (the repository's `diagram/layout.json` with saved layouts merged in), and whether the repository HEAD snapshot has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
+| `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
+| `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
 
 | Refusal | When |

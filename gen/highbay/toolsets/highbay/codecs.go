@@ -9263,7 +9263,52 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("model_json")},
 		JSONType:    "string",
-		Description: "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+		Description: "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views")},
+		JSONType:    "array",
+		Description: "Authored System context views in model order. Empty when there is no System context view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authored System context views in model order. Empty when there is no System context view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views"), tools.DynamicField{}, tools.FixedField("view_key")},
+		JSONType:    "string",
+		Description: "Exact key to pass to the Model viewer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("system_context_views"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Authored title that describes the view's scope.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views")},
+		JSONType:    "array",
+		Description: "Authored Services views in model order. Empty when there is no Services view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authored Services views in model order. Empty when there is no Services view.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views"), tools.DynamicField{}, tools.FixedField("view_key")},
+		JSONType:    "string",
+		Description: "Exact key to pass to the Model viewer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("services_views"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Authored title that describes the view's scope.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposal_view_key")},
+		JSONType:    "string",
+		Description: "Exact Model view for elements and connections reached by this proposal, when any are known.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("layout_json")},
@@ -9339,6 +9384,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("description")},
 		JSONType:    "string",
 		Description: "Optional summary of the Flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("diagram_view_key")},
+		JSONType:    "string",
+		Description: "Exact Model dynamic view for the trunk path when at least one step is bound to the model.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
@@ -9546,6 +9596,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Ordered step keys declared inside this branch.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("branches"), tools.DynamicField{}, tools.FixedField("diagram_view_key")},
+		JSONType:    "string",
+		Description: "Exact Model dynamic view for this alternate path when at least one step is bound to the model.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete per-flow Examples.",
@@ -9579,6 +9634,16 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("step_values"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Concrete intermediate payloads or observations keyed by step_key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("branch_label")},
+		JSONType:    "string",
+		Description: "Exact alternate path when the example names steps in a single branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("diagram_view_key")},
+		JSONType:    "string",
+		Description: "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expect")},
@@ -25860,6 +25925,7 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		RefreshState:        &in.RefreshState,
 		Stale:               &in.Stale,
 		ModelJSON:           &in.ModelJSON,
+		ProposalViewKey:     in.ProposalViewKey,
 		LayoutJSON:          &in.LayoutJSON,
 		BaselineLayoutDirty: &in.BaselineLayoutDirty,
 		SkepticStatus:       &in.SkepticStatus,
@@ -25873,6 +25939,22 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 			continue
 		}
 		out.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+	}
+	out.SystemContextViews = make([]*toolhttp.StudioModelViewItemTransport, len(in.SystemContextViews))
+	for i, val := range in.SystemContextViews {
+		if val == nil {
+			out.SystemContextViews[i] = nil
+			continue
+		}
+		out.SystemContextViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
+	}
+	out.ServicesViews = make([]*toolhttp.StudioModelViewItemTransport, len(in.ServicesViews))
+	for i, val := range in.ServicesViews {
+		if val == nil {
+			out.ServicesViews[i] = nil
+			continue
+		}
+		out.ServicesViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
 	}
 	out.Areas = make([]*toolhttp.StudioAreaItemTransport, len(in.Areas))
 	for i, val := range in.Areas {
@@ -25994,6 +26076,7 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 		RefreshState:        *in.RefreshState,
 		Stale:               *in.Stale,
 		ModelJSON:           *in.ModelJSON,
+		ProposalViewKey:     in.ProposalViewKey,
 		LayoutJSON:          *in.LayoutJSON,
 		BaselineLayoutDirty: *in.BaselineLayoutDirty,
 		SkepticStatus:       *in.SkepticStatus,
@@ -26007,6 +26090,22 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+	}
+	out.SystemContextViews = make([]*StudioModelViewItem, len(in.SystemContextViews))
+	for i, val := range in.SystemContextViews {
+		if val == nil {
+			out.SystemContextViews[i] = nil
+			continue
+		}
+		out.SystemContextViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
+	}
+	out.ServicesViews = make([]*StudioModelViewItem, len(in.ServicesViews))
+	for i, val := range in.ServicesViews {
+		if val == nil {
+			out.ServicesViews[i] = nil
+			continue
+		}
+		out.ServicesViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
 	}
 	out.Areas = make([]*StudioAreaItem, len(in.Areas))
 	for i, val := range in.Areas {
@@ -39550,7 +39649,14 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "model_json":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+				typed[key], "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.",
+			); err != nil {
+				return err
+			}
+		case "proposal_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model view for elements and connections reached by this proposal, when any are known.",
 			); err != nil {
 				return err
 			}
@@ -39589,6 +39695,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "services_views":
+			if err := validateGetStudioSnapshotResultRootServicesViewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
+			); err != nil {
+				return err
+			}
 		case "skeptic_findings":
 			if err := validateProposeChangeResultEarlyAgreementReviewTransportLateFindingsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39614,6 +39727,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Which subject this snapshot describes.",
+			); err != nil {
+				return err
+			}
+		case "system_context_views":
+			if err := validateGetStudioSnapshotResultRootServicesViewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
 			); err != nil {
 				return err
 			}
@@ -39643,15 +39763,18 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"head_verified",
 				"layout_json",
 				"model_json",
+				"proposal_view_key",
 				"pulse_pools",
 				"pulse_streams",
 				"refresh_state",
 				"request_revision",
 				"service_contracts",
+				"services_views",
 				"skeptic_findings",
 				"skeptic_status",
 				"stale",
 				"subject_kind",
+				"system_context_views",
 				"trace_ticks",
 			})
 		}
@@ -40643,6 +40766,13 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "diagram_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model dynamic view for the trunk path when at least one step is bound to the model.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateGetStudioSnapshotResultStudioFlowItemTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -40677,6 +40807,7 @@ func validateGetStudioSnapshotResultStudioFlowItemTransportJSONValue(path string
 				"complete",
 				"decisions",
 				"description",
+				"diagram_view_key",
 				"examples",
 				"key",
 				"steps",
@@ -40731,6 +40862,13 @@ func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "diagram_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model dynamic view for this alternate path when at least one step is bound to the model.",
+			); err != nil {
+				return err
+			}
 		case "label":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -40747,6 +40885,7 @@ func validateGetStudioSnapshotResultStudioFlowBranchItemTransportJSONValue(path 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"diagram_view_key",
 				"label",
 				"step_keys",
 			})
@@ -40799,6 +40938,20 @@ func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "branch_label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact alternate path when the example names steps in a single branch.",
+			); err != nil {
+				return err
+			}
+		case "diagram_view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.",
+			); err != nil {
+				return err
+			}
 		case "expect":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -40843,6 +40996,8 @@ func validateGetStudioSnapshotResultStudioFlowExampleItemTransportJSONValue(path
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"branch_label",
+				"diagram_view_key",
 				"expect",
 				"input",
 				"key",
@@ -41829,6 +41984,74 @@ func validateGetStudioSnapshotResultStudioMethodSummaryItemTransportJSONValue(pa
 				"name",
 				"payload_summary",
 				"result_summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultRootServicesViewsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRootServicesViewsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioModelViewItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored title that describes the view's scope.",
+			); err != nil {
+				return err
+			}
+		case "view_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact key to pass to the Model viewer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"title",
+				"view_key",
 			})
 		}
 	}
@@ -44131,6 +44354,14 @@ func encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(v *St
 
 	return res
 }
+func decodeStudioModelViewItemTransportToStudioModelViewItem(v *toolhttp.StudioModelViewItemTransport) *StudioModelViewItem {
+	res := &StudioModelViewItem{
+		ViewKey: *v.ViewKey,
+		Title:   v.Title,
+	}
+
+	return res
+}
 func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTransport) *StudioAreaItem {
 	res := &StudioAreaItem{
 		Key:          *v.Key,
@@ -44147,10 +44378,11 @@ func decodeStudioAreaItemTransportToStudioAreaItem(v *toolhttp.StudioAreaItemTra
 }
 func decodeStudioFlowItemTransportToStudioFlowItem(v *toolhttp.StudioFlowItemTransport) *StudioFlowItem {
 	res := &StudioFlowItem{
-		Key:         *v.Key,
-		Title:       *v.Title,
-		Description: v.Description,
-		Complete:    *v.Complete,
+		Key:            *v.Key,
+		Title:          *v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       *v.Complete,
 	}
 	res.Steps = make([]*StudioFlowStepItem, len(v.Steps))
 	for i, val := range v.Steps {
@@ -44272,7 +44504,8 @@ func decodeStudioFlowPoolJobItemTransportToStudioFlowPoolJobItem(v *toolhttp.Stu
 }
 func decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(v *toolhttp.StudioFlowBranchItemTransport) *StudioFlowBranchItem {
 	res := &StudioFlowBranchItem{
-		Label: *v.Label,
+		Label:          *v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -44286,6 +44519,8 @@ func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *toolhttp.Stu
 		Key:              *v.Key,
 		Title:            *v.Title,
 		Input:            *v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           *v.Expect,
 		VerificationKind: *v.VerificationKind,
 	}
@@ -44688,6 +44923,14 @@ func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeI
 
 	return res
 }
+func encodeStudioModelViewItemToStudioModelViewItemTransport(v *StudioModelViewItem) *toolhttp.StudioModelViewItemTransport {
+	res := &toolhttp.StudioModelViewItemTransport{
+		ViewKey: &v.ViewKey,
+		Title:   v.Title,
+	}
+
+	return res
+}
 func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.StudioAreaItemTransport {
 	res := &toolhttp.StudioAreaItemTransport{
 		Key:          &v.Key,
@@ -44704,10 +44947,11 @@ func encodeStudioAreaItemToStudioAreaItemTransport(v *StudioAreaItem) *toolhttp.
 }
 func encodeStudioFlowItemToStudioFlowItemTransport(v *StudioFlowItem) *toolhttp.StudioFlowItemTransport {
 	res := &toolhttp.StudioFlowItemTransport{
-		Key:         &v.Key,
-		Title:       &v.Title,
-		Description: v.Description,
-		Complete:    &v.Complete,
+		Key:            &v.Key,
+		Title:          &v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       &v.Complete,
 	}
 	res.Steps = make([]*toolhttp.StudioFlowStepItemTransport, len(v.Steps))
 	for i, val := range v.Steps {
@@ -44829,7 +45073,8 @@ func encodeStudioFlowPoolJobItemToStudioFlowPoolJobItemTransport(v *StudioFlowPo
 }
 func encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(v *StudioFlowBranchItem) *toolhttp.StudioFlowBranchItemTransport {
 	res := &toolhttp.StudioFlowBranchItemTransport{
-		Label: &v.Label,
+		Label:          &v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -44843,6 +45088,8 @@ func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowEx
 		Key:              &v.Key,
 		Title:            &v.Title,
 		Input:            &v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           &v.Expect,
 		VerificationKind: &v.VerificationKind,
 	}

@@ -7483,6 +7483,9 @@ type GetStudioSnapshotResultStudioFlowBranchItemTransport struct {
 	Label *string `json:"label"`
 	// Ordered step keys declared inside this branch.
 	StepKeys []string `json:"step_keys"`
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 }
 
 // ValidateGetStudioSnapshotResultStudioFlowBranchItemTransport checks decoded JSON before it becomes a service value.
@@ -7499,6 +7502,11 @@ func ValidateGetStudioSnapshotResultStudioFlowBranchItemTransport(value *GetStud
 	if value.Label != nil {
 		if utf8.RuneCountInString(*value.Label) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
 		}
 	}
 	return err
@@ -7546,6 +7554,11 @@ type GetStudioSnapshotResultStudioFlowExampleItemTransport struct {
 	Input *string `json:"input"`
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string `json:"step_values"`
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string `json:"branch_label,omitempty"`
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	// Expected observable outcome or refusal.
 	Expect *string `json:"expect"`
 	// deterministic or model_judged check classification.
@@ -7580,6 +7593,16 @@ func ValidateGetStudioSnapshotResultStudioFlowExampleItemTransport(value *GetStu
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
 		}
 	}
+	if value.BranchLabel != nil {
+		if utf8.RuneCountInString(*value.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch_label", *value.BranchLabel, utf8.RuneCountInString(*value.BranchLabel), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
+	}
 	if value.VerificationKind != nil {
 		if !(*value.VerificationKind == "deterministic" || *value.VerificationKind == "model_judged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *value.VerificationKind, []any{"deterministic", "model_judged"}))
@@ -7596,6 +7619,9 @@ type GetStudioSnapshotResultStudioFlowItemTransport struct {
 	Title *string `json:"title"`
 	// Optional summary of the Flow.
 	Description *string `json:"description,omitempty"`
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete *bool `json:"complete"`
@@ -7638,6 +7664,11 @@ func ValidateGetStudioSnapshotResultStudioFlowItemTransport(value *GetStudioSnap
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
 		}
 	}
 	for _, e := range value.Steps {
@@ -7905,6 +7936,30 @@ func ValidateGetStudioSnapshotResultStudioMethodSummaryItemTransport(value *GetS
 	if value.DocSymbol != nil {
 		if utf8.RuneCountInString(*value.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.doc_symbol", *value.DocSymbol, utf8.RuneCountInString(*value.DocSymbol), 1, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioModelViewItemTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioModelViewItemTransport struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey *string `json:"view_key"`
+	// Authored title that describes the view's scope.
+	Title *string `json:"title,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultStudioModelViewItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioModelViewItemTransport(value *GetStudioSnapshotResultStudioModelViewItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if value.ViewKey != nil {
+		if utf8.RuneCountInString(*value.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *value.ViewKey, utf8.RuneCountInString(*value.ViewKey), 1, true))
 		}
 	}
 	return err
@@ -8420,8 +8475,17 @@ type GetStudioSnapshotResultTransport struct {
 	Stale *bool `json:"stale"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*GetStudioSnapshotResultStudioDesignDiagnosticItemTransport `json:"diagnostics"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON *string `json:"model_json"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*GetStudioSnapshotResultStudioModelViewItemTransport `json:"system_context_views"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*GetStudioSnapshotResultStudioModelViewItemTransport `json:"services_views"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `json:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `json:"layout_json"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -8491,6 +8555,12 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	if value.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if value.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if value.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if value.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -8554,6 +8624,25 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 			if err2 := ValidateGetStudioSnapshotResultStudioDesignDiagnosticItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range value.SystemContextViews {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioModelViewItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicesViews {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioModelViewItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*value.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *value.ProposalViewKey, utf8.RuneCountInString(*value.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range value.Areas {
@@ -23846,6 +23935,7 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 			RefreshState:        &in.RefreshState,
 			Stale:               &in.Stale,
 			ModelJSON:           &in.ModelJSON,
+			ProposalViewKey:     in.ProposalViewKey,
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
 			SkepticStatus:       &in.SkepticStatus,
@@ -23859,6 +23949,22 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshotResult) ([]byte, er
 				continue
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToGetStudioSnapshotResultStudioDesignDiagnosticItemTransport(val)
+		}
+		body.SystemContextViews = make([]*GetStudioSnapshotResultStudioModelViewItemTransport, len(in.SystemContextViews))
+		for i, val := range in.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = encodeStudioModelViewItemToGetStudioSnapshotResultStudioModelViewItemTransport(val)
+		}
+		body.ServicesViews = make([]*GetStudioSnapshotResultStudioModelViewItemTransport, len(in.ServicesViews))
+		for i, val := range in.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = encodeStudioModelViewItemToGetStudioSnapshotResultStudioModelViewItemTransport2(val)
 		}
 		body.Areas = make([]*GetStudioSnapshotResultStudioAreaItemTransport, len(in.Areas))
 		for i, val := range in.Areas {
@@ -31481,7 +31587,8 @@ func encodeStudioDesignDocsItemToGetStudioSnapshotResultStudioDesignDocsItemTran
 
 func encodeStudioFlowBranchItemToGetStudioSnapshotResultStudioFlowBranchItemTransport(v *highbay.StudioFlowBranchItem) *GetStudioSnapshotResultStudioFlowBranchItemTransport {
 	res := &GetStudioSnapshotResultStudioFlowBranchItemTransport{
-		Label: &v.Label,
+		Label:          &v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -31505,6 +31612,8 @@ func encodeStudioFlowExampleItemToGetStudioSnapshotResultStudioFlowExampleItemTr
 		Key:              &v.Key,
 		Title:            &v.Title,
 		Input:            &v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           &v.Expect,
 		VerificationKind: &v.VerificationKind,
 	}
@@ -31520,10 +31629,11 @@ func encodeStudioFlowExampleItemToGetStudioSnapshotResultStudioFlowExampleItemTr
 
 func encodeStudioFlowItemToGetStudioSnapshotResultStudioFlowItemTransport(v *highbay.StudioFlowItem) *GetStudioSnapshotResultStudioFlowItemTransport {
 	res := &GetStudioSnapshotResultStudioFlowItemTransport{
-		Key:         &v.Key,
-		Title:       &v.Title,
-		Description: v.Description,
-		Complete:    &v.Complete,
+		Key:            &v.Key,
+		Title:          &v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       &v.Complete,
 	}
 	res.Steps = make([]*GetStudioSnapshotResultStudioFlowStepItemTransport, len(v.Steps))
 	for i, val := range v.Steps {
@@ -31696,6 +31806,24 @@ func encodeStudioMethodSummaryItemToGetStudioSnapshotResultStudioMethodSummaryIt
 	res.Errors = make([]string, len(v.Errors))
 	for i, val := range v.Errors {
 		res.Errors[i] = val
+	}
+
+	return res
+}
+
+func encodeStudioModelViewItemToGetStudioSnapshotResultStudioModelViewItemTransport(v *highbay.StudioModelViewItem) *GetStudioSnapshotResultStudioModelViewItemTransport {
+	res := &GetStudioSnapshotResultStudioModelViewItemTransport{
+		ViewKey: &v.ViewKey,
+		Title:   v.Title,
+	}
+
+	return res
+}
+
+func encodeStudioModelViewItemToGetStudioSnapshotResultStudioModelViewItemTransport2(v *highbay.StudioModelViewItem) *GetStudioSnapshotResultStudioModelViewItemTransport {
+	res := &GetStudioSnapshotResultStudioModelViewItemTransport{
+		ViewKey: &v.ViewKey,
+		Title:   v.Title,
 	}
 
 	return res

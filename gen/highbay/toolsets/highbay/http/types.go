@@ -767,8 +767,17 @@ type (
 		Stale *bool `json:"stale"`
 		// Structured system design evaluation diagnostics.
 		Diagnostics []*StudioDesignDiagnosticItemTransport `json:"diagnostics"`
-		// Generated goa.design/model JSON string consumed directly by ModelViewer.
+		// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+		// and sequence views returned on this snapshot.
 		ModelJSON *string `json:"model_json"`
+		// Authored System context views in model order. Empty when there is no System
+		// context view.
+		SystemContextViews []*StudioModelViewItemTransport `json:"system_context_views"`
+		// Authored Services views in model order. Empty when there is no Services view.
+		ServicesViews []*StudioModelViewItemTransport `json:"services_views"`
+		// Exact Model view for elements and connections reached by this proposal, when
+		// any are known.
+		ProposalViewKey *string `json:"proposal_view_key,omitempty"`
 		// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 		LayoutJSON *string `json:"layout_json"`
 		// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -3101,6 +3110,9 @@ type (
 		Label *string `json:"label"`
 		// Ordered step keys declared inside this branch.
 		StepKeys []string `json:"step_keys"`
+		// Exact Model dynamic view for this alternate path when at least one step is
+		// bound to the model.
+		DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	}
 	// StudioFlowCallItemTransport is the internal JSON transport type for StudioFlowCallItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3125,6 +3137,11 @@ type (
 		Input *string `json:"input"`
 		// Concrete intermediate payloads or observations keyed by step_key.
 		StepValues map[string]string `json:"step_values"`
+		// Exact alternate path when the example names steps in a single branch.
+		BranchLabel *string `json:"branch_label,omitempty"`
+		// Model view for the example's path. Omitted when the example spans several
+		// branches or its path has no Model view.
+		DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 		// Expected observable outcome or refusal.
 		Expect *string `json:"expect"`
 		// deterministic or model_judged check classification.
@@ -3141,6 +3158,9 @@ type (
 		Title *string `json:"title"`
 		// Optional summary of the Flow.
 		Description *string `json:"description,omitempty"`
+		// Exact Model dynamic view for the trunk path when at least one step is bound
+		// to the model.
+		DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 		// True when every trunk and branch path has a reachable outcome from the trunk
 		// Trigger.
 		Complete *bool `json:"complete"`
@@ -3237,6 +3257,16 @@ type (
 		Errors []string `json:"errors"`
 		// @method:<svc>.<op> symbol anchor.
 		DocSymbol *string `json:"doc_symbol"`
+	}
+	// StudioModelViewItemTransport is the internal JSON transport type for StudioModelViewItemTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	StudioModelViewItemTransport struct {
+		// Exact key to pass to the Model viewer.
+		ViewKey *string `json:"view_key"`
+		// Authored title that describes the view's scope.
+		Title *string `json:"title,omitempty"`
 	}
 	// StudioProposedDeltaItemTransport is the internal JSON transport type for StudioProposedDeltaItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -6758,22 +6758,26 @@ paths:
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                 flows:
                                     - branches:
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
@@ -6875,8 +6879,11 @@ paths:
                                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                           step_key: At impedit dolor eos.
                                       description: Velit voluptas possimus est.
+                                      diagram_view_key: "n"
                                       examples:
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -6884,7 +6891,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -6892,7 +6901,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -6900,7 +6911,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7088,22 +7101,26 @@ paths:
                                           when: Ab et unde.
                                       title: Officiis consequatur.
                                     - branches:
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
@@ -7205,8 +7222,11 @@ paths:
                                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                           step_key: At impedit dolor eos.
                                       description: Velit voluptas possimus est.
+                                      diagram_view_key: "n"
                                       examples:
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7214,7 +7234,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7222,7 +7244,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7230,7 +7254,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7418,22 +7444,26 @@ paths:
                                           when: Ab et unde.
                                       title: Officiis consequatur.
                                     - branches:
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
@@ -7535,8 +7565,11 @@ paths:
                                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                           step_key: At impedit dolor eos.
                                       description: Velit voluptas possimus est.
+                                      diagram_view_key: "n"
                                       examples:
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7544,7 +7577,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7552,7 +7587,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7560,7 +7597,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -7751,6 +7790,7 @@ paths:
                                 head_verified: true
                                 layout_json: Dolores assumenda ex nihil.
                                 model_json: Rerum exercitationem voluptas perferendis deserunt quibusdam.
+                                proposal_view_key: 9j
                                 pulse_pools:
                                     - description: Perspiciatis non pariatur ut mollitia ipsum.
                                       jobs:
@@ -8255,6 +8295,15 @@ paths:
                                         - Similique atque labore sunt consequatur.
                                         - Soluta est.
                                         - Est nobis iusto dolore et reprehenderit ipsam.
+                                services_views:
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
@@ -8322,6 +8371,11 @@ paths:
                                 skeptic_status: running
                                 stale: false
                                 subject_kind: repository_head
+                                system_context_views:
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
                                 trace_ticks:
                                     - branch_label: Illo consequatur quibusdam.
                                       example_key: Ad atque id facilis odio dolores.
@@ -26244,22 +26298,26 @@ paths:
                                       target_key: Praesentium magnam et fugiat qui fugit.
                                 flows:
                                     - branches:
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
@@ -26361,8 +26419,11 @@ paths:
                                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                           step_key: At impedit dolor eos.
                                       description: Velit voluptas possimus est.
+                                      diagram_view_key: "n"
                                       examples:
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26370,7 +26431,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26378,7 +26441,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26386,7 +26451,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26574,22 +26641,26 @@ paths:
                                           when: Ab et unde.
                                       title: Officiis consequatur.
                                     - branches:
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
@@ -26691,8 +26762,11 @@ paths:
                                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                           step_key: At impedit dolor eos.
                                       description: Velit voluptas possimus est.
+                                      diagram_view_key: "n"
                                       examples:
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26700,7 +26774,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26708,7 +26784,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26716,7 +26794,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -26904,22 +26984,26 @@ paths:
                                           when: Ab et unde.
                                       title: Officiis consequatur.
                                     - branches:
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
                                             - Fuga repellendus esse nulla quisquam.
-                                        - label: o
+                                        - diagram_view_key: m
+                                          label: o
                                           step_keys:
                                             - Accusamus quisquam tenetur temporibus.
                                             - Aut vel in velit.
@@ -27021,8 +27105,11 @@ paths:
                                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                           step_key: At impedit dolor eos.
                                       description: Velit voluptas possimus est.
+                                      diagram_view_key: "n"
                                       examples:
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -27030,7 +27117,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -27038,7 +27127,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -27046,7 +27137,9 @@ paths:
                                             Quisquam molestias facilis.: Sapiente molestiae.
                                           title: Dolores unde facere animi rem est sapiente.
                                           verification_kind: model_judged
-                                        - expect: Est quos.
+                                        - branch_label: hqa
+                                          diagram_view_key: blc
+                                          expect: Est quos.
                                           input: Laudantium exercitationem.
                                           key: b
                                           step_values:
@@ -27237,6 +27330,7 @@ paths:
                                 head_verified: false
                                 layout_json: Aspernatur suscipit suscipit.
                                 model_json: Ut commodi vitae itaque.
+                                proposal_view_key: "5"
                                 pulse_pools:
                                     - description: Perspiciatis non pariatur ut mollitia ipsum.
                                       jobs:
@@ -27588,6 +27682,11 @@ paths:
                                         - Similique atque labore sunt consequatur.
                                         - Soluta est.
                                         - Est nobis iusto dolore et reprehenderit ipsam.
+                                services_views:
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
@@ -27655,6 +27754,13 @@ paths:
                                 skeptic_status: did_not_run
                                 stale: true
                                 subject_kind: proposal
+                                system_context_views:
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
+                                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                                      view_key: m6
                                 trace_ticks:
                                     - branch_label: Illo consequatur quibusdam.
                                       example_key: Ad atque id facilis odio dolores.
@@ -49611,6 +49717,11 @@ components:
         StudioFlowBranchItem:
             type: object
             properties:
+                diagram_view_key:
+                    type: string
+                    description: Exact Model dynamic view for this alternate path when at least one step is bound to the model.
+                    example: m
+                    minLength: 1
                 label:
                     type: string
                     description: Authored branch condition label.
@@ -49628,6 +49739,7 @@ components:
                         - Fuga repellendus esse nulla quisquam.
             description: Named alternate or failure branch inside a Studio Flow, addressed by its authored label.
             example:
+                diagram_view_key: m
                 label: o
                 step_keys:
                     - Accusamus quisquam tenetur temporibus.
@@ -49659,6 +49771,16 @@ components:
         StudioFlowExampleItem:
             type: object
             properties:
+                branch_label:
+                    type: string
+                    description: Exact alternate path when the example names steps in a single branch.
+                    example: hqa
+                    minLength: 1
+                diagram_view_key:
+                    type: string
+                    description: Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.
+                    example: blc
+                    minLength: 1
                 expect:
                     type: string
                     description: Expected observable outcome or refusal.
@@ -49694,6 +49816,8 @@ components:
                         - model_judged
             description: Concrete acceptance Example attached to a Flow, supplying input, step values, and expected outcome for Step-through and E2E generation. Incomplete drafts may hold empty input/expect until completed before Agreement.
             example:
+                branch_label: hqa
+                diagram_view_key: blc
                 expect: Est quos.
                 input: Laudantium exercitationem.
                 key: b
@@ -49718,22 +49842,26 @@ components:
                         $ref: '#/components/schemas/StudioFlowBranchItem'
                     description: Declared alternate/failure branches.
                     example:
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
@@ -49846,13 +49974,20 @@ components:
                     type: string
                     description: Optional summary of the Flow.
                     example: Velit voluptas possimus est.
+                diagram_view_key:
+                    type: string
+                    description: Exact Model dynamic view for the trunk path when at least one step is bound to the model.
+                    example: "n"
+                    minLength: 1
                 examples:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioFlowExampleItem'
                     description: Concrete per-flow Examples.
                     example:
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -49860,7 +49995,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -49868,7 +50005,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -49876,7 +50015,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -50078,22 +50219,26 @@ components:
             description: Causal domain Flow rendered in the Flows swimlane view and compiled into TraceTicks and E2E tests.
             example:
                 branches:
-                    - label: o
+                    - diagram_view_key: m
+                      label: o
                       step_keys:
                         - Accusamus quisquam tenetur temporibus.
                         - Aut vel in velit.
                         - Fuga repellendus esse nulla quisquam.
-                    - label: o
+                    - diagram_view_key: m
+                      label: o
                       step_keys:
                         - Accusamus quisquam tenetur temporibus.
                         - Aut vel in velit.
                         - Fuga repellendus esse nulla quisquam.
-                    - label: o
+                    - diagram_view_key: m
+                      label: o
                       step_keys:
                         - Accusamus quisquam tenetur temporibus.
                         - Aut vel in velit.
                         - Fuga repellendus esse nulla quisquam.
-                    - label: o
+                    - diagram_view_key: m
+                      label: o
                       step_keys:
                         - Accusamus quisquam tenetur temporibus.
                         - Aut vel in velit.
@@ -50195,8 +50340,11 @@ components:
                       prompt: Voluptatem rerum beatae ullam eum rerum quas.
                       step_key: At impedit dolor eos.
                 description: Velit voluptas possimus est.
+                diagram_view_key: "n"
                 examples:
-                    - expect: Est quos.
+                    - branch_label: hqa
+                      diagram_view_key: blc
+                      expect: Est quos.
                       input: Laudantium exercitationem.
                       key: b
                       step_values:
@@ -50204,7 +50352,9 @@ components:
                         Quisquam molestias facilis.: Sapiente molestiae.
                       title: Dolores unde facere animi rem est sapiente.
                       verification_kind: model_judged
-                    - expect: Est quos.
+                    - branch_label: hqa
+                      diagram_view_key: blc
+                      expect: Est quos.
                       input: Laudantium exercitationem.
                       key: b
                       step_values:
@@ -50212,7 +50362,9 @@ components:
                         Quisquam molestias facilis.: Sapiente molestiae.
                       title: Dolores unde facere animi rem est sapiente.
                       verification_kind: model_judged
-                    - expect: Est quos.
+                    - branch_label: hqa
+                      diagram_view_key: blc
+                      expect: Est quos.
                       input: Laudantium exercitationem.
                       key: b
                       step_values:
@@ -50220,7 +50372,9 @@ components:
                         Quisquam molestias facilis.: Sapiente molestiae.
                       title: Dolores unde facere animi rem est sapiente.
                       verification_kind: model_judged
-                    - expect: Est quos.
+                    - branch_label: hqa
+                      diagram_view_key: blc
+                      expect: Est quos.
                       input: Laudantium exercitationem.
                       key: b
                       step_values:
@@ -50697,6 +50851,24 @@ components:
                 - kind
                 - errors
                 - doc_symbol
+        StudioModelViewItem:
+            type: object
+            properties:
+                title:
+                    type: string
+                    description: Authored title that describes the view's scope.
+                    example: Ut odio ducimus minus doloribus placeat nemo.
+                view_key:
+                    type: string
+                    description: Exact key to pass to the Model viewer.
+                    example: m6
+                    minLength: 1
+            description: An authored Model view available at the selected evaluated revision.
+            example:
+                title: Ut odio ducimus minus doloribus placeat nemo.
+                view_key: m6
+            required:
+                - view_key
         StudioProposedDeltaItem:
             type: object
             properties:
@@ -51514,22 +51686,26 @@ components:
                     description: Declared causal Flows.
                     example:
                         - branches:
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
@@ -51631,8 +51807,11 @@ components:
                               prompt: Voluptatem rerum beatae ullam eum rerum quas.
                               step_key: At impedit dolor eos.
                           description: Velit voluptas possimus est.
+                          diagram_view_key: "n"
                           examples:
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51640,7 +51819,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51648,7 +51829,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51656,7 +51839,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51844,22 +52029,26 @@ components:
                               when: Ab et unde.
                           title: Officiis consequatur.
                         - branches:
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
@@ -51961,8 +52150,11 @@ components:
                               prompt: Voluptatem rerum beatae ullam eum rerum quas.
                               step_key: At impedit dolor eos.
                           description: Velit voluptas possimus est.
+                          diagram_view_key: "n"
                           examples:
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51970,7 +52162,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51978,7 +52172,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -51986,7 +52182,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -52174,22 +52372,26 @@ components:
                               when: Ab et unde.
                           title: Officiis consequatur.
                         - branches:
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
                                 - Fuga repellendus esse nulla quisquam.
-                            - label: o
+                            - diagram_view_key: m
+                              label: o
                               step_keys:
                                 - Accusamus quisquam tenetur temporibus.
                                 - Aut vel in velit.
@@ -52291,8 +52493,11 @@ components:
                               prompt: Voluptatem rerum beatae ullam eum rerum quas.
                               step_key: At impedit dolor eos.
                           description: Velit voluptas possimus est.
+                          diagram_view_key: "n"
                           examples:
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -52300,7 +52505,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -52308,7 +52515,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -52316,7 +52525,9 @@ components:
                                 Quisquam molestias facilis.: Sapiente molestiae.
                               title: Dolores unde facere animi rem est sapiente.
                               verification_kind: model_judged
-                            - expect: Est quos.
+                            - branch_label: hqa
+                              diagram_view_key: blc
+                              expect: Est quos.
                               input: Laudantium exercitationem.
                               key: b
                               step_values:
@@ -52517,8 +52728,13 @@ components:
                     example: Aspernatur suscipit suscipit.
                 model_json:
                     type: string
-                    description: Generated goa.design/model JSON string consumed directly by ModelViewer.
+                    description: Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.
                     example: Ut commodi vitae itaque.
+                proposal_view_key:
+                    type: string
+                    description: Exact Model view for elements and connections reached by this proposal, when any are known.
+                    example: "5"
+                    minLength: 1
                 pulse_pools:
                     type: array
                     items:
@@ -52897,6 +53113,16 @@ components:
                             - Similique atque labore sunt consequatur.
                             - Soluta est.
                             - Est nobis iusto dolore et reprehenderit ipsam.
+                services_views:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioModelViewItem'
+                    description: Authored Services views in model order. Empty when there is no Services view.
+                    example:
+                        - title: Ut odio ducimus minus doloribus placeat nemo.
+                          view_key: m6
+                        - title: Ut odio ducimus minus doloribus placeat nemo.
+                          view_key: m6
                 skeptic_findings:
                     type: array
                     items:
@@ -52989,6 +53215,18 @@ components:
                         - repository_head
                         - proposal
                         - confirmed
+                system_context_views:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioModelViewItem'
+                    description: Authored System context views in model order. Empty when there is no System context view.
+                    example:
+                        - title: Ut odio ducimus minus doloribus placeat nemo.
+                          view_key: m6
+                        - title: Ut odio ducimus minus doloribus placeat nemo.
+                          view_key: m6
+                        - title: Ut odio ducimus minus doloribus placeat nemo.
+                          view_key: m6
                 trace_ticks:
                     type: array
                     items:
@@ -53320,22 +53558,26 @@ components:
                       target_key: Praesentium magnam et fugiat qui fugit.
                 flows:
                     - branches:
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
@@ -53437,8 +53679,11 @@ components:
                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                           step_key: At impedit dolor eos.
                       description: Velit voluptas possimus est.
+                      diagram_view_key: "n"
                       examples:
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53446,7 +53691,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53454,7 +53701,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53462,7 +53711,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53650,22 +53901,26 @@ components:
                           when: Ab et unde.
                       title: Officiis consequatur.
                     - branches:
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
@@ -53767,8 +54022,11 @@ components:
                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                           step_key: At impedit dolor eos.
                       description: Velit voluptas possimus est.
+                      diagram_view_key: "n"
                       examples:
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53776,7 +54034,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53784,7 +54044,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53792,7 +54054,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -53980,22 +54244,26 @@ components:
                           when: Ab et unde.
                       title: Officiis consequatur.
                     - branches:
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
                             - Fuga repellendus esse nulla quisquam.
-                        - label: o
+                        - diagram_view_key: m
+                          label: o
                           step_keys:
                             - Accusamus quisquam tenetur temporibus.
                             - Aut vel in velit.
@@ -54097,8 +54365,11 @@ components:
                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                           step_key: At impedit dolor eos.
                       description: Velit voluptas possimus est.
+                      diagram_view_key: "n"
                       examples:
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -54106,7 +54377,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -54114,7 +54387,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -54122,7 +54397,9 @@ components:
                             Quisquam molestias facilis.: Sapiente molestiae.
                           title: Dolores unde facere animi rem est sapiente.
                           verification_kind: model_judged
-                        - expect: Est quos.
+                        - branch_label: hqa
+                          diagram_view_key: blc
+                          expect: Est quos.
                           input: Laudantium exercitationem.
                           key: b
                           step_values:
@@ -54313,6 +54590,7 @@ components:
                 head_verified: false
                 layout_json: Aspernatur suscipit suscipit.
                 model_json: Ut commodi vitae itaque.
+                proposal_view_key: "5"
                 pulse_pools:
                     - description: Perspiciatis non pariatur ut mollitia ipsum.
                       jobs:
@@ -54664,6 +54942,11 @@ components:
                         - Similique atque labore sunt consequatur.
                         - Soluta est.
                         - Est nobis iusto dolore et reprehenderit ipsam.
+                services_views:
+                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                      view_key: m6
+                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                      view_key: m6
                 skeptic_findings:
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
@@ -54731,6 +55014,13 @@ components:
                 skeptic_status: did_not_run
                 stale: true
                 subject_kind: proposal
+                system_context_views:
+                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                      view_key: m6
+                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                      view_key: m6
+                    - title: Ut odio ducimus minus doloribus placeat nemo.
+                      view_key: m6
                 trace_ticks:
                     - branch_label: Illo consequatur quibusdam.
                       example_key: Ad atque id facilis odio dolores.
@@ -54814,6 +55104,8 @@ components:
                 - stale
                 - diagnostics
                 - model_json
+                - system_context_views
+                - services_views
                 - layout_json
                 - baseline_layout_dirty
                 - areas

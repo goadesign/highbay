@@ -671,8 +671,17 @@ type (
 		Stale bool
 		// Structured system design evaluation diagnostics.
 		Diagnostics []*StudioDesignDiagnosticItem
-		// Generated goa.design/model JSON string consumed directly by ModelViewer.
+		// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+		// and sequence views returned on this snapshot.
 		ModelJSON string
+		// Authored System context views in model order. Empty when there is no System
+		// context view.
+		SystemContextViews []*StudioModelViewItem
+		// Authored Services views in model order. Empty when there is no Services view.
+		ServicesViews []*StudioModelViewItem
+		// Exact Model view for elements and connections reached by this proposal, when
+		// any are known.
+		ProposalViewKey *string
 		// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 		LayoutJSON string
 		// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -2615,6 +2624,9 @@ type (
 		Label string
 		// Ordered step keys declared inside this branch.
 		StepKeys []string
+		// Exact Model dynamic view for this alternate path when at least one step is
+		// bound to the model.
+		DiagramViewKey *string
 	}
 	// StudioFlowCallItem is a nested type used by the generated JSON contract.
 	StudioFlowCallItem = struct {
@@ -2633,6 +2645,11 @@ type (
 		Input string
 		// Concrete intermediate payloads or observations keyed by step_key.
 		StepValues map[string]string
+		// Exact alternate path when the example names steps in a single branch.
+		BranchLabel *string
+		// Model view for the example's path. Omitted when the example spans several
+		// branches or its path has no Model view.
+		DiagramViewKey *string
 		// Expected observable outcome or refusal.
 		Expect string
 		// deterministic or model_judged check classification.
@@ -2646,6 +2663,9 @@ type (
 		Title string
 		// Optional summary of the Flow.
 		Description *string
+		// Exact Model dynamic view for the trunk path when at least one step is bound
+		// to the model.
+		DiagramViewKey *string
 		// True when every trunk and branch path has a reachable outcome from the trunk
 		// Trigger.
 		Complete bool
@@ -2730,6 +2750,13 @@ type (
 		Errors []string
 		// @method:<svc>.<op> symbol anchor.
 		DocSymbol string
+	}
+	// StudioModelViewItem is a nested type used by the generated JSON contract.
+	StudioModelViewItem = struct {
+		// Exact key to pass to the Model viewer.
+		ViewKey string
+		// Authored title that describes the view's scope.
+		Title *string
 	}
 	// StudioProposedDeltaItem is a nested type used by the generated JSON contract.
 	StudioProposedDeltaItem = struct {

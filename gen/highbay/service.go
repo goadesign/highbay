@@ -3343,6 +3343,9 @@ type StudioFlowBranchItem struct {
 	Label string
 	// Ordered step keys declared inside this branch.
 	StepKeys []string
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string
 }
 
 // Synchronous Goa service method or MCP tool call declared on a Flow step.
@@ -3365,6 +3368,11 @@ type StudioFlowExampleItem struct {
 	Input string
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string
 	// Expected observable outcome or refusal.
 	Expect string
 	// deterministic or model_judged check classification.
@@ -3380,6 +3388,9 @@ type StudioFlowItem struct {
 	Title string
 	// Optional summary of the Flow.
 	Description *string
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete bool
@@ -3469,6 +3480,14 @@ type StudioMethodSummaryItem struct {
 	Errors []string
 	// @method:<svc>.<op> symbol anchor.
 	DocSymbol string
+}
+
+// An authored Model view available at the selected evaluated revision.
+type StudioModelViewItem struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey string
+	// Authored title that describes the view's scope.
+	Title *string
 }
 
 // Typed structural container, call, stream, confirmation, or area-move delta
@@ -3580,8 +3599,17 @@ type StudioSnapshotResult struct {
 	Stale bool
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*StudioDesignDiagnosticItem
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON string
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewItem
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewItem
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -11449,6 +11477,9 @@ type jsonStudioFlowBranchItemTransport struct {
 	Label *string `json:"label"`
 	// Ordered step keys declared inside this branch.
 	StepKeys []string `json:"step_keys"`
+	// Exact Model dynamic view for this alternate path when at least one step is
+	// bound to the model.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 }
 
 // validatejsonStudioFlowBranchItemTransport checks decoded JSON before it becomes a service value.
@@ -11465,6 +11496,11 @@ func validatejsonStudioFlowBranchItemTransport(value *jsonStudioFlowBranchItemTr
 	if value.Label != nil {
 		if utf8.RuneCountInString(*value.Label) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
 		}
 	}
 	return err
@@ -11512,6 +11548,11 @@ type jsonStudioFlowExampleItemTransport struct {
 	Input *string `json:"input"`
 	// Concrete intermediate payloads or observations keyed by step_key.
 	StepValues map[string]string `json:"step_values"`
+	// Exact alternate path when the example names steps in a single branch.
+	BranchLabel *string `json:"branch_label,omitempty"`
+	// Model view for the example's path. Omitted when the example spans several
+	// branches or its path has no Model view.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	// Expected observable outcome or refusal.
 	Expect *string `json:"expect"`
 	// deterministic or model_judged check classification.
@@ -11546,6 +11587,16 @@ func validatejsonStudioFlowExampleItemTransport(value *jsonStudioFlowExampleItem
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
 		}
 	}
+	if value.BranchLabel != nil {
+		if utf8.RuneCountInString(*value.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch_label", *value.BranchLabel, utf8.RuneCountInString(*value.BranchLabel), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
+	}
 	if value.VerificationKind != nil {
 		if !(*value.VerificationKind == "deterministic" || *value.VerificationKind == "model_judged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *value.VerificationKind, []any{"deterministic", "model_judged"}))
@@ -11562,6 +11613,9 @@ type jsonStudioFlowItemTransport struct {
 	Title *string `json:"title"`
 	// Optional summary of the Flow.
 	Description *string `json:"description,omitempty"`
+	// Exact Model dynamic view for the trunk path when at least one step is bound
+	// to the model.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	// True when every trunk and branch path has a reachable outcome from the trunk
 	// Trigger.
 	Complete *bool `json:"complete"`
@@ -11604,6 +11658,11 @@ func validatejsonStudioFlowItemTransport(value *jsonStudioFlowItemTransport) (er
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
 		}
 	}
 	for _, e := range value.Steps {
@@ -11871,6 +11930,30 @@ func validatejsonStudioMethodSummaryItemTransport(value *jsonStudioMethodSummary
 	if value.DocSymbol != nil {
 		if utf8.RuneCountInString(*value.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.doc_symbol", *value.DocSymbol, utf8.RuneCountInString(*value.DocSymbol), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonStudioModelViewItemTransport stores JSON fields until they have been validated.
+type jsonStudioModelViewItemTransport struct {
+	// Exact key to pass to the Model viewer.
+	ViewKey *string `json:"view_key"`
+	// Authored title that describes the view's scope.
+	Title *string `json:"title,omitempty"`
+}
+
+// validatejsonStudioModelViewItemTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioModelViewItemTransport(value *jsonStudioModelViewItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if value.ViewKey != nil {
+		if utf8.RuneCountInString(*value.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *value.ViewKey, utf8.RuneCountInString(*value.ViewKey), 1, true))
 		}
 	}
 	return err
@@ -12189,8 +12272,17 @@ type jsonStudioSnapshotResultTransport struct {
 	Stale *bool `json:"stale"`
 	// Structured system design evaluation diagnostics.
 	Diagnostics []*jsonStudioDesignDiagnosticItemTransport `json:"diagnostics"`
-	// Generated goa.design/model JSON string consumed directly by ModelViewer.
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
 	ModelJSON *string `json:"model_json"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*jsonStudioModelViewItemTransport `json:"system_context_views"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*jsonStudioModelViewItemTransport `json:"services_views"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `json:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `json:"layout_json"`
 	// True when viewing repository_head with unsaved drags in baseline_layout.json
@@ -12260,6 +12352,12 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 	if value.ModelJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
 	}
+	if value.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if value.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
 	if value.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
 	}
@@ -12323,6 +12421,25 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 			if err2 := validatejsonStudioDesignDiagnosticItemTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range value.SystemContextViews {
+		if e != nil {
+			if err2 := validatejsonStudioModelViewItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicesViews {
+		if e != nil {
+			if err2 := validatejsonStudioModelViewItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*value.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *value.ProposalViewKey, utf8.RuneCountInString(*value.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range value.Areas {
@@ -18064,6 +18181,11 @@ func validateStudioFlowBranchItemOriginal(value *StudioFlowBranchItem) (err erro
 	if utf8.RuneCountInString(value.Label) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.label", value.Label, utf8.RuneCountInString(value.Label), 1, true))
 	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
+	}
 	return err
 }
 
@@ -18085,6 +18207,16 @@ func validateStudioFlowExampleItemOriginal(value *StudioFlowExampleItem) (err er
 	}
 	if utf8.RuneCountInString(value.Key) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
+	}
+	if value.BranchLabel != nil {
+		if utf8.RuneCountInString(*value.BranchLabel) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch_label", *value.BranchLabel, utf8.RuneCountInString(*value.BranchLabel), 1, true))
+		}
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
 	}
 	if !(value.VerificationKind == "deterministic" || value.VerificationKind == "model_judged") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.verification_kind", value.VerificationKind, []any{"deterministic", "model_judged"}))
@@ -18108,6 +18240,11 @@ func validateStudioFlowItemOriginal(value *StudioFlowItem) (err error) {
 	}
 	if utf8.RuneCountInString(value.Key) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -18232,6 +18369,14 @@ func validateStudioMethodSummaryItemOriginal(value *StudioMethodSummaryItem) (er
 	}
 	if utf8.RuneCountInString(value.DocSymbol) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.doc_symbol", value.DocSymbol, utf8.RuneCountInString(value.DocSymbol), 1, true))
+	}
+	return err
+}
+
+// validateStudioModelViewItemOriginal checks the original typed value before JSON conversion.
+func validateStudioModelViewItemOriginal(value *StudioModelViewItem) (err error) {
+	if utf8.RuneCountInString(value.ViewKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_key", value.ViewKey, utf8.RuneCountInString(value.ViewKey), 1, true))
 	}
 	return err
 }
@@ -18367,6 +18512,12 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 	if value.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "value"))
 	}
+	if value.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "value"))
+	}
+	if value.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "value"))
+	}
 	if value.Areas == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("areas", "value"))
 	}
@@ -18414,6 +18565,25 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 			if err2 := validateStudioDesignDiagnosticItemOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	for _, e := range value.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicesViews {
+		if e != nil {
+			if err2 := validateStudioModelViewItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*value.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.proposal_view_key", *value.ProposalViewKey, utf8.RuneCountInString(*value.ProposalViewKey), 1, true))
 		}
 	}
 	for _, e := range value.Areas {
@@ -39947,7 +40117,8 @@ func EncodeStudioFlowBranchItem(in *StudioFlowBranchItem) ([]byte, error) {
 	var body *jsonStudioFlowBranchItemTransport
 	{
 		body = &jsonStudioFlowBranchItemTransport{
-			Label: &in.Label,
+			Label:          &in.Label,
+			DiagramViewKey: in.DiagramViewKey,
 		}
 		body.StepKeys = make([]string, len(in.StepKeys))
 		for i, val := range in.StepKeys {
@@ -39982,7 +40153,8 @@ func ValidateStudioFlowBranchItemValue(in *StudioFlowBranchItem) error {
 	var body *jsonStudioFlowBranchItemTransport
 	{
 		body = &jsonStudioFlowBranchItemTransport{
-			Label: &in.Label,
+			Label:          &in.Label,
+			DiagramViewKey: in.DiagramViewKey,
 		}
 		body.StepKeys = make([]string, len(in.StepKeys))
 		for i, val := range in.StepKeys {
@@ -40021,7 +40193,8 @@ func DecodeStudioFlowBranchItem(data []byte) (out *StudioFlowBranchItem, err err
 	}
 	{
 		out = &StudioFlowBranchItem{
-			Label: *body.Label,
+			Label:          *body.Label,
+			DiagramViewKey: body.DiagramViewKey,
 		}
 		out.StepKeys = make([]string, len(body.StepKeys))
 		for i, val := range body.StepKeys {
@@ -40131,6 +40304,8 @@ func EncodeStudioFlowExampleItem(in *StudioFlowExampleItem) ([]byte, error) {
 			Key:              &in.Key,
 			Title:            &in.Title,
 			Input:            &in.Input,
+			BranchLabel:      in.BranchLabel,
+			DiagramViewKey:   in.DiagramViewKey,
 			Expect:           &in.Expect,
 			VerificationKind: &in.VerificationKind,
 		}
@@ -40172,6 +40347,8 @@ func ValidateStudioFlowExampleItemValue(in *StudioFlowExampleItem) error {
 			Key:              &in.Key,
 			Title:            &in.Title,
 			Input:            &in.Input,
+			BranchLabel:      in.BranchLabel,
+			DiagramViewKey:   in.DiagramViewKey,
 			Expect:           &in.Expect,
 			VerificationKind: &in.VerificationKind,
 		}
@@ -40217,6 +40394,8 @@ func DecodeStudioFlowExampleItem(data []byte) (out *StudioFlowExampleItem, err e
 			Key:              *body.Key,
 			Title:            *body.Title,
 			Input:            *body.Input,
+			BranchLabel:      body.BranchLabel,
+			DiagramViewKey:   body.DiagramViewKey,
 			Expect:           *body.Expect,
 			VerificationKind: *body.VerificationKind,
 		}
@@ -40241,10 +40420,11 @@ func EncodeStudioFlowItem(in *StudioFlowItem) ([]byte, error) {
 	var body *jsonStudioFlowItemTransport
 	{
 		body = &jsonStudioFlowItemTransport{
-			Key:         &in.Key,
-			Title:       &in.Title,
-			Description: in.Description,
-			Complete:    &in.Complete,
+			Key:            &in.Key,
+			Title:          &in.Title,
+			Description:    in.Description,
+			DiagramViewKey: in.DiagramViewKey,
+			Complete:       &in.Complete,
 		}
 		body.Steps = make([]*jsonStudioFlowStepItemTransport, len(in.Steps))
 		for i, val := range in.Steps {
@@ -40307,10 +40487,11 @@ func ValidateStudioFlowItemValue(in *StudioFlowItem) error {
 	var body *jsonStudioFlowItemTransport
 	{
 		body = &jsonStudioFlowItemTransport{
-			Key:         &in.Key,
-			Title:       &in.Title,
-			Description: in.Description,
-			Complete:    &in.Complete,
+			Key:            &in.Key,
+			Title:          &in.Title,
+			Description:    in.Description,
+			DiagramViewKey: in.DiagramViewKey,
+			Complete:       &in.Complete,
 		}
 		body.Steps = make([]*jsonStudioFlowStepItemTransport, len(in.Steps))
 		for i, val := range in.Steps {
@@ -40377,10 +40558,11 @@ func DecodeStudioFlowItem(data []byte) (out *StudioFlowItem, err error) {
 	}
 	{
 		out = &StudioFlowItem{
-			Key:         *body.Key,
-			Title:       *body.Title,
-			Description: body.Description,
-			Complete:    *body.Complete,
+			Key:            *body.Key,
+			Title:          *body.Title,
+			Description:    body.Description,
+			DiagramViewKey: body.DiagramViewKey,
+			Complete:       *body.Complete,
 		}
 		out.Steps = make([]*StudioFlowStepItem, len(body.Steps))
 		for i, val := range body.Steps {
@@ -40934,6 +41116,92 @@ func DecodeStudioMethodSummaryItem(data []byte) (out *StudioMethodSummaryItem, e
 		out.Errors = make([]string, len(body.Errors))
 		for i, val := range body.Errors {
 			out.Errors[i] = val
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioModelViewItem turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioModelViewItem(in *StudioModelViewItem) ([]byte, error) {
+	if err := checkStudioModelViewItemValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioModelViewItem JSON: %w", err)
+	}
+	if err := validateStudioModelViewItemOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioModelViewItem value: %w", err)
+	}
+	var body *jsonStudioModelViewItemTransport
+	{
+		body = &jsonStudioModelViewItemTransport{
+			ViewKey: &in.ViewKey,
+			Title:   in.Title,
+		}
+	}
+	if err := validatejsonStudioModelViewItemTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioModelViewItem JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioModelViewItem JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioModelViewItemValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioModelViewItemValue(in *StudioModelViewItem) error {
+	if err := checkStudioModelViewItemValue(in); err != nil {
+		return fmt.Errorf("validate StudioModelViewItem value: %w", err)
+	}
+	if err := validateStudioModelViewItemOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioModelViewItem value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioModelViewItem")
+	}
+
+	var body *jsonStudioModelViewItemTransport
+	{
+		body = &jsonStudioModelViewItemTransport{
+			ViewKey: &in.ViewKey,
+			Title:   in.Title,
+		}
+	}
+	if err := validatejsonStudioModelViewItemTransport(body); err != nil {
+		return fmt.Errorf("validate StudioModelViewItem value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioModelViewItem checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioModelViewItem(data []byte) (out *StudioModelViewItem, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioModelViewItem JSON: %w", err)
+	}
+	if err := validateStudioModelViewItemJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioModelViewItem JSON: %w", err)
+	}
+	var body *jsonStudioModelViewItemTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioModelViewItem JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioModelViewItem JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioModelViewItem JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioModelViewItemTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioModelViewItem JSON: %w", err)
+	}
+	{
+		out = &StudioModelViewItem{
+			ViewKey: *body.ViewKey,
+			Title:   body.Title,
 		}
 	}
 	return out, nil
@@ -41606,6 +41874,7 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 			RefreshState:        &in.RefreshState,
 			Stale:               &in.Stale,
 			ModelJSON:           &in.ModelJSON,
+			ProposalViewKey:     in.ProposalViewKey,
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
 			SkepticStatus:       &in.SkepticStatus,
@@ -41619,6 +41888,22 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 				continue
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+		}
+		body.SystemContextViews = make([]*jsonStudioModelViewItemTransport, len(in.SystemContextViews))
+		for i, val := range in.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
+		}
+		body.ServicesViews = make([]*jsonStudioModelViewItemTransport, len(in.ServicesViews))
+		for i, val := range in.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
 		}
 		body.Areas = make([]*jsonStudioAreaItemTransport, len(in.Areas))
 		for i, val := range in.Areas {
@@ -41745,6 +42030,7 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 			RefreshState:        &in.RefreshState,
 			Stale:               &in.Stale,
 			ModelJSON:           &in.ModelJSON,
+			ProposalViewKey:     in.ProposalViewKey,
 			LayoutJSON:          &in.LayoutJSON,
 			BaselineLayoutDirty: &in.BaselineLayoutDirty,
 			SkepticStatus:       &in.SkepticStatus,
@@ -41758,6 +42044,22 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 				continue
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticItemToStudioDesignDiagnosticItemTransport(val)
+		}
+		body.SystemContextViews = make([]*jsonStudioModelViewItemTransport, len(in.SystemContextViews))
+		for i, val := range in.SystemContextViews {
+			if val == nil {
+				body.SystemContextViews[i] = nil
+				continue
+			}
+			body.SystemContextViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
+		}
+		body.ServicesViews = make([]*jsonStudioModelViewItemTransport, len(in.ServicesViews))
+		for i, val := range in.ServicesViews {
+			if val == nil {
+				body.ServicesViews[i] = nil
+				continue
+			}
+			body.ServicesViews[i] = encodeStudioModelViewItemToStudioModelViewItemTransport(val)
 		}
 		body.Areas = make([]*jsonStudioAreaItemTransport, len(in.Areas))
 		for i, val := range in.Areas {
@@ -41888,6 +42190,7 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 			RefreshState:        *body.RefreshState,
 			Stale:               *body.Stale,
 			ModelJSON:           *body.ModelJSON,
+			ProposalViewKey:     body.ProposalViewKey,
 			LayoutJSON:          *body.LayoutJSON,
 			BaselineLayoutDirty: *body.BaselineLayoutDirty,
 			SkepticStatus:       *body.SkepticStatus,
@@ -41901,6 +42204,22 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 				continue
 			}
 			out.Diagnostics[i] = decodeStudioDesignDiagnosticItemTransportToStudioDesignDiagnosticItem(val)
+		}
+		out.SystemContextViews = make([]*StudioModelViewItem, len(body.SystemContextViews))
+		for i, val := range body.SystemContextViews {
+			if val == nil {
+				out.SystemContextViews[i] = nil
+				continue
+			}
+			out.SystemContextViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
+		}
+		out.ServicesViews = make([]*StudioModelViewItem, len(body.ServicesViews))
+		for i, val := range body.ServicesViews {
+			if val == nil {
+				out.ServicesViews[i] = nil
+				continue
+			}
+			out.ServicesViews[i] = decodeStudioModelViewItemTransportToStudioModelViewItem(val)
 		}
 		out.Areas = make([]*StudioAreaItem, len(body.Areas))
 		for i, val := range body.Areas {
@@ -46230,7 +46549,7 @@ func DecodeTraceStepCueItem(data []byte) (out *TraceStepCueItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue8("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
 	var body *jsonTraceStepCueItemTransport
@@ -46346,7 +46665,7 @@ func DecodeTraceTickItem(data []byte) (out *TraceTickItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue6("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
 	var body *jsonTraceTickItemTransport
@@ -50787,7 +51106,8 @@ func decodeStudioDesignDocsItemTransportToStudioDesignDocsItem(v *jsonStudioDesi
 
 func decodeStudioFlowBranchItemTransportToStudioFlowBranchItem(v *jsonStudioFlowBranchItemTransport) *StudioFlowBranchItem {
 	res := &StudioFlowBranchItem{
-		Label: *v.Label,
+		Label:          *v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -50811,6 +51131,8 @@ func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *jsonStudioFl
 		Key:              *v.Key,
 		Title:            *v.Title,
 		Input:            *v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           *v.Expect,
 		VerificationKind: *v.VerificationKind,
 	}
@@ -50826,10 +51148,11 @@ func decodeStudioFlowExampleItemTransportToStudioFlowExampleItem(v *jsonStudioFl
 
 func decodeStudioFlowItemTransportToStudioFlowItem(v *jsonStudioFlowItemTransport) *StudioFlowItem {
 	res := &StudioFlowItem{
-		Key:         *v.Key,
-		Title:       *v.Title,
-		Description: v.Description,
-		Complete:    *v.Complete,
+		Key:            *v.Key,
+		Title:          *v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       *v.Complete,
 	}
 	res.Steps = make([]*StudioFlowStepItem, len(v.Steps))
 	for i, val := range v.Steps {
@@ -50957,6 +51280,15 @@ func decodeStudioMethodSummaryItemTransportToStudioMethodSummaryItem(v *jsonStud
 	res.Errors = make([]string, len(v.Errors))
 	for i, val := range v.Errors {
 		res.Errors[i] = val
+	}
+
+	return res
+}
+
+func decodeStudioModelViewItemTransportToStudioModelViewItem(v *jsonStudioModelViewItemTransport) *StudioModelViewItem {
+	res := &StudioModelViewItem{
+		ViewKey: *v.ViewKey,
+		Title:   v.Title,
 	}
 
 	return res
@@ -53725,7 +54057,8 @@ func encodeStudioDesignDocsItemToStudioDesignDocsItemTransport(v *StudioDesignDo
 
 func encodeStudioFlowBranchItemToStudioFlowBranchItemTransport(v *StudioFlowBranchItem) *jsonStudioFlowBranchItemTransport {
 	res := &jsonStudioFlowBranchItemTransport{
-		Label: &v.Label,
+		Label:          &v.Label,
+		DiagramViewKey: v.DiagramViewKey,
 	}
 	res.StepKeys = make([]string, len(v.StepKeys))
 	for i, val := range v.StepKeys {
@@ -53749,6 +54082,8 @@ func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowEx
 		Key:              &v.Key,
 		Title:            &v.Title,
 		Input:            &v.Input,
+		BranchLabel:      v.BranchLabel,
+		DiagramViewKey:   v.DiagramViewKey,
 		Expect:           &v.Expect,
 		VerificationKind: &v.VerificationKind,
 	}
@@ -53764,10 +54099,11 @@ func encodeStudioFlowExampleItemToStudioFlowExampleItemTransport(v *StudioFlowEx
 
 func encodeStudioFlowItemToStudioFlowItemTransport(v *StudioFlowItem) *jsonStudioFlowItemTransport {
 	res := &jsonStudioFlowItemTransport{
-		Key:         &v.Key,
-		Title:       &v.Title,
-		Description: v.Description,
-		Complete:    &v.Complete,
+		Key:            &v.Key,
+		Title:          &v.Title,
+		Description:    v.Description,
+		DiagramViewKey: v.DiagramViewKey,
+		Complete:       &v.Complete,
 	}
 	res.Steps = make([]*jsonStudioFlowStepItemTransport, len(v.Steps))
 	for i, val := range v.Steps {
@@ -53895,6 +54231,15 @@ func encodeStudioMethodSummaryItemToStudioMethodSummaryItemTransport(v *StudioMe
 	res.Errors = make([]string, len(v.Errors))
 	for i, val := range v.Errors {
 		res.Errors[i] = val
+	}
+
+	return res
+}
+
+func encodeStudioModelViewItemToStudioModelViewItemTransport(v *StudioModelViewItem) *jsonStudioModelViewItemTransport {
+	res := &jsonStudioModelViewItemTransport{
+		ViewKey: &v.ViewKey,
+		Title:   v.Title,
 	}
 
 	return res
@@ -67913,6 +68258,13 @@ func validateStudioFlowBranchItemJSONValue(path string, value any, description s
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "diagram_view_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model dynamic view for this alternate path when at least one step is bound to the model.",
+			); err != nil {
+				return err
+			}
 		case "label":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -67929,6 +68281,7 @@ func validateStudioFlowBranchItemJSONValue(path string, value any, description s
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"diagram_view_key",
 				"label",
 				"step_keys",
 			})
@@ -68025,6 +68378,20 @@ func validateStudioFlowExampleItemJSONValue(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "branch_label":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact alternate path when the example names steps in a single branch.",
+			); err != nil {
+				return err
+			}
+		case "diagram_view_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model view for the example's path. Omitted when the example spans several branches or its path has no Model view.",
+			); err != nil {
+				return err
+			}
 		case "expect":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -68069,6 +68436,8 @@ func validateStudioFlowExampleItemJSONValue(path string, value any, description 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"branch_label",
+				"diagram_view_key",
 				"expect",
 				"input",
 				"key",
@@ -68158,6 +68527,13 @@ func validateStudioFlowItemJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "diagram_view_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model dynamic view for the trunk path when at least one step is bound to the model.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateStudioFlowItemJSONValue8(
 				generatedJSONChildPath(path, key, false),
@@ -68192,6 +68568,7 @@ func validateStudioFlowItemJSONValue(path string, value any, description string)
 				"complete",
 				"decisions",
 				"description",
+				"diagram_view_key",
 				"examples",
 				"key",
 				"steps",
@@ -68837,6 +69214,50 @@ func validateStudioMethodSummaryItemJSONValue2(path string, value any, descripti
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioModelViewItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioModelViewItemJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "title":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored title that describes the view's scope.",
+			); err != nil {
+				return err
+			}
+		case "view_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact key to pass to the Model viewer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"title",
+				"view_key",
+			})
 		}
 	}
 	return nil
@@ -69536,7 +69957,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotResultJSONValue10(
+			if err := validateStudioSnapshotResultJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -69550,21 +69971,21 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotResultJSONValue11(
+			if err := validateStudioSnapshotResultJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotResultJSONValue12(
+			if err := validateStudioSnapshotResultJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All declared Decisions across Flows.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotResultJSONValue13(
+			if err := validateStudioSnapshotResultJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
@@ -69578,14 +69999,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotResultJSONValue14(
+			if err := validateStudioSnapshotResultJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
 		case "flows":
-			if err := validateStudioSnapshotResultJSONValue15(
+			if err := validateStudioSnapshotResultJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
 			); err != nil {
@@ -69615,19 +70036,26 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 		case "model_json":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Generated goa.design/model JSON string consumed directly by ModelViewer.",
+				typed[key], "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.",
+			); err != nil {
+				return err
+			}
+		case "proposal_view_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model view for elements and connections reached by this proposal, when any are known.",
 			); err != nil {
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotResultJSONValue16(
+			if err := validateStudioSnapshotResultJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotResultJSONValue17(
+			if err := validateStudioSnapshotResultJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -69654,8 +70082,15 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
-		case "skeptic_findings":
+		case "services_views":
 			if err := validateStudioSnapshotResultJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_findings":
+			if err := validateStudioSnapshotResultJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -69682,8 +70117,15 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "system_context_views":
+			if err := validateStudioSnapshotResultJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
+			); err != nil {
+				return err
+			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotResultJSONValue5(
+			if err := validateStudioSnapshotResultJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -69708,15 +70150,18 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				"head_verified",
 				"layout_json",
 				"model_json",
+				"proposal_view_key",
 				"pulse_pools",
 				"pulse_streams",
 				"refresh_state",
 				"request_revision",
 				"service_contracts",
+				"services_views",
 				"skeptic_findings",
 				"skeptic_status",
 				"stale",
 				"subject_kind",
+				"system_context_views",
 				"trace_ticks",
 			})
 		}
@@ -69751,8 +70196,8 @@ func validateStudioSnapshotResultJSONValue2(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue10(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue12(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69778,8 +70223,8 @@ func validateStudioSnapshotResultJSONValue10(path string, value any, description
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue11(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69796,57 +70241,6 @@ func validateStudioSnapshotResultJSONValue11(path string, value any, description
 			continue
 		}
 		if err := validateDecisionAnswerStateItemJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue12(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioDecisionItemJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotResultJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue13(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69873,7 +70267,7 @@ func validateStudioSnapshotResultJSONValue14(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStoryRefreshResultJSONValue3(
+		if err := validateStudioDecisionItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69897,10 +70291,7 @@ func validateStudioSnapshotResultJSONValue15(path string, value any, description
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioFlowItemJSONValue(
+		if err := validateAgentPolicyItemJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69927,7 +70318,7 @@ func validateStudioSnapshotResultJSONValue16(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulsePoolItemJSONValue(
+		if err := validateStoryRefreshResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -69939,6 +70330,60 @@ func validateStudioSnapshotResultJSONValue16(path string, value any, description
 
 // validateStudioSnapshotResultJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue17(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioFlowItemJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue18(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioPulsePoolItemJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -70008,7 +70453,7 @@ func validateStudioSnapshotResultJSONValue4(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue4(
+		if err := validateStudioModelViewItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70035,7 +70480,7 @@ func validateStudioSnapshotResultJSONValue5(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue6(
+		if err := validateChangeBuildJSONValue4(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70052,62 +70497,21 @@ func validateStudioSnapshotResultJSONValue6(path string, value any, description 
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "branch_label":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected authored Branch label; omitted for the trunk path.",
-			); err != nil {
-				return err
-			}
-		case "example_key":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected Example key (empty when stepping without an Example).",
-			); err != nil {
-				return err
-			}
-		case "flow_key":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow key.",
-			); err != nil {
-				return err
-			}
-		case "steps":
-			if err := validateStudioSnapshotResultJSONValue7(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Steps firing concurrently at this rank.",
-			); err != nil {
-				return err
-			}
-		case "tick_index":
-			if err := validateAgentPolicyItemJSONValue4(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Zero-based topological rank index.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"branch_label",
-				"example_key",
-				"flow_key",
-				"steps",
-				"tick_index",
-			})
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioModelViewItemJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -70160,6 +70564,101 @@ func validateStudioSnapshotResultJSONValue8(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "branch_label":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected authored Branch label; omitted for the trunk path.",
+			); err != nil {
+				return err
+			}
+		case "example_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected Example key (empty when stepping without an Example).",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow key.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateStudioSnapshotResultJSONValue9(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Steps firing concurrently at this rank.",
+			); err != nil {
+				return err
+			}
+		case "tick_index":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Zero-based topological rank index.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch_label",
+				"example_key",
+				"flow_key",
+				"steps",
+				"tick_index",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotResultJSONValue10(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "area_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -70168,7 +70667,7 @@ func validateStudioSnapshotResultJSONValue8(path string, value any, description 
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotResultJSONValue9(
+			if err := validateStudioSnapshotResultJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -70224,8 +70723,8 @@ func validateStudioSnapshotResultJSONValue8(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -80844,6 +81343,11 @@ func checkStudioFlowBranchItemStudioFlowBranchItemValue(in *StudioFlowBranchItem
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "step_keys", false), strconv.Itoa(index1), true))
 			}
 		}
+		if in.DiagramViewKey != nil {
+			if !utf8.ValidString(string(*in.DiagramViewKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "diagram_view_key", false))
+			}
+		}
 	}
 	return nil
 }
@@ -80922,6 +81426,16 @@ func checkStudioFlowExampleItemStudioFlowExampleItemValue(in *StudioFlowExampleI
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "step_values", false), string(key1), true))
 			}
 		}
+		if in.BranchLabel != nil {
+			if !utf8.ValidString(string(*in.BranchLabel)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "branch_label", false))
+			}
+		}
+		if in.DiagramViewKey != nil {
+			if !utf8.ValidString(string(*in.DiagramViewKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "diagram_view_key", false))
+			}
+		}
 		if !utf8.ValidString(string(in.Expect)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "expect", false))
 		}
@@ -80964,6 +81478,11 @@ func checkStudioFlowItemStudioFlowItemValue(in *StudioFlowItem, field string, ac
 		if in.Description != nil {
 			if !utf8.ValidString(string(*in.Description)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
+			}
+		}
+		if in.DiagramViewKey != nil {
+			if !utf8.ValidString(string(*in.DiagramViewKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "diagram_view_key", false))
 			}
 		}
 		for index1, item1 := range in.Steps {
@@ -81235,6 +81754,41 @@ func checkStudioMethodSummaryItemStudioMethodSummaryItemValue(in *StudioMethodSu
 		}
 		if !utf8.ValidString(string(in.DocSymbol)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "doc_symbol", false))
+		}
+	}
+	return nil
+}
+
+// checkStudioModelViewItemValue checks text and cycles before conversion.
+func checkStudioModelViewItemValue(in *StudioModelViewItem) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioModelViewItemStudioModelViewItemValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioModelViewItemStudioModelViewItemValue checks one generated value on the active path.
+func checkStudioModelViewItemStudioModelViewItemValue(in *StudioModelViewItem, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ViewKey)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "view_key", false))
+		}
+		if in.Title != nil {
+			if !utf8.ValidString(string(*in.Title)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+			}
 		}
 	}
 	return nil
@@ -81523,6 +82077,25 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 		}
 		if !utf8.ValidString(string(in.ModelJSON)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model_json", false))
+		}
+		for index1, item1 := range in.SystemContextViews {
+			_ = index1
+			_ = item1
+			if err := checkStudioModelViewItemStudioModelViewItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "system_context_views", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.ServicesViews {
+			_ = index1
+			_ = item1
+			if err := checkStudioModelViewItemStudioModelViewItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "services_views", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if in.ProposalViewKey != nil {
+			if !utf8.ValidString(string(*in.ProposalViewKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "proposal_view_key", false))
+			}
 		}
 		if !utf8.ValidString(string(in.LayoutJSON)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "layout_json", false))
