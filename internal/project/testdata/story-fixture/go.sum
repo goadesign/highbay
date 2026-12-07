@@ -8,6 +8,8 @@ github.com/go-openapi/jsonpointer v1.0.2 h1:NbW7xT2b+l7x+JefiPGDsZWsrLk1ogrz4AHK
 github.com/go-openapi/jsonpointer v1.0.2/go.mod h1:N0rI4MbNKD7xAFTiHtB+5Nhrg2j/wwYg7m7Fmb4/jk8=
 github.com/goadesign/highbay/story v0.0.0-20261129213426-ab9461376076 h1:JkNoQWjppMWeEjpSrD1kDM7/7pUkQJOW0JenlmEfjfM=
 github.com/goadesign/highbay/story v0.0.0-20261129213426-ab9461376076/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
+github.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d h1:kqg2c9oPICm4ysFs69oj3u0ipRycBtHtmREaZNgbw68=
+github.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
 github.com/gohugoio/hashstructure v1.1.0 h1:38yUfZBca6qXSbUpteLhjDGLNskclHaguFBYpjaRjf4=
 github.com/gohugoio/hashstructure v1.1.0/go.mod h1:Pz8dcwjZs6FBKWu9x/ZIChrTHIM175zfUJK0KLvC1z8=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=

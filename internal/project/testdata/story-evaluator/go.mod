@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	example.com/story-design v0.0.0-00010101000000-000000000000
-	github.com/goadesign/highbay/story v0.0.0-20261129213426-ab9461376076
+	github.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d
 	goa.design/goa-ai v0.91.0
 	goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403
 )
