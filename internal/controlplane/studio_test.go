@@ -450,12 +450,13 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 
-	// Late Skeptic needs_decision arrival after Agreement defers the finding onto
-	// the next Proposed Revision without breaking idempotent ConfirmIntent retries!
+	// The Skeptic reports on the proposal it read. The finding appears on the next
+	// proposal without changing the result of an agreement retry.
+	require.NotNil(t, agreed.EarlyAgreementReview)
 	lateRes, err := cp.SubmitDesignReview(skepticCtx, &genhighbay.SubmitDesignReviewPayload{
 		Rechecks:         []*genhighbay.SkepticRecheckInput{},
 		ChangeID:         agreed.ChangeID,
-		ReviewedRevision: agreed.RequestRevision,
+		ReviewedRevision: agreed.EarlyAgreementReview.ProposalRevision,
 		Findings: []*genhighbay.SkepticFindingInput{
 			{
 				TargetKey:   "intake",
@@ -475,10 +476,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		Examples:        agreed.Examples,
 		WaiveSkeptic:    false,
 	})
-	require.NoError(t, err, "idempotent ConfirmIntent retry must succeed despite deferred post-Agreement finding")
+	require.NoError(t, err, "the late report must preserve agreement retries")
 	assert.Equal(t, agreed.RequestRevision, idempotentAgreed.RequestRevision)
 
-	// Next proposed revision attaches the deferred post-Agreement Skeptic finding!
+	// The next proposal carries the issue the Skeptic reported after agreement.
 	opNextProp := seedStudioRefreshOp(t, cp, studioOwner, "abababababababababababababab1234", "design-b-prop", evalB)
 	nextProp, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         agreed.ChangeID,
@@ -490,7 +491,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, nextProp.ProposedRevision)
-	require.Len(t, nextProp.ProposedRevision.SkepticFindings, 4, "deferred post-Agreement finding must attach to next Proposed Revision")
+	require.Len(t, nextProp.ProposedRevision.SkepticFindings, 4, "the next proposal includes the late finding")
 
 	// Also verify same_model_family status on exact revision review AND did_not_run when EnsureSkeptic fails.
 	team.mu.Lock()

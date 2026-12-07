@@ -139,6 +139,7 @@ func addWorkspaceBuild(
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: row.Summary, RequestRevision: open.RequestRevision,
 				StartedAt: open.StartedAt, RunID: passed.RunID,
+				EarlyAgreementReview: held.EarlyAgreementReview,
 			}),
 		})
 	}

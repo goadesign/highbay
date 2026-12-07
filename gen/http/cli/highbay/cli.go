@@ -1281,9 +1281,9 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-build-queue: The user replaces the build queue's order on the views page. Highbay builds one change at a time: when no open build holds the queue and the queue is not paused, it starts the first queued change without a last_error at its pinned agreed revision, as start_build does. Confirming a change adds it to the end of the queue, or updates its pinned revision in place, and starting it removes it. Each listed change keeps its pinned revision, or pins its agreed revision when it was not queued; every listed change's last_error is cleared so the queue tries it again. Returns the change list, whose build_queue shows the result.`)
 	fmt.Fprintln(os.Stderr, `    set-build-paused: The user pauses or resumes the build queue on the views page. While paused, Highbay starts no queued change automatically; the open build and its agents keep working unless the user drops the build. Resuming lets the queue start its next change at once when no open build holds it. Returns the change list, whose build_paused shows the result.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
-	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
+	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.`)
 	fmt.Fprintln(os.Stderr, `    answer-decision: Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.`)
-	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.`)
+	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
@@ -2492,7 +2492,7 @@ func highbayGetStudioSnapshotUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
+	fmt.Fprintln(os.Stderr, `Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
@@ -2532,7 +2532,7 @@ func highbaySubmitDesignReviewUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.`)
+	fmt.Fprintln(os.Stderr, `Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

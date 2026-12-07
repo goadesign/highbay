@@ -67,6 +67,7 @@ export interface ChangeCardResult {
   change_id: string;
   confirmed_by?: string;
   draft_answers?: Record<string, string>;
+  early_agreement_review?: EarlyAgreementReview;
   examples: ExampleItem[];
   pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
@@ -93,6 +94,12 @@ export interface ConfirmIntentPayload {
   examples: ExampleItem[];
   request_revision: string;
   waive_skeptic?: boolean;
+}
+
+export interface EarlyAgreementReview {
+  late_findings: SkepticFindingItem[];
+  proposal_revision: string;
+  reported: boolean;
 }
 
 export interface ExampleItem {
@@ -451,6 +458,7 @@ export interface WorkspaceQuestion {
 
 export interface WorkspaceVerdict {
   change_id: string;
+  early_agreement_review?: EarlyAgreementReview;
   request_revision: string;
   run_id: string;
   started_at: string;
@@ -1175,6 +1183,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
+      "early_agreement_review": {
+        "$ref": "#/$defs/EarlyAgreementReview"
+      },
       "examples": {
         "type": "array",
         "items": {
@@ -1290,6 +1301,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "waive_skeptic": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "EarlyAgreementReview": {
+    "type": "object",
+    "required": [
+      "proposal_revision",
+      "reported",
+      "late_findings"
+    ],
+    "properties": {
+      "late_findings": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SkepticFindingItem"
+        }
+      },
+      "proposal_revision": {
+        "type": "string"
+      },
+      "reported": {
         "type": "boolean"
       }
     },
@@ -3003,6 +3037,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "change_id": {
         "type": "string"
+      },
+      "early_agreement_review": {
+        "$ref": "#/$defs/EarlyAgreementReview"
       },
       "request_revision": {
         "type": "string"

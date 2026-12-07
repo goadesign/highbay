@@ -649,14 +649,14 @@ var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
 // studioMethods declares the System Studio HTTP and MCP endpoints on Service("highbay").
 func studioMethods() {
 	Method("get_studio_snapshot", func() {
-		Description("Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).")
+		Description("Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.")
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
-			Attribute("request_revision", String, "Optional specific revision (in force or waiting proposal) of change_id.")
+			Attribute("request_revision", String, "Optional agreed revision, waiting proposal, or proposal_revision of the waived review on change_id.")
 		})
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "request_revision names neither the revision in force nor the waiting proposed revision.")
+		Error("conflict", ErrorResult, "request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.")
 		Tool("get_studio_snapshot", "Read the evaluated System Studio snapshot (Flows, C4 model, Contract Sheets, Decisions, Skeptic findings, TraceTicks, and Design Docs) for repository HEAD or a Change Card revision.")
 		HTTP(func() {
 			GET("/studio/snapshot")
@@ -685,7 +685,7 @@ func studioMethods() {
 	})
 
 	Method("submit_design_review", func() {
-		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.")
+		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.")
 		Payload(SubmitDesignReviewPayload)
 		Result(SubmitDesignReviewResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")

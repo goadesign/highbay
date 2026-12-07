@@ -108,6 +108,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	}
 	// BeginChangePayloadTransport is the internal JSON transport type for BeginChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -286,6 +289,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	}
 	// DeclineRevisionPayloadTransport is the internal JSON transport type for DeclineRevisionPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -382,6 +388,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	}
 	// DiffPayloadTransport is the internal JSON transport type for DiffPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -653,6 +662,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	}
 	// GetLiveTargetPayloadTransport is the internal JSON transport type for GetLiveTargetPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -725,7 +737,8 @@ type (
 	GetStudioSnapshotPayloadTransport struct {
 		// Optional Change Card identifier; omit to read repository HEAD.
 		ChangeID *string `json:"change_id,omitempty"`
-		// Optional specific revision (in force or waiting proposal) of change_id.
+		// Optional agreed revision, waiting proposal, or proposal_revision of the
+		// waived review on change_id.
 		RequestRevision *string `json:"request_revision,omitempty"`
 	}
 	// GetStudioSnapshotResultTransport is the internal JSON transport type for GetStudioSnapshotResult.
@@ -1236,6 +1249,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	}
 	// ReadCheckOutputPayloadTransport is the internal JSON transport type for ReadCheckOutputPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1546,6 +1562,9 @@ type (
 		// waits for the user to adopt or decline it; absent otherwise. This card's own
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	}
 	// StartLiveTargetPayloadTransport is the internal JSON transport type for StartLiveTargetPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2280,6 +2299,20 @@ type (
 		// parsed, with its line, or a go.mod that declares no module.
 		Problem *string `json:"problem"`
 	}
+	// EarlyAgreementReviewTransport is the internal JSON transport type for EarlyAgreementReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EarlyAgreementReviewTransport struct {
+		// Exact proposal revision the person accepted before its review finished.
+		ProposalRevision *string `json:"proposal_revision"`
+		// True after the Skeptic submitted the waived review, including a review with
+		// no findings.
+		Reported *bool `json:"reported"`
+		// Observations on that proposal received after agreement. An empty array with
+		// reported=true means the Skeptic submitted no findings.
+		LateFindings []*SkepticFindingItemTransport `json:"late_findings"`
+	}
 	// ExampleItemTransport is the internal JSON transport type for ExampleItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2726,6 +2759,9 @@ type (
 		// The accepted report's writer statements; empty before acceptance or when
 		// none were stated. Highbay did not judge them.
 		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
+		// The waiver and later review evidence for this build's agreement, when the
+		// agreement is still in force and the person waived review.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 		// Whether the user has taken this build: building until a verification of it
 		// passes; passed with the commits to merge; merged once the branch checked out
 		// in the project folder holds the commits of one passed run, the builder's

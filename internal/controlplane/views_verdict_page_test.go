@@ -1,0 +1,148 @@
+// This file tests the verified change view against the saved review record.
+package controlplane
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// earlyReviewPageFixture supplies a passed verification to the views test.
+// The page reads the review record from the actual saved agreement.
+type earlyReviewPageFixture struct {
+	*ControlPlane
+	build buildFile
+}
+
+// GetWorkspace adds this test's passed build through the normal Verdict projection.
+func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	principal, _ := PrincipalFromContext(ctx)
+	fixture.mu.RLock()
+	record, err := fixture.ownedCard(principal, fixture.build.ChangeID)
+	fixture.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	held := heldBuild{file: fixture.build, record: record, inForce: buildInForce(fixture.build, record)}
+	view, err := startedBuild(held, genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "passed-build"}))
+	if err != nil {
+		return nil, err
+	}
+	row := &genhighbay.WorkspaceChange{ChangeID: record.card.ChangeID, Summary: record.card.Summary}
+	open := &genhighbay.OpenBuildSummary{
+		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
+	}
+	addWorkspaceBuild(overview, row, open, view)
+	return overview, nil
+}
+
+// TestViewsPageShowsReviewAfterAgreement reads the same verdict before and
+// after the Skeptic reports, including a completed review with no findings.
+func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
+	t.Parallel()
+	for _, check := range []struct {
+		name     string
+		findings []*genhighbay.SkepticFindingInput
+		want     string
+	}{
+		{name: "empty", want: "The independent review finished after you agreed and reported no issues."},
+		{
+			name: "finding",
+			findings: []*genhighbay.SkepticFindingInput{{
+				TargetKey: "commander", Kind: "defect", Title: "Approval can expire while rollback is queued",
+				SkepticView: "The receiver checks expiry on receipt and then queues the command.",
+			}},
+			want: "The receiver checks expiry on receipt and then queues the command.",
+		},
+		{
+			name: "dissent",
+			findings: []*genhighbay.SkepticFindingInput{{
+				TargetKey: "commander", Kind: "dissent", Title: "Approval history would be easier to audit in one place",
+				SkepticView: "The design works, but a single history would make approvals easier to trace.",
+			}},
+			want: "The design works, but a single history would make approvals easier to trace.",
+		},
+	} {
+		t.Run(check.name, func(t *testing.T) {
+			cp, proposal, agreed := agreementBeforeReviewFixture(t, pageOwner)
+			var nextRevision string
+			if len(check.findings) > 0 {
+				analysis := studioCP1RevisionAnalysis(agreed.Examples)
+				analysis.Summary = "Explain where the rollback approval is checked."
+				next, err := cp.ReviseChange(asCaller(pageOwner, CallerGuide), &genhighbay.ReviseChangePayload{
+					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+					RevisionNote: analysis.Summary, Analysis: analysis,
+				})
+				require.NoError(t, err)
+				require.NotNil(t, next.ProposedRevision)
+				nextRevision = next.ProposedRevision.RequestRevision
+			}
+			ps := startPageServer(t, earlyReviewPageFixture{
+				ControlPlane: cp,
+				build: buildFile{
+					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+					StartedAt: time.Now().UTC(), Number: 1,
+				},
+			})
+			skeptic := asCaller(pageOwner, CallerSkeptic)
+			ps.act("file-late-review", func() {
+				_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+					Findings: nonNilSlice(check.findings), Rechecks: []*genhighbay.SkepticRecheckInput{},
+				})
+				assert.NoError(t, err)
+			})
+			runPageScript(t, ps, map[string]any{
+				"change": agreed.ChangeID, "want": check.want, "nextRevision": nextRevision, "agreedRevision": agreed.RequestRevision,
+				"agreedSummary": agreed.Summary,
+			}, `
+const page = await openPage(origin, { link: input.link });
+const review = () => page.$('section[aria-labelledby="review-after-agreement-title"]');
+const pending = "The independent review has yet to report on the design you agreed to.";
+const address = "/views?change=" + input.change + "&verdict=passed-build";
+await until(() => page.$('main a[href="' + address + '"]'), "the project did not link to the passing run");
+const requests = await until(() => page.$('a[href="/views?view=needs-you"]'), "the workspace did not open");
+requests.click();
+const verdict = await until(() => page.$('.workspace-waiting a[href="' + address + '"]'), "the verdict was not listed");
+verdict.click();
+await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
+expect(page.text("main h1") === "Verification passed.", "the verdict did not show the verification result");
+expect(page.text('.workspace-journey [aria-current="step"]') === "Verdict", "the workspace did not mark the verdict stage");
+await control(origin, "act", { key: "file-late-review" });
+await until(() => review()?.textContent.includes(input.want), "the open verdict did not show the submitted review");
+expect(!review().textContent.includes(pending), "the old pending message remained");
+if (input.nextRevision) {
+  const next = page.$$("main a").find((link) => link.textContent.trim() === "Read the new proposal");
+  const query = new page.win.URLSearchParams(next?.search);
+  expect(query.get("change") === input.change && query.get("revision") === input.nextRevision,
+    "the review must link to the exact waiting proposal");
+  next.click();
+  await until(() => review() === null && page.win.location.search === next.search, "the proposal did not displace the verdict");
+  page.win.history.back();
+  await until(() => review()?.textContent.includes(input.want), "back did not recover the same verdict");
+}
+const original = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.agreedRevision + '"]');
+expect(original?.textContent.trim() === "Read what you agreed to", "the verified result lost the link to the agreement");
+original.click();
+await until(() => page.text("main h1") === "Design agreed." && page.$(".brief-original"), "the old agreement did not reopen");
+expect(page.text("main").includes(input.agreedSummary), "the page did not show what the user agreed to");
+page.win.history.back();
+await until(() => review()?.textContent.includes(input.want), "back did not recover the verification result");
+page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=another-run");
+page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
+await until(() => page.text("main h1") === "This result is no longer awaiting review.", "an old verdict address opened a different run");
+expect(review() === null, "the old verdict showed evidence from the other run");
+page.close();
+`)
+		})
+	}
+}

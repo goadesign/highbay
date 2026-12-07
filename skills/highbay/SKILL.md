@@ -189,6 +189,9 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
    `running` and its evaluated system design with `list_changes`, `get_change`,
    and `get_studio_snapshot` (never modify files in the workspace or
    `.highbay-draft`).
+   Also finish any `early_agreement_review` with `reported: false`. Read and
+   report on its `proposal_revision` with empty `rechecks`, even when another
+   proposal is waiting.
 2. When `defects_to_recheck` lists finding IDs, inspect those repairs and
    report one `passed` or `failed` result with an observation for each ID.
    Otherwise examine the proposal for failure modes, partial outages, repeated

@@ -198,6 +198,45 @@ func ValidateApproveMergeResultApprovalItemTransport(value *ApproveMergeResultAp
 	return err
 }
 
+// ApproveMergeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type ApproveMergeResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*ApproveMergeResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateApproveMergeResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultEarlyAgreementReviewTransport(value *ApproveMergeResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultExampleItemTransport stores JSON fields until they have been validated.
 type ApproveMergeResultExampleItemTransport struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -854,6 +893,9 @@ type ApproveMergeResultTransport struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ApproveMergeResultProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *ApproveMergeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 }
 
 // ValidateApproveMergeResultTransport checks decoded JSON before it becomes a service value.
@@ -932,6 +974,11 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 	}
 	if value.ProposedRevision != nil {
 		if err2 := ValidateApproveMergeResultProposedRevisionItemTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateApproveMergeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -1386,6 +1433,45 @@ func ValidateConfirmIntentResultApprovalItemTransport(value *ConfirmIntentResult
 			}
 		}
 
+	}
+	return err
+}
+
+// ConfirmIntentResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*ConfirmIntentResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateConfirmIntentResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultEarlyAgreementReviewTransport(value *ConfirmIntentResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -2046,6 +2132,9 @@ type ConfirmIntentResultTransport struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ConfirmIntentResultProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *ConfirmIntentResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 }
 
 // ValidateConfirmIntentResultTransport checks decoded JSON before it becomes a service value.
@@ -2124,6 +2213,11 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 	}
 	if value.ProposedRevision != nil {
 		if err2 := ValidateConfirmIntentResultProposedRevisionItemTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateConfirmIntentResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -2324,6 +2418,45 @@ func ValidateDeclineRevisionResultApprovalItemTransport(value *DeclineRevisionRe
 			}
 		}
 
+	}
+	return err
+}
+
+// DeclineRevisionResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*DeclineRevisionResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateDeclineRevisionResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultEarlyAgreementReviewTransport(value *DeclineRevisionResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -2984,6 +3117,9 @@ type DeclineRevisionResultTransport struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *DeclineRevisionResultProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *DeclineRevisionResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 }
 
 // ValidateDeclineRevisionResultTransport checks decoded JSON before it becomes a service value.
@@ -3062,6 +3198,11 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 	}
 	if value.ProposedRevision != nil {
 		if err2 := ValidateDeclineRevisionResultProposedRevisionItemTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateDeclineRevisionResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -3675,6 +3816,45 @@ func ValidateGetBuildResultConfirmedAnswerTransport(value *GetBuildResultConfirm
 	return err
 }
 
+// GetBuildResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type GetBuildResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*GetBuildResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateGetBuildResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultEarlyAgreementReviewTransport(value *GetBuildResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateGetBuildResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetBuildResultExampleItemTransport stores JSON fields until they have been validated.
 type GetBuildResultExampleItemTransport struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -3777,6 +3957,208 @@ func ValidateGetBuildResultRequiredTestTransport(value *GetBuildResultRequiredTe
 	return err
 }
 
+// GetBuildResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type GetBuildResultSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetBuildResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultSkepticDissentResponseTransport(value *GetBuildResultSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultSkepticFindingItemTransport stores JSON fields until they have been validated.
+type GetBuildResultSkepticFindingItemTransport struct {
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
+	ID *string `json:"id"`
+	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
+	// Relationship, Stream, or Pool.
+	TargetKey *string `json:"target_key"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *GetBuildResultSkepticFindingKindTransport `json:"kind"`
+	// A short title that names the consequence in everyday product language.
+	Title *string `json:"title"`
+	// Plain-English failure scenario or review note.
+	SkepticView *string `json:"skeptic_view"`
+	// request_revision the Skeptic originally inspected.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Decision key whose AddressesFinding(id) links to this finding, when present.
+	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*GetBuildResultSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *GetBuildResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
+	// True when carry-forward detected that target_key was modified or removed
+	// after reviewed_revision.
+	StaleTarget *bool `json:"stale_target"`
+}
+
+// ValidateGetBuildResultSkepticFindingItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultSkepticFindingItemTransport(value *GetBuildResultSkepticFindingItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.TargetKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.SkepticView == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_view", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
+	if value.StaleTarget == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
+	}
+	if value.ID != nil {
+		if utf8.RuneCountInString(*value.ID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *value.ID, utf8.RuneCountInString(*value.ID), 1, true))
+		}
+	}
+	if value.TargetKey != nil {
+		if utf8.RuneCountInString(*value.TargetKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
+		}
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.SkepticView != nil {
+		if utf8.RuneCountInString(*value.SkepticView) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.skeptic_view", *value.SkepticView, utf8.RuneCountInString(*value.SkepticView), 1, true))
+		}
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuildResultSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := ValidateGetBuildResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuildResultSkepticFindingKindTransport stores JSON fields until they have been validated.
+type GetBuildResultSkepticFindingKindTransport string
+
+// ValidateGetBuildResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultSkepticFindingKindTransport(value GetBuildResultSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// GetBuildResultSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type GetBuildResultSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *GetBuildResultSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// ValidateGetBuildResultSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultSkepticRecheckItemTransport(value *GetBuildResultSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type GetBuildResultSkepticRecheckOutcomeTransport string
+
+// ValidateGetBuildResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultSkepticRecheckOutcomeTransport(value GetBuildResultSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
+	}
+	return err
+}
+
 // GetBuildResultStartedBuildTransport stores JSON fields until they have been validated.
 type GetBuildResultStartedBuildTransport struct {
 	// Change Card revision the user built.
@@ -3814,6 +4196,9 @@ type GetBuildResultStartedBuildTransport struct {
 	// The accepted report's writer statements; empty before acceptance or when
 	// none were stated. Highbay did not judge them.
 	CoverageStatements []*GetBuildResultTestCoverageStatementTransport `json:"coverage_statements"`
+	// The waiver and later review evidence for this build's agreement, when the
+	// agreement is still in force and the person waived review.
+	EarlyAgreementReview *GetBuildResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 	// Whether the user has taken this build: building until a verification of it
 	// passes; passed with the commits to merge; merged once the branch checked out
 	// in the project folder holds the commits of one passed run, the builder's
@@ -3926,6 +4311,11 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 			if err2 := ValidateGetBuildResultTestCoverageStatementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateGetBuildResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Taking != nil {
@@ -4654,6 +5044,45 @@ func ValidateGetChangeResultApprovalItemTransport(value *GetChangeResultApproval
 	return err
 }
 
+// GetChangeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type GetChangeResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*GetChangeResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateGetChangeResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultEarlyAgreementReviewTransport(value *GetChangeResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateGetChangeResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetChangeResultExampleItemTransport stores JSON fields until they have been validated.
 type GetChangeResultExampleItemTransport struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -5310,6 +5739,9 @@ type GetChangeResultTransport struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *GetChangeResultProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *GetChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 }
 
 // ValidateGetChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -5388,6 +5820,11 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 	}
 	if value.ProposedRevision != nil {
 		if err2 := ValidateGetChangeResultProposedRevisionItemTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateGetChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -6044,7 +6481,8 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 type GetStudioSnapshotPayloadTransport struct {
 	// Optional Change Card identifier; omit to read repository HEAD.
 	ChangeID *string `json:"change_id,omitempty"`
-	// Optional specific revision (in force or waiting proposal) of change_id.
+	// Optional agreed revision, waiting proposal, or proposal_revision of the
+	// waived review on change_id.
 	RequestRevision *string `json:"request_revision,omitempty"`
 }
 
@@ -11481,6 +11919,45 @@ func ValidateProposeChangeResultApprovalItemTransport(value *ProposeChangeResult
 	return err
 }
 
+// ProposeChangeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type ProposeChangeResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*ProposeChangeResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateProposeChangeResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultEarlyAgreementReviewTransport(value *ProposeChangeResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultExampleItemTransport stores JSON fields until they have been validated.
 type ProposeChangeResultExampleItemTransport struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -12137,6 +12614,9 @@ type ProposeChangeResultTransport struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ProposeChangeResultProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *ProposeChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 }
 
 // ValidateProposeChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -12215,6 +12695,11 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 	}
 	if value.ProposedRevision != nil {
 		if err2 := ValidateProposeChangeResultProposedRevisionItemTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateProposeChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -14946,6 +15431,45 @@ func ValidateReviseChangeResultApprovalItemTransport(value *ReviseChangeResultAp
 	return err
 }
 
+// ReviseChangeResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
+type ReviseChangeResultEarlyAgreementReviewTransport struct {
+	// Exact proposal revision the person accepted before its review finished.
+	ProposalRevision *string `json:"proposal_revision"`
+	// True after the Skeptic submitted the waived review, including a review with
+	// no findings.
+	Reported *bool `json:"reported"`
+	// Observations on that proposal received after agreement. An empty array with
+	// reported=true means the Skeptic submitted no findings.
+	LateFindings []*ReviseChangeResultSkepticFindingItemTransport `json:"late_findings"`
+}
+
+// ValidateReviseChangeResultEarlyAgreementReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultEarlyAgreementReviewTransport(value *ReviseChangeResultEarlyAgreementReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.Reported == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported", "body"))
+	}
+	if value.LateFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("late_findings", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.LateFindings {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultSkepticFindingItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultExampleItemTransport stores JSON fields until they have been validated.
 type ReviseChangeResultExampleItemTransport struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -15602,6 +16126,9 @@ type ReviseChangeResultTransport struct {
 	// waits for the user to adopt or decline it; absent otherwise. This card's own
 	// fields describe the revision in force.
 	ProposedRevision *ReviseChangeResultProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *ReviseChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
 }
 
 // ValidateReviseChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -15680,6 +16207,11 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 	}
 	if value.ProposedRevision != nil {
 		if err2 := ValidateReviseChangeResultProposedRevisionItemTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateReviseChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -21838,6 +22370,9 @@ func EncodeApproveMergeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		if in.ProposedRevision != nil {
 			body.ProposedRevision = encodeProposedRevisionItemToApproveMergeResultProposedRevisionItemTransport(in.ProposedRevision)
 		}
+		if in.EarlyAgreementReview != nil {
+			body.EarlyAgreementReview = encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
+		}
 	}
 	if err := ValidateApproveMergeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ApproveMergeResult JSON: %w", err)
@@ -22105,6 +22640,9 @@ func EncodeConfirmIntentResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		if in.ProposedRevision != nil {
 			body.ProposedRevision = encodeProposedRevisionItemToConfirmIntentResultProposedRevisionItemTransport(in.ProposedRevision)
 		}
+		if in.EarlyAgreementReview != nil {
+			body.EarlyAgreementReview = encodeEarlyAgreementReviewToConfirmIntentResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
+		}
 	}
 	if err := ValidateConfirmIntentResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ConfirmIntentResult JSON: %w", err)
@@ -22230,6 +22768,9 @@ func EncodeDeclineRevisionResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		}
 		if in.ProposedRevision != nil {
 			body.ProposedRevision = encodeProposedRevisionItemToDeclineRevisionResultProposedRevisionItemTransport(in.ProposedRevision)
+		}
+		if in.EarlyAgreementReview != nil {
+			body.EarlyAgreementReview = encodeEarlyAgreementReviewToDeclineRevisionResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 		}
 	}
 	if err := ValidateDeclineRevisionResultTransport(body); err != nil {
@@ -22717,6 +23258,9 @@ func EncodeGetChangeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		}
 		if in.ProposedRevision != nil {
 			body.ProposedRevision = encodeProposedRevisionItemToGetChangeResultProposedRevisionItemTransport(in.ProposedRevision)
+		}
+		if in.EarlyAgreementReview != nil {
+			body.EarlyAgreementReview = encodeEarlyAgreementReviewToGetChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 		}
 	}
 	if err := ValidateGetChangeResultTransport(body); err != nil {
@@ -23670,6 +24214,9 @@ func EncodeProposeChangeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		if in.ProposedRevision != nil {
 			body.ProposedRevision = encodeProposedRevisionItemToProposeChangeResultProposedRevisionItemTransport(in.ProposedRevision)
 		}
+		if in.EarlyAgreementReview != nil {
+			body.EarlyAgreementReview = encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
+		}
 	}
 	if err := ValidateProposeChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ProposeChangeResult JSON: %w", err)
@@ -24110,6 +24657,9 @@ func EncodeReviseChangeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 		}
 		if in.ProposedRevision != nil {
 			body.ProposedRevision = encodeProposedRevisionItemToReviseChangeResultProposedRevisionItemTransport(in.ProposedRevision)
+		}
+		if in.EarlyAgreementReview != nil {
+			body.EarlyAgreementReview = encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 		}
 	}
 	if err := ValidateReviseChangeResultTransport(body); err != nil {
@@ -26069,6 +26619,125 @@ func encodeDraftCorrectionToUpdateDraftResultDraftCorrectionTransport(v *highbay
 	return res
 }
 
+func encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ApproveMergeResultEarlyAgreementReviewTransport {
+	res := &ApproveMergeResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*ApproveMergeResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport3(val)
+	}
+
+	return res
+}
+
+func encodeEarlyAgreementReviewToConfirmIntentResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ConfirmIntentResultEarlyAgreementReviewTransport {
+	res := &ConfirmIntentResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*ConfirmIntentResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport3(val)
+	}
+
+	return res
+}
+
+func encodeEarlyAgreementReviewToDeclineRevisionResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *DeclineRevisionResultEarlyAgreementReviewTransport {
+	res := &DeclineRevisionResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*DeclineRevisionResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport3(val)
+	}
+
+	return res
+}
+
+func encodeEarlyAgreementReviewToGetBuildResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *GetBuildResultEarlyAgreementReviewTransport {
+	res := &GetBuildResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*GetBuildResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToGetBuildResultSkepticFindingItemTransport(val)
+	}
+
+	return res
+}
+
+func encodeEarlyAgreementReviewToGetChangeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *GetChangeResultEarlyAgreementReviewTransport {
+	res := &GetChangeResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*GetChangeResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport3(val)
+	}
+
+	return res
+}
+
+func encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ProposeChangeResultEarlyAgreementReviewTransport {
+	res := &ProposeChangeResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*ProposeChangeResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport3(val)
+	}
+
+	return res
+}
+
+func encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ReviseChangeResultEarlyAgreementReviewTransport {
+	res := &ReviseChangeResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*ReviseChangeResultSkepticFindingItemTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport3(val)
+	}
+
+	return res
+}
+
 func encodeExampleItemToApproveMergeResultExampleItemTransport(v *highbay.ExampleItem) *ApproveMergeResultExampleItemTransport {
 	res := &ApproveMergeResultExampleItemTransport{
 		ID:               &v.ID,
@@ -27132,6 +27801,15 @@ func encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTrans
 	return res
 }
 
+func encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *ApproveMergeResultSkepticDissentResponseTransport {
+	res := &ApproveMergeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *ConfirmIntentResultSkepticDissentResponseTransport {
 	res := &ConfirmIntentResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
@@ -27142,6 +27820,15 @@ func encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTran
 }
 
 func encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *ConfirmIntentResultSkepticDissentResponseTransport {
+	res := &ConfirmIntentResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *ConfirmIntentResultSkepticDissentResponseTransport {
 	res := &ConfirmIntentResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
 		Reason:          &v.Reason,
@@ -27168,6 +27855,24 @@ func encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTr
 	return res
 }
 
+func encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *DeclineRevisionResultSkepticDissentResponseTransport {
+	res := &DeclineRevisionResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToGetBuildResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *GetBuildResultSkepticDissentResponseTransport {
+	res := &GetBuildResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *GetChangeResultSkepticDissentResponseTransport {
 	res := &GetChangeResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
@@ -27178,6 +27883,15 @@ func encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTranspor
 }
 
 func encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *GetChangeResultSkepticDissentResponseTransport {
+	res := &GetChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *GetChangeResultSkepticDissentResponseTransport {
 	res := &GetChangeResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
 		Reason:          &v.Reason,
@@ -27213,6 +27927,15 @@ func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTran
 	return res
 }
 
+func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *ProposeChangeResultSkepticDissentResponseTransport {
+	res := &ProposeChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeSkepticDissentResponseToRecordDissentResponseResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *RecordDissentResponseResultSkepticDissentResponseTransport {
 	res := &RecordDissentResponseResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
@@ -27232,6 +27955,15 @@ func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTrans
 }
 
 func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport2(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
+	res := &ReviseChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
 	res := &ReviseChangeResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
 		Reason:          &v.Reason,
@@ -27303,6 +28035,33 @@ func encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport2(v 
 	return res
 }
 
+func encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport3(v *highbay.SkepticFindingItem) *ApproveMergeResultSkepticFindingItemTransport {
+	res := &ApproveMergeResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ApproveMergeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ApproveMergeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport3(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
 func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport(v *highbay.SkepticFindingItem) *ConfirmIntentResultSkepticFindingItemTransport {
 	res := &ConfirmIntentResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
@@ -27352,6 +28111,33 @@ func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport2(v
 	}
 	if v.KeptAsDesigned != nil {
 		res.KeptAsDesigned = encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport3(v *highbay.SkepticFindingItem) *ConfirmIntentResultSkepticFindingItemTransport {
+	res := &ConfirmIntentResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ConfirmIntentResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ConfirmIntentResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport3(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToConfirmIntentResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
 	}
 
 	return res
@@ -27411,6 +28197,60 @@ func encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport2
 	return res
 }
 
+func encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport3(v *highbay.SkepticFindingItem) *DeclineRevisionResultSkepticFindingItemTransport {
+	res := &DeclineRevisionResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := DeclineRevisionResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*DeclineRevisionResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport3(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToDeclineRevisionResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingItemToGetBuildResultSkepticFindingItemTransport(v *highbay.SkepticFindingItem) *GetBuildResultSkepticFindingItemTransport {
+	res := &GetBuildResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := GetBuildResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*GetBuildResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToGetBuildResultSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToGetBuildResultSkepticDissentResponseTransport(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
 func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport(v *highbay.SkepticFindingItem) *GetChangeResultSkepticFindingItemTransport {
 	res := &GetChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
@@ -27460,6 +28300,33 @@ func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport2(v *hi
 	}
 	if v.KeptAsDesigned != nil {
 		res.KeptAsDesigned = encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport2(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport3(v *highbay.SkepticFindingItem) *GetChangeResultSkepticFindingItemTransport {
+	res := &GetChangeResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := GetChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*GetChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport3(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToGetChangeResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
 	}
 
 	return res
@@ -27546,6 +28413,33 @@ func encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport2(v
 	return res
 }
 
+func encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport3(v *highbay.SkepticFindingItem) *ProposeChangeResultSkepticFindingItemTransport {
+	res := &ProposeChangeResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ProposeChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ProposeChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport3(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
 func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport(v *highbay.SkepticFindingItem) *ReviseChangeResultSkepticFindingItemTransport {
 	res := &ReviseChangeResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
@@ -27600,6 +28494,33 @@ func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport2(v 
 	return res
 }
 
+func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport3(v *highbay.SkepticFindingItem) *ReviseChangeResultSkepticFindingItemTransport {
+	res := &ReviseChangeResultSkepticFindingItemTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ReviseChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ReviseChangeResultSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport3(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
 func encodeSkepticFindingItemToSubmitDesignReviewResultSkepticFindingItemTransport(v *highbay.SkepticFindingItem) *SubmitDesignReviewResultSkepticFindingItemTransport {
 	res := &SubmitDesignReviewResultSkepticFindingItemTransport{
 		ID:                     &v.ID,
@@ -27649,6 +28570,17 @@ func encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport2(v 
 	return res
 }
 
+func encodeSkepticRecheckItemToApproveMergeResultSkepticRecheckItemTransport3(v *highbay.SkepticRecheckItem) *ApproveMergeResultSkepticRecheckItemTransport {
+	res := &ApproveMergeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ApproveMergeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
 func encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *ConfirmIntentResultSkepticRecheckItemTransport {
 	res := &ConfirmIntentResultSkepticRecheckItemTransport{
 		ReviewedRevision: &v.ReviewedRevision,
@@ -27661,6 +28593,17 @@ func encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport(v 
 }
 
 func encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *ConfirmIntentResultSkepticRecheckItemTransport {
+	res := &ConfirmIntentResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ConfirmIntentResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToConfirmIntentResultSkepticRecheckItemTransport3(v *highbay.SkepticRecheckItem) *ConfirmIntentResultSkepticRecheckItemTransport {
 	res := &ConfirmIntentResultSkepticRecheckItemTransport{
 		ReviewedRevision: &v.ReviewedRevision,
 		Observation:      &v.Observation,
@@ -27693,6 +28636,28 @@ func encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport2
 	return res
 }
 
+func encodeSkepticRecheckItemToDeclineRevisionResultSkepticRecheckItemTransport3(v *highbay.SkepticRecheckItem) *DeclineRevisionResultSkepticRecheckItemTransport {
+	res := &DeclineRevisionResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := DeclineRevisionResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToGetBuildResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *GetBuildResultSkepticRecheckItemTransport {
+	res := &GetBuildResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := GetBuildResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
 func encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *GetChangeResultSkepticRecheckItemTransport {
 	res := &GetChangeResultSkepticRecheckItemTransport{
 		ReviewedRevision: &v.ReviewedRevision,
@@ -27705,6 +28670,17 @@ func encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport(v *hig
 }
 
 func encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *GetChangeResultSkepticRecheckItemTransport {
+	res := &GetChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := GetChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToGetChangeResultSkepticRecheckItemTransport3(v *highbay.SkepticRecheckItem) *GetChangeResultSkepticRecheckItemTransport {
 	res := &GetChangeResultSkepticRecheckItemTransport{
 		ReviewedRevision: &v.ReviewedRevision,
 		Observation:      &v.Observation,
@@ -27748,6 +28724,17 @@ func encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport2(v
 	return res
 }
 
+func encodeSkepticRecheckItemToProposeChangeResultSkepticRecheckItemTransport3(v *highbay.SkepticRecheckItem) *ProposeChangeResultSkepticRecheckItemTransport {
+	res := &ProposeChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ProposeChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
 func encodeSkepticRecheckItemToRecordDissentResponseResultSkepticRecheckItemTransport(v *highbay.SkepticRecheckItem) *RecordDissentResponseResultSkepticRecheckItemTransport {
 	res := &RecordDissentResponseResultSkepticRecheckItemTransport{
 		ReviewedRevision: &v.ReviewedRevision,
@@ -27771,6 +28758,17 @@ func encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport(v *
 }
 
 func encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport2(v *highbay.SkepticRecheckItem) *ReviseChangeResultSkepticRecheckItemTransport {
+	res := &ReviseChangeResultSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := ReviseChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToReviseChangeResultSkepticRecheckItemTransport3(v *highbay.SkepticRecheckItem) *ReviseChangeResultSkepticRecheckItemTransport {
 	res := &ReviseChangeResultSkepticRecheckItemTransport{
 		ReviewedRevision: &v.ReviewedRevision,
 		Observation:      &v.Observation,
@@ -27843,6 +28841,9 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 			continue
 		}
 		res.CoverageStatements[i] = encodeTestCoverageStatementToGetBuildResultTestCoverageStatementTransport(val)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = encodeEarlyAgreementReviewToGetBuildResultEarlyAgreementReviewTransport(v.EarlyAgreementReview)
 	}
 	var takingValue GetBuildResultBuildTakingTransport
 	switch string(v.Taking.Kind()) {
