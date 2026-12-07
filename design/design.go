@@ -274,6 +274,7 @@ var ChangeCardResult = Type("ChangeCardResult", func() {
 	Attribute("pending_answers", MapOf(String, String), "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.")
 	Attribute("proposed_revision", ProposedRevisionItem, "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.")
 	Attribute("early_agreement_review", EarlyAgreementReview, "The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.")
+	Attribute("design_updates", DesignUpdates, "The change owner's current Design updates history, available when the user reads this change with get_change.")
 	Required("change_id", "status", "prompt", "summary", "examples", "preserved_behaviors", "request_revision")
 })
 
@@ -1203,6 +1204,7 @@ var _ = Service("highbay", func() {
 	buildQueueMethods()
 	verificationReviewMethod()
 	studioMethods()
+	designUpdateMethods()
 })
 
 // builderCopyRefusals declares a builder tool's open-build and working-copy refusals.

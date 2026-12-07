@@ -117,6 +117,11 @@ func ValidateApproveMergeResultTransport(body *ApproveMergeResultTransport) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DesignUpdates != nil {
+		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -308,6 +313,11 @@ func ValidateConfirmIntentResultTransport(body *ConfirmIntentResultTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DesignUpdates != nil {
+		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -408,6 +418,11 @@ func ValidateDeclineRevisionResultTransport(body *DeclineRevisionResultTransport
 	}
 	if body.EarlyAgreementReview != nil {
 		if err2 := ValidateEarlyAgreementReviewTransport(body.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DesignUpdates != nil {
+		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -744,6 +759,11 @@ func ValidateGetChangeResultTransport(body *GetChangeResultTransport) (err error
 	}
 	if body.EarlyAgreementReview != nil {
 		if err2 := ValidateEarlyAgreementReviewTransport(body.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DesignUpdates != nil {
+		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -1617,6 +1637,11 @@ func ValidateProposeChangeResultTransport(body *ProposeChangeResultTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DesignUpdates != nil {
+		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -2109,6 +2134,11 @@ func ValidateReviseChangeResultTransport(body *ReviseChangeResultTransport) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DesignUpdates != nil {
+		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -2539,6 +2569,39 @@ func ValidateArchitectBriefFileTransport(body *ArchitectBriefFileTransport) (err
 	}
 	if body.Path == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return
+}
+
+// ValidateAttentionCannotApplyTransport runs the validations defined on AttentionCannotApplyTransport.
+func ValidateAttentionCannotApplyTransport(body *AttentionCannotApplyTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return
+}
+
+// ValidateAttentionConflictTransport runs the validations defined on AttentionConflictTransport.
+func ValidateAttentionConflictTransport(body *AttentionConflictTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.BaseText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
+	}
+	if body.UserText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
+	}
+	if body.ArchitectText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
+	}
+	return
+}
+
+// ValidateAttentionOpenedQuestionTransport runs the validations defined on AttentionOpenedQuestionTransport.
+func ValidateAttentionOpenedQuestionTransport(body *AttentionOpenedQuestionTransport) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
 	}
 	return
 }
@@ -3185,6 +3248,206 @@ func ValidateDesignSnapshotTransport(body *DesignSnapshotTransport) (err error) 
 	return
 }
 
+// ValidateDesignUpdateAttentionTransport runs the validations defined on DesignUpdateAttentionTransport.
+func ValidateDesignUpdateAttentionTransport(body *DesignUpdateAttentionTransport) (err error) {
+	if body.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if body.Attention != nil {
+
+		if err2 := body.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Attention.Kind()) {
+			case "conflict":
+				actual, _ := body.Attention.AsConflict()
+				if actual != nil {
+					if err2 := ValidateAttentionConflictTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "opened_question":
+				actual, _ := body.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateAttentionOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := body.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateAttentionCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDesignUpdateBaseTransport runs the validations defined on DesignUpdateBaseTransport.
+func ValidateDesignUpdateBaseTransport(body *DesignUpdateBaseTransport) (err error) {
+	if body.From == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("from", "body"))
+	}
+	if body.From != nil {
+
+		if err2 := body.From.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.From.Kind()) {
+			case "revision":
+				actual, _ := body.From.AsRevision()
+				if actual != nil {
+					if err2 := ValidateFromRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "update":
+				actual, _ := body.From.AsUpdate()
+				if actual != nil {
+					if err2 := ValidateFromUpdateTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDesignUpdateItemTransport runs the validations defined on DesignUpdateItemTransport.
+func ValidateDesignUpdateItemTransport(body *DesignUpdateItemTransport) (err error) {
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if body.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.Source != nil {
+		if !(*body.Source == "document" || *body.Source == "outside_file" || *body.Source == "answer" || *body.Source == "restore" || *body.Source == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		}
+	}
+	if body.Base != nil {
+		if err2 := ValidateDesignUpdateBaseTransport(body.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Input != nil {
+
+		if err2 := body.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Input.Kind()) {
+			case "document_edit":
+				actual, _ := body.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := ValidateInputDocumentEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := body.Input.AsAnswer()
+				if actual != nil {
+					if err2 := ValidateInputAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := body.Input.AsRestore()
+				if actual != nil {
+					if err2 := ValidateInputRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := body.Input.AsUndo()
+				if actual != nil {
+					if err2 := ValidateInputUndoTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Status != nil {
+
+		if err2 := body.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := body.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateDesignUpdateAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := body.Status.AsApplied()
+				if actual != nil {
+					if err2 := ValidateStatusAppliedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDesignUpdatesTransport runs the validations defined on DesignUpdatesTransport.
+func ValidateDesignUpdatesTransport(body *DesignUpdatesTransport) (err error) {
+	if body.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	if body.PendingCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pending_count", "body"))
+	}
+	if body.AttentionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention_count", "body"))
+	}
+	for _, e := range body.Items {
+		if e != nil {
+			if err2 := ValidateDesignUpdateItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.PendingCount != nil {
+		if *body.PendingCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.pending_count", *body.PendingCount, 0, true))
+		}
+	}
+	if body.AttentionCount != nil {
+		if *body.AttentionCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.attention_count", *body.AttentionCount, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateDesigningChangeTransport runs the validations defined on DesigningChangeTransport.
 func ValidateDesigningChangeTransport(body *DesigningChangeTransport) (err error) {
 	if body.ChangeID == nil {
@@ -3269,6 +3532,70 @@ func ValidateExampleItemTransport(body *ExampleItemTransport) (err error) {
 		if !(*body.VerificationKind == "deterministic" || *body.VerificationKind == "model_judged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *body.VerificationKind, []any{"deterministic", "model_judged"}))
 		}
+	}
+	return
+}
+
+// ValidateFromRevisionTransport runs the validations defined on FromRevisionTransport.
+func ValidateFromRevisionTransport(body *FromRevisionTransport) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateFromUpdateTransport runs the validations defined on FromUpdateTransport.
+func ValidateFromUpdateTransport(body *FromUpdateTransport) (err error) {
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateInputAnswerTransport runs the validations defined on InputAnswerTransport.
+func ValidateInputAnswerTransport(body *InputAnswerTransport) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	return
+}
+
+// ValidateInputDocumentEditTransport runs the validations defined on InputDocumentEditTransport.
+func ValidateInputDocumentEditTransport(body *InputDocumentEditTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return
+}
+
+// ValidateInputRestoreTransport runs the validations defined on InputRestoreTransport.
+func ValidateInputRestoreTransport(body *InputRestoreTransport) (err error) {
+	if body.TargetRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", "body"))
+	}
+	return
+}
+
+// ValidateInputUndoTransport runs the validations defined on InputUndoTransport.
+func ValidateInputUndoTransport(body *InputUndoTransport) (err error) {
+	if body.TargetUpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_update_id", "body"))
 	}
 	return
 }
@@ -4033,6 +4360,24 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateStatusAppliedTransport runs the validations defined on StatusAppliedTransport.
+func ValidateStatusAppliedTransport(body *StatusAppliedTransport) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := ValidateStudioChangeItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }

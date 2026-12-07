@@ -2400,6 +2400,46 @@ paths:
                                         source: written_tests
                                 change_id: Quis perspiciatis dolores voluptas.
                                 confirmed_by: Magnam ut est sit enim necessitatibus.
+                                design_updates:
+                                    attention_count: 8790596380817285520
+                                    items:
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                    pending_count: 2742436418641979626
                                 draft_answers:
                                     Ipsum aliquam voluptates qui asperiores.: Repellat libero ducimus est consequatur.
                                     Nam quidem.: Et sunt et est.
@@ -9681,6 +9721,99 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/design-document/open:
+        post:
+            tags:
+                - highbay
+            summary: open_design_document highbay
+            description: Open or create the change owner's local editable copy. Return the existing path if it already holds edits.
+            operationId: highbay#open_design_document
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card holding this document.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card holding this document.
+                    example: "86"
+                    minLength: 1
+                  example: "86"
+            requestBody:
+                description: Request body for open_design_document.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/OpenDesignDocumentRequestBody'
+                        example:
+                            path: du
+                            request_revision: sh
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OpenDesignDocumentResult'
+                            example:
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: i
+                                editable_path: Placeat quod.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/design-review:
         post:
             tags:
@@ -9939,6 +10072,552 @@ paths:
                                 timeout: false
                 "422":
                     description: 'unprocessable: The finding is not a dissent.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates:
+        post:
+            tags:
+                - highbay
+            summary: submit_design_update highbay
+            description: Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.
+            operationId: highbay#submit_design_update
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card receiving the edit.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card receiving the edit.
+                    example: 9l
+                    minLength: 1
+                  example: 9l
+            requestBody:
+                description: Request body for submit_design_update.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SubmitDesignUpdateRequestBody'
+                        example:
+                            base:
+                                from:
+                                    kind: update
+                                    update_id: i
+                            idempotency_key: q
+                            markdown: Ipsa aut esse voluptatibus corrupti asperiores.
+                            path: te
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdateItem'
+                            example:
+                                accepted_at: "1978-07-08T07:09:55Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: i
+                                input:
+                                    kind: document_edit
+                                    markdown: Et id.
+                                    path: Facilis voluptas sunt natus sed iusto libero.
+                                source: undo
+                                status:
+                                    state: pending
+                                update_id: Harum necessitatibus doloremque.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates/{update_id}/cancel:
+        post:
+            tags:
+                - highbay
+            summary: cancel_design_update highbay
+            description: Cancel the named update while it is pending and return the saved outcome.
+            operationId: highbay#cancel_design_update
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the update.
+                    example: 5e
+                    minLength: 1
+                  example: 5e
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  schema:
+                    type: string
+                    description: Saved Design update to act on.
+                    example: 4ux
+                    minLength: 1
+                  example: 4ux
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdateItem'
+                            example:
+                                accepted_at: "2009-02-11T14:19:14Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: i
+                                input:
+                                    kind: undo
+                                    target_update_id: Fugiat doloremque eum et.
+                                source: outside_file
+                                status:
+                                    attention:
+                                        kind: opened_question
+                                        question_id: Natus quod dolores.
+                                    state: needs_attention
+                                update_id: Sed ea aut sequi.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates/{update_id}/resolve:
+        post:
+            tags:
+                - highbay
+            summary: resolve_design_update highbay
+            description: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.
+            operationId: highbay#resolve_design_update
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the update.
+                    example: m
+                    minLength: 1
+                  example: m
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  schema:
+                    type: string
+                    description: Saved Design update to act on.
+                    example: "4"
+                    minLength: 1
+                  example: "4"
+            requestBody:
+                description: Request body for resolve_design_update.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ResolveDesignUpdateRequestBody'
+                        example:
+                            resolution: keep_architect_version
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdateItem'
+                            example:
+                                accepted_at: "1980-12-08T10:40:57Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: i
+                                input:
+                                    kind: restore
+                                    target_revision: Excepturi nisi sed quia.
+                                source: answer
+                                status:
+                                    changes:
+                                        - after: uue
+                                          before: hp
+                                          change: changed
+                                          key: "y"
+                                          kind: decision
+                                          parent_key: s
+                                          title: 6tj
+                                        - after: uue
+                                          before: hp
+                                          change: changed
+                                          key: "y"
+                                          kind: decision
+                                          parent_key: s
+                                          title: 6tj
+                                    request_revision: Facere praesentium quo vel consequuntur est.
+                                    state: applied
+                                update_id: Fuga dolores.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates/{update_id}/undo:
+        post:
+            tags:
+                - highbay
+            summary: undo_design_update highbay
+            description: Queue a reversal of one applied update while preserving edits accepted after it.
+            operationId: highbay#undo_design_update
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the update.
+                    example: "3"
+                    minLength: 1
+                  example: "3"
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  schema:
+                    type: string
+                    description: Saved Design update to act on.
+                    example: "9"
+                    minLength: 1
+                  example: "9"
+            requestBody:
+                description: Request body for undo_design_update.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UndoDesignUpdateRequestBody'
+                        example:
+                            idempotency_key: vai
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdateItem'
+                            example:
+                                accepted_at: "1983-09-10T17:20:37Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: i
+                                input:
+                                    kind: document_edit
+                                    markdown: Et id.
+                                    path: Facilis voluptas sunt natus sed iusto libero.
+                                source: document
+                                status:
+                                    state: applying
+                                update_id: Aliquid et rerum.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates/restore:
+        post:
+            tags:
+                - highbay
+            summary: restore_design_revision highbay
+            description: Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.
+            operationId: highbay#restore_design_revision
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card holding the design to restore.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card holding the design to restore.
+                    example: lof
+                    minLength: 1
+                  example: lof
+            requestBody:
+                description: Request body for restore_design_revision.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RestoreDesignRevisionRequestBody'
+                        example:
+                            base_revision: r
+                            idempotency_key: a1
+                            target_revision: f
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdateItem'
+                            example:
+                                accepted_at: "2005-03-16T04:31:10Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: i
+                                input:
+                                    kind: document_edit
+                                    markdown: Et id.
+                                    path: Facilis voluptas sunt natus sed iusto libero.
+                                source: answer
+                                status:
+                                    state: pending
+                                update_id: Cum doloremque et sit nesciunt.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -10475,6 +11154,46 @@ paths:
                                         source: written_tests
                                 change_id: Omnis optio nobis nisi omnis esse reiciendis.
                                 confirmed_by: Quos id consequatur et quo.
+                                design_updates:
+                                    attention_count: 8790596380817285520
+                                    items:
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                    pending_count: 2742436418641979626
                                 draft_answers:
                                     Aut quod.: Sunt repudiandae aut.
                                     Est iusto est quas in laboriosam labore.: Quibusdam aut harum soluta non.
@@ -14139,6 +14858,46 @@ paths:
                                         source: written_tests
                                 change_id: Alias quis eos non.
                                 confirmed_by: Non eius qui facere.
+                                design_updates:
+                                    attention_count: 8790596380817285520
+                                    items:
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                    pending_count: 2742436418641979626
                                 draft_answers:
                                     Ipsa nam et quas incidunt fugit vel.: Molestias a occaecati nihil necessitatibus.
                                 early_agreement_review:
@@ -17540,6 +18299,46 @@ paths:
                                         source: written_tests
                                 change_id: Animi aliquid qui harum natus porro quia.
                                 confirmed_by: Quaerat quia modi.
+                                design_updates:
+                                    attention_count: 8790596380817285520
+                                    items:
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                    pending_count: 2742436418641979626
                                 draft_answers:
                                     Dolor inventore non voluptatem et temporibus ipsa.: Sed est occaecati corrupti totam modi sint.
                                     Ullam nesciunt blanditiis aut animi nisi.: Minus voluptatem qui at.
@@ -20419,6 +21218,46 @@ paths:
                                         source: written_tests
                                 change_id: Ullam quas.
                                 confirmed_by: Et nesciunt facere optio sit.
+                                design_updates:
+                                    attention_count: 8790596380817285520
+                                    items:
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                    pending_count: 2742436418641979626
                                 draft_answers:
                                     Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
                                     Aut ut et optio.: Quia hic.
@@ -23160,6 +23999,46 @@ paths:
                                         source: written_tests
                                 change_id: Dignissimos vitae et inventore deserunt aut.
                                 confirmed_by: Quas ullam nesciunt blanditiis ut.
+                                design_updates:
+                                    attention_count: 8790596380817285520
+                                    items:
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                        - accepted_at: "1993-02-28T21:40:58Z"
+                                          base:
+                                            from:
+                                                kind: update
+                                                update_id: i
+                                          input:
+                                            kind: restore
+                                            target_revision: Excepturi nisi sed quia.
+                                          source: restore
+                                          status:
+                                            state: cancelled
+                                          update_id: Quia sequi.
+                                    pending_count: 2742436418641979626
                                 draft_answers:
                                     Ratione nihil ut iste soluta debitis ex.: Eum inventore esse alias laborum earum.
                                     Sed commodi porro sint.: Sit ut.
@@ -36520,6 +37399,8 @@ components:
                     type: string
                     description: User who confirmed the Change Card.
                     example: Et nesciunt facere optio sit.
+                design_updates:
+                    $ref: '#/components/schemas/DesignUpdates'
                 draft_answers:
                     type: object
                     description: 'Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question''s options, and is that question''s draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change''s latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.'
@@ -37471,6 +38352,46 @@ components:
                         source: written_tests
                 change_id: Ullam quas.
                 confirmed_by: Et nesciunt facere optio sit.
+                design_updates:
+                    attention_count: 8790596380817285520
+                    items:
+                        - accepted_at: "1993-02-28T21:40:58Z"
+                          base:
+                            from:
+                                kind: update
+                                update_id: i
+                          input:
+                            kind: restore
+                            target_revision: Excepturi nisi sed quia.
+                          source: restore
+                          status:
+                            state: cancelled
+                          update_id: Quia sequi.
+                        - accepted_at: "1993-02-28T21:40:58Z"
+                          base:
+                            from:
+                                kind: update
+                                update_id: i
+                          input:
+                            kind: restore
+                            target_revision: Excepturi nisi sed quia.
+                          source: restore
+                          status:
+                            state: cancelled
+                          update_id: Quia sequi.
+                        - accepted_at: "1993-02-28T21:40:58Z"
+                          base:
+                            from:
+                                kind: update
+                                update_id: i
+                          input:
+                            kind: restore
+                            target_revision: Excepturi nisi sed quia.
+                          source: restore
+                          status:
+                            state: cancelled
+                          update_id: Quia sequi.
+                    pending_count: 2742436418641979626
                 draft_answers:
                     Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
                     Aut ut et optio.: Quia hic.
@@ -40630,6 +41551,508 @@ components:
                     Quia rerum ea voluptates nihil.: Ut perferendis nam omnis.
             required:
                 - files
+        DesignUpdateBase:
+            type: object
+            properties:
+                from:
+                    type: object
+                    description: Select the recorded source of the original text.
+                    example:
+                        kind: update
+                        update_id: i
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - revision
+                            request_revision:
+                                type: string
+                                description: Exact Change Card revision.
+                                example: p
+                                minLength: 1
+                          description: The evaluated revision from which the document was opened.
+                          example:
+                            request_revision: p
+                          required:
+                            - request_revision
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - update
+                            update_id:
+                                type: string
+                                description: Identifier of the accepted edit.
+                                example: eb
+                                minLength: 1
+                          description: The accepted words of an earlier edit to the same document.
+                          example:
+                            update_id: eb
+                          required:
+                            - update_id
+                            - kind
+            description: The saved revision or previously accepted edit that supplied the document's text.
+            example:
+                from:
+                    kind: update
+                    update_id: i
+            required:
+                - from
+        DesignUpdateItem:
+            type: object
+            properties:
+                accepted_at:
+                    type: string
+                    description: Time Highbay saved the input.
+                    example: "1993-02-28T21:40:58Z"
+                    format: date-time
+                base:
+                    $ref: '#/components/schemas/DesignUpdateBase'
+                input:
+                    type: object
+                    description: The exact request Highbay accepted from the person.
+                    example:
+                        kind: restore
+                        target_revision: Excepturi nisi sed quia.
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - document_edit
+                            markdown:
+                                type: string
+                                description: Full accepted Markdown, including an outside edit to a generated block.
+                                example: Voluptas eum iure illum.
+                            path:
+                                type: string
+                                description: Repository-relative path of the authored Markdown document.
+                                example: Ipsam inventore natus.
+                          description: The text the person saved to a document.
+                          example:
+                            markdown: Voluptas eum iure illum.
+                            path: Ipsam inventore natus.
+                          required:
+                            - path
+                            - markdown
+                            - kind
+                        - type: object
+                          properties:
+                            answer:
+                                type: string
+                                description: The person's exact answer.
+                                example: Debitis quos eaque veritatis.
+                            decision_key:
+                                type: string
+                                description: Decision whose answer will change.
+                                example: Dicta vero.
+                            kind:
+                                type: string
+                                enum:
+                                    - answer
+                          description: An answer the person asked the Architect to implement.
+                          example:
+                            answer: Debitis quos eaque veritatis.
+                            decision_key: Dicta vero.
+                          required:
+                            - decision_key
+                            - answer
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - restore
+                            target_revision:
+                                type: string
+                                description: Revision with the design to restore.
+                                example: Magnam consectetur esse.
+                          description: An earlier design the person wants to restore as a new proposal.
+                          example:
+                            target_revision: Magnam consectetur esse.
+                          required:
+                            - target_revision
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - undo
+                            target_update_id:
+                                type: string
+                                description: Applied update to reverse.
+                                example: Fugit labore ipsum molestiae.
+                          description: An applied update the person wants to reverse while preserving later changes.
+                          example:
+                            target_update_id: Fugit labore ipsum molestiae.
+                          required:
+                            - target_update_id
+                            - kind
+                source:
+                    type: string
+                    description: Where the accepted input came from.
+                    example: restore
+                    enum:
+                        - document
+                        - outside_file
+                        - answer
+                        - restore
+                        - undo
+                status:
+                    type: object
+                    description: The current outcome of the input.
+                    example:
+                        state: cancelled
+                    anyOf:
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - pending
+                          example: {}
+                          required:
+                            - state
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - applying
+                          example: {}
+                          required:
+                            - state
+                        - type: object
+                          properties:
+                            attention:
+                                type: object
+                                description: The reason the queue is waiting for a specific response.
+                                example:
+                                    architect_text: Tenetur delectus est.
+                                    base_text: Doloribus reiciendis rem consectetur quos nobis.
+                                    kind: conflict
+                                    path: Voluptatum id.
+                                    section_id: Veritatis dolore architecto porro pariatur similique et.
+                                    user_text: Molestias rerum voluptatem ab quo et totam.
+                                anyOf:
+                                    - type: object
+                                      properties:
+                                        architect_text:
+                                            type: string
+                                            description: The replacement lines in the newer proposal.
+                                            example: Sapiente perferendis enim excepturi.
+                                        base_text:
+                                            type: string
+                                            description: Original lines from which the edits began.
+                                            example: Quas optio exercitationem accusamus qui in.
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - conflict
+                                        path:
+                                            type: string
+                                            description: Path of the authored document.
+                                            example: Quas magni.
+                                        section_id:
+                                            type: string
+                                            description: Affected heading anchor when the overlap is inside one section.
+                                            example: Sed ipsa suscipit corporis numquam facilis modi.
+                                        user_text:
+                                            type: string
+                                            description: The person's accepted replacement lines.
+                                            example: Ut magni.
+                                      description: The person and the Architect changed overlapping parts of a document.
+                                      example:
+                                        architect_text: Sapiente perferendis enim excepturi.
+                                        base_text: Quas optio exercitationem accusamus qui in.
+                                        path: Quas magni.
+                                        section_id: Sed ipsa suscipit corporis numquam facilis modi.
+                                        user_text: Ut magni.
+                                      required:
+                                        - path
+                                        - base_text
+                                        - user_text
+                                        - architect_text
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - opened_question
+                                        question_id:
+                                            type: string
+                                            description: Identifier of the question on this change.
+                                            example: Iste est quisquam earum quaerat a.
+                                      description: The Architect opened a question the person must answer before the edit can proceed.
+                                      example:
+                                        question_id: Iste est quisquam earum quaerat a.
+                                      required:
+                                        - question_id
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - cannot_apply
+                                        reason:
+                                            type: string
+                                            description: Plain-English reason and the step that can make progress.
+                                            example: Unde veritatis tempora.
+                                      description: The Architect found a constraint that prevents applying the edit as supplied.
+                                      example:
+                                        reason: Unde veritatis tempora.
+                                      required:
+                                        - reason
+                                        - kind
+                            state:
+                                type: string
+                                enum:
+                                    - needs_attention
+                          example:
+                            attention:
+                                architect_text: Tenetur delectus est.
+                                base_text: Doloribus reiciendis rem consectetur quos nobis.
+                                kind: conflict
+                                path: Voluptatum id.
+                                section_id: Veritatis dolore architecto porro pariatur similique et.
+                                user_text: Molestias rerum voluptatem ab quo et totam.
+                          required:
+                            - attention
+                            - state
+                        - type: object
+                          properties:
+                            changes:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/StudioChangeItem'
+                                description: Changed design targets beyond the person's edited words. Empty for wording-only changes.
+                                example:
+                                    - after: uue
+                                      before: hp
+                                      change: changed
+                                      key: "y"
+                                      kind: decision
+                                      parent_key: s
+                                      title: 6tj
+                                    - after: uue
+                                      before: hp
+                                      change: changed
+                                      key: "y"
+                                      kind: decision
+                                      parent_key: s
+                                      title: 6tj
+                                    - after: uue
+                                      before: hp
+                                      change: changed
+                                      key: "y"
+                                      kind: decision
+                                      parent_key: s
+                                      title: 6tj
+                                    - after: uue
+                                      before: hp
+                                      change: changed
+                                      key: "y"
+                                      kind: decision
+                                      parent_key: s
+                                      title: 6tj
+                            request_revision:
+                                type: string
+                                description: New proposal produced by this update.
+                                example: Enim voluptatibus incidunt tempore illo.
+                            state:
+                                type: string
+                                enum:
+                                    - applied
+                          description: The update produced an evaluated revision the person can reopen.
+                          example:
+                            changes:
+                                - after: uue
+                                  before: hp
+                                  change: changed
+                                  key: "y"
+                                  kind: decision
+                                  parent_key: s
+                                  title: 6tj
+                                - after: uue
+                                  before: hp
+                                  change: changed
+                                  key: "y"
+                                  kind: decision
+                                  parent_key: s
+                                  title: 6tj
+                                - after: uue
+                                  before: hp
+                                  change: changed
+                                  key: "y"
+                                  kind: decision
+                                  parent_key: s
+                                  title: 6tj
+                                - after: uue
+                                  before: hp
+                                  change: changed
+                                  key: "y"
+                                  kind: decision
+                                  parent_key: s
+                                  title: 6tj
+                            request_revision: Enim voluptatibus incidunt tempore illo.
+                          required:
+                            - request_revision
+                            - changes
+                            - state
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - not_applied
+                          example: {}
+                          required:
+                            - state
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - cancelled
+                          example: {}
+                          required:
+                            - state
+                update_id:
+                    type: string
+                    description: Identifier issued when Highbay saved the input.
+                    example: Quia sequi.
+            description: One saved input in a change's ordered Design updates history.
+            example:
+                accepted_at: "1993-02-28T21:40:58Z"
+                base:
+                    from:
+                        kind: update
+                        update_id: i
+                input:
+                    kind: restore
+                    target_revision: Excepturi nisi sed quia.
+                source: restore
+                status:
+                    state: cancelled
+                update_id: Quia sequi.
+            required:
+                - update_id
+                - accepted_at
+                - source
+                - base
+                - input
+                - status
+        DesignUpdates:
+            type: object
+            properties:
+                attention_count:
+                    type: integer
+                    description: Number of updates waiting for input from the person.
+                    example: 8790596380817285520
+                    format: int64
+                    minimum: 0
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesignUpdateItem'
+                    description: Saved edits and their current outcomes.
+                    example:
+                        - accepted_at: "1993-02-28T21:40:58Z"
+                          base:
+                            from:
+                                kind: update
+                                update_id: i
+                          input:
+                            kind: restore
+                            target_revision: Excepturi nisi sed quia.
+                          source: restore
+                          status:
+                            state: cancelled
+                          update_id: Quia sequi.
+                        - accepted_at: "1993-02-28T21:40:58Z"
+                          base:
+                            from:
+                                kind: update
+                                update_id: i
+                          input:
+                            kind: restore
+                            target_revision: Excepturi nisi sed quia.
+                          source: restore
+                          status:
+                            state: cancelled
+                          update_id: Quia sequi.
+                        - accepted_at: "1993-02-28T21:40:58Z"
+                          base:
+                            from:
+                                kind: update
+                                update_id: i
+                          input:
+                            kind: restore
+                            target_revision: Excepturi nisi sed quia.
+                          source: restore
+                          status:
+                            state: cancelled
+                          update_id: Quia sequi.
+                pending_count:
+                    type: integer
+                    description: Number of pending and applying updates.
+                    example: 2742436418641979626
+                    format: int64
+                    minimum: 0
+            description: The Design updates saved for one change, ordered by acceptance.
+            example:
+                attention_count: 8790596380817285520
+                items:
+                    - accepted_at: "1993-02-28T21:40:58Z"
+                      base:
+                        from:
+                            kind: update
+                            update_id: i
+                      input:
+                        kind: restore
+                        target_revision: Excepturi nisi sed quia.
+                      source: restore
+                      status:
+                        state: cancelled
+                      update_id: Quia sequi.
+                    - accepted_at: "1993-02-28T21:40:58Z"
+                      base:
+                        from:
+                            kind: update
+                            update_id: i
+                      input:
+                        kind: restore
+                        target_revision: Excepturi nisi sed quia.
+                      source: restore
+                      status:
+                        state: cancelled
+                      update_id: Quia sequi.
+                    - accepted_at: "1993-02-28T21:40:58Z"
+                      base:
+                        from:
+                            kind: update
+                            update_id: i
+                      input:
+                        kind: restore
+                        target_revision: Excepturi nisi sed quia.
+                      source: restore
+                      status:
+                        state: cancelled
+                      update_id: Quia sequi.
+                pending_count: 2742436418641979626
+            required:
+                - items
+                - pending_count
+                - attention_count
         DesigningChange:
             type: object
             properties:
@@ -42631,6 +44054,45 @@ components:
                 - change_id
                 - request_revision
                 - started_at
+        OpenDesignDocumentRequestBody:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: Repository-relative path of the authored design document.
+                    example: du
+                    minLength: 1
+                request_revision:
+                    type: string
+                    description: Current proposal containing the document.
+                    example: sh
+                    minLength: 1
+            description: Request body for open_design_document.
+            example:
+                path: du
+                request_revision: sh
+            required:
+                - request_revision
+                - path
+        OpenDesignDocumentResult:
+            type: object
+            properties:
+                base:
+                    $ref: '#/components/schemas/DesignUpdateBase'
+                editable_path:
+                    type: string
+                    description: Local path to copy into the person's editor.
+                    example: Placeat quod.
+            description: The change's editable document copy on the computer running Highbay.
+            example:
+                base:
+                    from:
+                        kind: update
+                        update_id: i
+                editable_path: Placeat quod.
+            required:
+                - editable_path
+                - base
         OpenViewsResult:
             type: object
             properties:
@@ -46724,6 +48186,49 @@ components:
                 - flow_key
                 - scenario
                 - hook
+        ResolveDesignUpdateRequestBody:
+            type: object
+            properties:
+                resolution:
+                    type: string
+                    description: Choose whose edit to apply to the conflicting lines.
+                    example: keep_architect_version
+                    enum:
+                        - use_user_edit
+                        - keep_architect_version
+            description: Request body for resolve_design_update.
+            example:
+                resolution: keep_architect_version
+            required:
+                - resolution
+        RestoreDesignRevisionRequestBody:
+            type: object
+            properties:
+                base_revision:
+                    type: string
+                    description: Current proposal the person saw before asking to restore.
+                    example: r
+                    minLength: 1
+                idempotency_key:
+                    type: string
+                    description: Retry key for this restore.
+                    example: a1
+                    minLength: 1
+                    maxLength: 128
+                target_revision:
+                    type: string
+                    description: Earlier design revision the person chose.
+                    example: f
+                    minLength: 1
+            description: Request body for restore_design_revision.
+            example:
+                base_revision: r
+                idempotency_key: a1
+                target_revision: f
+            required:
+                - base_revision
+                - target_revision
+                - idempotency_key
         ReviseAnswersContext:
             type: object
             properties:
@@ -60871,6 +62376,40 @@ components:
                 - request_revision
                 - skeptic_status
                 - findings
+        SubmitDesignUpdateRequestBody:
+            type: object
+            properties:
+                base:
+                    $ref: '#/components/schemas/DesignUpdateBase'
+                idempotency_key:
+                    type: string
+                    description: Retry key for these exact accepted words.
+                    example: q
+                    minLength: 1
+                    maxLength: 128
+                markdown:
+                    type: string
+                    description: Full replacement Markdown with generated blocks kept intact.
+                    example: Ipsa aut esse voluptatibus corrupti asperiores.
+                path:
+                    type: string
+                    description: Repository-relative path of the authored design document.
+                    example: te
+                    minLength: 1
+            description: Request body for submit_design_update.
+            example:
+                base:
+                    from:
+                        kind: update
+                        update_id: i
+                idempotency_key: q
+                markdown: Ipsa aut esse voluptatibus corrupti asperiores.
+                path: te
+            required:
+                - base
+                - path
+                - markdown
+                - idempotency_key
         SubmittedBrief:
             type: object
             properties:
@@ -65239,6 +66778,20 @@ components:
                 - flow_key
                 - tick_index
                 - steps
+        UndoDesignUpdateRequestBody:
+            type: object
+            properties:
+                idempotency_key:
+                    type: string
+                    description: Retry key for this reversal.
+                    example: vai
+                    minLength: 1
+                    maxLength: 128
+            description: Request body for undo_design_update.
+            example:
+                idempotency_key: vai
+            required:
+                - idempotency_key
         UnreadableWorkspaceChange:
             type: object
             properties:

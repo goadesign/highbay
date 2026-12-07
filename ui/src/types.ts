@@ -101,6 +101,7 @@ export interface ChangeCardResult {
   approval?: ApprovalItem;
   change_id: string;
   confirmed_by?: string;
+  design_updates?: DesignUpdates;
   draft_answers?: Record<string, string>;
   early_agreement_review?: EarlyAgreementReview;
   examples: ExampleItem[];
@@ -144,6 +145,25 @@ export interface DecisionAnswerStateItem {
 export interface DeclineRevisionPayload {
   change_id: string;
   request_revision: string;
+}
+
+export interface DesignUpdateBase {
+  from: ({ "kind": "revision"; "request_revision": string } | { "kind": "update"; "update_id": string });
+}
+
+export interface DesignUpdateItem {
+  accepted_at: string;
+  base: DesignUpdateBase;
+  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "answer": string; "decision_key": string; "kind": "answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  source: "document" | "outside_file" | "answer" | "restore" | "undo";
+  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChangeItem[]; "request_revision": string; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
+  update_id: string;
+}
+
+export interface DesignUpdates {
+  attention_count: number;
+  items: DesignUpdateItem[];
+  pending_count: number;
 }
 
 export interface EarlyAgreementReview {
@@ -200,6 +220,16 @@ export interface ManagedAgentLaunch {
   thinking?: string;
 }
 
+export interface OpenDesignDocumentRequestBody {
+  path: string;
+  request_revision: string;
+}
+
+export interface OpenDesignDocumentResult {
+  base: DesignUpdateBase;
+  editable_path: string;
+}
+
 export interface ProposedRevisionItem {
   ambiguities?: AmbiguityQuestion[];
   changed_design_files: string[];
@@ -219,6 +249,16 @@ export interface ProposedRevisionItem {
 export interface RefineChangeContext {
   change_id: string;
   request_revision: string;
+}
+
+export interface ResolveDesignUpdateRequestBody {
+  resolution: "use_user_edit" | "keep_architect_version";
+}
+
+export interface RestoreDesignRevisionRequestBody {
+  base_revision: string;
+  idempotency_key: string;
+  target_revision: string;
 }
 
 export interface ReviseAnswersContext {
@@ -729,6 +769,13 @@ export interface SubmitBriefRequestBody {
   submission_key: string;
 }
 
+export interface SubmitDesignUpdateRequestBody {
+  base: DesignUpdateBase;
+  idempotency_key: string;
+  markdown: string;
+  path: string;
+}
+
 export interface SubmittedBrief {
   architect_read_at?: string;
   attachments: BriefAttachmentInfo[];
@@ -864,6 +911,10 @@ export interface TraceTickItem {
   tick_index: number;
 }
 
+export interface UndoDesignUpdateRequestBody {
+  idempotency_key: string;
+}
+
 export interface UnreadableWorkspaceChange {
   change_id?: string;
   summary?: string;
@@ -996,6 +1047,21 @@ export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
 
 export type WriteBaselineLayoutRequest = Record<string, never>;
 
+export type SubmitDesignUpdateRequest = SubmitDesignUpdateRequestBody & { "change_id": string };
+
+export type OpenDesignDocumentRequest = OpenDesignDocumentRequestBody & { "change_id": string };
+
+export interface CancelDesignUpdateRequest {
+  "change_id": string;
+  "update_id": string;
+}
+
+export type ResolveDesignUpdateRequest = ResolveDesignUpdateRequestBody & { "change_id": string; "update_id": string };
+
+export type UndoDesignUpdateRequest = UndoDesignUpdateRequestBody & { "change_id": string; "update_id": string };
+
+export type RestoreDesignRevisionRequest = RestoreDesignRevisionRequestBody & { "change_id": string };
+
 export type AnswerDecisionRequest = AnswerDecisionPayload & { "change_id": string };
 
 export type DeclineRevisionRequest = DeclineRevisionPayload;
@@ -1052,6 +1118,12 @@ export interface Operations {
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshotResult; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
+  submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
+  open_design_document: { request: OpenDesignDocumentRequest; result: OpenDesignDocumentResult; failure: ServerError };
+  cancel_design_update: { request: CancelDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
+  resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
+  undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdateItem; failure: ServerError };
+  restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdateItem; failure: ServerError };
   answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshotResult; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCardResult; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
@@ -1181,6 +1253,35 @@ function encodeSaveDiagramLayout(request: SaveDiagramLayoutRequest): EncodedRequ
 
 function encodeWriteBaselineLayout(_request: WriteBaselineLayoutRequest): EncodedRequest {
   return { path: "/studio/layout/write", body: undefined };
+}
+
+function encodeSubmitDesignUpdate(request: SubmitDesignUpdateRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates", body: JSON.stringify(payload) };
+}
+
+function encodeOpenDesignDocument(request: OpenDesignDocumentRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-document/open", body: JSON.stringify(payload) };
+}
+
+function encodeCancelDesignUpdate(request: CancelDesignUpdateRequest): EncodedRequest {
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/cancel", body: undefined };
+}
+
+function encodeResolveDesignUpdate(request: ResolveDesignUpdateRequest): EncodedRequest {
+  const { change_id: _change_id, update_id: _update_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/resolve", body: JSON.stringify(payload) };
+}
+
+function encodeUndoDesignUpdate(request: UndoDesignUpdateRequest): EncodedRequest {
+  const { change_id: _change_id, update_id: _update_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/undo", body: JSON.stringify(payload) };
+}
+
+function encodeRestoreDesignRevision(request: RestoreDesignRevisionRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/restore", body: JSON.stringify(payload) };
 }
 
 function encodeAnswerDecision(request: AnswerDecisionRequest): EncodedRequest {
@@ -1336,6 +1437,30 @@ function decodeWriteBaselineLayoutFailure(_status: number, value: unknown): valu
   return isServerError(value);
 }
 
+function decodeSubmitDesignUpdateFailure(_status: number, value: unknown): value is Operations["submit_design_update"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeOpenDesignDocumentFailure(_status: number, value: unknown): value is Operations["open_design_document"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeCancelDesignUpdateFailure(_status: number, value: unknown): value is Operations["cancel_design_update"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeResolveDesignUpdateFailure(_status: number, value: unknown): value is Operations["resolve_design_update"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeUndoDesignUpdateFailure(_status: number, value: unknown): value is Operations["undo_design_update"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeRestoreDesignRevisionFailure(_status: number, value: unknown): value is Operations["restore_design_revision"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeAnswerDecisionFailure(_status: number, value: unknown): value is Operations["answer_decision"]["failure"] {
   return isServerError(value);
 }
@@ -1401,6 +1526,12 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshotResult, decodeFailure: decodeGetStudioSnapshotFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
+  submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeSubmitDesignUpdateFailure },
+  open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isOpenDesignDocumentResult, decodeFailure: decodeOpenDesignDocumentFailure },
+  cancel_design_update: { method: "POST", success: 200, encode: encodeCancelDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeCancelDesignUpdateFailure },
+  resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeResolveDesignUpdateFailure },
+  undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdateItem, decodeFailure: decodeUndoDesignUpdateFailure },
+  restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdateItem, decodeFailure: decodeRestoreDesignRevisionFailure },
   answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshotResult, decodeFailure: decodeAnswerDecisionFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCardResult, decodeFailure: decodeDeclineRevisionFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
@@ -1899,6 +2030,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "confirmed_by": {
         "type": "string"
       },
+      "design_updates": {
+        "$ref": "#/$defs/DesignUpdates"
+      },
       "draft_answers": {
         "type": "object",
         "additionalProperties": {
@@ -2080,6 +2214,390 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignUpdateBase": {
+    "type": "object",
+    "required": [
+      "from"
+    ],
+    "properties": {
+      "from": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "request_revision",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "revision"
+                ]
+              },
+              "request_revision": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "update_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "update"
+                ]
+              },
+              "update_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignUpdateItem": {
+    "type": "object",
+    "required": [
+      "update_id",
+      "accepted_at",
+      "source",
+      "base",
+      "input",
+      "status"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "base": {
+        "$ref": "#/$defs/DesignUpdateBase"
+      },
+      "input": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "path",
+              "markdown",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "document_edit"
+                ]
+              },
+              "markdown": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "decision_key",
+              "answer",
+              "kind"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string"
+              },
+              "decision_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "answer"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "target_revision",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "restore"
+                ]
+              },
+              "target_revision": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "target_update_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "undo"
+                ]
+              },
+              "target_update_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "source": {
+        "type": "string",
+        "enum": [
+          "document",
+          "outside_file",
+          "answer",
+          "restore",
+          "undo"
+        ]
+      },
+      "status": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "applying"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "attention",
+              "state"
+            ],
+            "properties": {
+              "attention": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "path",
+                      "base_text",
+                      "user_text",
+                      "architect_text",
+                      "kind"
+                    ],
+                    "properties": {
+                      "architect_text": {
+                        "type": "string"
+                      },
+                      "base_text": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "conflict"
+                        ]
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "section_id": {
+                        "type": "string"
+                      },
+                      "user_text": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "question_id",
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "opened_question"
+                        ]
+                      },
+                      "question_id": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "cannot_apply"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "needs_attention"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "request_revision",
+              "changes",
+              "state"
+            ],
+            "properties": {
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StudioChangeItem"
+                }
+              },
+              "request_revision": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "applied"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_applied"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "cancelled"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "update_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignUpdates": {
+    "type": "object",
+    "required": [
+      "items",
+      "pending_count",
+      "attention_count"
+    ],
+    "properties": {
+      "attention_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DesignUpdateItem"
+        }
+      },
+      "pending_count": {
+        "type": "integer",
+        "minimum": 0
       }
     },
     "additionalProperties": false
@@ -2319,6 +2837,38 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "OpenDesignDocumentRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "path"
+    ],
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "OpenDesignDocumentResult": {
+    "type": "object",
+    "required": [
+      "editable_path",
+      "base"
+    ],
+    "properties": {
+      "base": {
+        "$ref": "#/$defs/DesignUpdateBase"
+      },
+      "editable_path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ProposedRevisionItem": {
     "type": "object",
     "required": [
@@ -2415,6 +2965,42 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ResolveDesignUpdateRequestBody": {
+    "type": "object",
+    "required": [
+      "resolution"
+    ],
+    "properties": {
+      "resolution": {
+        "type": "string",
+        "enum": [
+          "use_user_edit",
+          "keep_architect_version"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "RestoreDesignRevisionRequestBody": {
+    "type": "object",
+    "required": [
+      "base_revision",
+      "target_revision",
+      "idempotency_key"
+    ],
+    "properties": {
+      "base_revision": {
+        "type": "string"
+      },
+      "idempotency_key": {
+        "type": "string"
+      },
+      "target_revision": {
         "type": "string"
       }
     },
@@ -4580,6 +5166,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SubmitDesignUpdateRequestBody": {
+    "type": "object",
+    "required": [
+      "base",
+      "path",
+      "markdown",
+      "idempotency_key"
+    ],
+    "properties": {
+      "base": {
+        "$ref": "#/$defs/DesignUpdateBase"
+      },
+      "idempotency_key": {
+        "type": "string"
+      },
+      "markdown": {
+        "type": "string"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "SubmittedBrief": {
     "type": "object",
     "required": [
@@ -5307,6 +5917,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "UndoDesignUpdateRequestBody": {
+    "type": "object",
+    "required": [
+      "idempotency_key"
+    ],
+    "properties": {
+      "idempotency_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "UnreadableWorkspaceChange": {
     "type": "object",
     "properties": {
@@ -5831,9 +6453,19 @@ export function isChangeListVersion(value: unknown): value is ChangeListVersion 
   return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
 }
 
+// isDesignUpdateItem validates a parsed answer against the generated DesignUpdateItem schema.
+export function isDesignUpdateItem(value: unknown): value is DesignUpdateItem {
+  return matchesSchema(value, { $ref: "#/$defs/DesignUpdateItem" });
+}
+
 // isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.
 export function isListTeamAgentOptionsResponseBody(value: unknown): value is ListTeamAgentOptionsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
+}
+
+// isOpenDesignDocumentResult validates a parsed answer against the generated OpenDesignDocumentResult schema.
+export function isOpenDesignDocumentResult(value: unknown): value is OpenDesignDocumentResult {
+  return matchesSchema(value, { $ref: "#/$defs/OpenDesignDocumentResult" });
 }
 
 // isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.

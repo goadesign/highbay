@@ -1,0 +1,264 @@
+// This file declares the Design updates a change owner can save and review.
+package design
+
+import . "goa.design/goa/v3/dsl"
+
+// DesignUpdateBase declares which exact words an edit started from.
+var DesignUpdateBase = Type("DesignUpdateBase", func() {
+	Description("The saved revision or previously accepted edit that supplied the document's text.")
+	OneOf("from", "Select the recorded source of the original text.", func() {
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("revision", func() {
+			Description("The evaluated revision from which the document was opened.")
+			Attribute("request_revision", String, "Exact Change Card revision.", func() { MinLength(1) })
+			Required("request_revision")
+		})
+		Attribute("update", func() {
+			Description("The accepted words of an earlier edit to the same document.")
+			Attribute("update_id", String, "Identifier of the accepted edit.", func() { MinLength(1) })
+			Required("update_id")
+		})
+	})
+	Required("from")
+})
+
+// DesignUpdateAttention describes a queued edit which needs the user's input.
+var DesignUpdateAttention = Type("DesignUpdateAttention", func() {
+	Description("An edit the Architect could not apply without the person's input.")
+	OneOf("attention", "The reason the queue is waiting for a specific response.", func() {
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("conflict", func() {
+			Description("The person and the Architect changed overlapping parts of a document.")
+			Attribute("path", String, "Path of the authored document.")
+			Attribute("section_id", String, "Affected heading anchor when the overlap is inside one section.")
+			Attribute("base_text", String, "Original lines from which the edits began.")
+			Attribute("user_text", String, "The person's accepted replacement lines.")
+			Attribute("architect_text", String, "The replacement lines in the newer proposal.")
+			Required("path", "base_text", "user_text", "architect_text")
+		})
+		Attribute("opened_question", func() {
+			Description("The Architect opened a question the person must answer before the edit can proceed.")
+			Attribute("question_id", String, "Identifier of the question on this change.")
+			Required("question_id")
+		})
+		Attribute("cannot_apply", func() {
+			Description("The Architect found a constraint that prevents applying the edit as supplied.")
+			Attribute("reason", String, "Plain-English reason and the step that can make progress.")
+			Required("reason")
+		})
+	})
+	Required("attention")
+})
+
+// DesignUpdatePending indicates that the Architect has yet to take the saved edit.
+var DesignUpdatePending = Type("DesignUpdatePending", func() {
+	Description("The edit is saved and waiting for its turn.")
+})
+
+// DesignUpdateApplying indicates that the Architect is working on the edit.
+var DesignUpdateApplying = Type("DesignUpdateApplying", func() {
+	Description("The Architect is applying the edit in an isolated draft.")
+})
+
+// DesignUpdateNotApplied indicates that the person kept the Architect's version.
+var DesignUpdateNotApplied = Type("DesignUpdateNotApplied", func() {
+	Description("The person kept the Architect's version and ended the update.")
+})
+
+// DesignUpdateCancelled indicates that the person cancelled a pending edit.
+var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
+	Description("The person cancelled the pending update before the Architect took it.")
+})
+
+// DesignUpdateItem records the words a person saved and the result they reached.
+var DesignUpdateItem = Type("DesignUpdateItem", func() {
+	Description("One saved input in a change's ordered Design updates history.")
+	Attribute("update_id", String, "Identifier issued when Highbay saved the input.")
+	Attribute("accepted_at", String, "Time Highbay saved the input.", func() { Format(FormatDateTime) })
+	Attribute("source", String, "Where the accepted input came from.", func() {
+		Enum("document", "outside_file", "answer", "restore", "undo")
+	})
+	Attribute("base", DesignUpdateBase, "Saved text or revision which the input started from.")
+	OneOf("input", "The exact request Highbay accepted from the person.", func() {
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("document_edit", func() {
+			Description("The text the person saved to a document.")
+			Attribute("path", String, "Repository-relative path of the authored Markdown document.")
+			Attribute("markdown", String, "Full accepted Markdown, including an outside edit to a generated block.")
+			Required("path", "markdown")
+		})
+		Attribute("answer", func() {
+			Description("An answer the person asked the Architect to implement.")
+			Attribute("decision_key", String, "Decision whose answer will change.")
+			Attribute("answer", String, "The person's exact answer.")
+			Required("decision_key", "answer")
+		})
+		Attribute("restore", func() {
+			Description("An earlier design the person wants to restore as a new proposal.")
+			Attribute("target_revision", String, "Revision with the design to restore.")
+			Required("target_revision")
+		})
+		Attribute("undo", func() {
+			Description("An applied update the person wants to reverse while preserving later changes.")
+			Attribute("target_update_id", String, "Applied update to reverse.")
+			Required("target_update_id")
+		})
+	})
+	OneOf("status", "The current outcome of the input.", func() {
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "state")
+		Attribute("pending", DesignUpdatePending)
+		Attribute("applying", DesignUpdateApplying)
+		Attribute("needs_attention", DesignUpdateAttention)
+		Attribute("applied", func() {
+			Description("The update produced an evaluated revision the person can reopen.")
+			Attribute("request_revision", String, "New proposal produced by this update.")
+			Attribute("changes", ArrayOf(StudioChangeItem), "Changed design targets beyond the person's edited words. Empty for wording-only changes.")
+			Required("request_revision", "changes")
+		})
+		Attribute("not_applied", DesignUpdateNotApplied)
+		Attribute("cancelled", DesignUpdateCancelled)
+	})
+	Required("update_id", "accepted_at", "source", "base", "input", "status")
+})
+
+// DesignUpdates contains the saved items visible on the change's current read.
+var DesignUpdates = Type("DesignUpdates", func() {
+	Description("The Design updates saved for one change, ordered by acceptance.")
+	Attribute("items", ArrayOf(DesignUpdateItem), "Saved edits and their current outcomes.")
+	Attribute("pending_count", Int, "Number of pending and applying updates.", func() { Minimum(0) })
+	Attribute("attention_count", Int, "Number of updates waiting for input from the person.", func() { Minimum(0) })
+	Required("items", "pending_count", "attention_count")
+})
+
+// OpenDesignDocumentResult describes the local file the person can edit.
+var OpenDesignDocumentResult = Type("OpenDesignDocumentResult", func() {
+	Description("The change's editable document copy on the computer running Highbay.")
+	Attribute("editable_path", String, "Local path to copy into the person's editor.")
+	Attribute("base", DesignUpdateBase, "Source of the accepted text the editable copy was made from.")
+	Required("editable_path", "base")
+})
+
+// designUpdateMethods declares the browser's writes to the change owner.
+func designUpdateMethods() {
+	Method("submit_design_update", func() {
+		Description("Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card receiving the edit.", func() { MinLength(1) })
+			Attribute("base", DesignUpdateBase, "Saved text that the person edited.")
+			Attribute("path", String, "Repository-relative path of the authored design document.", func() { MinLength(1) })
+			Attribute("markdown", String, "Full replacement Markdown with generated blocks kept intact.")
+			Attribute("idempotency_key", String, "Retry key for these exact accepted words.", func() { MinLength(1); MaxLength(128) })
+			Required("change_id", "base", "path", "markdown", "idempotency_key")
+		})
+		Result(DesignUpdateItem)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates")
+			Response(StatusAccepted)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("open_design_document", func() {
+		Description("Open or create the change owner's local editable copy. Return the existing path if it already holds edits.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card holding this document.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Current proposal containing the document.", func() { MinLength(1) })
+			Attribute("path", String, "Repository-relative path of the authored design document.", func() { MinLength(1) })
+			Required("change_id", "request_revision", "path")
+		})
+		Result(OpenDesignDocumentResult)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-document/open")
+			Response(StatusOK)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("cancel_design_update", func() {
+		Description("Cancel the named update while it is pending and return the saved outcome.")
+		Payload(func() {
+			designUpdateIdentity()
+			Required("change_id", "update_id")
+		})
+		Result(DesignUpdateItem)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/{update_id}/cancel")
+			Response(StatusOK)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("resolve_design_update", func() {
+		Description("Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.")
+		Payload(func() {
+			designUpdateIdentity()
+			Attribute("resolution", String, "Choose whose edit to apply to the conflicting lines.", func() {
+				Enum("use_user_edit", "keep_architect_version")
+			})
+			Required("change_id", "update_id", "resolution")
+		})
+		Result(DesignUpdateItem)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/{update_id}/resolve")
+			Response(StatusOK)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("undo_design_update", func() {
+		Description("Queue a reversal of one applied update while preserving edits accepted after it.")
+		Payload(func() {
+			designUpdateIdentity()
+			Attribute("idempotency_key", String, "Retry key for this reversal.", func() { MinLength(1); MaxLength(128) })
+			Required("change_id", "update_id", "idempotency_key")
+		})
+		Result(DesignUpdateItem)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/{update_id}/undo")
+			Response(StatusAccepted)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("restore_design_revision", func() {
+		Description("Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card holding the design to restore.", func() { MinLength(1) })
+			Attribute("base_revision", String, "Current proposal the person saw before asking to restore.", func() { MinLength(1) })
+			Attribute("target_revision", String, "Earlier design revision the person chose.", func() { MinLength(1) })
+			Attribute("idempotency_key", String, "Retry key for this restore.", func() { MinLength(1); MaxLength(128) })
+			Required("change_id", "base_revision", "target_revision", "idempotency_key")
+		})
+		Result(DesignUpdateItem)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/restore")
+			Response(StatusAccepted)
+			designUpdateErrorResponses()
+		})
+	})
+}
+
+// designUpdateIdentity supplies the address for a state transition on a saved row.
+func designUpdateIdentity() {
+	Attribute("change_id", String, "Change Card owning the update.", func() { MinLength(1) })
+	Attribute("update_id", String, "Saved Design update to act on.", func() { MinLength(1) })
+}
+
+// designUpdateWriteErrors describes outcomes common to user writes on an update.
+func designUpdateWriteErrors() {
+	Error("not_found", ErrorResult, "The named change, document, or Design update does not exist.")
+	Error("conflict", ErrorResult, "The saved revision, update state, or retry key does not permit the requested write.")
+	Error("unprocessable", ErrorResult, "The supplied input cannot be accepted as a Design update.")
+}
+
+// designUpdateErrorResponses maps the write refusals to browser responses.
+func designUpdateErrorResponses() {
+	Response("not_found", StatusNotFound)
+	Response("conflict", StatusConflict)
+	Response("unprocessable", StatusUnprocessableEntity)
+}

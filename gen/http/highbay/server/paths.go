@@ -378,3 +378,33 @@ func SaveDiagramLayoutHighbayPath() string {
 func WriteBaselineLayoutHighbayPath() string {
 	return "/studio/layout/write"
 }
+
+// SubmitDesignUpdateHighbayPath returns the URL path to the highbay service submit_design_update HTTP endpoint.
+func SubmitDesignUpdateHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates", changeID)
+}
+
+// OpenDesignDocumentHighbayPath returns the URL path to the highbay service open_design_document HTTP endpoint.
+func OpenDesignDocumentHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/design-document/open", changeID)
+}
+
+// CancelDesignUpdateHighbayPath returns the URL path to the highbay service cancel_design_update HTTP endpoint.
+func CancelDesignUpdateHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/cancel", changeID, updateID)
+}
+
+// ResolveDesignUpdateHighbayPath returns the URL path to the highbay service resolve_design_update HTTP endpoint.
+func ResolveDesignUpdateHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/resolve", changeID, updateID)
+}
+
+// UndoDesignUpdateHighbayPath returns the URL path to the highbay service undo_design_update HTTP endpoint.
+func UndoDesignUpdateHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/undo", changeID, updateID)
+}
+
+// RestoreDesignRevisionHighbayPath returns the URL path to the highbay service restore_design_revision HTTP endpoint.
+func RestoreDesignRevisionHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/restore", changeID)
+}

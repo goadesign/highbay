@@ -2988,6 +2988,602 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates")},
+		JSONType:    "object",
+		Description: "The change owner's current Design updates history, available when the user reads this change with get_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier issued when Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "Time Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Where the accepted input came from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base")},
+		JSONType:    "object",
+		Description: "Saved text or revision which the input started from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "Select the recorded source of the original text.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"revision",
+			"update",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The evaluated revision from which the document was opened.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact Change Card revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The accepted words of an earlier edit to the same document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The exact request Highbay accepted from the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"document_edit",
+			"answer",
+			"restore",
+			"undo",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The text the person saved to a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Repository-relative path of the authored Markdown document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("markdown")},
+		JSONType:    "string",
+		Description: "Full accepted Markdown, including an outside edit to a generated block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An answer the person asked the Architect to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An earlier design the person wants to restore as a new proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_revision")},
+		JSONType:    "string",
+		Description: "Revision with the design to restore.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An applied update the person wants to reverse while preserving later changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_update_id")},
+		JSONType:    "string",
+		Description: "Applied update to reverse.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The current outcome of the input.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"pending",
+			"applying",
+			"needs_attention",
+			"applied",
+			"not_applied",
+			"cancelled",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The edit is saved and waiting for its turn.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The Architect is applying the edit in an isolated draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "An edit the Architect could not apply without the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The reason the queue is waiting for a specific response.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+		DiscriminatorValues: []string{
+			"conflict",
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The person and the Architect changed overlapping parts of a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path of the authored document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		JSONType:    "string",
+		Description: "Affected heading anchor when the overlap is inside one section.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
+		JSONType:    "string",
+		Description: "Original lines from which the edits began.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
+		JSONType:    "string",
+		Description: "The person's accepted replacement lines.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
+		JSONType:    "string",
+		Description: "The replacement lines in the newer proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect opened a question the person must answer before the edit can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason and the step that can make progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The update produced an evaluated revision the person can reopen.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "New proposal produced by this update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person kept the Architect's version and ended the update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "not_applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person cancelled the pending update before the Architect took it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "cancelled",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("pending_count")},
+		JSONType:    "integer",
+		Description: "Number of pending and applying updates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
+		JSONType:    "integer",
+		Description: "Number of updates waiting for input from the person.",
+	},
 }
 var beginChangePayloadFields = []tools.FieldMetadata{
 	{
@@ -4353,6 +4949,602 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates")},
+		JSONType:    "object",
+		Description: "The change owner's current Design updates history, available when the user reads this change with get_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier issued when Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "Time Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Where the accepted input came from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base")},
+		JSONType:    "object",
+		Description: "Saved text or revision which the input started from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "Select the recorded source of the original text.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"revision",
+			"update",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The evaluated revision from which the document was opened.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact Change Card revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The accepted words of an earlier edit to the same document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The exact request Highbay accepted from the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"document_edit",
+			"answer",
+			"restore",
+			"undo",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The text the person saved to a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Repository-relative path of the authored Markdown document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("markdown")},
+		JSONType:    "string",
+		Description: "Full accepted Markdown, including an outside edit to a generated block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An answer the person asked the Architect to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An earlier design the person wants to restore as a new proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_revision")},
+		JSONType:    "string",
+		Description: "Revision with the design to restore.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An applied update the person wants to reverse while preserving later changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_update_id")},
+		JSONType:    "string",
+		Description: "Applied update to reverse.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The current outcome of the input.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"pending",
+			"applying",
+			"needs_attention",
+			"applied",
+			"not_applied",
+			"cancelled",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The edit is saved and waiting for its turn.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The Architect is applying the edit in an isolated draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "An edit the Architect could not apply without the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The reason the queue is waiting for a specific response.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+		DiscriminatorValues: []string{
+			"conflict",
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The person and the Architect changed overlapping parts of a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path of the authored document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		JSONType:    "string",
+		Description: "Affected heading anchor when the overlap is inside one section.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
+		JSONType:    "string",
+		Description: "Original lines from which the edits began.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
+		JSONType:    "string",
+		Description: "The person's accepted replacement lines.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
+		JSONType:    "string",
+		Description: "The replacement lines in the newer proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect opened a question the person must answer before the edit can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason and the step that can make progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The update produced an evaluated revision the person can reopen.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "New proposal produced by this update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person kept the Architect's version and ended the update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "not_applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person cancelled the pending update before the Architect took it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "cancelled",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("pending_count")},
+		JSONType:    "integer",
+		Description: "Number of pending and applying updates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
+		JSONType:    "integer",
+		Description: "Number of updates waiting for input from the person.",
+	},
 }
 var declineRevisionPayloadFields = []tools.FieldMetadata{
 	{
@@ -5543,6 +6735,602 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates")},
+		JSONType:    "object",
+		Description: "The change owner's current Design updates history, available when the user reads this change with get_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier issued when Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "Time Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Where the accepted input came from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base")},
+		JSONType:    "object",
+		Description: "Saved text or revision which the input started from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "Select the recorded source of the original text.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"revision",
+			"update",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The evaluated revision from which the document was opened.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact Change Card revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The accepted words of an earlier edit to the same document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The exact request Highbay accepted from the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"document_edit",
+			"answer",
+			"restore",
+			"undo",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The text the person saved to a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Repository-relative path of the authored Markdown document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("markdown")},
+		JSONType:    "string",
+		Description: "Full accepted Markdown, including an outside edit to a generated block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An answer the person asked the Architect to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An earlier design the person wants to restore as a new proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_revision")},
+		JSONType:    "string",
+		Description: "Revision with the design to restore.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An applied update the person wants to reverse while preserving later changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_update_id")},
+		JSONType:    "string",
+		Description: "Applied update to reverse.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The current outcome of the input.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"pending",
+			"applying",
+			"needs_attention",
+			"applied",
+			"not_applied",
+			"cancelled",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The edit is saved and waiting for its turn.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The Architect is applying the edit in an isolated draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "An edit the Architect could not apply without the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The reason the queue is waiting for a specific response.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+		DiscriminatorValues: []string{
+			"conflict",
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The person and the Architect changed overlapping parts of a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path of the authored document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		JSONType:    "string",
+		Description: "Affected heading anchor when the overlap is inside one section.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
+		JSONType:    "string",
+		Description: "Original lines from which the edits began.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
+		JSONType:    "string",
+		Description: "The person's accepted replacement lines.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
+		JSONType:    "string",
+		Description: "The replacement lines in the newer proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect opened a question the person must answer before the edit can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason and the step that can make progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The update produced an evaluated revision the person can reopen.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "New proposal produced by this update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person kept the Architect's version and ended the update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "not_applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person cancelled the pending update before the Architect took it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "cancelled",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("pending_count")},
+		JSONType:    "integer",
+		Description: "Number of pending and applying updates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
+		JSONType:    "integer",
+		Description: "Number of updates waiting for input from the person.",
 	},
 }
 var diffPayloadFields = []tools.FieldMetadata{
@@ -8562,6 +10350,602 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates")},
+		JSONType:    "object",
+		Description: "The change owner's current Design updates history, available when the user reads this change with get_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier issued when Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "Time Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Where the accepted input came from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base")},
+		JSONType:    "object",
+		Description: "Saved text or revision which the input started from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "Select the recorded source of the original text.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"revision",
+			"update",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The evaluated revision from which the document was opened.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact Change Card revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The accepted words of an earlier edit to the same document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The exact request Highbay accepted from the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"document_edit",
+			"answer",
+			"restore",
+			"undo",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The text the person saved to a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Repository-relative path of the authored Markdown document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("markdown")},
+		JSONType:    "string",
+		Description: "Full accepted Markdown, including an outside edit to a generated block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An answer the person asked the Architect to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An earlier design the person wants to restore as a new proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_revision")},
+		JSONType:    "string",
+		Description: "Revision with the design to restore.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An applied update the person wants to reverse while preserving later changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_update_id")},
+		JSONType:    "string",
+		Description: "Applied update to reverse.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The current outcome of the input.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"pending",
+			"applying",
+			"needs_attention",
+			"applied",
+			"not_applied",
+			"cancelled",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The edit is saved and waiting for its turn.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The Architect is applying the edit in an isolated draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "An edit the Architect could not apply without the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The reason the queue is waiting for a specific response.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+		DiscriminatorValues: []string{
+			"conflict",
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The person and the Architect changed overlapping parts of a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path of the authored document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		JSONType:    "string",
+		Description: "Affected heading anchor when the overlap is inside one section.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
+		JSONType:    "string",
+		Description: "Original lines from which the edits began.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
+		JSONType:    "string",
+		Description: "The person's accepted replacement lines.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
+		JSONType:    "string",
+		Description: "The replacement lines in the newer proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect opened a question the person must answer before the edit can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason and the step that can make progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The update produced an evaluated revision the person can reopen.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "New proposal produced by this update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person kept the Architect's version and ended the update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "not_applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person cancelled the pending update before the Architect took it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "cancelled",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("pending_count")},
+		JSONType:    "integer",
+		Description: "Number of pending and applying updates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
+		JSONType:    "integer",
+		Description: "Number of updates waiting for input from the person.",
 	},
 }
 var getLiveTargetPayloadFields = []tools.FieldMetadata{
@@ -17363,6 +19747,602 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates")},
+		JSONType:    "object",
+		Description: "The change owner's current Design updates history, available when the user reads this change with get_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier issued when Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "Time Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Where the accepted input came from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base")},
+		JSONType:    "object",
+		Description: "Saved text or revision which the input started from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "Select the recorded source of the original text.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"revision",
+			"update",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The evaluated revision from which the document was opened.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact Change Card revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The accepted words of an earlier edit to the same document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The exact request Highbay accepted from the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"document_edit",
+			"answer",
+			"restore",
+			"undo",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The text the person saved to a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Repository-relative path of the authored Markdown document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("markdown")},
+		JSONType:    "string",
+		Description: "Full accepted Markdown, including an outside edit to a generated block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An answer the person asked the Architect to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An earlier design the person wants to restore as a new proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_revision")},
+		JSONType:    "string",
+		Description: "Revision with the design to restore.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An applied update the person wants to reverse while preserving later changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_update_id")},
+		JSONType:    "string",
+		Description: "Applied update to reverse.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The current outcome of the input.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"pending",
+			"applying",
+			"needs_attention",
+			"applied",
+			"not_applied",
+			"cancelled",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The edit is saved and waiting for its turn.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The Architect is applying the edit in an isolated draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "An edit the Architect could not apply without the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The reason the queue is waiting for a specific response.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+		DiscriminatorValues: []string{
+			"conflict",
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The person and the Architect changed overlapping parts of a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path of the authored document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		JSONType:    "string",
+		Description: "Affected heading anchor when the overlap is inside one section.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
+		JSONType:    "string",
+		Description: "Original lines from which the edits began.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
+		JSONType:    "string",
+		Description: "The person's accepted replacement lines.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
+		JSONType:    "string",
+		Description: "The replacement lines in the newer proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect opened a question the person must answer before the edit can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason and the step that can make progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The update produced an evaluated revision the person can reopen.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "New proposal produced by this update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person kept the Architect's version and ended the update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "not_applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person cancelled the pending update before the Architect took it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "cancelled",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("pending_count")},
+		JSONType:    "integer",
+		Description: "Number of pending and applying updates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
+		JSONType:    "integer",
+		Description: "Number of updates waiting for input from the person.",
+	},
 }
 var readCheckOutputPayloadFields = []tools.FieldMetadata{
 	{
@@ -21386,6 +24366,602 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("early_agreement_review"), tools.FixedField("late_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates")},
+		JSONType:    "object",
+		Description: "The change owner's current Design updates history, available when the user reads this change with get_change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved edits and their current outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier issued when Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "Time Highbay saved the input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Where the accepted input came from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base")},
+		JSONType:    "object",
+		Description: "Saved text or revision which the input started from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "Select the recorded source of the original text.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"revision",
+			"update",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The evaluated revision from which the document was opened.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact Change Card revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "revision",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from")},
+		JSONType:    "object",
+		Description: "The accepted words of an earlier edit to the same document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("base"), tools.FixedField("from"), tools.FixedField("kind")},
+				Value:         "update",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The exact request Highbay accepted from the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"document_edit",
+			"answer",
+			"restore",
+			"undo",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The text the person saved to a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Repository-relative path of the authored Markdown document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("markdown")},
+		JSONType:    "string",
+		Description: "Full accepted Markdown, including an outside edit to a generated block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "document_edit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An answer the person asked the Architect to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An earlier design the person wants to restore as a new proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_revision")},
+		JSONType:    "string",
+		Description: "Revision with the design to restore.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "An applied update the person wants to reverse while preserving later changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("target_update_id")},
+		JSONType:    "string",
+		Description: "Applied update to reverse.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "undo",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The current outcome of the input.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"pending",
+			"applying",
+			"needs_attention",
+			"applied",
+			"not_applied",
+			"cancelled",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The edit is saved and waiting for its turn.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "pending",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The Architect is applying the edit in an isolated draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "An edit the Architect could not apply without the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The reason the queue is waiting for a specific response.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+		},
+		DiscriminatorValues: []string{
+			"conflict",
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The person and the Architect changed overlapping parts of a document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path of the authored document.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		JSONType:    "string",
+		Description: "Affected heading anchor when the overlap is inside one section.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
+		JSONType:    "string",
+		Description: "Original lines from which the edits began.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
+		JSONType:    "string",
+		Description: "The person's accepted replacement lines.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
+		JSONType:    "string",
+		Description: "The replacement lines in the newer proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect opened a question the person must answer before the edit can proceed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Identifier of the question on this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason and the step that can make progress.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The update produced an evaluated revision the person can reopen.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "New proposal produced by this update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes")},
+		JSONType:    "array",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Domain item category.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Item key within its kind (or parent_key scope).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("parent_key")},
+		JSONType:    "string",
+		Description: "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Diff classification against the comparison baseline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Display title or summary (baseline title when change is removed, current title otherwise).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person kept the Architect's version and ended the update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "not_applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "object",
+		Description: "The person cancelled the pending update before the Architect took it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "cancelled",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("pending_count")},
+		JSONType:    "integer",
+		Description: "Number of pending and applying updates.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
+		JSONType:    "integer",
+		Description: "Number of updates waiting for input from the person.",
 	},
 }
 var startLiveTargetPayloadFields = []tools.FieldMetadata{
@@ -26561,6 +30137,9 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = encodeDesignUpdatesToDesignUpdatesTransport(in.DesignUpdates)
+	}
 	return json.Marshal(out)
 }
 
@@ -26671,6 +30250,9 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
+	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
 	}
 	return out, nil
 }
@@ -27114,6 +30696,9 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = encodeDesignUpdatesToDesignUpdatesTransport(in.DesignUpdates)
+	}
 	return json.Marshal(out)
 }
 
@@ -27224,6 +30809,9 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
+	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
 	}
 	return out, nil
 }
@@ -27366,6 +30954,9 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = encodeDesignUpdatesToDesignUpdatesTransport(in.DesignUpdates)
+	}
 	return json.Marshal(out)
 }
 
@@ -27476,6 +31067,9 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
+	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
 	}
 	return out, nil
 }
@@ -28302,6 +31896,9 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = encodeDesignUpdatesToDesignUpdatesTransport(in.DesignUpdates)
+	}
 	return json.Marshal(out)
 }
 
@@ -28412,6 +32009,9 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
+	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
 	}
 	return out, nil
 }
@@ -30396,6 +33996,9 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = encodeDesignUpdatesToDesignUpdatesTransport(in.DesignUpdates)
+	}
 	return json.Marshal(out)
 }
 
@@ -30506,6 +34109,9 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
+	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
 	}
 	return out, nil
 }
@@ -31371,6 +34977,9 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(in.EarlyAgreementReview)
 	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = encodeDesignUpdatesToDesignUpdatesTransport(in.DesignUpdates)
+	}
 	return json.Marshal(out)
 }
 
@@ -31481,6 +35090,9 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 	}
 	if in.EarlyAgreementReview != nil {
 		out.EarlyAgreementReview = decodeEarlyAgreementReviewTransportToEarlyAgreementReview(in.EarlyAgreementReview)
+	}
+	if in.DesignUpdates != nil {
+		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
 	}
 	return out, nil
 }
@@ -33502,6 +37114,13 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "design_updates":
+			if err := validateProposeChangeResultDesignUpdatesTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The change owner's current Design updates history, available when the user reads this change with get_change.",
+			); err != nil {
+				return err
+			}
 		case "draft_answers":
 			if err := validateProposeChangeResultRootAnswersJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -33614,6 +37233,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"approval",
 				"change_id",
 				"confirmed_by",
+				"design_updates",
 				"draft_answers",
 				"early_agreement_review",
 				"examples",
@@ -33974,6 +37594,904 @@ func validateProposeChangeResultAgentWrittenTestsTransportJSONValue(path string,
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
 				"notice",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdatesTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdatesTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attention_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of updates waiting for input from the person.",
+			); err != nil {
+				return err
+			}
+		case "items":
+			if err := validateProposeChangeResultDesignUpdatesTransportItemsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved edits and their current outcomes.",
+			); err != nil {
+				return err
+			}
+		case "pending_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of pending and applying updates.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attention_count",
+				"items",
+				"pending_count",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdatesTransportItemsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdatesTransportItemsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultDesignUpdateItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepted_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Time Highbay saved the input.",
+			); err != nil {
+				return err
+			}
+		case "base":
+			if err := validateProposeChangeResultDesignUpdateBaseTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved text or revision which the input started from.",
+			); err != nil {
+				return err
+			}
+		case "input":
+			if err := validateProposeChangeResultDesignUpdateItemTransportInputJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact request Highbay accepted from the person.",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the accepted input came from.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current outcome of the input.",
+			); err != nil {
+				return err
+			}
+		case "update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier issued when Highbay saved the input.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepted_at",
+				"base",
+				"input",
+				"source",
+				"status",
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateBaseTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateBaseTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "from":
+			if err := validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Select the recorded source of the original text.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"from",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateBaseTransportFromJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"revision", "update"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "revision":
+		return validateProposeChangeResultFromRevisionTransportJSONValue(path, branch, "The evaluated revision from which the document was opened.")
+	case "update":
+		return validateProposeChangeResultFromUpdateTransportJSONValue(path, branch, "The accepted words of an earlier edit to the same document.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"revision", "update"})
+	}
+}
+
+// validateProposeChangeResultFromRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultFromRevisionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Change Card revision.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultFromUpdateTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultFromUpdateTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the accepted edit.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateItemTransportInputJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateItemTransportInputJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"document_edit", "answer", "restore", "undo"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "document_edit":
+		return validateProposeChangeResultInputDocumentEditTransportJSONValue(path, branch, "The text the person saved to a document.")
+	case "answer":
+		return validateProposeChangeResultInputAnswerTransportJSONValue(path, branch, "An answer the person asked the Architect to implement.")
+	case "restore":
+		return validateProposeChangeResultInputRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
+	case "undo":
+		return validateProposeChangeResultInputUndoTransportJSONValue(path, branch, "An applied update the person wants to reverse while preserving later changes.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"document_edit", "answer", "restore", "undo"})
+	}
+}
+
+// validateProposeChangeResultInputDocumentEditTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultInputDocumentEditTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "markdown":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full accepted Markdown, including an outside edit to a generated block.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative path of the authored Markdown document.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"markdown",
+				"path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultInputAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultInputAnswerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's exact answer.",
+			); err != nil {
+				return err
+			}
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Decision whose answer will change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"decision_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultInputRestoreTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultInputRestoreTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision with the design to restore.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultInputUndoTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultInputUndoTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target_update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Applied update to reverse.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target_update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateItemTransportStatusJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"pending", "applying", "needs_attention", "applied", "not_applied", "cancelled"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "pending":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "applying":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "needs_attention":
+		return validateProposeChangeResultDesignUpdateAttentionTransportJSONValue(path, branch, "")
+	case "applied":
+		return validateProposeChangeResultStatusAppliedTransportJSONValue(path, branch, "The update produced an evaluated revision the person can reopen.")
+	case "not_applied":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "cancelled":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"pending", "applying", "needs_attention", "applied", "not_applied", "cancelled"})
+	}
+}
+
+// validateProposeChangeResultDesignUpdateAttentionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateAttentionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attention":
+			if err := validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The reason the queue is waiting for a specific response.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attention",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"conflict", "opened_question", "cannot_apply"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "conflict":
+		return validateProposeChangeResultAttentionConflictTransportJSONValue(path, branch, "The person and the Architect changed overlapping parts of a document.")
+	case "opened_question":
+		return validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
+	case "cannot_apply":
+		return validateProposeChangeResultAttentionCannotApplyTransportJSONValue(path, branch, "The Architect found a constraint that prevents applying the edit as supplied.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"conflict", "opened_question", "cannot_apply"})
+	}
+}
+
+// validateProposeChangeResultAttentionConflictTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultAttentionConflictTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "architect_text":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The replacement lines in the newer proposal.",
+			); err != nil {
+				return err
+			}
+		case "base_text":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Original lines from which the edits began.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path of the authored document.",
+			); err != nil {
+				return err
+			}
+		case "section_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Affected heading anchor when the overlap is inside one section.",
+			); err != nil {
+				return err
+			}
+		case "user_text":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's accepted replacement lines.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"architect_text",
+				"base_text",
+				"path",
+				"section_id",
+				"user_text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultAttentionOpenedQuestionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the question on this change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultAttentionCannotApplyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultAttentionCannotApplyTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English reason and the step that can make progress.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultStatusAppliedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStatusAppliedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "changes":
+			if err := validateProposeChangeResultStatusAppliedTransportChangesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "New proposal produced by this update.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"changes",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultStatusAppliedTransportChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStatusAppliedTransportChangesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultStudioChangeItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultStudioChangeItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultStudioChangeItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "after":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
+			); err != nil {
+				return err
+			}
+		case "change":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Diff classification against the comparison baseline.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Item key within its kind (or parent_key scope).",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Domain item category.",
+			); err != nil {
+				return err
+			}
+		case "parent_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display title or summary (baseline title when change is removed, current title otherwise).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
+				"change",
+				"key",
+				"kind",
+				"parent_key",
+				"title",
 			})
 		}
 	}
@@ -42403,7 +46921,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "changes":
-			if err := validateGetStudioSnapshotResultRootChangesJSONValue(
+			if err := validateProposeChangeResultStatusAppliedTransportChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -42828,114 +47346,6 @@ func validateGetStudioSnapshotResultStudioAreaItemTransportJSONValue(path string
 				"description",
 				"key",
 				"owned_state",
-				"title",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetStudioSnapshotResultRootChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultRootChangesJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioChangeItemTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "after":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
-			); err != nil {
-				return err
-			}
-		case "before":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.",
-			); err != nil {
-				return err
-			}
-		case "change":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Diff classification against the comparison baseline.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Item key within its kind (or parent_key scope).",
-			); err != nil {
-				return err
-			}
-		case "kind":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Domain item category.",
-			); err != nil {
-				return err
-			}
-		case "parent_key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.",
-			); err != nil {
-				return err
-			}
-		case "title":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Display title or summary (baseline title when change is removed, current title otherwise).",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"after",
-				"before",
-				"change",
-				"key",
-				"kind",
-				"parent_key",
 				"title",
 			})
 		}
@@ -47288,6 +51698,302 @@ func decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v *toolhttp.Early
 
 	return res
 }
+func decodeDesignUpdatesTransportToDesignUpdates(v *toolhttp.DesignUpdatesTransport) *DesignUpdates {
+	res := &DesignUpdates{
+		PendingCount:   *v.PendingCount,
+		AttentionCount: *v.AttentionCount,
+	}
+	res.Items = make([]*DesignUpdateItem, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = decodeDesignUpdateItemTransportToDesignUpdateItem(val)
+	}
+
+	return res
+}
+func decodeDesignUpdateItemTransportToDesignUpdateItem(v *toolhttp.DesignUpdateItemTransport) *DesignUpdateItem {
+	res := &DesignUpdateItem{
+		UpdateID:   *v.UpdateID,
+		AcceptedAt: *v.AcceptedAt,
+		Source:     *v.Source,
+	}
+	res.Base = decodeDesignUpdateBaseTransportToDesignUpdateBase(v.Base)
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *InputDocumentEdit
+		if actual != nil {
+			obj = decodeInputDocumentEditTransportToInputDocumentEdit(actual)
+		}
+		u := res.Input
+		u.SetDocumentEdit((*InputDocumentEdit)(obj))
+		res.Input = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *InputAnswer
+		if actual != nil {
+			obj = decodeInputAnswerTransportToInputAnswer(actual)
+		}
+		u := res.Input
+		u.SetAnswer((*InputAnswer)(obj))
+		res.Input = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *InputRestore
+		if actual != nil {
+			obj = decodeInputRestoreTransportToInputRestore(actual)
+		}
+		u := res.Input
+		u.SetRestore((*InputRestore)(obj))
+		res.Input = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *InputUndo
+		if actual != nil {
+			obj = decodeInputUndoTransportToInputUndo(actual)
+		}
+		u := res.Input
+		u.SetUndo((*InputUndo)(obj))
+		res.Input = u
+	}
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *DesignUpdatePending
+		if actual != nil {
+			obj = decodeDesignUpdatePendingTransportToDesignUpdatePending(actual)
+		}
+		u := res.Status
+		u.SetPending((*DesignUpdatePending)(obj))
+		res.Status = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *DesignUpdateApplying
+		if actual != nil {
+			obj = decodeDesignUpdateApplyingTransportToDesignUpdateApplying(actual)
+		}
+		u := res.Status
+		u.SetApplying((*DesignUpdateApplying)(obj))
+		res.Status = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *DesignUpdateAttention
+		if actual != nil {
+			obj = decodeDesignUpdateAttentionTransportToDesignUpdateAttention(actual)
+		}
+		u := res.Status
+		u.SetNeedsAttention((*DesignUpdateAttention)(obj))
+		res.Status = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *StatusApplied
+		if actual != nil {
+			obj = decodeStatusAppliedTransportToStatusApplied(actual)
+		}
+		u := res.Status
+		u.SetApplied((*StatusApplied)(obj))
+		res.Status = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *DesignUpdateNotApplied
+		if actual != nil {
+			obj = decodeDesignUpdateNotAppliedTransportToDesignUpdateNotApplied(actual)
+		}
+		u := res.Status
+		u.SetNotApplied((*DesignUpdateNotApplied)(obj))
+		res.Status = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *DesignUpdateCancelled
+		if actual != nil {
+			obj = decodeDesignUpdateCancelledTransportToDesignUpdateCancelled(actual)
+		}
+		u := res.Status
+		u.SetCancelled((*DesignUpdateCancelled)(obj))
+		res.Status = u
+	}
+
+	return res
+}
+func decodeDesignUpdateBaseTransportToDesignUpdateBase(v *toolhttp.DesignUpdateBaseTransport) *DesignUpdateBase {
+	res := &DesignUpdateBase{}
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *FromRevision
+		if actual != nil {
+			obj = decodeFromRevisionTransportToFromRevision(actual)
+		}
+		u := res.From
+		u.SetRevision((*FromRevision)(obj))
+		res.From = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *FromUpdate
+		if actual != nil {
+			obj = decodeFromUpdateTransportToFromUpdate(actual)
+		}
+		u := res.From
+		u.SetUpdate((*FromUpdate)(obj))
+		res.From = u
+	}
+
+	return res
+}
+func decodeFromRevisionTransportToFromRevision(v *toolhttp.FromRevisionTransport) *FromRevision {
+	res := &FromRevision{
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+func decodeFromUpdateTransportToFromUpdate(v *toolhttp.FromUpdateTransport) *FromUpdate {
+	res := &FromUpdate{
+		UpdateID: *v.UpdateID,
+	}
+
+	return res
+}
+func decodeInputDocumentEditTransportToInputDocumentEdit(v *toolhttp.InputDocumentEditTransport) *InputDocumentEdit {
+	res := &InputDocumentEdit{
+		Path:     *v.Path,
+		Markdown: *v.Markdown,
+	}
+
+	return res
+}
+func decodeInputAnswerTransportToInputAnswer(v *toolhttp.InputAnswerTransport) *InputAnswer {
+	res := &InputAnswer{
+		DecisionKey: *v.DecisionKey,
+		Answer:      *v.Answer,
+	}
+
+	return res
+}
+func decodeInputRestoreTransportToInputRestore(v *toolhttp.InputRestoreTransport) *InputRestore {
+	res := &InputRestore{
+		TargetRevision: *v.TargetRevision,
+	}
+
+	return res
+}
+func decodeInputUndoTransportToInputUndo(v *toolhttp.InputUndoTransport) *InputUndo {
+	res := &InputUndo{
+		TargetUpdateID: *v.TargetUpdateID,
+	}
+
+	return res
+}
+func decodeDesignUpdatePendingTransportToDesignUpdatePending(v *toolhttp.DesignUpdatePendingTransport) *DesignUpdatePending {
+	res := &DesignUpdatePending{}
+
+	return res
+}
+func decodeDesignUpdateApplyingTransportToDesignUpdateApplying(v *toolhttp.DesignUpdateApplyingTransport) *DesignUpdateApplying {
+	res := &DesignUpdateApplying{}
+
+	return res
+}
+func decodeDesignUpdateAttentionTransportToDesignUpdateAttention(v *toolhttp.DesignUpdateAttentionTransport) *DesignUpdateAttention {
+	res := &DesignUpdateAttention{}
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *AttentionConflict
+		if actual != nil {
+			obj = decodeAttentionConflictTransportToAttentionConflict(actual)
+		}
+		u := res.Attention
+		u.SetConflict((*AttentionConflict)(obj))
+		res.Attention = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *AttentionOpenedQuestion
+		if actual != nil {
+			obj = decodeAttentionOpenedQuestionTransportToAttentionOpenedQuestion(actual)
+		}
+		u := res.Attention
+		u.SetOpenedQuestion((*AttentionOpenedQuestion)(obj))
+		res.Attention = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *AttentionCannotApply
+		if actual != nil {
+			obj = decodeAttentionCannotApplyTransportToAttentionCannotApply(actual)
+		}
+		u := res.Attention
+		u.SetCannotApply((*AttentionCannotApply)(obj))
+		res.Attention = u
+	}
+
+	return res
+}
+func decodeAttentionConflictTransportToAttentionConflict(v *toolhttp.AttentionConflictTransport) *AttentionConflict {
+	res := &AttentionConflict{
+		Path:          *v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      *v.BaseText,
+		UserText:      *v.UserText,
+		ArchitectText: *v.ArchitectText,
+	}
+
+	return res
+}
+func decodeAttentionOpenedQuestionTransportToAttentionOpenedQuestion(v *toolhttp.AttentionOpenedQuestionTransport) *AttentionOpenedQuestion {
+	res := &AttentionOpenedQuestion{
+		QuestionID: *v.QuestionID,
+	}
+
+	return res
+}
+func decodeAttentionCannotApplyTransportToAttentionCannotApply(v *toolhttp.AttentionCannotApplyTransport) *AttentionCannotApply {
+	res := &AttentionCannotApply{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+func decodeStatusAppliedTransportToStatusApplied(v *toolhttp.StatusAppliedTransport) *StatusApplied {
+	res := &StatusApplied{
+		RequestRevision: *v.RequestRevision,
+	}
+	res.Changes = make([]*StudioChangeItem, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = decodeStudioChangeItemTransportToStudioChangeItem(val)
+	}
+
+	return res
+}
+func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeItemTransport) *StudioChangeItem {
+	res := &StudioChangeItem{
+		Kind:      *v.Kind,
+		Key:       *v.Key,
+		ParentKey: v.ParentKey,
+		Change:    *v.Change,
+		Title:     *v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+func decodeDesignUpdateNotAppliedTransportToDesignUpdateNotApplied(v *toolhttp.DesignUpdateNotAppliedTransport) *DesignUpdateNotApplied {
+	res := &DesignUpdateNotApplied{}
+
+	return res
+}
+func decodeDesignUpdateCancelledTransportToDesignUpdateCancelled(v *toolhttp.DesignUpdateCancelledTransport) *DesignUpdateCancelled {
+	res := &DesignUpdateCancelled{}
+
+	return res
+}
 func encodeAmbiguityQuestionToAmbiguityQuestionTransport(v *AmbiguityQuestion) *toolhttp.AmbiguityQuestionTransport {
 	res := &toolhttp.AmbiguityQuestionTransport{
 		ID:          &v.ID,
@@ -47596,6 +52302,310 @@ func encodeEarlyAgreementReviewToEarlyAgreementReviewTransport(v *EarlyAgreement
 		}
 		res.LateFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
 	}
+
+	return res
+}
+func encodeDesignUpdatesToDesignUpdatesTransport(v *DesignUpdates) *toolhttp.DesignUpdatesTransport {
+	res := &toolhttp.DesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*toolhttp.DesignUpdateItemTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateItemToDesignUpdateItemTransport(val)
+	}
+
+	return res
+}
+func encodeDesignUpdateItemToDesignUpdateItemTransport(v *DesignUpdateItem) *toolhttp.DesignUpdateItemTransport {
+	res := &toolhttp.DesignUpdateItemTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignUpdateBaseToDesignUpdateBaseTransport(v.Base)
+	var inputValue toolhttp.Input
+	switch string(v.Input.Kind()) {
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *toolhttp.InputDocumentEditTransport
+		if actual != nil {
+			obj = encodeInputDocumentEditToInputDocumentEditTransport(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*toolhttp.InputDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *toolhttp.InputAnswerTransport
+		if actual != nil {
+			obj = encodeInputAnswerToInputAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*toolhttp.InputAnswerTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *toolhttp.InputRestoreTransport
+		if actual != nil {
+			obj = encodeInputRestoreToInputRestoreTransport(actual)
+		}
+		u := inputValue
+		u.SetRestore((*toolhttp.InputRestoreTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *toolhttp.InputUndoTransport
+		if actual != nil {
+			obj = encodeInputUndoToInputUndoTransport(actual)
+		}
+		u := inputValue
+		u.SetUndo((*toolhttp.InputUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue toolhttp.Status
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *toolhttp.DesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToDesignUpdatePendingTransport(actual)
+		}
+		u := statusValue
+		u.SetPending((*toolhttp.DesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *toolhttp.DesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToDesignUpdateApplyingTransport(actual)
+		}
+		u := statusValue
+		u.SetApplying((*toolhttp.DesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *toolhttp.DesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToDesignUpdateAttentionTransport(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*toolhttp.DesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *toolhttp.StatusAppliedTransport
+		if actual != nil {
+			obj = encodeStatusAppliedToStatusAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetApplied((*toolhttp.StatusAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *toolhttp.DesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToDesignUpdateNotAppliedTransport(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*toolhttp.DesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *toolhttp.DesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToDesignUpdateCancelledTransport(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*toolhttp.DesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+func encodeDesignUpdateBaseToDesignUpdateBaseTransport(v *DesignUpdateBase) *toolhttp.DesignUpdateBaseTransport {
+	res := &toolhttp.DesignUpdateBaseTransport{}
+	var fromValue toolhttp.From
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *toolhttp.FromRevisionTransport
+		if actual != nil {
+			obj = encodeFromRevisionToFromRevisionTransport(actual)
+		}
+		u := fromValue
+		u.SetRevision((*toolhttp.FromRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *toolhttp.FromUpdateTransport
+		if actual != nil {
+			obj = encodeFromUpdateToFromUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*toolhttp.FromUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+func encodeFromRevisionToFromRevisionTransport(v *FromRevision) *toolhttp.FromRevisionTransport {
+	res := &toolhttp.FromRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+func encodeFromUpdateToFromUpdateTransport(v *FromUpdate) *toolhttp.FromUpdateTransport {
+	res := &toolhttp.FromUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+func encodeInputDocumentEditToInputDocumentEditTransport(v *InputDocumentEdit) *toolhttp.InputDocumentEditTransport {
+	res := &toolhttp.InputDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+func encodeInputAnswerToInputAnswerTransport(v *InputAnswer) *toolhttp.InputAnswerTransport {
+	res := &toolhttp.InputAnswerTransport{
+		DecisionKey: &v.DecisionKey,
+		Answer:      &v.Answer,
+	}
+
+	return res
+}
+func encodeInputRestoreToInputRestoreTransport(v *InputRestore) *toolhttp.InputRestoreTransport {
+	res := &toolhttp.InputRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+func encodeInputUndoToInputUndoTransport(v *InputUndo) *toolhttp.InputUndoTransport {
+	res := &toolhttp.InputUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+func encodeDesignUpdatePendingToDesignUpdatePendingTransport(v *DesignUpdatePending) *toolhttp.DesignUpdatePendingTransport {
+	res := &toolhttp.DesignUpdatePendingTransport{}
+
+	return res
+}
+func encodeDesignUpdateApplyingToDesignUpdateApplyingTransport(v *DesignUpdateApplying) *toolhttp.DesignUpdateApplyingTransport {
+	res := &toolhttp.DesignUpdateApplyingTransport{}
+
+	return res
+}
+func encodeDesignUpdateAttentionToDesignUpdateAttentionTransport(v *DesignUpdateAttention) *toolhttp.DesignUpdateAttentionTransport {
+	res := &toolhttp.DesignUpdateAttentionTransport{}
+	var attentionValue toolhttp.Attention
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *toolhttp.AttentionConflictTransport
+		if actual != nil {
+			obj = encodeAttentionConflictToAttentionConflictTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*toolhttp.AttentionConflictTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *toolhttp.AttentionOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeAttentionOpenedQuestionToAttentionOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*toolhttp.AttentionOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *toolhttp.AttentionCannotApplyTransport
+		if actual != nil {
+			obj = encodeAttentionCannotApplyToAttentionCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*toolhttp.AttentionCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+func encodeAttentionConflictToAttentionConflictTransport(v *AttentionConflict) *toolhttp.AttentionConflictTransport {
+	res := &toolhttp.AttentionConflictTransport{
+		Path:          &v.Path,
+		SectionID:     v.SectionID,
+		BaseText:      &v.BaseText,
+		UserText:      &v.UserText,
+		ArchitectText: &v.ArchitectText,
+	}
+
+	return res
+}
+func encodeAttentionOpenedQuestionToAttentionOpenedQuestionTransport(v *AttentionOpenedQuestion) *toolhttp.AttentionOpenedQuestionTransport {
+	res := &toolhttp.AttentionOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+func encodeAttentionCannotApplyToAttentionCannotApplyTransport(v *AttentionCannotApply) *toolhttp.AttentionCannotApplyTransport {
+	res := &toolhttp.AttentionCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+func encodeStatusAppliedToStatusAppliedTransport(v *StatusApplied) *toolhttp.StatusAppliedTransport {
+	res := &toolhttp.StatusAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Changes = make([]*toolhttp.StudioChangeItemTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeItemToStudioChangeItemTransport(val)
+	}
+
+	return res
+}
+func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *toolhttp.StudioChangeItemTransport {
+	res := &toolhttp.StudioChangeItemTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+func encodeDesignUpdateNotAppliedToDesignUpdateNotAppliedTransport(v *DesignUpdateNotApplied) *toolhttp.DesignUpdateNotAppliedTransport {
+	res := &toolhttp.DesignUpdateNotAppliedTransport{}
+
+	return res
+}
+func encodeDesignUpdateCancelledToDesignUpdateCancelledTransport(v *DesignUpdateCancelled) *toolhttp.DesignUpdateCancelledTransport {
+	res := &toolhttp.DesignUpdateCancelledTransport{}
 
 	return res
 }
@@ -49474,19 +54484,6 @@ func decodeStudioDesignDocRefItemTransportToStudioDesignDocRefItem(v *toolhttp.S
 
 	return res
 }
-func decodeStudioChangeItemTransportToStudioChangeItem(v *toolhttp.StudioChangeItemTransport) *StudioChangeItem {
-	res := &StudioChangeItem{
-		Kind:      *v.Kind,
-		Key:       *v.Key,
-		ParentKey: v.ParentKey,
-		Change:    *v.Change,
-		Title:     *v.Title,
-		Before:    v.Before,
-		After:     v.After,
-	}
-
-	return res
-}
 func encodeStudioModelViewItemToStudioModelViewItemTransport(v *StudioModelViewItem) *toolhttp.StudioModelViewItemTransport {
 	res := &toolhttp.StudioModelViewItemTransport{
 		ViewKey: &v.ViewKey,
@@ -50353,19 +55350,6 @@ func encodeStudioDesignDocRefItemToStudioDesignDocRefItemTransport(v *StudioDesi
 		Line:   &v.Line,
 		Kind:   &v.Kind,
 		Target: &v.Target,
-	}
-
-	return res
-}
-func encodeStudioChangeItemToStudioChangeItemTransport(v *StudioChangeItem) *toolhttp.StudioChangeItemTransport {
-	res := &toolhttp.StudioChangeItemTransport{
-		Kind:      &v.Kind,
-		Key:       &v.Key,
-		ParentKey: v.ParentKey,
-		Change:    &v.Change,
-		Title:     &v.Title,
-		Before:    v.Before,
-		After:     v.After,
 	}
 
 	return res

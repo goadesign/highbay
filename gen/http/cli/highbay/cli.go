@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision)",
 	}
 }
 
@@ -321,6 +321,32 @@ func ParseEndpoint(
 		highbaySaveDiagramLayoutBodyFlag = new(cliStringFlag)
 
 		highbayWriteBaselineLayoutFlags = flag.NewFlagSet("write-baseline-layout", flag.ExitOnError)
+
+		highbaySubmitDesignUpdateFlags        = flag.NewFlagSet("submit-design-update", flag.ExitOnError)
+		highbaySubmitDesignUpdateBodyFlag     = new(cliStringFlag)
+		highbaySubmitDesignUpdateChangeIDFlag = new(cliStringFlag)
+
+		highbayOpenDesignDocumentFlags        = flag.NewFlagSet("open-design-document", flag.ExitOnError)
+		highbayOpenDesignDocumentBodyFlag     = new(cliStringFlag)
+		highbayOpenDesignDocumentChangeIDFlag = new(cliStringFlag)
+
+		highbayCancelDesignUpdateFlags        = flag.NewFlagSet("cancel-design-update", flag.ExitOnError)
+		highbayCancelDesignUpdateChangeIDFlag = new(cliStringFlag)
+		highbayCancelDesignUpdateUpdateIDFlag = new(cliStringFlag)
+
+		highbayResolveDesignUpdateFlags        = flag.NewFlagSet("resolve-design-update", flag.ExitOnError)
+		highbayResolveDesignUpdateBodyFlag     = new(cliStringFlag)
+		highbayResolveDesignUpdateChangeIDFlag = new(cliStringFlag)
+		highbayResolveDesignUpdateUpdateIDFlag = new(cliStringFlag)
+
+		highbayUndoDesignUpdateFlags        = flag.NewFlagSet("undo-design-update", flag.ExitOnError)
+		highbayUndoDesignUpdateBodyFlag     = new(cliStringFlag)
+		highbayUndoDesignUpdateChangeIDFlag = new(cliStringFlag)
+		highbayUndoDesignUpdateUpdateIDFlag = new(cliStringFlag)
+
+		highbayRestoreDesignRevisionFlags        = flag.NewFlagSet("restore-design-revision", flag.ExitOnError)
+		highbayRestoreDesignRevisionBodyFlag     = new(cliStringFlag)
+		highbayRestoreDesignRevisionChangeIDFlag = new(cliStringFlag)
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
@@ -400,6 +426,20 @@ func ParseEndpoint(
 	highbayRecordDissentResponseFlags.Var(highbayRecordDissentResponseChangeIDFlag, "change-id", "Change Card whose proposal was reviewed.")
 	highbayRecordDissentResponseFlags.Var(highbayRecordDissentResponseFindingIDFlag, "finding-id", "ID of the review finding classified as dissent.")
 	highbaySaveDiagramLayoutFlags.Var(highbaySaveDiagramLayoutBodyFlag, "body", "")
+	highbaySubmitDesignUpdateFlags.Var(highbaySubmitDesignUpdateBodyFlag, "body", "")
+	highbaySubmitDesignUpdateFlags.Var(highbaySubmitDesignUpdateChangeIDFlag, "change-id", "Change Card receiving the edit.")
+	highbayOpenDesignDocumentFlags.Var(highbayOpenDesignDocumentBodyFlag, "body", "")
+	highbayOpenDesignDocumentFlags.Var(highbayOpenDesignDocumentChangeIDFlag, "change-id", "Change Card holding this document.")
+	highbayCancelDesignUpdateFlags.Var(highbayCancelDesignUpdateChangeIDFlag, "change-id", "Change Card owning the update.")
+	highbayCancelDesignUpdateFlags.Var(highbayCancelDesignUpdateUpdateIDFlag, "update-id", "Saved Design update to act on.")
+	highbayResolveDesignUpdateFlags.Var(highbayResolveDesignUpdateBodyFlag, "body", "")
+	highbayResolveDesignUpdateFlags.Var(highbayResolveDesignUpdateChangeIDFlag, "change-id", "Change Card owning the update.")
+	highbayResolveDesignUpdateFlags.Var(highbayResolveDesignUpdateUpdateIDFlag, "update-id", "Saved Design update to act on.")
+	highbayUndoDesignUpdateFlags.Var(highbayUndoDesignUpdateBodyFlag, "body", "")
+	highbayUndoDesignUpdateFlags.Var(highbayUndoDesignUpdateChangeIDFlag, "change-id", "Change Card owning the update.")
+	highbayUndoDesignUpdateFlags.Var(highbayUndoDesignUpdateUpdateIDFlag, "update-id", "Saved Design update to act on.")
+	highbayRestoreDesignRevisionFlags.Var(highbayRestoreDesignRevisionBodyFlag, "body", "")
+	highbayRestoreDesignRevisionFlags.Var(highbayRestoreDesignRevisionChangeIDFlag, "change-id", "Change Card holding the design to restore.")
 
 	projectFlags.Usage = projectUsage
 	projectIdentityFlags.Usage = projectIdentityUsage
@@ -488,6 +528,12 @@ func ParseEndpoint(
 	highbayRecordDissentResponseFlags.Usage = highbayRecordDissentResponseUsage
 	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
 	highbayWriteBaselineLayoutFlags.Usage = highbayWriteBaselineLayoutUsage
+	highbaySubmitDesignUpdateFlags.Usage = highbaySubmitDesignUpdateUsage
+	highbayOpenDesignDocumentFlags.Usage = highbayOpenDesignDocumentUsage
+	highbayCancelDesignUpdateFlags.Usage = highbayCancelDesignUpdateUsage
+	highbayResolveDesignUpdateFlags.Usage = highbayResolveDesignUpdateUsage
+	highbayUndoDesignUpdateFlags.Usage = highbayUndoDesignUpdateUsage
+	highbayRestoreDesignRevisionFlags.Usage = highbayRestoreDesignRevisionUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
 		return nil, nil, err
@@ -781,6 +827,24 @@ func ParseEndpoint(
 			case "write-baseline-layout":
 				epf = highbayWriteBaselineLayoutFlags
 
+			case "submit-design-update":
+				epf = highbaySubmitDesignUpdateFlags
+
+			case "open-design-document":
+				epf = highbayOpenDesignDocumentFlags
+
+			case "cancel-design-update":
+				epf = highbayCancelDesignUpdateFlags
+
+			case "resolve-design-update":
+				epf = highbayResolveDesignUpdateFlags
+
+			case "undo-design-update":
+				epf = highbayUndoDesignUpdateFlags
+
+			case "restore-design-revision":
+				epf = highbayRestoreDesignRevisionFlags
+
 			}
 
 		}
@@ -1036,6 +1100,24 @@ func ParseEndpoint(
 				data, err = highbayc.BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBodyFlag.value)
 			case "write-baseline-layout":
 				endpoint = c.WriteBaselineLayout()
+			case "submit-design-update":
+				endpoint = c.SubmitDesignUpdate()
+				data, err = highbayc.BuildSubmitDesignUpdatePayload(highbaySubmitDesignUpdateBodyFlag.value, highbaySubmitDesignUpdateChangeIDFlag.value)
+			case "open-design-document":
+				endpoint = c.OpenDesignDocument()
+				data, err = highbayc.BuildOpenDesignDocumentPayload(highbayOpenDesignDocumentBodyFlag.value, highbayOpenDesignDocumentChangeIDFlag.value)
+			case "cancel-design-update":
+				endpoint = c.CancelDesignUpdate()
+				data, err = highbayc.BuildCancelDesignUpdatePayload(highbayCancelDesignUpdateChangeIDFlag.value, highbayCancelDesignUpdateUpdateIDFlag.value)
+			case "resolve-design-update":
+				endpoint = c.ResolveDesignUpdate()
+				data, err = highbayc.BuildResolveDesignUpdatePayload(highbayResolveDesignUpdateBodyFlag.value, highbayResolveDesignUpdateChangeIDFlag.value, highbayResolveDesignUpdateUpdateIDFlag.value)
+			case "undo-design-update":
+				endpoint = c.UndoDesignUpdate()
+				data, err = highbayc.BuildUndoDesignUpdatePayload(highbayUndoDesignUpdateBodyFlag.value, highbayUndoDesignUpdateChangeIDFlag.value, highbayUndoDesignUpdateUpdateIDFlag.value)
+			case "restore-design-revision":
+				endpoint = c.RestoreDesignRevision()
+				data, err = highbayc.BuildRestoreDesignRevisionPayload(highbayRestoreDesignRevisionBodyFlag.value, highbayRestoreDesignRevisionChangeIDFlag.value)
 			}
 		}
 	}
@@ -1310,6 +1392,12 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
+	fmt.Fprintln(os.Stderr, `    submit-design-update: Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.`)
+	fmt.Fprintln(os.Stderr, `    open-design-document: Open or create the change owner's local editable copy. Return the existing path if it already holds edits.`)
+	fmt.Fprintln(os.Stderr, `    cancel-design-update: Cancel the named update while it is pending and return the saved outcome.`)
+	fmt.Fprintln(os.Stderr, `    resolve-design-update: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.`)
+	fmt.Fprintln(os.Stderr, `    undo-design-update: Queue a reversal of one applied update while preserving edits accepted after it.`)
+	fmt.Fprintln(os.Stderr, `    restore-design-revision: Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s highbay COMMAND --help\n", os.Args[0])
@@ -2656,4 +2744,128 @@ func highbayWriteBaselineLayoutUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay write-baseline-layout")
+}
+
+func highbaySubmitDesignUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-design-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card receiving the edit.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-design-update --body '{\n      \"base\": {\n         \"from\": {\n            \"kind\": \"update\",\n            \"update_id\": \"i\"\n         }\n      },\n      \"idempotency_key\": \"q\",\n      \"markdown\": \"Ipsa aut esse voluptatibus corrupti asperiores.\",\n      \"path\": \"te\"\n   }' --change-id \"9l\"")
+}
+
+func highbayOpenDesignDocumentUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay open-design-document", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open or create the change owner's local editable copy. Return the existing path if it already holds edits.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card holding this document.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay open-design-document --body '{\n      \"path\": \"du\",\n      \"request_revision\": \"sh\"\n   }' --change-id \"86\"")
+}
+
+func highbayCancelDesignUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay cancel-design-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Cancel the named update while it is pending and return the saved outcome.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the update.`)
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: Saved Design update to act on.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay cancel-design-update --change-id \"5e\" --update-id \"4ux\"")
+}
+
+func highbayResolveDesignUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay resolve-design-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the update.`)
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: Saved Design update to act on.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay resolve-design-update --body '{\n      \"resolution\": \"keep_architect_version\"\n   }' --change-id \"m\" --update-id \"4\"")
+}
+
+func highbayUndoDesignUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay undo-design-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Queue a reversal of one applied update while preserving edits accepted after it.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the update.`)
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: Saved Design update to act on.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay undo-design-update --body '{\n      \"idempotency_key\": \"vai\"\n   }' --change-id \"3\" --update-id \"9\"")
+}
+
+func highbayRestoreDesignRevisionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay restore-design-revision", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card holding the design to restore.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restore-design-revision --body '{\n      \"base_revision\": \"r\",\n      \"idempotency_key\": \"a1\",\n      \"target_revision\": \"f\"\n   }' --change-id \"lof\"")
 }
