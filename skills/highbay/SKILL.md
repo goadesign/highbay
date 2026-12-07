@@ -198,6 +198,7 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
    - Use `reviewed` for a passed check, `defect` for a required repair,
      `dissent` for a design you would change that meets the requirements,
      and `needs_decision` for a choice only the person can make.
+   - Give each note a short title that names the consequence.
    - Say what you checked, what could fail, and its consequence for the person.
    - Wait on `chorus watch` when no reviews remain.
 

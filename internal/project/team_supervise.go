@@ -78,7 +78,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 				"Call get_studio_snapshot for that change using proposed_revision.request_revision when present, otherwise request_revision. " +
 				"Use the snapshot when skeptic_status is reviewed or same_model_family. " +
 				"Repair open defects, then save a revised proposal for the Skeptic to recheck. " +
-				"For a needs_decision finding with no addressed_by_decision_key, link a Decision and ask the person to answer it. " +
+				"For a needs_decision finding whose stale_target is false and that has no addressed_by_decision_key, link a Decision and ask the person to answer it. " +
 				"Use record_dissent_response to explain why you kept the design after a dissent."
 		}
 	case "skeptic":

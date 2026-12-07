@@ -243,10 +243,13 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			// snake-case words must remain permitted operations for this role.
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
-				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision") {
+				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision" ||
+				operation == "needs_decision") {
 				continue
 			}
-			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" || operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" || operation == "reviewed") {
+			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
+				operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" ||
+				operation == "defects_to_recheck") {
 				continue
 			}
 			if role == "builder" && (operation == "working_folder" || operation == "since_version" ||
