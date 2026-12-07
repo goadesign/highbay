@@ -1180,8 +1180,8 @@ The project's private report can include source reads. The evaluated design
 document carries the facts the proposal relies on. Use repository-relative
 paths or shared URLs in design-document links. `refresh_story` refuses links to
 local files. `propose_change` and `revise_change` refuse design documents that
-include a private source reference from the brief and identify the document to
-edit.
+include a machine-local path recorded with the brief and identify the document
+to edit.
 
 #### `list_changes`
 

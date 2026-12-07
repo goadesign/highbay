@@ -316,9 +316,10 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		Direction: &genhighbay.BriefDesignDirection{
 			SystemScope: "Track arriving parcels.",
 			Outcomes:    []string{"See when a parcel arrives."},
-			SourceReads: []*genhighbay.BriefSourceRead{{
-				Label: "Carrier contract", Locator: locator, Observed: "The carrier reports arrival scans.",
-			}},
+			SourceReads: []*genhighbay.BriefSourceRead{
+				{Label: "Carrier contract", Locator: locator, Observed: "The carrier reports arrival scans."},
+				{Label: "Design overview", Locator: "docs/design/index.md", Observed: "The project tracks parcels."},
+			},
 		},
 	})
 	require.NoError(t, err)
@@ -349,7 +350,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	require.ErrorContains(t, err, document+" includes a private source reference")
 	assert.NotContains(t, err.Error(), locator)
 
-	stageReport("The carrier contract describes an arrival scan from `/v1/arrivals`.")
+	stageReport("The carrier contract describes `/v1/arrivals`, as listed in `docs/design/index.md`.")
 	first, err := cp.ProposeChange(guide, proposal)
 	require.NoError(t, err)
 	stageReport("Looked at " + locator + " for the carrier's arrival scan.")

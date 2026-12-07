@@ -184,6 +184,32 @@ func (p *ParsedDocs) ValidatePortableLinks() error {
 	return nil
 }
 
+// IsLocalReference reports whether a path or link depends on this machine.
+// Relative paths start at the directory of file. Use "." for paths relative
+// to the repository root. Shared URLs and paths inside the repository are portable.
+func IsLocalReference(file, reference string) bool {
+	scheme, suffix, hasScheme := strings.Cut(reference, ":")
+	if hasScheme && (strings.EqualFold(scheme, "file") || len(scheme) == 1 &&
+		(strings.HasPrefix(suffix, "/") || strings.HasPrefix(suffix, `\`))) {
+		return true
+	}
+	if u, err := url.Parse(reference); err == nil {
+		if u.IsAbs() {
+			return false
+		}
+		if u.Host != "" {
+			return true
+		}
+		reference = u.Path
+	}
+	target := strings.ReplaceAll(reference, `\`, "/")
+	if strings.HasPrefix(target, "/") || strings.HasPrefix(target, "~/") {
+		return true
+	}
+	joined := path.Join(path.Dir(file), target)
+	return joined == ".." || strings.HasPrefix(joined, "../")
+}
+
 // Validate checks the modular overview, service specifications, and their
 // references against the symbols declared by the evaluated system.
 func Validate(parsed *ParsedDocs, symbols SymbolInventory) []Diagnostic {
@@ -282,12 +308,12 @@ func inspectMarkdown(file, content string) ([]SymbolRef, bool) {
 		case *ast.FencedCodeBlock, *ast.CodeBlock, *ast.HTMLBlock, *ast.RawHTML:
 			return ast.WalkSkipChildren, nil
 		case *ast.AutoLink:
-			localLink = localLink || isLocalLink(file, string(node.URL(source)))
+			localLink = localLink || IsLocalReference(file, string(node.URL(source)))
 			return ast.WalkSkipChildren, nil
 		case *ast.Link:
-			localLink = localLink || isLocalLink(file, string(node.Destination))
+			localLink = localLink || IsLocalReference(file, string(node.Destination))
 		case *ast.Image:
-			localLink = localLink || isLocalLink(file, string(node.Destination))
+			localLink = localLink || IsLocalReference(file, string(node.Destination))
 		case *ast.Text:
 			if isContinuationOfPrevText(node) {
 				return ast.WalkContinue, nil
@@ -301,32 +327,6 @@ func inspectMarkdown(file, content string) ([]SymbolRef, bool) {
 		panic(fmt.Sprintf("walk design doc AST for %s: %v", file, err))
 	}
 	return refs, localLink
-}
-
-// isLocalLink identifies machine-specific Markdown destinations. A path in
-// prose or example code is outside the link grammar and never reaches it.
-func isLocalLink(file, destination string) bool {
-	if strings.HasPrefix(destination, "/") || strings.HasPrefix(destination, "~/") ||
-		strings.HasPrefix(destination, `\`) {
-		return true
-	}
-	u, err := url.Parse(destination)
-	if err != nil {
-		return false
-	}
-	if strings.EqualFold(u.Scheme, "file") || len(u.Scheme) == 1 && len(destination) > 2 &&
-		(destination[2] == '/' || destination[2] == '\\') {
-		return true
-	}
-	if u.IsAbs() {
-		return false
-	}
-	target := strings.ReplaceAll(u.Path, `\`, "/")
-	if strings.HasPrefix(target, "/") || strings.HasPrefix(target, "~/") {
-		return true
-	}
-	joined := path.Join(path.Dir(file), target)
-	return joined == ".." || strings.HasPrefix(joined, "../")
 }
 
 // isContinuationOfPrevText reports whether node is immediately contiguous in
