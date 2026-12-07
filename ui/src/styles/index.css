@@ -1,10 +1,10 @@
-@layer reset, tokens, primitives, layouts;
+@layer reset, tokens, primitives, frame, review, layouts;
 @import "../../node_modules/@xterm/xterm/css/xterm.css" layer(reset);
 @import "./reset.css" layer(reset);
 @import "./tokens.css" layer(tokens);
 @import "./primitives.css" layer(primitives);
-@import "./review.css" layer(primitives);
-@import "./frame.css" layer(layouts);
+@import "./frame.css" layer(frame);
+@import "./review.css" layer(review);
 @import "./overview.css" layer(layouts);
 @import "./walk.css" layer(layouts);
 @import "./delivery.css" layer(layouts);

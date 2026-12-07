@@ -132,13 +132,13 @@ export function ProjectChannel({
             const sender = formatSenderName(entry.sender_role, agent?.service_key, serviceTitles, singleServiceKey);
             const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
             const content = channelMessageContent(entry.text);
-            const prose = rewriteTeamMentions(content.prose, roles, serviceTitles, singleServiceKey);
+            const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
             return (
               <li key={entry.id} id={"channel-message-" + entry.id} className="channel-line"
                 data-you={entry.sender_role === "you" || undefined}>
                 <RoleAvatar role={entry.sender_role} />
                 <div className="channel-from">
-                  {agent?.has_terminal ? <LinkButton variant="text" title={`Open ${sender} terminal`}
+                  {agent?.has_terminal ? <LinkButton variant="quiet" title={`Open ${sender} terminal`}
                     onClick={() => onTerminal(agent)}>{sender}</LinkButton> : <strong>{sender}</strong>}
                 </div>
                 <div className="channel-body">
@@ -146,7 +146,7 @@ export function ProjectChannel({
                     <p className="channel-quote">Reply to an earlier message</p>
                   ) : (
                     <div className="channel-quote"><LinkButton variant="text" onClick={() => showReplyTarget(parent)}>
-                      {SENDER_TITLES[parent.sender_role]} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, roles, serviceTitles, singleServiceKey) || "Attachment"}
+                      {SENDER_TITLES[parent.sender_role]} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, parent.mentions, serviceTitles, singleServiceKey) || "Attachment"}
                     </LinkButton></div>
                   )}
                   {prose === "" ? null : renderMessageMarkdown(prose)}

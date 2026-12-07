@@ -346,7 +346,7 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 | `examples/incidents/eval` | `(cd examples/incidents/eval && go test -race -tags e2e ./acceptance) </dev/null` |
 | Starter generation | `go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null` |
 | `hc` integration (opt-in) | `go test -race -count=1 -tags herdr -run TestHC ./internal/hc ./cmd/highbay </dev/null` |
-| Views page policy, session, or layout (opt-in) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
+| Views page policy, session, or layout (PR CI `Full / browser`) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
 | Views page TypeScript & architecture | `npm --prefix ui run typecheck </dev/null`, `node ui/build.mjs --check </dev/null`, and `node --test ui/build_test.mjs </dev/null` |
 
 - **One owning test per contract:** Test each invariant once at the cheapest

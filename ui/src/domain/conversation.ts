@@ -1,13 +1,18 @@
 // Channel display keeps attachment metadata visible without showing saved paths
-// and rewrites internal role handles to product role names.
+// and formats server-resolved role mentions into plain product role labels.
 
-import type { TeamRoleState } from "../types";
+import type { TeamMessageMention } from "../types";
 import { formatSenderName } from "./roles";
 
 interface ChannelAttachment {
   name: string;
   mediaType: string;
   size: string;
+}
+
+export interface ProseSegment {
+  text: string;
+  mention: boolean;
 }
 
 // channelMessageContent recognizes the final attachment list Highbay appends
@@ -24,28 +29,52 @@ export function channelMessageContent(text: string): { prose: string; files: Cha
   return { prose: text.slice(0, manifest.index).trim(), files };
 }
 
-// rewriteTeamMentions replaces internal Chorus role handles (@guide-...,
-// @builder-1-..., @test_writer-...) in displayed prose with plain role names.
+// splitProseMentions splits prose into plain text and server-resolved @handle
+// role mentions without inferring handle syntax or service-title casing.
+export function splitProseMentions(
+  prose: string,
+  mentions: readonly TeamMessageMention[],
+  serviceTitles?: ReadonlyMap<string, string>,
+  singleServiceKey?: string,
+): ProseSegment[] {
+  if (prose === "") return [];
+  if (mentions.length === 0 || !prose.includes("@")) {
+    return [{ text: prose, mention: false }];
+  }
+  const byHandle = new Map<string, string>();
+  for (const item of mentions) {
+    byHandle.set(item.handle, "@" + formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey));
+  }
+  const segments: ProseSegment[] = [];
+  let cursor = 0;
+  const pattern = /(^|[^a-zA-Z0-9_-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)/g;
+  for (let match = pattern.exec(prose); match !== null; match = pattern.exec(prose)) {
+    const prefix = match[1];
+    const handle = match[2];
+    const label = byHandle.get(handle);
+    if (label === undefined) continue;
+    const mentionStart = match.index + prefix.length;
+    if (mentionStart > cursor) {
+      segments.push({ text: prose.slice(cursor, mentionStart), mention: false });
+    }
+    segments.push({ text: label, mention: true });
+    cursor = mentionStart + 1 + handle.length;
+  }
+  if (cursor < prose.length) {
+    segments.push({ text: prose.slice(cursor), mention: false });
+  }
+  return segments;
+}
+
+// rewriteTeamMentions replaces server-resolved @handle tokens in displayed prose with plain role names.
 export function rewriteTeamMentions(
   prose: string,
-  roles: readonly TeamRoleState[],
+  mentions: readonly TeamMessageMention[],
   serviceTitles?: ReadonlyMap<string, string>,
   singleServiceKey?: string,
 ): string {
-  if (!prose.includes("@")) return prose;
-  const byHandle = new Map<string, string>();
-  for (const role of roles) {
-    byHandle.set(role.handle, "@" + formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey));
-  }
-  return prose.replace(/@([a-zA-Z0-9][a-zA-Z0-9_-]*)/g, (full, handle: string) => {
-    const known = byHandle.get(handle);
-    if (known !== undefined) return known;
-    if (/^guide-[0-9a-f]{6,}$/i.test(handle)) return "@Architect";
-    if (/^skeptic-[0-9a-f]{6,}$/i.test(handle)) return "@Skeptic";
-    if (/^test_writer-[0-9a-f]{6,}$/i.test(handle)) return "@Tester";
-    if (/^builder(?:-\d+)?-[0-9a-f]{6,}$/i.test(handle)) return "@Builder";
-    if (/^you-[0-9a-f]{6,}$/i.test(handle)) return "@You";
-    if (/^highbay-[0-9a-f]{6,}$/i.test(handle)) return "@Highbay";
-    return full;
-  });
+  if (mentions.length === 0 || !prose.includes("@")) return prose;
+  return splitProseMentions(prose, mentions, serviceTitles, singleServiceKey)
+    .map((segment) => segment.text)
+    .join("");
 }

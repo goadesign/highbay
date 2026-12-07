@@ -209,7 +209,7 @@ func (f *teamServiceFixture) PrepareAgentChoices(
 func fixtureTeamMessage(text string) *genhighbay.TeamMessage {
 	return &genhighbay.TeamMessage{
 		ID: fixtureTeamChannel + ":1", Target: fixtureTeamChannel, Seq: 1,
-		Sender: "you", SenderRole: "you", Text: text, SentAtMs: 1,
+		Sender: "you", SenderRole: "you", Text: text, Mentions: []*genhighbay.TeamMessageMention{}, SentAtMs: 1,
 	}
 }
 

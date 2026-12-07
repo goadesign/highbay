@@ -29,25 +29,6 @@
   gap: 10px;
 }
 
-.proposal-question-head {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-
-.proposal-question-head.proposal-question-head > h1 {
-  color: var(--fg-muted);
-  font-size: 13.5px;
-  font-weight: 550;
-  line-height: 1.4;
-  letter-spacing: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-  overflow: clip;
-}
-
 /* Walk-ready Proposal Header & Split (ported from DDD overview.css + walk.css) */
 .overview-proposal-head {
   display: grid;

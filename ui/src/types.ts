@@ -1021,6 +1021,7 @@ export interface TeamConversation {
 
 export interface TeamMessage {
   id: string;
+  mentions: TeamMessageMention[];
   model?: string;
   reply_to?: number;
   sender: string;
@@ -1035,6 +1036,12 @@ export interface TeamMessageAttachment {
   data: string;
   media_type: string;
   name: string;
+}
+
+export interface TeamMessageMention {
+  handle: string;
+  role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "service";
+  service_key?: string;
 }
 
 export interface TeamRoleState {
@@ -7364,11 +7371,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "sender",
       "sender_role",
       "text",
+      "mentions",
       "sent_at_ms"
     ],
     "properties": {
       "id": {
         "type": "string"
+      },
+      "mentions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TeamMessageMention"
+        }
       },
       "model": {
         "type": "string"
@@ -7423,6 +7437,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "TeamMessageMention": {
+    "type": "object",
+    "required": [
+      "handle",
+      "role"
+    ],
+    "properties": {
+      "handle": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "you",
+          "guide",
+          "skeptic",
+          "builder",
+          "test_writer",
+          "service"
+        ]
+      },
+      "service_key": {
         "type": "string"
       }
     },

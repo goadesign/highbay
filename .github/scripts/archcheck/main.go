@@ -42,9 +42,11 @@ var (
 		"Output": true, "Params": true, "To": true,
 	}
 	forbiddenTypeSuffixes = []string{
-		"Args", "Base", "Context", "From", "Input", "Item", "Items", "Params",
+		"Args", "DocsItem", "From", "Input", "Items", "ListItem",
+		"MapItem", "Params", "SetItem", "SliceItem", "UpdateItem",
 	}
-	forbiddenHTTPFuncs = map[string]bool{
+	allowedDomainTypeNames = map[string]bool{}
+	forbiddenHTTPFuncs     = map[string]bool{
 		"Get": true, "Head": true, "NewRequest": true,
 		"NewRequestWithContext": true, "Post": true, "PostForm": true,
 	}
@@ -61,6 +63,12 @@ func main() {
 // checkDir walks handwritten Go files under root and reports architecture violations.
 func checkDir(root string) error {
 	var findings []error
+	type designUnit struct {
+		fset *token.FileSet
+		file *ast.File
+	}
+	var designFiles []designUnit
+	methodPrefixes := make(map[string]bool)
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -100,7 +108,8 @@ func checkDir(root string) error {
 		if !isTest {
 			checkLineBudget(rel, raw, &findings)
 			if strings.HasPrefix(rel, "design/") {
-				checkGoaDesign(fset, file, &findings)
+				collectGoaMethodPrefixes(file, methodPrefixes)
+				designFiles = append(designFiles, designUnit{fset: fset, file: file})
 			}
 			if strings.HasPrefix(rel, "internal/") && !strings.HasPrefix(rel, "internal/depinstall/") {
 				checkNoRawHTTPRequests(fset, file, &findings)
@@ -108,6 +117,9 @@ func checkDir(root string) error {
 		}
 		return nil
 	})
+	for _, unit := range designFiles {
+		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
+	}
 	return errors.Join(err, errors.Join(findings...))
 }
 
@@ -194,8 +206,38 @@ func checkNoRawHTTPRequests(fset *token.FileSet, file *ast.File, findings *[]err
 	})
 }
 
+// collectGoaMethodPrefixes records PascalCase prefixes for multi-word Goa Method
+// declarations (for example "add_to_build" -> "AddToBuild") so non-envelope
+// types named after calling RPC methods ("AddToBuildBase") are rejected.
+func collectGoaMethodPrefixes(file *ast.File, prefixes map[string]bool) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok || dslFuncName(call.Fun) != "Method" {
+			return true
+		}
+		if raw, ok := stringArg(call, 0); ok && strings.Contains(raw, "_") {
+			if prefix := snakeToPascal(raw); prefix != "" {
+				prefixes[prefix] = true
+			}
+		}
+		return true
+	})
+}
+
+// snakeToPascal converts a snake_case Goa method name to its PascalCase prefix.
+func snakeToPascal(raw string) string {
+	var b strings.Builder
+	for part := range strings.SplitSeq(raw, "_") {
+		if part == "" {
+			continue
+		}
+		b.WriteString(strings.ToUpper(part[:1]) + part[1:])
+	}
+	return b.String()
+}
+
 // checkGoaDesign enforces domain-noun type names and explicit TypeName on OneOf unions.
-func checkGoaDesign(fset *token.FileSet, file *ast.File, findings *[]error) {
+func checkGoaDesign(fset *token.FileSet, file *ast.File, methodPrefixes map[string]bool, findings *[]error) {
 	ast.Inspect(file, func(node ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
 		if !ok {
@@ -205,11 +247,11 @@ func checkGoaDesign(fset *token.FileSet, file *ast.File, findings *[]error) {
 		switch name {
 		case "Type", "TypeName":
 			if typeName, ok := stringArg(call, 0); ok {
-				validateDesignTypeName(fset, call.Pos(), typeName, findings)
+				validateDesignTypeName(fset, call.Pos(), typeName, methodPrefixes, findings)
 			}
 		case "ResultType":
 			if typeName, ok := stringArg(call, 1); ok && !strings.Contains(typeName, "/") {
-				validateDesignTypeName(fset, call.Pos(), typeName, findings)
+				validateDesignTypeName(fset, call.Pos(), typeName, methodPrefixes, findings)
 			}
 		case "OneOf":
 			if !oneOfDeclaresTypeName(call) {
@@ -224,14 +266,30 @@ func checkGoaDesign(fset *token.FileSet, file *ast.File, findings *[]error) {
 	})
 }
 
-// validateDesignTypeName rejects type names formed from prepositions, field roles, or containers.
-func validateDesignTypeName(fset *token.FileSet, pos token.Pos, name string, findings *[]error) {
+// validateDesignTypeName rejects type names formed from calling methods, prepositions, field roles, or containers.
+func validateDesignTypeName(
+	fset *token.FileSet, pos token.Pos, name string, methodPrefixes map[string]bool, findings *[]error,
+) {
+	if allowedDomainTypeNames[name] {
+		return
+	}
 	bad := forbiddenExactTypeNames[name]
 	if !bad {
 		for _, suffix := range forbiddenTypeSuffixes {
 			if strings.HasSuffix(name, suffix) && len(name) > len(suffix) {
 				bad = true
 				break
+			}
+		}
+	}
+	if !bad {
+		for prefix := range methodPrefixes {
+			if strings.HasPrefix(name, prefix) && len(name) > len(prefix) {
+				rest := name[len(prefix):]
+				if rest != "Payload" && rest != "Result" {
+					bad = true
+					break
+				}
 			}
 		}
 	}

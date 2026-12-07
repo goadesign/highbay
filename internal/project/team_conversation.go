@@ -55,6 +55,7 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 		return nil, err
 	}
 	record, roles := s.currentTeam()
+	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
 	conversation := &genhighbay.TeamConversation{
 		Team: record.Team, Channel: channel, ChorusStatus: s.team.observed.chorusStatus(), Messages: []*genhighbay.TeamMessage{},
@@ -69,7 +70,7 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 			continue
 		}
 		for _, message := range c.Messages {
-			conversation.Messages = append(conversation.Messages, teamMessage(channel, message, user, roles))
+			conversation.Messages = append(conversation.Messages, teamMessage(channel, message, record, effectiveRoles))
 		}
 		if c.Pin != nil {
 			pin := &genchorus.Message{Seq: c.Pin.Seq, Sender: c.Pin.Sender, Text: c.Pin.Text, Human: c.Pin.Human, Model: c.Pin.Model}
@@ -78,7 +79,7 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 					pin.SentAtMs, pin.ReplyTo = message.SentAtMs, message.ReplyTo
 				}
 			}
-			conversation.Pin = teamMessage(channel, pin, user, roles)
+			conversation.Pin = teamMessage(channel, pin, record, effectiveRoles)
 		}
 	}
 	for _, inbox := range view.Inboxes {
@@ -86,7 +87,7 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 			continue
 		}
 		for _, message := range inbox.Messages {
-			conversation.Messages = append(conversation.Messages, teamMessage("@"+user, message, user, roles))
+			conversation.Messages = append(conversation.Messages, teamMessage("@"+user, message, record, effectiveRoles))
 		}
 	}
 	sort.SliceStable(conversation.Messages, func(i, j int) bool {
@@ -163,7 +164,7 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	committed = true
-	return teamMessage(posted.Target, posted.Message, user, roles), nil
+	return teamMessage(posted.Target, posted.Message, record, s.rolesWithLiveSlices(ctx, roles)), nil
 }
 
 // userHandle is the Chorus handle the user posts under in this project.
@@ -340,19 +341,21 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 	return text.String()
 }
 
-// teamMessage presents one Chorus message for the page. A departure notice
-// is a service message even when Chorus names the member who left. Other
-// messages are attributed to the user, their team role, or a peer.
-func teamMessage(target string, message *genchorus.Message, user string, roles []teamRole) *genhighbay.TeamMessage {
+// teamMessage presents one Chorus message for the page. A departure notice is
+// a service message even when Chorus names the member who left; other messages
+// and @handle mentions are resolved by the server from the project's roles and
+// deterministic handle naming so the browser never guesses handle formats.
+func teamMessage(target string, message *genchorus.Message, record Record, roles []teamRole) *genhighbay.TeamMessage {
 	role := "peer"
 	switch {
 	case message.Gone != nil,
 		message.Human != nil && !*message.Human,
 		message.Model != nil && *message.Model == "service":
 		role = "service"
-	case message.Sender == user:
-		role = "you"
 	default:
+		if inferred, ok := projectHandleRole(message.Sender, record.ID); ok {
+			role = inferred
+		}
 		for _, registered := range roles {
 			if registered.Handle == message.Sender {
 				role = registered.Role
@@ -368,9 +371,74 @@ func teamMessage(target string, message *genchorus.Message, user string, roles [
 		SenderRole: role,
 		Model:      message.Model,
 		Text:       message.Text,
+		Mentions:   resolveMessageMentions(message.Text, record, roles),
 		ReplyTo:    message.ReplyTo,
 		SentAtMs:   message.SentAtMs,
 	}
+}
+
+// resolveMessageMentions extracts unique @handle mentions belonging to this
+// project's roles (including active slice bindings and rotated project handles)
+// in order of first appearance.
+func resolveMessageMentions(text string, record Record, roles []teamRole) []*genhighbay.TeamMessageMention {
+	mentions := []*genhighbay.TeamMessageMention{}
+	if !strings.Contains(text, "@") {
+		return mentions
+	}
+	seen := make(map[string]bool)
+	for i := 0; i < len(text); i++ {
+		if text[i] != '@' {
+			continue
+		}
+		if i > 0 && isChorusHandleChar(text[i-1]) {
+			continue
+		}
+		start := i + 1
+		if start >= len(text) || !isChorusHandleStart(text[start]) {
+			continue
+		}
+		end := start + 1
+		for end < len(text) && isChorusHandleChar(text[end]) {
+			end++
+		}
+		handle := text[start:end]
+		i = end - 1
+		if seen[handle] {
+			continue
+		}
+		var resolved *genhighbay.TeamMessageMention
+		for _, registered := range roles {
+			if registered.Handle == handle {
+				mention := &genhighbay.TeamMessageMention{Handle: handle, Role: registered.Role}
+				if registered.ServiceKey != "" {
+					sk := registered.ServiceKey
+					mention.ServiceKey = &sk
+				}
+				resolved = mention
+				break
+			}
+		}
+		if resolved == nil {
+			if inferred, ok := projectHandleRole(handle, record.ID); ok {
+				resolved = &genhighbay.TeamMessageMention{Handle: handle, Role: inferred}
+			}
+		}
+		if resolved != nil {
+			seen[handle] = true
+			mentions = append(mentions, resolved)
+		}
+	}
+	return mentions
+}
+
+// isChorusHandleStart reports whether b can start a Chorus handle.
+func isChorusHandleStart(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9'
+}
+
+// isChorusHandleChar reports whether b can appear inside a Chorus handle.
+func isChorusHandleChar(b byte) bool {
+	return isChorusHandleStart(b) || b == '_' || b == '-'
 }
 
 // attachmentsContext renders saved attachments as a structured Markdown list

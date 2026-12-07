@@ -62,6 +62,7 @@ interface QuestionCardProps {
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (answer: { type: "selected_option" | "custom_answer"; value: string }) => void;
   onSkip?: () => void;
+  onBack?: () => void;
 }
 
 // QuestionDraft holds a choice and the person's unfinished answer to one question.
@@ -72,7 +73,7 @@ export interface QuestionDraft {
 
 // QuestionCard keeps the choices unselected until the person reviews their consequences.
 export function QuestionCard({
-  question, explanation, exampleCase, progress, options, answer, draft, disabled, onDraft, onAnswer, onSkip,
+  question, explanation, exampleCase, progress, options, answer, draft, disabled, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
   const option = options.find((item) => "option:" + item.label === draft.choice);
@@ -85,7 +86,9 @@ export function QuestionCard({
         onAnswer({ type: custom ? "custom_answer" : "selected_option", value });
       }
     }}>
-      {progress === undefined ? null : <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>}
+      {progress !== undefined
+        ? <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
+        : answer === undefined ? <p className="ui-question-turn">Decision needed</p> : null}
       <h2 id={id}>{question}</h2>
       {explanation ? <p className="ui-question-sub">{explanation}</p> : null}
       {answer === undefined ? null : <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>}
@@ -126,9 +129,10 @@ export function QuestionCard({
           <Button type="submit" variant="primary" disabled={disabled || value === undefined || value === ""}>
             {answer === undefined ? "Answer" : "Update answer"}
           </Button>
-          {onSkip === undefined ? null : (
+          {onSkip === undefined && onBack === undefined ? null : (
             <div className="ui-question-skip">
-              <Button variant="ghost" onClick={onSkip}>Skip for now</Button>
+              {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to proposal</Button>}
+              {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
             </div>
           )}
         </div>

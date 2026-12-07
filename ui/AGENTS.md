@@ -57,7 +57,7 @@ opened a view expecting that result.
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `PillSwitch` | Present a causal flow timeline or an accessible pill toggle group. |
 | `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid. |
-| `RoleAvatar`, `LiveTeamCard`, `renderHighlightedMentions`, `summarizeWorkingRoles` | Display team role avatars, recent handle-scrubbed channel activity, and working heartbeats. |
+| `RoleAvatar`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, recent handle-scrubbed channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `TerminalPane` | Attach to a role's existing terminal using a fresh ticket and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |

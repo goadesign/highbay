@@ -3226,6 +3226,19 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -3235,6 +3248,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -3244,6 +3270,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -3769,6 +3808,19 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -3778,6 +3830,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -3787,6 +3852,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -13492,6 +13570,19 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -13501,6 +13592,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -13510,6 +13614,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -39781,6 +39898,19 @@ paths:
                                 max_parallel_builders: 3
                                 recent_messages:
                                     - id: Maiores ut modi.
+                                      mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
@@ -39790,6 +39920,19 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                     - id: Maiores ut modi.
+                                      mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
@@ -39799,6 +39942,19 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                     - id: Maiores ut modi.
+                                      mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
@@ -40158,6 +40314,19 @@ paths:
                                 chorus_status: unavailable
                                 messages:
                                     - id: Maiores ut modi.
+                                      mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
@@ -40167,6 +40336,19 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                     - id: Maiores ut modi.
+                                      mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
                                       model: Ipsum assumenda ratione et ipsum.
                                       reply_to: 8299287873643414131
                                       sender: Eos saepe.
@@ -40177,6 +40359,19 @@ paths:
                                       text: Occaecati ut quia laborum.
                                 pin:
                                     id: Maiores ut modi.
+                                    mentions:
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
+                                        - handle: hf7
+                                          role: test_writer
+                                          service_key: Reiciendis vitae sed consequuntur.
                                     model: Ipsum assumenda ratione et ipsum.
                                     reply_to: 8299287873643414131
                                     sender: Eos saepe.
@@ -40250,6 +40445,19 @@ paths:
                                 $ref: '#/components/schemas/TeamMessage'
                             example:
                                 id: Architecto odit et iure veritatis sequi.
+                                mentions:
+                                    - handle: hf7
+                                      role: test_writer
+                                      service_key: Reiciendis vitae sed consequuntur.
+                                    - handle: hf7
+                                      role: test_writer
+                                      service_key: Reiciendis vitae sed consequuntur.
+                                    - handle: hf7
+                                      role: test_writer
+                                      service_key: Reiciendis vitae sed consequuntur.
+                                    - handle: hf7
+                                      role: test_writer
+                                      service_key: Reiciendis vitae sed consequuntur.
                                 model: Quos non.
                                 reply_to: 343874678268020017
                                 sender: Sed eaque illo aut incidunt aut.
@@ -42122,6 +42330,19 @@ paths:
                                     max_parallel_builders: 3
                                     recent_messages:
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -42131,6 +42352,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -42140,6 +42374,19 @@ paths:
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
                                         - id: Maiores ut modi.
+                                          mentions:
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
+                                            - handle: hf7
+                                              role: test_writer
+                                              service_key: Reiciendis vitae sed consequuntur.
                                           model: Ipsum assumenda ratione et ipsum.
                                           reply_to: 8299287873643414131
                                           sender: Eos saepe.
@@ -78787,6 +79034,19 @@ components:
                     description: 'Chronological messages across the project''s #channel and @you direct messages.'
                     example:
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -78796,6 +79056,19 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -78816,6 +79089,19 @@ components:
                 chorus_status: unavailable
                 messages:
                     - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
@@ -78825,6 +79111,19 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                     - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
@@ -78835,6 +79134,19 @@ components:
                       text: Occaecati ut quia laborum.
                 pin:
                     id: Maiores ut modi.
+                    mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                     model: Ipsum assumenda ratione et ipsum.
                     reply_to: 8299287873643414131
                     sender: Eos saepe.
@@ -78856,6 +79168,24 @@ components:
                     type: string
                     description: 'Unique message key combining target and sequence (for example #ops-8f3a1c902b4e:12).'
                     example: Maiores ut modi.
+                mentions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/TeamMessageMention'
+                    description: Project handles mentioned with '@handle' in text, in order of first appearance.
+                    example:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                 model:
                     type: string
                     description: Reported model or participant kind (for example human, service, or model name).
@@ -78904,6 +79234,19 @@ components:
             description: One message in the project's Chorus channel or direct-message thread.
             example:
                 id: Maiores ut modi.
+                mentions:
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
+                    - handle: hf7
+                      role: test_writer
+                      service_key: Reiciendis vitae sed consequuntur.
                 model: Ipsum assumenda ratione et ipsum.
                 reply_to: 8299287873643414131
                 sender: Eos saepe.
@@ -78919,6 +79262,7 @@ components:
                 - sender
                 - sender_role
                 - text
+                - mentions
                 - sent_at_ms
         TeamMessageAttachment:
             type: object
@@ -78953,6 +79297,37 @@ components:
                 - name
                 - media_type
                 - data
+        TeamMessageMention:
+            type: object
+            properties:
+                handle:
+                    type: string
+                    description: Exact Chorus handle mentioned after '@' in text.
+                    example: hf7
+                    minLength: 1
+                role:
+                    type: string
+                    description: Project role of the mentioned handle for UI presentation.
+                    example: test_writer
+                    enum:
+                        - you
+                        - guide
+                        - skeptic
+                        - builder
+                        - test_writer
+                        - service
+                service_key:
+                    type: string
+                    description: Assigned service key when the mentioned handle is a service-scoped Builder.
+                    example: Reiciendis vitae sed consequuntur.
+            description: One @handle token in a TeamMessage resolved by the project server to its team role.
+            example:
+                handle: hf7
+                role: test_writer
+                service_key: Reiciendis vitae sed consequuntur.
+            required:
+                - handle
+                - role
         TeamRoleState:
             type: object
             properties:
@@ -79113,6 +79488,19 @@ components:
                     description: Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.
                     example:
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -79122,6 +79510,19 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -79131,6 +79532,19 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -79267,6 +79681,19 @@ components:
                 max_parallel_builders: 3
                 recent_messages:
                     - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
@@ -79276,6 +79703,19 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                     - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
@@ -79285,6 +79725,19 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                     - id: Maiores ut modi.
+                      mentions:
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
+                        - handle: hf7
+                          role: test_writer
+                          service_key: Reiciendis vitae sed consequuntur.
                       model: Ipsum assumenda ratione et ipsum.
                       reply_to: 8299287873643414131
                       sender: Eos saepe.
@@ -92180,6 +92633,19 @@ components:
                     max_parallel_builders: 3
                     recent_messages:
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -92189,6 +92655,19 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.
@@ -92198,6 +92677,19 @@ components:
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
                         - id: Maiores ut modi.
+                          mentions:
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
+                            - handle: hf7
+                              role: test_writer
+                              service_key: Reiciendis vitae sed consequuntur.
                           model: Ipsum assumenda ratione et ipsum.
                           reply_to: 8299287873643414131
                           sender: Eos saepe.

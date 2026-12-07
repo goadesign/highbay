@@ -29,6 +29,7 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		return nil, err
 	}
 	record, roles := s.currentTeam()
+	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	result := &genhighbay.TeamSnapshot{
 		Team:             record.Team,
 		Channel:          "#" + record.Team,
@@ -44,9 +45,8 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		}
 		for _, channel := range view.Channels {
 			if channel.Name == result.Channel {
-				user := userHandle(record)
 				for i := len(channel.Messages) - 1; i >= 0 && len(result.RecentMessages) < 5; i-- {
-					item := teamMessage(result.Channel, channel.Messages[i], user, roles)
+					item := teamMessage(result.Channel, channel.Messages[i], record, effectiveRoles)
 					if item.SenderRole == "service" {
 						continue
 					}
