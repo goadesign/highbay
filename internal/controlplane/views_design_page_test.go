@@ -126,6 +126,7 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	require.NoError(t, err)
 	updated := baseStudioSystemEval()
 	updated.Decisions = nil
+	updated.Flows[0].Steps[0].Summary = "Priority alert webhook arrives."
 	updatedService, grpcMethod := *service, *service.Methods[1]
 	wire := *grpcMethod.Wire
 	wire.ProtocolMethod = new("IncidentIntake/IngestPriority")
