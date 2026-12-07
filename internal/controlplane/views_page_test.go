@@ -765,6 +765,15 @@ expect(options[0].textContent.includes("Dashboard inbox") && options[0].textCont
   "the implemented NoStructuralChange option was missing In this draft");
 expect(options[1].textContent.includes("Explore webhook export") && !options[1].textContent.includes("In this draft"),
   "an exploratory DraftOption was falsely labeled In this draft");
+options[1].querySelector('[role="radio"]').click();
+await until(() => !page.$$(".ui-question-card button").find((btn) => btn.textContent === "Answer")?.disabled,
+  "selecting an exploratory option did not enable Answer");
+page.$$(".ui-question-card button").find((btn) => btn.textContent === "Answer").click();
+await until(() => page.text("main").includes("Waiting on the Architect") &&
+  page.text("main").includes("The Architect is updating the proposal for: Where should receipts be delivered?"),
+  "pending Architect decision blocker did not render plain-English waiting copy");
+expect(!page.text("main").includes("pending_architect") && !page.text("main").includes("receipt_delivery"),
+  "proposal view leaked internal decision status code or key");
 page.close();
 `)
 }

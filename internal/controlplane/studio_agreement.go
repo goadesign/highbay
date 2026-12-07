@@ -199,16 +199,7 @@ func computeStudioAgreementReadiness(
 	if base.systemEval != nil {
 		linkSkepticFindingsToDecisions(findings, base.systemEval.Decisions)
 	}
-	for _, f := range findings {
-		if f == nil {
-			continue
-		}
-		if f.Kind != "needs_decision" || f.StaleTarget {
-			continue
-		}
-		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
-			continue
-		}
+	for _, f := range unresolvedDecisionFindings(findings, answersByKey) {
 		fid := f.ID
 		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 			Kind:      "review_note",
@@ -752,6 +743,48 @@ func hasCompleteStudioFlow(eval *designeval.SystemEvaluation) bool {
 		}
 	}
 	return false
+}
+
+// unresolvedDecisionFindings returns non-stale needs_decision Skeptic findings
+// that have not yet been linked to a resolved Decision answer.
+func unresolvedDecisionFindings(
+	findings []*genhighbay.SkepticFinding,
+	answersByKey map[string]*genhighbay.DecisionAnswerState,
+) []*genhighbay.SkepticFinding {
+	var unresolved []*genhighbay.SkepticFinding
+	for _, f := range findings {
+		if f == nil || f.Kind != "needs_decision" || f.StaleTarget {
+			continue
+		}
+		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
+			continue
+		}
+		unresolved = append(unresolved, f)
+	}
+	return unresolved
+}
+
+// hasStoredProposalBlocker checks the card-owned Agreement blockers shared by
+// computeStudioAgreementReadiness and workspaceOverview (unfinished Design
+// updates, open Skeptic defects, unlinked needs_decision findings, failed
+// SystemEvaluation, and non-exempt Studio diagnostics).
+func hasStoredProposalBlocker(
+	record storedChangeCard,
+	revision storedRevision,
+	answersByKey map[string]*genhighbay.DecisionAnswerState,
+) bool {
+	if record.firstUnfinishedDesignUpdate() != nil || slices.ContainsFunc(revision.skepticFindings, openDefect) {
+		return true
+	}
+	findings := cloneSkepticFindings(revision.skepticFindings)
+	if revision.systemEval != nil {
+		linkSkepticFindingsToDecisions(findings, revision.systemEval.Decisions)
+	}
+	if len(unresolvedDecisionFindings(findings, answersByKey)) > 0 {
+		return true
+	}
+	return revision.systemEval != nil &&
+		(revision.systemEval.Outcome == designeval.OutcomeFailed || hasNonExemptStudioDiagnostics(revision.systemEval))
 }
 
 // studioComparisonBaseline selects the comparison mode ("none", "base_commit",

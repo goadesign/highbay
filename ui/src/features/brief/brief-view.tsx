@@ -48,7 +48,7 @@ export function BriefView({
   }, [brief.submitted_at, canWait, message, read]);
   const showResend = !canWait || message !== null || sending || resendReady;
   const activity = team?.roles.filter((role) => (role.active_change_id === brief.change_id ||
-    (role.role === "guide" && role.active_change_id === undefined)) &&
+    (read && role.role === "guide" && role.active_change_id === undefined)) &&
     role.activity !== undefined).slice(0, 3) ?? [];
   return (
     <main className="workspace-main" data-view="brief">

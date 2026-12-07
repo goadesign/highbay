@@ -4,13 +4,11 @@ package controlplane
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // GetWorkspace returns the team's state, saved changes, and current requests
@@ -245,11 +243,7 @@ func appendProposalRequests(
 	if len(pending) != 0 {
 		hasOpenQuestion = true
 	}
-	if hasOpenQuestion ||
-		record.firstUnfinishedDesignUpdate() != nil ||
-		slices.ContainsFunc(revision.skepticFindings, openDefect) ||
-		hasUnresolvedDecisionFinding(revision, answers) ||
-		(revision.systemEval != nil && (revision.systemEval.Outcome == designeval.OutcomeFailed || hasNonExemptStudioDiagnostics(revision.systemEval))) {
+	if hasOpenQuestion || hasStoredProposalBlocker(record, revision, answers) {
 		return
 	}
 	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
@@ -259,27 +253,4 @@ func appendProposalRequests(
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
 		})
 	}
-}
-
-// hasUnresolvedDecisionFinding reports whether a Skeptic needs_decision finding
-// remains unlinked to a resolved Decision on revision.
-func hasUnresolvedDecisionFinding(
-	revision storedRevision,
-	answers map[string]*genhighbay.DecisionAnswerState,
-) bool {
-	findings := cloneSkepticFindings(revision.skepticFindings)
-	if revision.systemEval != nil {
-		linkSkepticFindingsToDecisions(findings, revision.systemEval.Decisions)
-	}
-	for _, finding := range findings {
-		if finding == nil || finding.Kind != "needs_decision" || finding.StaleTarget {
-			continue
-		}
-		if finding.AddressedByDecisionKey != nil &&
-			isDecisionResolvedForAgreement(answers[*finding.AddressedByDecisionKey], answers) {
-			continue
-		}
-		return true
-	}
-	return false
 }

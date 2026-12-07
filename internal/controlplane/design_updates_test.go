@@ -669,6 +669,93 @@ var _ = Story("starter", func() {
 	require.Len(t, negPlacements.Preparing, 1)
 	assert.Equal(t, "omitted-premerge", negPlacements.Preparing[0].ChangeID)
 
+	// Case (a): An agreement drafted on an intervening branch commit c0Prime (via
+	// update_draft while Build 1 was still running) with BasedOn=[agreed1] must
+	// consume agreed1 from BasedOn and enter Ready once Build 1 merges.
+	interveningRec := heldRec
+	interveningCard := *heldRec.card
+	interveningCard.ChangeID = "intervening-commit-followup"
+	interveningCard.BasedOn = []*genhighbay.ChangeRevision{{
+		ChangeID:        agreed1.ChangeID,
+		RequestRevision: agreed1.RequestRevision,
+	}}
+	interveningRec.card = &interveningCard
+	interveningRec.draftSeq = heldRec.draftSeq + 1
+	interveningRec.madeFrom = &madeFromSnapshot{
+		Start:         heldRec.madeFrom.Start,
+		ProjectCommit: strings.Repeat("b", 40),
+		Entries:       heldRec.madeFrom.Entries,
+	}
+	cp.mu.RLock()
+	interveningPlacements, interveningErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, interveningRec},
+		buildsSnap,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, interveningErr)
+	assert.Empty(t, interveningPlacements.Preparing)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        interveningCard.ChangeID,
+		RequestRevision: interveningCard.RequestRevision,
+	}}, interveningPlacements.Ready)
+
+	// Case (b): Across two consecutive merges (Build 1 = agreed1 at c0 -> c1,
+	// Build 2 = agreedHeld at c1 -> c2) with no intervening update_draft, a third
+	// agreement drafted from c0 before Build 2 merged (covering agreed1 via draft
+	// provenance and agreedHeld via BasedOn=[agreedHeld]) must also enter Ready.
+	targetID2 := strings.Repeat("2", 32)
+	c2 := strings.Repeat("c", 40)
+	twoMergesBuilds := projectBuilds{
+		Finished: append(slices.Clone(buildsSnap.Finished), finishedBuild{
+			Number:    2,
+			ChangeID:  agreedHeld.ChangeID,
+			StartedAt: time.Now().UTC(),
+			Merge: &buildMerge{
+				TargetID: targetID2,
+				RunID:    "run-2",
+				Landing:  &genhighbay.BranchCommit{Branch: "main", HeadCommit: c2},
+			},
+			Targets: []buildTarget{{
+				ID:            targetID2,
+				ProjectBranch: "main",
+				ProjectCommit: c1,
+				DesignCommit:  strings.Repeat("d", 40),
+				Cause:         buildTargetAgreement,
+				Agreements: []buildAgreement{{
+					ChangeID:        agreedHeld.ChangeID,
+					RequestRevision: agreedHeld.RequestRevision,
+				}},
+			}},
+		}),
+	}
+	twoMergeSuccessorRec := heldRec
+	twoMergeCard := *heldRec.card
+	twoMergeCard.ChangeID = "two-merge-successor"
+	twoMergeCard.BasedOn = []*genhighbay.ChangeRevision{{
+		ChangeID:        agreedHeld.ChangeID,
+		RequestRevision: agreedHeld.RequestRevision,
+	}}
+	twoMergeSuccessorRec.card = &twoMergeCard
+	twoMergeSuccessorRec.draftSeq = heldRec.draftSeq + 2
+	cp.mu.RLock()
+	twoMergePlacements, twoMergeErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, heldRec, twoMergeSuccessorRec},
+		twoMergesBuilds,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, twoMergeErr)
+	assert.Empty(t, twoMergePlacements.Preparing)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        twoMergeCard.ChangeID,
+		RequestRevision: twoMergeCard.RequestRevision,
+	}}, twoMergePlacements.Ready)
+
 	// Case B: When both main (c1) and .highbay-draft appended to the end of
 	// docs/design/index.md, the first update_draft surfaces a conflict in ToCorrect
 	// and withholds advancing ProjectCommit until the Architect resolves it and calls
