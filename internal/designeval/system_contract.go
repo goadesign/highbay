@@ -26,6 +26,15 @@ import (
 )
 
 type (
+	// ServiceChange identifies a Builder's affected service and whether the
+	// only change to its inputs is the written service specification.
+	ServiceChange struct {
+		// ServiceKey names the affected service in the evaluated system.
+		ServiceKey string
+		// SpecificationOnly records that the written specification is the only changed input.
+		SpecificationOnly bool
+	}
+
 	// SystemEvaluation holds the complete 4-layer compiler result produced from
 	// an authored system snapshot (Goa/Goa-AI/MCP + Pulse + C4 Model + Story +
 	// modular docs/design/ Markdown) plus its resolved module manifests.
@@ -254,10 +263,34 @@ func AffectedServices(
 	if after == nil {
 		return nil
 	}
-	declared := make(map[string]bool, len(after.ServiceContracts))
+	var paths []string
+	for path, content := range beforeAuthored {
+		if content != afterAuthored[path] {
+			paths = append(paths, path)
+		}
+	}
+	for path, content := range afterAuthored {
+		if _, existed := beforeAuthored[path]; !existed && content != "" {
+			paths = append(paths, path)
+		}
+	}
+	changes := ChangedServices(before, after, paths)
+	services := make([]string, len(changes))
+	for i, change := range changes {
+		services[i] = change.ServiceKey
+	}
+	return services
+}
+
+// ChangedServices compares evaluated Builder inputs and the changed authored
+// paths between two revisions. A service with any evaluated or service DSL
+// change requires fresh evidence, even when its specification changed too.
+func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceChange {
+	if after == nil {
+		return nil
+	}
 	afterBySvc := make(map[string]*genhighbay.StudioServiceContract, len(after.ServiceContracts))
 	for _, sc := range after.ServiceContracts {
-		declared[sc.ServiceKey] = true
 		afterBySvc[sc.ServiceKey] = sc
 	}
 	beforeBySvc := make(map[string]*genhighbay.StudioServiceContract)
@@ -267,38 +300,33 @@ func AffectedServices(
 		}
 	}
 
-	affected := make(map[string]bool)
+	changes := make(map[string]ServiceChange)
 	for svc, afterContract := range afterBySvc {
 		beforeContract, existed := beforeBySvc[svc]
 		if !existed || !sameServiceSliceInputs(before, beforeContract, after, afterContract) {
-			affected[svc] = true
+			changes[svc] = ServiceChange{ServiceKey: svc}
 		}
 	}
 
-	allPaths := make(map[string]bool, len(beforeAuthored)+len(afterAuthored))
-	for p := range beforeAuthored {
-		allPaths[p] = true
-	}
-	for p := range afterAuthored {
-		allPaths[p] = true
-	}
-	for p := range allPaths {
-		if beforeAuthored[p] == afterAuthored[p] {
-			continue
-		}
+	for _, p := range paths {
 		parts := strings.Split(p, "/")
 		switch {
-		case len(parts) >= 4 && parts[0] == "services" && parts[2] == "design" && declared[parts[1]]:
-			affected[parts[1]] = true
+		case len(parts) >= 4 && parts[0] == "services" && parts[2] == "design" && afterBySvc[parts[1]] != nil:
+			svc := parts[1]
+			changes[svc] = ServiceChange{ServiceKey: svc}
 		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
 			svc := strings.TrimSuffix(parts[2], ".md")
-			if declared[svc] {
-				affected[svc] = true
+			if _, affected := changes[svc]; afterBySvc[svc] != nil && !affected {
+				changes[svc] = ServiceChange{ServiceKey: svc, SpecificationOnly: true}
 			}
 		}
 	}
 
-	return slices.Sorted(maps.Keys(affected))
+	result := make([]ServiceChange, 0, len(changes))
+	for _, svc := range slices.Sorted(maps.Keys(changes)) {
+		result = append(result, changes[svc])
+	}
+	return result
 }
 
 // EvaluateSystem evaluates a 4-layer system snapshot (authored files + module

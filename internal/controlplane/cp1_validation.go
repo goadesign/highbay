@@ -484,23 +484,22 @@ func (c *ControlPlane) confirm(
 	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
-	baseline, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
+	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
-	var authored map[string]string
-	if baseline.evaluation != nil {
-		authored, err = c.cards.readAuthoredDesign(ctx, base.designCommit)
-		if err != nil {
-			return storedChangeCard{}, false, err
-		}
+	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, base)
+	if err != nil {
+		return storedChangeCard{}, false, err
 	}
 
 	var opState, opDiag string
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}
-	effectiveSkepticStatus, err := validateStudioAgreementGate(base, baseline.evaluation, effectiveBaseAuthored, authored, opState, opDiag, p.WaiveSkeptic)
+	effectiveSkepticStatus, err := validateStudioAgreementGate(
+		base, baseline.evaluation, serviceChanges, opState, opDiag, p.WaiveSkeptic,
+	)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}

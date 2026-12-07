@@ -122,11 +122,24 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			cp, proposal, agreed := agreementBeforeReviewFixture(t, pageOwner)
 			var nextRevision string
 			if len(check.findings) > 0 {
+				design := baseStudioSystemEval()
+				design.Decisions = nil
+				design.Flows[0].Examples = []*genhighbay.StudioFlowExample{{
+					Key:              "approval_current",
+					Title:            "Approval is current when rollback runs",
+					Input:            "An approved rollback reaches the front of the queue before the approval expires.",
+					Expect:           "The rollback executes.",
+					VerificationKind: "deterministic",
+					StepValues: map[string]string{
+						"rollback_executed": "The queue releases the rollback three minutes before approval expires.",
+					},
+				}}
+				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "approval-current", design)
 				analysis := studioCP1RevisionAnalysis(agreed.Examples)
 				analysis.Summary = "Explain where the rollback approval is checked."
 				next, err := cp.ReviseChange(asCaller(pageOwner, CallerGuide), &genhighbay.ReviseChangePayload{
 					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
-					RevisionNote: analysis.Summary, Analysis: analysis,
+					RevisionNote: analysis.Summary, Analysis: analysis, StoryRefreshOpID: &op,
 				})
 				require.NoError(t, err)
 				require.NotNil(t, next.ProposedRevision)

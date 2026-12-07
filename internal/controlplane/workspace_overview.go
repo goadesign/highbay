@@ -7,6 +7,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -29,11 +30,11 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		span.RecordError(fmt.Errorf("could not read %d saved changes", count))
 		span.SetStatus(codes.Error, "read saved changes")
 	}
-	return workspaceOverview(state), nil
+	return c.workspaceOverview(ctx, state), nil
 }
 
 // workspaceOverview groups the owner's saved changes and exact agreements.
-func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
+func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChanges) *genhighbay.WorkspaceOverview {
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.team, Unreadable: state.unknown,
@@ -69,7 +70,11 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 			})
 		}
 		if latest.Status == StatusNeedsConfirmation {
-			appendProposalRequests(overview, record)
+			if err := c.appendProposalRequests(ctx, state, overview, record); err != nil {
+				span := trace.SpanFromContext(ctx)
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read proposal agreement")
+			}
 		}
 		if list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID {
 			summary, _ := record.agreementSummary(list.OpenBuild.RequestRevision)
@@ -183,10 +188,12 @@ func addWorkspaceBuild(
 // appendProposalRequests invites the user to review the saved proposal once
 // every open question, review check, and Design update on it is ready for
 // Agreement. Unanswered questions remain actionable while the team repairs defects.
-func appendProposalRequests(
+func (c *ControlPlane) appendProposalRequests(
+	ctx context.Context,
+	state *projectChanges,
 	overview *genhighbay.WorkspaceOverview,
 	record storedChangeCard,
-) {
+) error {
 	revision := record.latest()
 	card := revision.card
 	// A queued choice already records the user's response. An update's open
@@ -243,8 +250,34 @@ func appendProposalRequests(
 	if len(pending) != 0 {
 		hasOpenQuestion = true
 	}
-	if hasOpenQuestion || hasStoredProposalBlocker(record, revision, answers) {
-		return
+	if hasOpenQuestion || record.designUpdateAgreementBlocker() != nil {
+		return nil
+	}
+	var opState string
+	if isActiveWorkspaceProposal(state.records, record.owner, card.ChangeID) {
+		opState = state.storyRefreshState
+	}
+	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
+		return nil
+	}
+	if revision.systemEval != nil {
+		refreshState, diagnostics := effectiveProposalRefreshState(revision.systemEval, revision.designCommit != "", "", "")
+		c.mu.RLock()
+		baseline, err := c.studioAgreementBaseline(ctx, record, revision, record.proposed != nil)
+		c.mu.RUnlock()
+		if err != nil {
+			return err
+		}
+		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, revision)
+		if err != nil {
+			return err
+		}
+		readiness := computeStudioAgreementReadiness(
+			revision, baseline.evaluation, serviceChanges, refreshState, diagnostics, revision.skepticStatus, nil,
+		)
+		if readiness.State == "blocked" {
+			return nil
+		}
 	}
 	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
 	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
@@ -253,4 +286,5 @@ func appendProposalRequests(
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
 		})
 	}
+	return nil
 }

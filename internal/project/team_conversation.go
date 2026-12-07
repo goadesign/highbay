@@ -340,20 +340,24 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 	return text.String()
 }
 
-// teamMessage presents one Chorus message for the page. The sender's role is
-// decided by its handle: the user, one of this project's roles, a local
-// service such as Highbay, or anyone else in the swarm.
+// teamMessage presents one Chorus message for the page. A departure notice
+// is a service message even when Chorus names the member who left. Other
+// messages are attributed to the user, their team role, or a peer.
 func teamMessage(target string, message *genchorus.Message, user string, roles []teamRole) *genhighbay.TeamMessage {
 	role := "peer"
 	switch {
+	case message.Gone != nil,
+		message.Human != nil && !*message.Human,
+		message.Model != nil && *message.Model == "service":
+		role = "service"
 	case message.Sender == user:
 		role = "you"
-	case message.Model != nil && *message.Model == "service":
-		role = "service"
-	}
-	for _, registered := range roles {
-		if registered.Handle == message.Sender {
-			role = registered.Role
+	default:
+		for _, registered := range roles {
+			if registered.Handle == message.Sender {
+				role = registered.Role
+				break
+			}
 		}
 	}
 	return &genhighbay.TeamMessage{

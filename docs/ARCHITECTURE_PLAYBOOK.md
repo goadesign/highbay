@@ -430,7 +430,7 @@ that baseline. Each blocker has a kind:
 | `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic shows as `missing_specification` |
-| `missing_flow_or_example` | The design declares at least one service and one finished flow, and, when a baseline exists, the change adds or changes a finished flow, or an example on a finished flow, that exercises each changed service |
+| `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
 
 `AffectedServices` compares the build's base design with the agreed one and
@@ -638,9 +638,11 @@ includes, trusted filesystem hooks and signing keep their existing behavior.
 
 The browser reads `get_workspace` for the saved changes, the team's state,
 and the requests shown in **Needs you**. The control plane reads them from
-the same sources as `list_changes`. Unreadable cards are reported alongside
-readable work in the workspace. Agents using `list_changes` receive an
-error if a card cannot be read.
+the same sources as `list_changes`. It uses the Agreement gate to decide
+whether a proposal can enter **Needs you**, using the saved evaluations and
+the changed file paths between their recorded designs. Unreadable cards
+are reported alongside readable work in the workspace. Agents using
+`list_changes` receive an error if a card cannot be read.
 
 The browser keeps one `wait_for_changes` open. The version advances when
 any of the saved work changes, a card can no longer be read or is repaired,

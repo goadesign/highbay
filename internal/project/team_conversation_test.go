@@ -393,7 +393,7 @@ func TestReadConversation(t *testing.T) {
 	}, empty, "before Chorus was read the conversation is empty")
 
 	human, service, model, replyTo := "human", "service", "claude-opus", 1
-	isHuman := true
+	isHuman, isService := true, false
 	fakes.chorus.set(func(view *genchorus.SwarmView) {
 		view.Channels = []*genchorus.Channel{
 			{Name: "#another", Messages: []*genchorus.Message{{Seq: 1, Sender: "stranger", Text: "elsewhere", SentAtMs: 1}}},
@@ -405,6 +405,10 @@ func TestReadConversation(t *testing.T) {
 					{Seq: 2, Sender: "guide-1", Text: "Plan: refunds", ReplyTo: &replyTo, SentAtMs: 20, Model: &model},
 					{Seq: 3, Sender: teamName("highbay", record.ID), Text: "@builder-1 you have an unread assignment", SentAtMs: 40, Model: &service},
 					{Seq: 4, Sender: "helper", Text: "I can review", SentAtMs: 50, Model: &model},
+					{Seq: 5, Sender: "guide-1", Text: "Registration expired", SentAtMs: 60, Model: &model, Gone: new("expired")},
+					{Seq: 6, Sender: "builder-1", Text: "Left the channel", SentAtMs: 70, Model: &model, Gone: new("left")},
+					{Seq: 7, Sender: "guide-1", Text: "A service update", SentAtMs: 80, Human: &isService},
+					{Seq: 8, Sender: "builder-1", Text: "Another service update", SentAtMs: 90, Model: &service},
 				},
 			},
 		}
@@ -432,6 +436,10 @@ func TestReadConversation(t *testing.T) {
 			message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, 30),
 			message(channel, 3, teamName("highbay", record.ID), "service", &service, "@builder-1 you have an unread assignment", nil, 40),
 			message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
+			message(channel, 5, "guide-1", "service", &model, "Registration expired", nil, 60),
+			message(channel, 6, "builder-1", "service", &model, "Left the channel", nil, 70),
+			message(channel, 7, "guide-1", "service", nil, "A service update", nil, 80),
+			message(channel, 8, "builder-1", "service", &service, "Another service update", nil, 90),
 		},
 	}, conversation)
 
@@ -441,7 +449,7 @@ func TestReadConversation(t *testing.T) {
 		message(channel, 1, user, "you", &human, "@guide-1 Build refunds", nil, 10),
 		message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", &replyTo, 20),
 		message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
-	}, snapshot.RecentMessages, "service wakeup notices stay out of the bounded channel preview")
+	}, snapshot.RecentMessages, "service and membership notices stay out of the bounded channel preview")
 }
 
 // TestSendMessageAttachments verifies that uploaded files are written as 0600

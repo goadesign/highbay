@@ -34,8 +34,8 @@ type studioBaseline struct {
 // validateStudioAgreementGate enforces the 4-layer System Studio Agreement
 // rules before ConfirmIntent adopts or confirms base: zero evaluation errors or
 // diagnostics on declared Services, Containers, Docs, and finished Flows,
-// at least one new/modified finished Flow (or a new/modified Example on an
-// existing finished Flow exercising each changed Day-2 service), every
+// new or updated evidence for changed service contracts and existing finished
+// Flow evidence for specification-only changes, every
 // Decision on finished Flows confirmed (or superseded by a later confirmed
 // Decision), every non-stale landed Skeptic needs_decision finding dismissed or
 // addressed by a confirmed Decision, and Skeptic review either finished or
@@ -43,7 +43,7 @@ type studioBaseline struct {
 func validateStudioAgreementGate(
 	base storedRevision,
 	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored, afterAuthored map[string]string,
+	serviceChanges []designeval.ServiceChange,
 	opState, opDiag string,
 	waiveSkeptic bool,
 ) (string, error) {
@@ -85,8 +85,7 @@ func validateStudioAgreementGate(
 	readiness := computeStudioAgreementReadiness(
 		base,
 		baselineEval,
-		baselineAuthored,
-		afterAuthored,
+		serviceChanges,
 		refreshState,
 		allDiagnostics,
 		status,
@@ -149,7 +148,7 @@ func effectiveProposalRefreshState(
 func computeStudioAgreementReadiness(
 	base storedRevision,
 	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored, afterAuthored map[string]string,
+	serviceChanges []designeval.ServiceChange,
 	refreshState string,
 	allDiagnostics []*genhighbay.StudioDesignDiagnostic,
 	skepticStatus string,
@@ -293,7 +292,7 @@ func computeStudioAgreementReadiness(
 		}
 
 		// 7. Finished Flow / Day-2 service Example requirement.
-		if err := checkStudioFlowOrExampleChange(baselineEval, baselineAuthored, base.systemEval, afterAuthored); err != nil {
+		if err := checkStudioFlowOrExampleChange(baselineEval, base.systemEval, serviceChanges); err != nil {
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:    "missing_flow_or_example",
 				Message: err.Error(),
@@ -430,16 +429,12 @@ func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlow) map[string]bool {
 	return out
 }
 
-// checkStudioFlowOrExampleChange enforces Plan §1.3 Rule 2: every agreed
-// 4-layer Studio revision must declare at least one complete Flow, and when
-// revising an existing 4-layer baseline must cover every changed service via
-// either a new/structurally-modified complete Flow touching that service or a
-// new/modified Example on an existing complete Flow touching that service.
+// checkStudioFlowOrExampleChange requires a finished Flow and evidence for each
+// affected service. A specification-only change may reuse a finished baseline
+// Flow that already exercises the service.
 func checkStudioFlowOrExampleChange(
-	baselineEval *designeval.SystemEvaluation,
-	baselineAuthored map[string]string,
-	afterEval *designeval.SystemEvaluation,
-	afterAuthored map[string]string,
+	baselineEval, afterEval *designeval.SystemEvaluation,
+	serviceChanges []designeval.ServiceChange,
 ) error {
 	if len(afterEval.ServiceContracts) == 0 {
 		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
@@ -464,8 +459,7 @@ func checkStudioFlowOrExampleChange(
 		}
 	}
 
-	changedServices := designeval.AffectedServices(baselineEval, afterEval, baselineAuthored, afterAuthored)
-	if len(changedServices) == 0 {
+	if len(serviceChanges) == 0 {
 		for key, afterFlow := range completeAfter {
 			beforeFlow, existed := completeBefore[key]
 			if !existed || !sameFinishedFlowStructure(beforeFlow, afterFlow) || !sameFlowExamples(beforeFlow.Examples, afterFlow.Examples) {
@@ -481,8 +475,14 @@ func checkStudioFlowOrExampleChange(
 			afterContracts[sc.ServiceKey] = sc
 		}
 	}
-	for _, svc := range changedServices {
+	for _, change := range serviceChanges {
+		svc := change.ServiceKey
 		sc := afterContracts[svc]
+		if change.SpecificationOnly && slices.ContainsFunc(baselineEval.Flows, func(flow *genhighbay.StudioFlow) bool {
+			return flow != nil && flow.Complete && flowTouchesService(flow, svc, sc)
+		}) {
+			continue
+		}
 		if flowStructureChangedTouchingService(completeBefore, completeAfter, svc, sc) {
 			continue
 		}
@@ -764,29 +764,6 @@ func unresolvedDecisionFindings(
 	return unresolved
 }
 
-// hasStoredProposalBlocker checks the card-owned Agreement blockers shared by
-// computeStudioAgreementReadiness and workspaceOverview (unfinished Design
-// updates, open Skeptic defects, unlinked needs_decision findings, failed
-// SystemEvaluation, and non-exempt Studio diagnostics).
-func hasStoredProposalBlocker(
-	record storedChangeCard,
-	revision storedRevision,
-	answersByKey map[string]*genhighbay.DecisionAnswerState,
-) bool {
-	if record.firstUnfinishedDesignUpdate() != nil || slices.ContainsFunc(revision.skepticFindings, openDefect) {
-		return true
-	}
-	findings := cloneSkepticFindings(revision.skepticFindings)
-	if revision.systemEval != nil {
-		linkSkepticFindingsToDecisions(findings, revision.systemEval.Decisions)
-	}
-	if len(unresolvedDecisionFindings(findings, answersByKey)) > 0 {
-		return true
-	}
-	return revision.systemEval != nil &&
-		(revision.systemEval.Outcome == designeval.OutcomeFailed || hasNonExemptStudioDiagnostics(revision.systemEval))
-}
-
 // studioComparisonBaseline selects the comparison mode ("none", "base_commit",
 // or "confirmed_revision"), optional 40-hex base commit SHA, and baseline
 // SystemEvaluation and design commit for targetRev under c.mu so GetStudioSnapshot
@@ -862,16 +839,26 @@ func (c *ControlPlane) studioComparisonBaseline(
 // The caller holds c.mu, so the card and any Drop come from the same state.
 func (c *ControlPlane) studioAgreementBaseline(
 	ctx context.Context, record storedChangeCard, base storedRevision, adopting bool,
-) (studioBaseline, map[string]string, error) {
+) (studioBaseline, error) {
 	if !adopting && record.card.Status == StatusConfirmed {
-		return studioBaseline{}, nil, nil
+		return studioBaseline{}, nil
 	}
-	baseline, err := c.studioComparisonBaseline(ctx, record, base, adopting)
-	if err != nil || baseline.evaluation == nil {
-		return baseline, nil, err
+	return c.studioComparisonBaseline(ctx, record, base, adopting)
+}
+
+// agreementServiceChanges reads only the names of authored files that changed
+// between the two immutable designs. Agreement needs no compiler or file contents.
+func (c *ControlPlane) agreementServiceChanges(
+	ctx context.Context, baseline studioBaseline, proposal storedRevision,
+) ([]designeval.ServiceChange, error) {
+	if !hasCompleteStudioFlow(baseline.evaluation) || proposal.systemEval == nil {
+		return nil, nil
 	}
-	authored, err := c.cards.readAuthoredDesign(ctx, baseline.designCommit)
-	return baseline, authored, err
+	paths, err := c.cards.changedDesignPaths(ctx, baseline.designCommit, proposal.designCommit)
+	if err != nil {
+		return nil, err
+	}
+	return designeval.ChangedServices(baseline.evaluation, proposal.systemEval, paths), nil
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design

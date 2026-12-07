@@ -37,6 +37,7 @@ type projectChanges struct {
 	waitingEnhancement *genhighbay.WorkspaceProposal
 	blockingDefect     *genhighbay.WorkspaceProposal
 	team               *genhighbay.TeamSnapshot
+	storyRefreshState  string
 	unreadableCards    []unreadableChangeFile
 	unreadableBriefs   []unreadableChangeFile
 	unknown            []*genhighbay.UnreadableWorkspaceChange
@@ -450,7 +451,8 @@ func (c *ControlPlane) readProjectChanges(
 		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
-		team: team, unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
+		team: team, storyRefreshState: story.State,
+		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
 }
 
