@@ -576,17 +576,36 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     violations: vAfterChange,
   };
 
-  // Responsive widths [1440, 1280, 960, 768, 375, 320]: measure zero horizontal overflow everywhere.
+  // Responsive widths [1440, 1280, 960, 768, 375, 320]: measure zero horizontal overflow and zero top-bar control overlap.
   facts.responsive = [];
   for (const width of [1440, 1280, 960, 768, 375, 320]) {
     await setViewport(views, width, 820, width < 1080);
     const measured = await evaluate(
       views,
-      `({
-        width: ${width},
-        document_scroll_width: document.documentElement.scrollWidth,
-        viewport_width: document.documentElement.clientWidth
-      })`
+      `(() => {
+        const controls = Array.from(document.querySelectorAll(".workspace-nav > *"))
+          .filter((el) => getComputedStyle(el).display !== "none")
+          .map((el) => ({ label: el.getAttribute("aria-label") || el.textContent.trim(), rect: el.getBoundingClientRect() }))
+          .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+        for (let i = 0; i < controls.length; i++) {
+          const a = controls[i].rect;
+          if (a.width < 24 || a.height < 24) {
+            throw new Error("Crushed top-bar control at " + ${width} + "px: " + controls[i].label + " (" + a.width + "x" + a.height + ")");
+          }
+          for (let j = i + 1; j < controls.length; j++) {
+            const b = controls[j].rect;
+            const separated = a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+            if (!separated) {
+              throw new Error("Top-bar controls overlap at " + ${width} + "px: " + controls[i].label + " and " + controls[j].label);
+            }
+          }
+        }
+        return {
+          width: ${width},
+          document_scroll_width: document.documentElement.scrollWidth,
+          viewport_width: document.documentElement.clientWidth
+        };
+      })()`
     );
     facts.responsive.push(measured);
   }

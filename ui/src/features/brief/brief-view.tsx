@@ -1,9 +1,11 @@
-// A saved brief stays readable while the Architect opens it and makes a proposal.
+// A saved brief stays readable beside its interpreted outcomes and live Architect activity.
 import React, { useEffect, useState } from "react";
-import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, Stage } from "../../ui";
+import {
+  Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, Stage, StageLead, StageRail, WorkspaceStage,
+} from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { BriefSourceRead, SubmittedBrief, TeamSnapshot } from "../../types";
+import type { BriefSourceRead, SubmittedBrief, TeamRoleState, TeamSnapshot } from "../../types";
 
 // BRIEF_RESEND_GRACE_MS holds manual resend back during healthy Architect startup.
 const BRIEF_RESEND_GRACE_MS = 30_000;
@@ -17,11 +19,12 @@ interface BriefViewProps {
   onSend: () => void;
   onCorrect: (subject: string) => void;
   onOpenChannel: () => void;
+  onOpenTerminal?: (role: TeamRoleState) => void;
 }
 
 // BriefView distinguishes durable acceptance from the Architect's first read.
 export function BriefView({
-  brief, team, disabled, sending, message, onSend, onCorrect, onOpenChannel,
+  brief, team, disabled, sending, message, onSend, onCorrect, onOpenChannel, onOpenTerminal,
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
   const read = brief.architect_read_at !== undefined || direction !== undefined;
@@ -50,35 +53,48 @@ export function BriefView({
   const activity = team?.roles.filter((role) => (role.active_change_id === brief.change_id ||
     (read && role.role === "guide" && role.active_change_id === undefined)) &&
     role.activity !== undefined).slice(0, 3) ?? [];
+  const designMessages = team?.recent_messages.filter((item) =>
+    item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you") ?? [];
+  const statusText = activity.length > 0
+    ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
+    : notRunning
+      ? direction === undefined ? "The Architect opened the brief" : "The Architect saved these outcomes"
+      : direction === undefined ? "Architect is reading the brief" : "Architect is drafting the proposal";
+
   return (
-    <main className="workspace-main" data-view="brief">
-      <div>
+    <WorkspaceStage layout="split" view="brief">
+      <StageLead>
         <h1>{direction !== undefined ? "What the design should deliver" : read ? "Reading your brief." : "Brief saved."}</h1>
-        {read ? <Stage current="Outcomes" /> : null}
+        {read ? <Stage current={direction === undefined ? "Outcomes" : "Flows"} /> : null}
         {direction !== undefined ? (
-          <Ledger label="System scope and outcomes">
-            <LedgerRow correction={{ label: "Correct system scope", disabled, onClick: () => onCorrect(direction.system_scope) }}>
-              <strong>{direction.system_scope}</strong>
-            </LedgerRow>
-            {direction.outcomes.map((outcome, index) => (
-              <LedgerRow key={index} correction={{ label: "Correct " + outcome, disabled, onClick: () => onCorrect(outcome) }}>
-                {outcome}
+          <>
+            <p className="stage-subtitle">Correct anything that misses what you meant.</p>
+            <Ledger label="System scope and outcomes">
+              <LedgerRow correction={{ label: "Correct system scope", disabled, onClick: () => onCorrect(direction.system_scope) }}>
+                <strong>{direction.system_scope}</strong>
               </LedgerRow>
-            ))}
-          </Ledger>
+              {direction.outcomes.map((outcome, index) => (
+                <LedgerRow key={index} index={index + 1}
+                  correction={{ label: "Correct " + outcome, disabled, onClick: () => onCorrect(outcome) }}>
+                  {outcome}
+                </LedgerRow>
+              ))}
+            </Ledger>
+          </>
         ) : null}
         <BriefSources sources={direction?.source_reads} />
         {read ? (
           <div className="brief-activity">
-            {activity.length === 0 ? (
-              <span>{notRunning
-                ? direction === undefined ? "The Architect opened the brief" : "The Architect saved these outcomes"
-                : direction === undefined ? "Architect is reading the brief" : "Architect is drafting the proposal"}</span>
-            ) : (
-              <ul className="brief-live-steps" aria-label="Agent activity">
-                {activity.map((role) => <li key={role.handle}>{ROLE_TITLES[role.role]} · {role.activity}</li>)}
-              </ul>
-            )}
+            <LiveTeamCard
+              label="Agent activity"
+              messages={designMessages}
+              roles={team?.roles ?? []}
+              heartbeatActive={!notRunning}
+              heartbeat={<span>{statusText}</span>}
+              actionLabel="Project channel"
+              onOpenChannel={onOpenChannel}
+              onOpenTerminal={onOpenTerminal}
+            />
           </div>
         ) : (
           <div className="brief-delivery">
@@ -86,7 +102,7 @@ export function BriefView({
               ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send the brief to the Architect.</>
               : canWait ? "Waiting for the Architect to open your brief…" : "The Architect is not running."}</p>
             {showResend ? (
-              <Button variant={canWait ? "ghost" : "primary"}
+              <Button variant={canWait ? "secondary" : "primary"}
                 disabled={disabled || sending}
                 onClick={onSend}>
                 {sending ? "Sending…" : canWait ? "Send to Architect again" : "Send to Architect"}
@@ -95,14 +111,11 @@ export function BriefView({
             {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
           </div>
         )}
-      </div>
-      <OriginalBrief brief={brief} />
-      {read ? (
-        <p className="workspace-channel-note">
-          Follow the design discussion in <LinkButton variant="text" onClick={onOpenChannel}>Project channel</LinkButton>.
-        </p>
-      ) : null}
-    </main>
+      </StageLead>
+      <StageRail label="Submitted brief">
+        <OriginalBrief brief={brief} />
+      </StageRail>
+    </WorkspaceStage>
   );
 }
 

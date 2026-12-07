@@ -296,7 +296,11 @@ test("the workspace architecture check rejects broken imports, controls, and sty
   for (const [name, source, error] of [
     ["src/invalid.css", "", /put all CSS in src\/styles/],
     ["src/styles/invalid.css", ".panel { color: #fff; }", /use a color token/],
+    ["src/styles/second.css", ".panel { margin: 0; }", /is already owned by styles\/index\.css/],
+    ["src/styles/unlayered.css", "/* orphan sheet */", /import \.\/unlayered\.css with an explicit layer/],
+    ["src/styles/bloated.css", "\n".repeat(760), /split stylesheets before 750 lines/],
     [feature, "const view = <button />;", /render button through a shared control/],
+    [feature, "const view = <main />;", /render main through a shared control/],
     [feature, 'const view = <Button className="panel" />;', /choose a typed variant/],
     [feature, 'const view = <div style={{ display: "grid" }} />;', /instead of inline styles/],
     [feature, 'import { Other } from "../project/view";', /compose features in app/],

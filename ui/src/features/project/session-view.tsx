@@ -1,6 +1,6 @@
 // The workspace explains how to open a fresh session and keeps unsent inputs accessible.
 import React, { useRef, useState } from "react";
-import { Button, Icon } from "../../ui";
+import { Button, Icon, WorkspaceStage } from "../../ui";
 
 // SignedOutReason says why the project could not open a browser session.
 export type SignedOutReason = "no-link" | "link-used" | "link-failed";
@@ -14,7 +14,7 @@ export function SignedOutView({ reason, message }: { reason: SignedOutReason; me
       <header className="workspace-bar">
         <div className="workspace-where"><span className="workspace-mark" aria-hidden="true">H</span><strong>Highbay</strong></div>
       </header>
-      <main className="workspace-main recovery-entry">
+      <WorkspaceStage layout="recovery" view="signed-out">
         <section id="highbay-signed-out" className="recovery-card recovery-stack" aria-labelledby="highbay-signed-out-title">
           <h1 id="highbay-signed-out-title">{heading}</h1>
           {reason === "link-used" ? (
@@ -30,7 +30,7 @@ export function SignedOutView({ reason, message }: { reason: SignedOutReason; me
           <p>To copy a link, run <code>highbay --print-link</code> and open it within two minutes.</p>
           <p className="highbay-muted">Reloading this page or opening another tab in this browser keeps your session active while the project server is running.</p>
         </section>
-      </main>
+      </WorkspaceStage>
     </>
   );
 }

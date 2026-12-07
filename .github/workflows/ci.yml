@@ -164,11 +164,13 @@ jobs:
           node-version: 26.0.0
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - name: Check production concurrency ownership
+      - name: Check production concurrency and structural ownership
         run: |
           bash .github/scripts/go-test_test.sh </dev/null
           go run ./.github/scripts/racecheck </dev/null
           go test -count=1 ./.github/scripts/racecheck </dev/null
+          go run ./.github/scripts/archcheck </dev/null
+          go test -count=1 ./.github/scripts/archcheck </dev/null
           go test -count=1 -timeout 1m ./.github/scripts/testcheck </dev/null
           go test -count=1 -timeout 1m ./.github/scripts/modprime </dev/null
       - name: Check formatting

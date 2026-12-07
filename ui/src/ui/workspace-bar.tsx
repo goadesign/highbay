@@ -1,22 +1,28 @@
-// The workspace bar identifies the open project and guides navigation between views.
+// The workspace bar identifies the open project, shows where the change stands,
+// and keeps active build controls and the team room one click away.
 import React from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
+import type { CrewFace } from "../domain/roles";
+
+const stages = ["Brief", "Proposal", "Build", "Verdict"] as const;
 
 export interface WorkspaceBarProps {
   project: string;
   subject?: string;
+  agreed?: boolean;
   reviewCount: number;
   statusUnknown: boolean;
   disconnected: boolean;
   address: WorkspaceAddress;
-  stage?: "Brief" | "Proposal" | "Build" | "Verdict";
-  buildStatus?: "Building" | "Verifying";
+  stage?: typeof stages[number];
+  buildStatus?: string;
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
   pausedBuild?: WorkspaceAddress;
   showAgents: boolean;
+  activeFaces?: readonly CrewFace[];
   inspectAddress?: WorkspaceAddress;
   agentsOpen: boolean;
   onAgents: () => void;
@@ -27,9 +33,10 @@ export interface WorkspaceBarProps {
 }
 
 export function WorkspaceBar({
-  project, subject, reviewCount, statusUnknown, disconnected, address, stage, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
-  showAgents, inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
+  project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
+  showAgents, activeFaces = [], inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
+  const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
@@ -37,19 +44,35 @@ export function WorkspaceBar({
         <WorkspaceLink address={{ kind: "project" }} onNavigate={onNavigate}>{project}</WorkspaceLink>
         {address.kind === "needs-you" ? (
           <><span className="workspace-separator" aria-hidden="true">/</span><strong className="workspace-location">Needs you</strong></>
-        ) : subject === undefined ? null : <span className="workspace-subject">{subject}</span>}
+        ) : subject === undefined ? null : (
+          <>
+            <span className="workspace-separator" aria-hidden="true">/</span>
+            <span className="workspace-subject">{subject}</span>
+            {agreed ? <span className="workspace-agreed">Agreed</span> : null}
+          </>
+        )}
       </nav>
       {stage !== undefined ? (
         <ol className="workspace-journey" aria-label="Change stages">
-          {["Brief", "Proposal", "Build", "Verdict"].map((step) => (
-            <li key={step} aria-current={step === stage ? "step" : undefined}>{step}</li>
+          {stages.map((step, index) => (
+            <li key={step} data-done={index < stageIndex || undefined} aria-current={step === stage ? "step" : undefined}>
+              {index < stageIndex ? <Icon name="check" /> : null}
+              {step}
+            </li>
           ))}
         </ol>
       ) : null}
       <nav className="workspace-nav" aria-label="Workspace">
-        {buildStatus === undefined ? null : <span className="workspace-run"><span />{buildStatus}</span>}
-        {onPauseBuild === undefined ? null : <button className="workspace-link" type="button" aria-label="Pause build"
-          disabled={pauseBuildDisabled} onClick={onPauseBuild}>Pause</button>}
+        {buildStatus === undefined ? null : (
+          <span className="workspace-run">
+            <span className="workspace-run-pip" aria-hidden="true" />
+            <span className="workspace-run-label">{buildStatus}</span>
+            {onPauseBuild === undefined ? null : (
+              <button className="workspace-run-stop" type="button" aria-label="Pause build"
+                disabled={pauseBuildDisabled} onClick={onPauseBuild}><Icon name="pause" />Pause</button>
+            )}
+          </span>
+        )}
         {pausedBuild === undefined ? null : <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>}
         <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
           current={address.kind === "needs-you"}
@@ -63,9 +86,17 @@ export function WorkspaceBar({
           ) : null}
         </WorkspaceLink>
         {showAgents ? (
-          <button className="workspace-link" id="highbay-agents-toggle" type="button"
+          <button className="workspace-crew" id="highbay-agents-toggle" type="button" data-open={agentsOpen || undefined}
             aria-expanded={agentsOpen} aria-controls={agentsOpen ? "highbay-agents" : undefined} onClick={onAgents}>
+            {activeFaces.length === 0 ? null : (
+              <span className="workspace-crew-faces" aria-hidden="true">
+                {activeFaces.map((face) => (
+                  <span key={face.key} className="role-avatar" data-role={face.role} data-initial={face.initial} />
+                ))}
+              </span>
+            )}
             Agents
+            <Icon name="caret" />
           </button>
         ) : null}
         {inspectAddress === undefined ? null : <WorkspaceLink address={inspectAddress} onNavigate={onNavigate}
@@ -83,15 +114,17 @@ export function WorkspaceBar({
   );
 }
 
-export function WorkspaceLink({ address, current, label, children, onNavigate }: {
+export function WorkspaceLink({ address, current, label, variant, children, onNavigate }: {
   address: WorkspaceAddress;
   current?: boolean;
   label?: string;
+  variant?: "primary" | "quiet" | "accent";
   children: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return (
-    <a className="workspace-link" href={workspaceURL(address)} aria-current={current ? "page" : undefined} aria-label={label}
+    <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
+      aria-current={current ? "page" : undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

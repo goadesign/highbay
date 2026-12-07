@@ -3,4 +3,9 @@
 @import "./reset.css" layer(reset);
 @import "./tokens.css" layer(tokens);
 @import "./primitives.css" layer(primitives);
-@import "./layouts.css" layer(layouts);
+@import "./review.css" layer(primitives);
+@import "./frame.css" layer(layouts);
+@import "./overview.css" layer(layouts);
+@import "./walk.css" layer(layouts);
+@import "./delivery.css" layer(layouts);
+@import "./team.css" layer(layouts);
