@@ -122,6 +122,7 @@ func (c *ControlPlane) DropBuild(ctx context.Context, p *genhighbay.DropBuildPay
 	// Its generation still has to precede the new drop generation.
 	provenance.Write = max(provenance.Write, current.MadeFrom.Start.Write) + 1
 	provenance.Start = madeFromStart{Write: provenance.Write, ProjectCommit: strings.TrimSpace(string(head)), Dropped: &droppedBuild{ChangeID: current.ChangeID, StartedAt: current.StartedAt, Number: current.Number, BranchTips: tips}}
+	provenance.ProjectCommit = ""
 	provenance.Entries = nil
 	provenance.Taken = nil
 	provenance.Pending = nil

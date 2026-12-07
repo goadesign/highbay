@@ -42,7 +42,7 @@ func (c *ControlPlane) AddToBuild(
 // checkReadyAgreements compares the request with the same exact ordered
 // prefix the workspace displays. The caller holds the card lock.
 func (c *ControlPlane) checkReadyAgreements(
-	principal Principal, selected []buildAgreement, held *genhighbay.StartedBuild,
+	ctx context.Context, principal Principal, selected []buildAgreement, held *genhighbay.StartedBuild,
 ) error {
 	for _, reference := range selected {
 		if _, err := c.buildableCard(principal, reference.ChangeID, reference.RequestRevision); err != nil {
@@ -62,7 +62,7 @@ func (c *ControlPlane) checkReadyAgreements(
 		return err
 	}
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != principal.ID })
-	planned, err := projectAgreements(records, state, held, provenance)
+	planned, err := c.projectAgreements(ctx, records, state, held, provenance)
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func (c *ControlPlane) acceptAddedAgreements(
 	if err != nil {
 		return buildFile{}, err
 	}
-	if err := c.checkReadyAgreements(principal, agreements, nil); err != nil {
+	if err := c.checkReadyAgreements(ctx, principal, agreements, nil); err != nil {
 		return buildFile{}, err
 	}
 	last := agreements[len(agreements)-1]

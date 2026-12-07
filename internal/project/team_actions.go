@@ -44,8 +44,16 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		}
 		for _, channel := range view.Channels {
 			if channel.Name == result.Channel {
-				for _, message := range channel.Messages[max(0, len(channel.Messages)-5):] {
-					result.RecentMessages = append(result.RecentMessages, teamMessage(result.Channel, message, userHandle(record), roles))
+				user := userHandle(record)
+				for i := len(channel.Messages) - 1; i >= 0 && len(result.RecentMessages) < 5; i-- {
+					item := teamMessage(result.Channel, channel.Messages[i], user, roles)
+					if item.SenderRole == "service" {
+						continue
+					}
+					result.RecentMessages = append(result.RecentMessages, item)
+				}
+				for left, right := 0, len(result.RecentMessages)-1; left < right; left, right = left+1, right-1 {
+					result.RecentMessages[left], result.RecentMessages[right] = result.RecentMessages[right], result.RecentMessages[left]
 				}
 				break
 			}

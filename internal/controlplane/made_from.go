@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +28,9 @@ type (
 	madeFromSnapshot struct {
 		// Start identifies the list generation in which this revision was drafted.
 		Start madeFromStart `json:"start"`
+		// ProjectCommit names the latest repository commit cleanly reconciled by
+		// update_draft when newer than Start.ProjectCommit.
+		ProjectCommit string `json:"project_commit,omitempty"`
 		// Entries lists each file's distinct versions in entry order.
 		Entries map[string][]madeFromVersion `json:"entries"`
 	}
@@ -37,6 +41,9 @@ type (
 		Write uint64 `json:"write"`
 		// Start begins the current generation, including a drop when one caused it.
 		Start madeFromStart `json:"start"`
+		// ProjectCommit names the latest repository commit cleanly reconciled by
+		// update_draft when newer than Start.ProjectCommit.
+		ProjectCommit string `json:"project_commit,omitempty"`
 		// Entries contains versions entered from the project, revisions or takes.
 		Entries map[string][]madeFromVersion `json:"entries"`
 		// Taken records the outside version each file most recently incorporated;
@@ -146,6 +153,21 @@ func buildBranchTipNumber(branch string) (int, bool) {
 	return 0, false
 }
 
+// projectCommit returns the latest repository commit reconciled into s,
+// falling back to Start.ProjectCommit before update_draft advances past it.
+func (s madeFromSnapshot) projectCommit() string {
+	return cmp.Or(s.ProjectCommit, s.Start.ProjectCommit)
+}
+
+// snapshot extracts the immutable revision provenance from r.
+func (r madeFromRecord) snapshot() madeFromSnapshot {
+	return madeFromSnapshot{
+		Start:         r.Start,
+		ProjectCommit: r.ProjectCommit,
+		Entries:       r.Entries,
+	}
+}
+
 // validateMadeFromSnapshot checks immutable history without comparing it with
 // the guide's newer generation. Distinct versions may enter in the same write.
 func validateMadeFromSnapshot(saved madeFromSnapshot) error {
@@ -154,6 +176,9 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 	}
 	if saved.Start.ProjectCommit != "" && !commitIDPattern.MatchString(saved.Start.ProjectCommit) {
 		return errors.New("design provenance has an invalid starting project commit")
+	}
+	if saved.ProjectCommit != "" && !commitIDPattern.MatchString(saved.ProjectCommit) {
+		return errors.New("design provenance has an invalid reconciled project commit")
 	}
 	for file, version := range saved.Start.FolderVersions {
 		if !validProvenancePath(file) || !validDesignVersion(version) {
@@ -190,7 +215,7 @@ func validateMadeFromSnapshot(saved madeFromSnapshot) error {
 
 // validateMadeFromRecord adds the current write bound and interrupted-take state.
 func validateMadeFromRecord(saved madeFromRecord) error {
-	if err := validateMadeFromSnapshot(madeFromSnapshot{Start: saved.Start, Entries: saved.Entries}); err != nil {
+	if err := validateMadeFromSnapshot(saved.snapshot()); err != nil {
 		return err
 	}
 	if saved.Write < saved.Start.Write {

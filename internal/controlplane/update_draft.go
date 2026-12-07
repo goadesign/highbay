@@ -125,6 +125,17 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 				return err
 			}
 		}
+		reconciled := head
+		if reconciled == list.Start.ProjectCommit {
+			reconciled = ""
+		}
+		if len(result.ToCorrect) == 0 && list.ProjectCommit != reconciled {
+			list.Write++
+			list.ProjectCommit = reconciled
+			if err := c.cards.saveMadeFrom(list); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {

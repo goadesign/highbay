@@ -1069,8 +1069,8 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	var baselineCommit string
 	var baselineDesign preparedDesignCommit
 	var baselineEval *designeval.SystemEvaluation
-	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
-		baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.projectCommit() != "" {
+		baselineCommit = snapshot.madeFrom.projectCommit()
 		var baseErr error
 		baselineEval, baselineDesign, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 		if baseErr != nil {

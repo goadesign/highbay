@@ -390,7 +390,7 @@ func (c *ControlPlane) readProjectChanges(
 	var merged []*genhighbay.MergedChange
 	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
 	if c.team.Owner == owner {
-		agreements, err = projectAgreements(records, projectBuild, held, provenance)
+		agreements, err = c.projectAgreements(ctx, records, projectBuild, held, provenance)
 		if err != nil {
 			return nil, err
 		}

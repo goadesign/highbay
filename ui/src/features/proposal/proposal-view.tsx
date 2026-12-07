@@ -88,9 +88,13 @@ export function ProposalView({
   const designChecks = snapshot.agreement?.blockers.filter((item) =>
     item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" ||
     item.kind === "missing_specification" || item.kind === "missing_flow_or_example") ?? [];
+  const architectPending = snapshot.agreement?.blockers.filter((item) =>
+    (item.kind === "decision" && (item.target_key === undefined || !questionsToAnswer.has(item.target_key))) ||
+    item.kind === "review_note") ?? [];
 
   return (
-    <main className="workspace-main" data-view="proposal" data-ready-walk={readyToWalk && decisionKey === undefined}>
+    <main className="workspace-main" data-view="proposal" data-question={decisionKey !== undefined || undefined}
+      data-ready-walk={readyToWalk && decisionKey === undefined}>
       <h1>{revision.summary}</h1>
       {updateNotice}
       {snapshot.stale ? <p>Showing the last evaluated design.</p> : null}
@@ -124,6 +128,18 @@ export function ProposalView({
                 {unanswered.map((item) => (
                   <LedgerRow key={item.key}>
                     <LinkButton variant="text" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
+                  </LedgerRow>
+                ))}
+              </Ledger>
+            </section>
+          ) : null}
+          {architectPending.length > 0 ? (
+            <section className="proposal-section" role="status">
+              <h2>Waiting on the Architect</h2>
+              <Ledger label="Pending Architect updates">
+                {architectPending.map((item, index) => (
+                  <LedgerRow key={`${item.kind}-${item.target_key ?? index}`}>
+                    <p>{item.message}</p>
                   </LedgerRow>
                 ))}
               </Ledger>
@@ -172,8 +188,8 @@ export function ProposalView({
           <LinkButton variant="text" onClick={() => onDecision(undefined)}>Back to proposal</LinkButton>
           {decision !== undefined ? (
             <QuestionCard key={decision.key} question={decision.prompt} explanation={decision.architect_view}
-              options={decision.options.map(({ label, summary, commitment, draft }) => ({
-                label, detail: summary ?? commitment, inDraft: draft,
+              options={decision.options.map(({ label, summary, commitment, no_structural_change }) => ({
+                label, detail: summary ?? commitment, inDraft: no_structural_change,
               }))}
               progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
               onAnswer={(answer) => onAnswer(decision.key, answer, true)} onSkip={skipQuestion} />

@@ -658,3 +658,113 @@ page.close();
 	assert.GreaterOrEqual(t, exported["highbay.request.wait_for_changes"], 3, "each waiting read keeps its exported request span")
 	assert.GreaterOrEqual(t, exported[waitForChangesSpan], 3, "each waiting read keeps its exported domain span")
 }
+
+// TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus verifies that a
+// newly submitted brief with a running Architect withholds Send to Architect
+// again during healthy startup, shows drafting status after outcomes arrive,
+// marks only the implemented Studio option In this draft, and explains
+// pending_architect blockers on ProposalView.
+func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
+		ChorusStatus: "connected",
+		Roles: []*genhighbay.TeamRoleState{{
+			Role:       "guide",
+			Handle:     "guide-1",
+			State:      "working",
+			Attention:  "none",
+			Assignment: "nothing_owed",
+		}},
+	}}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+	guide := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
+	const changeID = "receipts"
+	saveBriefFixture(t, cp, pageOwner, changeID, "Route delivery receipts.")
+
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = []*genhighbay.StudioDecision{{
+		Key:     "receipt_channel",
+		FlowKey: evaluation.Flows[0].Key,
+		Prompt:  "Where should receipts be delivered?",
+		Options: []*genhighbay.StudioDecisionOption{
+			{
+				Label:              "Dashboard inbox",
+				NoStructuralChange: true,
+				Draft:              false,
+				Commitment:         new("Deliver receipts in the dashboard inbox."),
+			},
+			{
+				Label:              "Explore webhook export",
+				NoStructuralChange: false,
+				Draft:              true,
+			},
+		},
+	}}
+	source, err := designSourceFromModuleSnapshot(map[string]string{
+		"docs/design/boundary/report.md": "Delivery events arrive internally.",
+	})
+	require.NoError(t, err)
+	directory, dev, ino := cp.currentWorkspaceTarget()
+	const operationID = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+	provenance := fixtureStoryProvenance(t, cp)
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
+		{owner: pageOwner, workspaceDir: directory, workspaceDev: dev, workspaceIno: ino}: {
+			id: operationID, state: storyRefreshStateSucceeded, evalOutcome: evaluation.Outcome,
+			snapshotDigest: "studio-decision-badge-fixture", systemEval: evaluation,
+			files:        decodeFixtureDesign(t, source, "module example.com/receipts\n"),
+			architecture: &savedArchitecture{DesignDigest: strings.Repeat("b", 64)}, madeFrom: provenance,
+		},
+	}
+	cp.storyRefreshMu.Unlock()
+
+	ps := startPageServer(t, cp)
+	ps.act("record-outcomes", func() {
+		_, readErr := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
+		assert.NoError(t, readErr)
+		_, outErr := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+			ChangeID: changeID,
+			Direction: &genhighbay.BriefDesignDirection{
+				SystemScope: "Receipt delivery service",
+				Outcomes:    []string{"Buyers see each delivery receipt."},
+			},
+		})
+		assert.NoError(t, outErr)
+	})
+	ps.act("propose", func() {
+		_, propErr := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+			ChangeID:         changeID,
+			Prompt:           "Route delivery receipts.",
+			StoryRefreshOpID: new(operationID),
+			Analysis:         studioCP1Analysis(),
+		})
+		assert.NoError(t, propErr)
+	})
+
+	runPageScript(t, ps, map[string]any{"change": changeID}, `
+const page = await openPage(origin, { link: input.link });
+const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the saved brief was not listed");
+row.click();
+await until(() => page.text("main h1") === "Brief saved.", "the submitted brief did not open");
+expect(page.text("main").includes("Waiting for the Architect to open your brief…"), "the healthy startup message was missing");
+expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to Architect")),
+  "healthy brief startup exposed a premature resend button");
+
+await control(origin, "act", { key: "record-outcomes" });
+await until(() => page.text("main h1") === "What the design should deliver", "the recorded outcomes did not appear");
+expect(page.text(".brief-activity").includes("Architect is drafting the proposal"),
+  "the brief view hid who acts next after outcomes arrived");
+
+await control(origin, "act", { key: "propose" });
+const question = await until(() => page.$$("main button").find((btn) => btn.textContent === "Where should receipts be delivered?"),
+  "the Studio decision did not appear on the proposal");
+question.click();
+await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?", "the Studio decision did not open");
+const options = page.$$(".ui-question-option");
+expect(options[0].textContent.includes("Dashboard inbox") && options[0].textContent.includes("In this draft"),
+  "the implemented NoStructuralChange option was missing In this draft");
+expect(options[1].textContent.includes("Explore webhook export") && !options[1].textContent.includes("In this draft"),
+  "an exploratory DraftOption was falsely labeled In this draft");
+page.close();
+`)
+}

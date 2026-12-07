@@ -470,6 +470,9 @@ button.workspace-link:disabled {
 .trial-services { display: grid; align-items: baseline; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s3); }
 .trial-services dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .trial-services small { display: block; color: var(--fg-muted); }
+@media (max-width: 480px) {
+  .trial-services { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+}
 .trial-overrides h2, .trial-model h2 { margin: 0; font-size: 16px; }
 .trial-overrides ul { padding-inline-start: var(--s4); }
 .trial-form { display: grid; justify-items: start; gap: var(--s3); }
@@ -491,6 +494,29 @@ button.workspace-link:disabled {
 }
 
 .proposal-preview .ui-design-diagram-stage { block-size: clamp(220px, 35dvh, 350px); }
+.workspace-main[data-view="proposal"][data-question="true"] > h1 {
+  margin-block-end: var(--s2);
+  color: var(--fg-muted);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: clip;
+}
+@media (max-width: 520px) {
+  .workspace-main[data-view="proposal"]:not([data-question="true"]) > h1 {
+    font-size: 20px;
+    line-height: 1.28;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: clip;
+  }
+}
 
 .walk-page {
   color: var(--fg-default);

@@ -154,14 +154,14 @@ func (c *ControlPlane) ReviseChange(
 	baselineCommit := latest.baselineCommit
 	baselineDesign, baselineEval := latest.baselineDesignCommit, latest.baselineEval
 	if baselineCommit == "" && baselineEval != nil && latest.madeFrom != nil {
-		baselineCommit = latest.madeFrom.Start.ProjectCommit
+		baselineCommit = latest.madeFrom.projectCommit()
 	}
 	if p.StoryRefreshOpID != nil {
 		switch {
-		case snapshot.systemEval == nil || snapshot.madeFrom == nil || snapshot.madeFrom.Start.ProjectCommit == "":
+		case snapshot.systemEval == nil || snapshot.madeFrom == nil || snapshot.madeFrom.projectCommit() == "":
 			baselineCommit, baselineDesign, baselineEval = "", "", nil
-		case snapshot.madeFrom.Start.ProjectCommit != baselineCommit:
-			baselineCommit = snapshot.madeFrom.Start.ProjectCommit
+		case snapshot.madeFrom.projectCommit() != baselineCommit:
+			baselineCommit = snapshot.madeFrom.projectCommit()
 			baselineDesign = ""
 			baselineEval, preparedBaseline, err = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 			if err != nil {
@@ -391,13 +391,16 @@ func (c *ControlPlane) saveRevision(
 		return storedChangeCard{}, err
 	}
 	next.card.RequestRevision = rev
+	var appliedAnswers map[string]bool
 	if applying != nil {
+		appliedAnswers = make(map[string]bool)
 		for _, accepted := range answersForUpdate(*applying) {
 			answer, check, err := current.designAnswerState(accepted)
 			if err != nil {
 				return storedChangeCard{}, err
 			}
 			setRevisionDecision(&priorRev, answer, check)
+			appliedAnswers[answer.DecisionKey] = true
 		}
 		updateResult.Result.RequestRevision = rev
 		applying.Item.Status = genhighbay.NewDesignUpdateStateApplied(&updateResult.Result)
@@ -417,7 +420,7 @@ func (c *ControlPlane) saveRevision(
 	} else if len(current.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	}
-	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil)
+	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil, appliedAnswers)
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
 		card:                 next.card,

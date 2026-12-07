@@ -462,7 +462,7 @@ func checkStudioFlowOrExampleChange(
 	if len(completeAfter) == 0 {
 		return fmt.Errorf("at least one Studio Flow must reach a complete outcome before confirming Agreement")
 	}
-	if baselineEval == nil || (len(baselineEval.Flows) == 0 && len(baselineEval.ServiceContracts) == 0) {
+	if !hasCompleteStudioFlow(baselineEval) {
 		return nil
 	}
 
@@ -740,6 +740,20 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
 }
 
+// hasCompleteStudioFlow reports whether eval succeeded cleanly enough to carry
+// at least one complete Studio Flow representing an agreed product baseline.
+func hasCompleteStudioFlow(eval *designeval.SystemEvaluation) bool {
+	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
+		return false
+	}
+	for _, flow := range eval.Flows {
+		if flow != nil && flow.Complete {
+			return true
+		}
+	}
+	return false
+}
+
 // studioComparisonBaseline selects the comparison mode ("none", "base_commit",
 // or "confirmed_revision"), optional 40-hex base commit SHA, and baseline
 // SystemEvaluation and design commit for targetRev under c.mu so GetStudioSnapshot
@@ -775,7 +789,7 @@ func (c *ControlPlane) studioComparisonBaseline(
 						comparedWith: "none", evaluation: targetRev.baselineEval,
 						designCommit: targetRev.baselineDesignCommit, recoversDroppedAgreement: true,
 					}
-					if targetRev.baselineEval != nil && commitIDPattern.MatchString(targetRev.baselineCommit) {
+					if hasCompleteStudioFlow(targetRev.baselineEval) && commitIDPattern.MatchString(targetRev.baselineCommit) {
 						baseline.comparedWith, baseline.projectCommit = "base_commit", targetRev.baselineCommit
 					}
 					return baseline, nil
@@ -796,13 +810,13 @@ func (c *ControlPlane) studioComparisonBaseline(
 		commit = record.baselineCommit
 	}
 	if commit == "" && eval != nil {
-		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.ProjectCommit != "" {
-			commit = targetRev.madeFrom.Start.ProjectCommit
-		} else if targetRev.madeFrom == nil && record.madeFrom != nil && record.madeFrom.Start.ProjectCommit != "" {
-			commit = record.madeFrom.Start.ProjectCommit
+		if targetRev.madeFrom != nil && targetRev.madeFrom.projectCommit() != "" {
+			commit = targetRev.madeFrom.projectCommit()
+		} else if targetRev.madeFrom == nil && record.madeFrom != nil && record.madeFrom.projectCommit() != "" {
+			commit = record.madeFrom.projectCommit()
 		}
 	}
-	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
+	if !hasCompleteStudioFlow(eval) {
 		return studioBaseline{comparedWith: "none"}, nil
 	}
 	if commitIDPattern.MatchString(commit) {
