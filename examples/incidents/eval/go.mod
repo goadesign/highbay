@@ -86,7 +86,7 @@ require (
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	goa.design/clue v1.3.0 // indirect
-	goa.design/model v1.16.12-0.20261206210145-a33195434564 // indirect
+	goa.design/model v1.16.12-0.20261207054130-91a339f584b3 // indirect
 	goa.design/pulse v1.11.1 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
