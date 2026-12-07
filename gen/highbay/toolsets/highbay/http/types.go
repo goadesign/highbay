@@ -2394,15 +2394,10 @@ type (
 		// Describe what changes for the user in one or two short sentences. Ground the
 		// summary in what they asked for and the options the draft already implements.
 		Summary *string `json:"summary"`
-		// In a project without a system design, open questions only the requester can
-		// answer: which capabilities, devices, channels, or external systems exist in
-		// their environment and are in scope, alongside product, domain, or policy
-		// choices that change user-visible behavior (including an option to omit an
-		// unconfirmed capability when optional). In a system design, define each open
-		// choice as a Decision at the flow or step it affects in design/stories/ and
-		// send an empty list ([]). Never ask whether to replace Highbay's worked
-		// example or ask about internal Go/Goa plumbing. Do not ask about details the
-		// request already settles. Send an empty list when nothing is open.
+		// For a project without a system design, the open choices only the person can
+		// make, as described in highbay://golden-path. In a system design, record
+		// those choices as Story Decisions and send an empty list. Send an empty list
+		// when nothing is open.
 		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
 		// Concrete acceptance examples in plain domain terms, never placeholder text,
 		// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -2447,16 +2442,9 @@ type (
 		// revised summary in what they asked for or confirmed and the options the
 		// draft already implements.
 		Summary *string `json:"summary"`
-		// In a project without a system design, open questions only the requester can
-		// answer: which capabilities, devices, channels, or external systems exist in
-		// their environment and are in scope, alongside product, domain, or policy
-		// choices that change user-visible behavior. Keep the current card's questions
-		// that still apply, each with its text unchanged, so the user's answers carry
-		// over; add a question only for a choice the request and design leave open. In
-		// a system design, define each open choice as a Decision at the flow or step
-		// it affects in design/stories/ and send an empty list ([]). Never ask about
-		// Highbay's worked example or internal Go/Goa plumbing. Send an empty list
-		// when nothing is open.
+		// For a project without a system design, keep and update the person's open
+		// choices under the Golden Path rules. In a system design, record their
+		// choices as Story Decisions and send an empty list.
 		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
 		// current example you keep or edit; omit it for new ones. For System Studio

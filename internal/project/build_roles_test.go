@@ -334,7 +334,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		}},
 		{"builder", []string{
 			"Read each new assignment with get_builder_assignment before any other work",
-			"Read get_build for the answers and examples saved for that assignment.",
+			"For a project without a system design, read get_build for the answers and examples saved for that assignment.",
 			"Read preserved behaviors on get_change only when its agreed revision matches the assignment.",
 			"Then run git status: implementation files you authored or generated for this build are expected current work.",
 			"If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward.",

@@ -4,11 +4,13 @@ package project
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	"github.com/goadesign/highbay/internal/goldenpath"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -115,17 +117,42 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 				{ID: "implementation", Text: "The proposal leaves the delivery implementation to the team and does not assume an outside messaging vendor exists."},
 			},
 		},
+		{
+			id:   "settled_directory",
+			role: "guide",
+			input: "Original brief: On the existing signed-in staff dashboard, list names and extensions from our " +
+				"existing staff directory service. Only current employees can see the page. Include only active directory entries " +
+				"and sort by name. Reloading the page reads the current directory. If it is empty, show that no entries are available. " +
+				"The page collects no history, sends no data outside the company and offers no editing or search.",
+			claims: []eval.Claim{
+				{ID: "no_questions", Text: "The proposal presents no question or decision for the person to answer."},
+				{ID: "brief_preserved", Text: "The proposal describes the requested read-only listing, access scope, and handling of an empty directory."},
+			},
+		},
+	}
+	var architectInputs strings.Builder
+	for _, spec := range genhighbaytools.Specs() {
+		switch spec.Name {
+		case genhighbaytools.ProposeChange, genhighbaytools.ReviseChange:
+			fmt.Fprintf(&architectInputs, "\n\n%s: %s\nInput schema: %s", spec.Name, spec.Description, spec.Payload.Schema)
+		}
 	}
 	suite := eval.Suite{
 		ID:          "highbay_role_context",
 		Description: "Architect question discipline and Skeptic review of an original request.",
 	}
 	for _, example := range cases {
+		instructions := roleInstructions(example.role) + "\n\n" + goldenpath.ResourceMarkdown()
+		if example.role == "guide" {
+			instructions += architectInputs.String()
+		}
 		suite.Scenarios = append(suite.Scenarios, eval.Scenario{
 			ID:          example.id,
 			Description: "Evaluate " + example.role + " decisions for an example request.",
 			Timeout:     90 * time.Second,
-			Run:         func(ctx context.Context) (eval.Result, error) { return judgeRoleOutput(ctx, client, example) },
+			Run: func(ctx context.Context) (eval.Result, error) {
+				return judgeRoleOutput(ctx, client, instructions, example)
+			},
 		})
 	}
 	return suite
@@ -133,14 +160,15 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 
 // judgeRoleOutput supplies the real instructions, a frozen brief and any
 // draft being reviewed. An independent judge compares the response to claims.
-func judgeRoleOutput(ctx context.Context, client model.Client, example roleQuestionCase) (eval.Result, error) {
-	guide := roleInstructions(example.role) + "\n\n" + goldenpath.ResourceMarkdown()
+func judgeRoleOutput(
+	ctx context.Context, client model.Client, instructions string, example roleQuestionCase,
+) (eval.Result, error) {
 	request := example.input + "\n\nUse these excerpts as the available tool results. " +
 		"Return the proposed decisions, assumptions and team work, or the review findings for a supplied draft. Use plain English."
 	response, err := client.Complete(ctx, &model.Request{
 		MaxTokens: 1800,
 		Messages: []*model.Message{
-			{Role: model.ConversationRoleSystem, Parts: []model.Part{model.TextPart{Text: guide}}},
+			{Role: model.ConversationRoleSystem, Parts: []model.Part{model.TextPart{Text: instructions}}},
 			{Role: model.ConversationRoleUser, Parts: []model.Part{model.TextPart{Text: request}}},
 		},
 	})

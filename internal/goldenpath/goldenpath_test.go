@@ -37,6 +37,7 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	assert.Contains(t, md, "Use only capabilities the person or existing contracts establish.")
 	assert.Contains(t, md, "record the dependency where the flow needs it, who can enable it, and what happens without it.")
 	assert.Contains(t, md, "without injecting unconfirmed capabilities or environment assumptions")
+	assert.Contains(t, md, "Keep private source identities, machine-local paths, and exact read times out of the design files.")
 	assert.NotContains(t, md, "and confirm the revised card")
 }
 
