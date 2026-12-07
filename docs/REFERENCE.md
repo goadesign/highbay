@@ -3607,7 +3607,7 @@ asks the browser to confirm leaving while unsent words remain.
 
 **Needs you** lists proposals, questions, agent requests, and passing
 verifications awaiting review. A proposal blocked on work the team owes
-stays off this list while any unanswered questions remain available.
+stays off this list. Its unanswered questions still appear here.
 **Project channel** shows the conversation
 and lets you open a managed terminal by selecting its agent. The page uses one
 [`wait_for_changes`](#wait_for_changes) request while visible, then rereads

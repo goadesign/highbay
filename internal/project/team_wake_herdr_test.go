@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -115,10 +116,14 @@ done`
 	mail := &wakeMailbox{changed: make(chan struct{}, 1)}
 	mail.sequence.Store(1)
 	driverCtx, stopDriver := context.WithCancel(ctx)
+	bindings := hcdriver.NewBindings(core, "/bin/zsh", func(pid int) bool {
+		err := syscall.Kill(pid, 0)
+		return err == nil || errors.Is(err, syscall.EPERM)
+	})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		hcdriver.Run(driverCtx, core, mail, "/bin/zsh", time.Minute)
+		hcdriver.Run(driverCtx, core, mail, bindings, time.Minute)
 	}()
 	defer func() {
 		stopDriver()
@@ -165,6 +170,34 @@ func (c wakeCore) Send(ctx context.Context, address, status, text string) error 
 	if errors.Is(err, hc.ErrStatusMismatch) {
 		return hcdriver.ErrStatusChanged
 	}
+	return err
+}
+
+// Terminal reads the terminal and its current labels for Chorus bindings.
+func (c wakeCore) Terminal(ctx context.Context, address string) (hcdriver.Terminal, bool, error) {
+	term, err := c.Get(ctx, address)
+	if errors.Is(err, hc.ErrNotFound) {
+		return hcdriver.Terminal{}, false, nil
+	}
+	return wakeTerminal(term), err == nil, err
+}
+
+// Terminals lists the real core's terminals when Chorus checks binding ownership.
+func (c wakeCore) Terminals(ctx context.Context, includeFinished bool) ([]hcdriver.Terminal, error) {
+	terms, err := c.List(ctx, hc.ListRequest{All: includeFinished})
+	if err != nil {
+		return nil, err
+	}
+	result := make([]hcdriver.Terminal, len(terms))
+	for i, term := range terms {
+		result[i] = wakeTerminal(term)
+	}
+	return result, nil
+}
+
+// SetLabels sends binding changes to the real core.
+func (c wakeCore) SetLabels(ctx context.Context, address string, labels map[string]string) error {
+	_, err := c.Label(ctx, address, labels)
 	return err
 }
 

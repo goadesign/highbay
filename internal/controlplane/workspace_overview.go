@@ -74,9 +74,6 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 				span := trace.SpanFromContext(ctx)
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "read proposal agreement")
-				overview.Unreadable = append(overview.Unreadable, &genhighbay.UnreadableWorkspaceChange{
-					ChangeID: &latest.ChangeID, Summary: &latest.Summary,
-				})
 			}
 		}
 		if list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID {
