@@ -132,7 +132,7 @@ func (c *ControlPlane) ApproveMerge(
 		return nil, err
 	}
 	result := approved
-	if err := reportLatest(record, &result); err != nil {
+	if err := c.reportLatest(ctx, record, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

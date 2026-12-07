@@ -112,6 +112,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	opIDBase := "dededededededededededededededede"
+	baselineProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
 		{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}: {
@@ -119,7 +120,9 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 			state:          storyRefreshStateSucceeded,
 			evalOutcome:    baseline.Outcome,
 			snapshotDigest: "snap-day1-baseline",
-			designSource:   encodedBaseline,
+			files:          decodeFixtureDesign(t, encodedBaseline, "module example.com/studio\n"),
+			architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+			madeFrom:       baselineProvenance,
 			designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 			systemEval:     baseline,
 		},
@@ -143,13 +146,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 
 	opID := "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	firstProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
 		id:             opID,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    after.Outcome,
 		snapshotDigest: "snap-day2-missing-example",
-		designSource:   encodedAfter,
+		files:          decodeFixtureDesign(t, encodedAfter, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       firstProvenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		systemEval:     after,
 	}
@@ -216,13 +222,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	afterWithExample.Flows = []*genhighbay.StudioFlowItem{&flowCopy, after.Flows[1], after.Flows[2]}
 
 	opID2 := "efefefefefefefefefefefefefefefef"
+	exampleProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
 		id:             opID2,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    afterWithExample.Outcome,
 		snapshotDigest: "snap-day2-with-example",
-		designSource:   encodedAfter,
+		files:          decodeFixtureDesign(t, encodedAfter, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       exampleProvenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		systemEval:     &afterWithExample,
 	}
@@ -272,13 +281,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.ErrorContains(t, err, snapFailedOp.Agreement.Blockers[0].Message)
 
 	// Restore the succeeded refresh op and confirm Agreement cleanly.
+	finalProvenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes[storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}] = &storyRefreshOp{
 		id:             opID2,
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    afterWithExample.Outcome,
 		snapshotDigest: "snap-day2-with-example",
-		designSource:   encodedAfter,
+		files:          decodeFixtureDesign(t, encodedAfter, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       finalProvenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		systemEval:     &afterWithExample,
 	}
@@ -380,6 +392,7 @@ func seedStudioAuthoredRefreshOp(
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
 	}
+	provenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {
 		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
@@ -389,7 +402,9 @@ func seedStudioAuthoredRefreshOp(
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    sysEval.Outcome,
 		snapshotDigest: "snap-" + tag,
-		designSource:   encoded,
+		files:          decodeFixtureDesign(t, encoded, "module example.com/studio\n"),
+		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
+		madeFrom:       provenance,
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		stories:        cloneStorySummaries(sysEval.Stories),
 		systemEval:     sysEval,
@@ -638,12 +653,12 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 			}},
 		},
 	}
-	_, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
+	_, err := validateStudioAgreementGate(draft, nil, nil, nil, "", "", false)
 	assert.ErrorContains(t, err, message)
 
 	draft.systemEval.Outcome = designeval.OutcomeSucceeded
 	draft.systemEval.Diagnostics = nil
-	status, err := validateStudioAgreementGate(draft, nil, nil, "", "", false)
+	status, err := validateStudioAgreementGate(draft, nil, nil, nil, "", "", false)
 	assert.NoError(t, err)
 	assert.Equal(t, skepticStatusReviewed, status)
 }

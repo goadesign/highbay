@@ -206,11 +206,13 @@ func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
 	require.NoError(t, err)
 	directory, dev, ino := cp.currentWorkspaceTarget()
 	const operationID = "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+	provenance := fixtureStoryProvenance(t, cp)
 	cp.storyRefreshMu.Lock()
 	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
 		{owner: pageOwner, workspaceDir: directory, workspaceDev: dev, workspaceIno: ino}: {
 			id: operationID, state: storyRefreshStateSucceeded, evalOutcome: evaluation.Outcome,
-			snapshotDigest: "proposal-browser-fixture", systemEval: evaluation, designSource: source,
+			snapshotDigest: "proposal-browser-fixture", systemEval: evaluation, files: decodeFixtureDesign(t, source, "module example.com/arrivals\n"),
+			architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: provenance,
 		},
 	}
 	cp.storyRefreshMu.Unlock()

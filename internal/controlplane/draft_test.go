@@ -416,8 +416,8 @@ func TestRefreshReuseRequiresTheDraftAndTheList(t *testing.T) {
 	op := cp.storyRefreshes[key]
 	assert.Equal(t, list.Write, op.listWrite)
 	assert.Equal(t, &madeFromSnapshot{Start: list.Start, Entries: list.Entries}, op.madeFrom)
-	assert.Contains(t, op.designSource, "design/design.go")
-	assert.Equal(t, "module example.com/orders\n\ngo 1.24\n", op.goMod)
+	assert.Contains(t, op.files, "design/design.go")
+	assert.Equal(t, "module example.com/orders\n\ngo 1.24\n", op.files["go.mod"])
 	cp.storyRefreshMu.Unlock()
 }
 
@@ -439,9 +439,8 @@ func TestMissingDraftRestoresTheLatestEligibleRevision(t *testing.T) {
 			if state != "confirmed" {
 				writeWorkspaceFiles(t, filepath.Join(project, draftFolderName), map[string]string{"design/design.go": "package design\nvar A=2\n"})
 				files, provenance := readDraftForTest(t, cp)
-				source, err := designSourceFromModuleSnapshot(files)
-				require.NoError(t, err)
-				selected := refreshedSnapshot{designSource: source, goMod: files["go.mod"], architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&provenance)}
+				source := saveDesignFixture(t, cp, files)
+				selected := refreshedSnapshot{files: files, architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&provenance)}
 				cp.draftMu.Lock()
 				cp.mu.Lock()
 				err = cp.recordRefreshedSnapshot(trace.SpanFromContext(t.Context()), selected)
@@ -456,7 +455,7 @@ func TestMissingDraftRestoresTheLatestEligibleRevision(t *testing.T) {
 				proposal.Prompt = "Keep refunds bounded with review"
 				proposal.RequestRevision, err = computeCanonicalRevision(&proposal, record.owner, source)
 				require.NoError(t, err)
-				record.proposed = &storedRevision{card: &proposal, designSource: source, architecture: selected.architecture, goMod: selected.goMod, madeFrom: selected.madeFrom}
+				record.proposed = &storedRevision{card: &proposal, designCommit: source, architecture: selected.architecture, madeFrom: selected.madeFrom}
 				saveMetadataRecord(t, cp, record)
 				if state == "declined" {
 					_, err = cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{ChangeID: "chg", RequestRevision: proposal.RequestRevision})
@@ -504,20 +503,18 @@ func TestMissingDraftRestoresTheLatestEligibleRevision(t *testing.T) {
 func saveCompleteRemakeCard(t *testing.T, cp *ControlPlane, id string) {
 	t.Helper()
 	files, provenance := readDraftForTest(t, cp)
-	source, err := designSourceFromModuleSnapshot(files)
-	require.NoError(t, err)
-	selected := refreshedSnapshot{designSource: source, goMod: files["go.mod"], architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&provenance)}
+	source := saveDesignFixture(t, cp, files)
+	selected := refreshedSnapshot{files: files, architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&provenance)}
 	cp.draftMu.Lock()
 	cp.mu.Lock()
-	err = cp.recordRefreshedSnapshot(trace.SpanFromContext(t.Context()), selected)
+	err := cp.recordRefreshedSnapshot(trace.SpanFromContext(t.Context()), selected)
 	cp.mu.Unlock()
 	cp.draftMu.Unlock()
 	require.NoError(t, err)
 	saveProposedCardFixture(t, cp, "alice@example.com", id, "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(t, cp, id)
-	record.designSource = source
+	record.designCommit = source
 	record.architecture = selected.architecture
-	record.goMod = selected.goMod
 	record.madeFrom = selected.madeFrom
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, source)
 	require.NoError(t, err)
@@ -745,10 +742,11 @@ func saveDraftSourceCardFixture(
 	t.Helper()
 	saveProposedCardFixture(t, cp, "alice@example.com", changeID, "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(t, cp, changeID)
+	record.designCommit = saveDesignFixture(t, cp, design)
+	record.architecture = &savedArchitecture{DesignDigest: designeval.SnapshotDigest(design)}
+	record.madeFrom = &madeFromSnapshot{Start: madeFromStart{Write: 1}}
 	var err error
-	record.designSource, err = encodeDesignSource(design)
-	require.NoError(t, err)
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 	require.NoError(t, err)
 	saveMetadataRecord(t, cp, record)
 	return record.card

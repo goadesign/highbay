@@ -168,7 +168,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 			state:          storyRefreshStateSucceeded,
 			evalOutcome:    day2Eval.Outcome,
 			snapshotDigest: strings.Repeat("a", 64),
-			designSource:   encodedDay2,
+			files:          decodeFixtureDesign(t, encodedDay2, string(goModRaw)),
 			designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 			architecture: &savedArchitecture{
 				DesignDigest:  strings.Repeat("a", 64),
@@ -179,7 +179,6 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 				Tools:         []*genhighbay.ToolContractItem{},
 			},
 			systemEval: day2Eval,
-			goMod:      string(goModRaw),
 			listWrite:  madeList.Write,
 			madeFrom: &madeFromSnapshot{
 				Start:   madeList.Start,
@@ -249,7 +248,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		state:          storyRefreshStateSucceeded,
 		evalOutcome:    day2Eval.Outcome,
 		snapshotDigest: strings.Repeat("b", 64),
-		designSource:   encodedDay2,
+		files:          decodeFixtureDesign(t, encodedDay2, string(goModRaw)),
 		designDeps:     map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"},
 		architecture: &savedArchitecture{
 			DesignDigest:  strings.Repeat("b", 64),
@@ -260,7 +259,6 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 			Tools:         []*genhighbay.ToolContractItem{},
 		},
 		systemEval: day2Eval,
-		goMod:      string(goModRaw),
 		listWrite:  brokenHeadList.Write,
 		madeFrom: &madeFromSnapshot{
 			Start:   brokenHeadList.Start,

@@ -700,9 +700,8 @@ func designSourceFromModuleSnapshot(files map[string]string) (string, error) {
 	return encodeDesignSource(designFiles)
 }
 
-// encodeDesignSource encodes a map of design/*.go files as the canonical JSON
-// object saved in a Change Card's design_source (HTML characters unescaped, no
-// trailing newline), or "" when designFiles is empty.
+// encodeDesignSource encodes the agreed authored files for the Test Writer's
+// assignment, with unescaped HTML characters and no trailing newline.
 func encodeDesignSource(designFiles map[string]string) (string, error) {
 	if len(designFiles) == 0 {
 		return "", nil

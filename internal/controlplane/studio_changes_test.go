@@ -556,13 +556,13 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	unEvalCompared, unEvalCommit, unEvalBase, unEvalSrc, baseSelErr := cp1.studioComparisonBaseline(unEvalRec, unEvalTarget, false)
 	cp1.mu.RUnlock()
 	require.NoError(t, baseSelErr)
-	require.NoError(t, populateStudioSnapshotChanges(unEvalSnap, unEvalTarget, unEvalCompared, unEvalCommit, unEvalBase, unEvalSrc))
+	populateStudioSnapshotChanges(unEvalSnap, unEvalTarget, unEvalCompared, unEvalCommit, unEvalBase, authoredDesignFixture(t, cp1, unEvalSrc))
 	assert.Equal(t, "none", unEvalSnap.ComparedWith)
 	assert.Empty(t, unEvalSnap.Changes)
 
 	missingCommitRec := storedChangeCard{
 		card:                 unEvalRec.card,
-		baselineDesignSource: unEvalRec.baselineDesignSource,
+		baselineDesignCommit: unEvalRec.baselineDesignCommit,
 		baselineEval:         unEvalRec.baselineEval,
 	}
 	missingCommitTarget := storedRevision{
@@ -578,7 +578,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	cp1.mu.RUnlock()
 	require.NoError(t, mcSelErr)
 	assert.NotNil(t, mcBase, "missing commit SHA must still preserve baselineEval for Agreement")
-	require.NoError(t, populateStudioSnapshotChanges(missingCommitSnap, missingCommitTarget, mcCompared, mcCommit, mcBase, mcSrc))
+	populateStudioSnapshotChanges(missingCommitSnap, missingCommitTarget, mcCompared, mcCommit, mcBase, authoredDesignFixture(t, cp1, mcSrc))
 	assert.Equal(t, "none", missingCommitSnap.ComparedWith)
 	assert.Nil(t, missingCommitSnap.BaseCommit)
 	assert.Empty(t, missingCommitSnap.Changes)
@@ -587,8 +587,8 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	// against the confirmed revision in force ("confirmed_revision").
 	propFiles := maps.Clone(day2Files)
 	propFiles["docs/design/alpha.md"] = propFiles["docs/design/alpha.md"] + "\nMid-build Proposed Revision note.\n"
-	propSrc, err := designSourceFromModuleSnapshot(propFiles)
-	require.NoError(t, err)
+	propFiles["go.mod"] = readDesignFixture(t, cp1, unEvalRec.designCommit)["go.mod"]
+	propSrc := saveDesignFixture(t, cp1, propFiles)
 	propEval := *day2Eval
 	propCard := *unEvalRec.card
 	propCard.Status = StatusNeedsConfirmation
@@ -599,9 +599,11 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	propCard.RequestRevision = propRev
 	unEvalRec.proposed = &storedRevision{
 		card:         &propCard,
-		designSource: propSrc,
+		designCommit: propSrc,
 		designDeps:   maps.Clone(twoDeps),
 		systemEval:   &propEval,
+		architecture: unEvalRec.architecture,
+		madeFrom:     unEvalRec.madeFrom,
 	}
 	cp1.mu.Lock()
 	saveErr := cp1.cards.save(unEvalRec)
@@ -709,6 +711,11 @@ func writeAndCommitStudioTree(t *testing.T, repo string, authored map[string]str
 // seedEmptyStoryRefreshOp registers a StoryRefreshOp with systemEval == nil.
 func seedEmptyStoryRefreshOp(t *testing.T, cp *ControlPlane, opID string) {
 	t.Helper()
+	files := map[string]string{
+		"design/design.go": "package design\n",
+		"go.mod":           "module example.com/studio\n\ngo 1.27.3\n",
+	}
+	provenance := fixtureStoryProvenance(t, cp)
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	key := storyRefreshKey{
 		owner:        studioOwner,
@@ -724,7 +731,9 @@ func seedEmptyStoryRefreshOp(t *testing.T, cp *ControlPlane, opID string) {
 		id:           opID,
 		state:        storyRefreshStateSucceeded,
 		evalOutcome:  designeval.OutcomeSucceeded,
-		designSource: `{"design/design.go":"package design\n"}`,
+		files:        files,
+		architecture: &savedArchitecture{DesignDigest: designeval.SnapshotDigest(files)},
+		madeFrom:     provenance,
 	}
 	cp.storyRefreshMu.Unlock()
 }
@@ -819,9 +828,8 @@ func seedEvaluatedStoryRefreshOp(
 		stories:        sysEval.Stories,
 		architecture:   &savedArchitecture{DesignDigest: digest, SystemName: "Studio Build System"},
 		systemEval:     sysEval,
-		designSource:   encoded,
+		files:          decodeFixtureDesign(t, encoded, goMod),
 		designDeps:     maps.Clone(designDeps),
-		goMod:          goMod,
 		madeFrom:       snapMadeFrom,
 	}
 	cp.storyRefreshMu.Unlock()

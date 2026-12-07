@@ -15,7 +15,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/designversion"
 	"golang.org/x/sys/unix"
 )
 
@@ -30,9 +29,9 @@ type (
 		StartedAt time.Time `json:"started_at"`
 		// Roles is the exact builder-only or builder-and-test-writer choice at start.
 		Roles string `json:"roles"`
-		// Stories and DesignSource are immutable agreed inputs copied at start.
+		// Stories and DesignCommit pin the agreed inputs when the build starts.
 		Stories      []designeval.StorySummary `json:"stories"`
-		DesignSource string                    `json:"design_source"`
+		DesignCommit string                    `json:"design_commit"`
 		// Answers, Examples and PreservedBehaviors are the terms tests must respect.
 		Answers            []*genhighbay.ConfirmedAnswer `json:"answers"`
 		Examples           []*genhighbay.ExampleItem     `json:"examples"`
@@ -46,8 +45,6 @@ type (
 		Number int `json:"number"`
 		// Base is the project commit from which this build's branches begin.
 		Base string `json:"base"`
-		// GoMod is the module text evaluated with the agreed design.
-		GoMod string `json:"go_mod"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.
 		MadeFrom madeFromSnapshot `json:"made_from"`
 		// StudioBuild marks a 4-layer System Studio build governed by immutable
@@ -203,8 +200,8 @@ func validateOpenBuild(saved buildFile) error {
 	if saved.Number < 1 || !commitIDPattern.MatchString(saved.Base) {
 		return errors.New("open build has no positive number or valid base commit")
 	}
-	if _, err := designversion.Requirements(saved.GoMod); err != nil {
-		return fmt.Errorf("open build has invalid agreed module text: %w", err)
+	if !isDesignCommit(saved.DesignCommit) {
+		return errors.New("open build has no valid agreed design commit")
 	}
 	if err := validateMadeFromSnapshot(saved.MadeFrom); err != nil {
 		return fmt.Errorf("open build: %w", err)
@@ -377,7 +374,7 @@ func (s *cardStore) saveOpenBuild(saved buildFile) error {
 }
 
 // testsBaseCommit returns the immutable contract base commit for .highbay-tests:
-// highbay/base-<n>-g0 on a Studio build (which already holds DesignSource and
+// highbay/base-<n>-g0 on a Studio build (which already pins the design and
 // generated contracts), or Base on a pre-Studio build.
 func (b buildFile) testsBaseCommit() string {
 	if b.StudioBuild {

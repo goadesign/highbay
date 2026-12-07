@@ -232,8 +232,8 @@ type (
 		card *genhighbay.ChangeCardResult
 		// owner is the authenticated Principal.ID that created the card.
 		owner string
-		// designSource is the Goa design source snapshot inspected at CP1.
-		designSource string
+		// designCommit identifies the evaluated files saved for this revision.
+		designCommit string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>",
 		// bound into request_revision when non-empty.
 		designDeps map[string]string
@@ -244,14 +244,12 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation outside the revision hash.
 		systemEval *designeval.SystemEvaluation
-		// goMod is the module text evaluated with this revision.
-		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
 		// baselineCommit identifies the repository commit read when evaluating the card's baseline.
 		baselineCommit string
-		// baselineDesignSource holds the committed 4-layer DesignSource at baselineCommit, empty for a new system.
-		baselineDesignSource string
+		// baselineDesignCommit identifies the saved design from baselineCommit, empty for a new system.
+		baselineDesignCommit string
 		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of the revision in force.
@@ -301,8 +299,8 @@ type (
 	storedRevision struct {
 		// card is the proposed revision, always in needs_confirmation status.
 		card *genhighbay.ChangeCardResult
-		// designSource is the Goa design source the proposal was made from.
-		designSource string
+		// designCommit identifies the evaluated files saved for the proposal.
+		designCommit string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
 		// stories holds the proposal's evaluated domain Stories, or nil.
@@ -311,14 +309,12 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the proposal's evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
-		// goMod is the module text evaluated with this revision.
-		goMod string
 		// madeFrom is this revision's immutable design provenance, absent on older cards.
 		madeFrom *madeFromSnapshot
 		// baselineCommit identifies the repository commit read for this revision's baseline.
 		baselineCommit string
-		// baselineDesignSource holds the committed 4-layer DesignSource at baselineCommit, empty for a new system.
-		baselineDesignSource string
+		// baselineDesignCommit identifies the saved design from baselineCommit, empty for a new system.
+		baselineDesignCommit string
 		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
 		baselineEval *designeval.SystemEvaluation
 		// skepticStatus records the Skeptic review state of this proposed revision.
@@ -377,8 +373,8 @@ type (
 		// Prompt is the change's complete feature request as this revision
 		// states it.
 		Prompt string `json:"prompt"`
-		// DesignSource is the Goa design source inspected at CP1.
-		DesignSource string `json:"design_source"`
+		// DesignCommit is the private Git commit containing the evaluated files.
+		DesignCommit string `json:"design_commit"`
 		// DesignDeps is the sorted slice of transitive design dependency digests,
 		// omitted when empty so pre-cutover fixtures retain exact digests.
 		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
@@ -1037,25 +1033,22 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		card.SkepticStatus = &s
 		card.SkepticFindings = []*genhighbay.SkepticFindingItem{}
 	}
-	rev, err := computeCanonicalRevisionWithDeps(card, principal.ID, snapshot.designSource, snapshot.designDeps)
-	if err != nil {
-		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultRevision)))
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "compute cp1 card revision")
-		return nil, err
+	var design preparedDesignCommit
+	if p.StoryRefreshOpID != nil {
+		design, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
+		if err != nil {
+			return nil, err
+		}
 	}
-	card.RequestRevision = rev
-	authored, err := decodeDesignSource(snapshot.designSource)
-	if err != nil {
-		return nil, err
-	}
+	authored, _ := splitAuthoredAndManifests(snapshot.files)
 
-	var baselineCommit, baselineDesignSource string
+	var baselineCommit string
+	var baselineDesign preparedDesignCommit
 	var baselineEval *designeval.SystemEvaluation
 	if snapshot.systemEval != nil && snapshot.madeFrom != nil && snapshot.madeFrom.Start.ProjectCommit != "" {
 		baselineCommit = snapshot.madeFrom.Start.ProjectCommit
 		var baseErr error
-		baselineEval, baselineDesignSource, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
+		baselineEval, baselineDesign, baseErr = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 		if baseErr != nil {
 			span.RecordError(baseErr)
 			span.SetStatus(codes.Error, "evaluate baseline commit for cp1 change card")
@@ -1096,6 +1089,25 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 			return nil, err
 		}
 	}
+	designCommit, err := c.cards.anchorDesignCommit(ctx, design)
+	if err != nil {
+		unlockLocks()
+		return nil, err
+	}
+	baselineDesignCommit, err := c.cards.anchorDesignCommit(ctx, baselineDesign)
+	if err != nil {
+		unlockLocks()
+		return nil, err
+	}
+	rev, err := computeCanonicalRevisionWithDeps(card, principal.ID, designCommit, snapshot.designDeps)
+	if err != nil {
+		unlockLocks()
+		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultRevision)))
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "compute cp1 card revision")
+		return nil, err
+	}
+	card.RequestRevision = rev
 	var revTargets map[string]map[string]string
 	var revOrder []string
 	var draftSeq uint64
@@ -1115,15 +1127,14 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if err := c.cards.save(storedChangeCard{
 		card:                 card,
 		owner:                principal.ID,
-		designSource:         snapshot.designSource,
+		designCommit:         designCommit,
 		designDeps:           snapshot.designDeps,
 		stories:              snapshot.stories,
 		architecture:         snapshot.architecture,
 		systemEval:           snapshot.systemEval,
-		goMod:                snapshot.goMod,
 		madeFrom:             snapshot.madeFrom,
 		baselineCommit:       baselineCommit,
-		baselineDesignSource: baselineDesignSource,
+		baselineDesignCommit: baselineDesignCommit,
 		baselineEval:         baselineEval,
 		skepticStatus:        skepticStatus,
 		skepticPass:          skepticPass,
@@ -1383,16 +1394,16 @@ func StrictJSONRequestDecoder(r *http.Request) goahttp.Decoder {
 // computeCanonicalRevision computes a collision-free SHA-256 hex digest over
 // the canonical JSON encoding of the ChangeCardResult, its owner principal, and
 // its inspected design source without transitive DesignDeps.
-func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designSource string) (string, error) {
-	return computeCanonicalRevisionWithDeps(card, owner, designSource, nil)
+func computeCanonicalRevision(card *genhighbay.ChangeCardResult, owner, designCommit string) (string, error) {
+	return computeCanonicalRevisionWithDeps(card, owner, designCommit, nil)
 }
 
 // computeCanonicalRevisionWithDeps computes a collision-free SHA-256 hex digest
-// over the canonical JSON encoding of card, owner, designSource, and (when
+// over the canonical JSON encoding of card, owner, designCommit, and (when
 // non-empty) key-sorted transitive DesignDeps.
 func computeCanonicalRevisionWithDeps(
 	card *genhighbay.ChangeCardResult,
-	owner, designSource string,
+	owner, designCommit string,
 	designDeps map[string]string,
 ) (string, error) {
 	keys := make([]string, 0, len(card.Answers))
@@ -1431,7 +1442,7 @@ func computeCanonicalRevisionWithDeps(
 		Owner:              owner,
 		Status:             card.Status,
 		Prompt:             card.Prompt,
-		DesignSource:       designSource,
+		DesignCommit:       designCommit,
 		DesignDeps:         deps,
 		Stories:            canonicalStorySummariesFromItems(card.Stories),
 		Summary:            card.Summary,

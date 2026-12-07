@@ -520,7 +520,7 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		next.skepticStatus = skepticStatusDidNotRun
 	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval) ||
 		refreshed && (skepticTriggerChanged(prior.systemEval, next.systemEval) ||
-			((prior.designSource != next.designSource || !maps.Equal(prior.designDeps, next.designDeps)) &&
+			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
 				slices.ContainsFunc(next.skepticFindings, openDefect))):
 		next.skepticStatus = skepticStatusPending
 		next.skepticPass = savedSkepticPass{DraftSeq: next.draftSeq}

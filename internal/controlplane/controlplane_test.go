@@ -114,7 +114,7 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 	stored, ok, err := cp.cards.load("chg-refund-50")
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, designSrc, stored.designSource)
+	assert.Equal(t, designSrc, stored.designCommit)
 
 	// A different owner cannot use the saved brief to replace or discover the change.
 	_, err = proposeWithBriefFixture(t, cp, bobCtx, &genhighbay.ProposeChangePayload{
@@ -176,7 +176,7 @@ func TestProposeChangeWaitsForUserWithoutQuestions(t *testing.T) {
 	stored, ok, err := cp.cards.load("chg-instant")
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Empty(t, stored.designSource)
+	assert.Empty(t, stored.designCommit)
 }
 
 // TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst verifies the design
@@ -207,7 +207,7 @@ func TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst(t *testing.T) {
 			stored, ok, err := cp.cards.load("chg")
 			require.NoError(t, err)
 			require.True(t, ok)
-			assert.Equal(t, tc.wantSource, stored.designSource)
+			assert.Equal(t, tc.wantSource, stored.designCommit)
 			rev, err := computeCanonicalRevision(stored.card, "alice@example.com", tc.wantSource)
 			require.NoError(t, err)
 			assert.Equal(t, rev, card.RequestRevision, "request_revision covers the recorded design source")

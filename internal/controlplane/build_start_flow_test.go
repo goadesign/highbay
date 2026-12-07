@@ -48,7 +48,9 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	assert.True(t, prepared)
-	assert.Equal(t, saved.DesignSource, assignment.DesignSource)
+	expectedDesign, err := encodeDesignSource(authoredDesignFixture(t, cp, saved.DesignCommit))
+	require.NoError(t, err)
+	assert.Equal(t, expectedDesign, assignment.DesignSource)
 	assert.Equal(t, copy.folder, assignment.WorkingFolder)
 }
 

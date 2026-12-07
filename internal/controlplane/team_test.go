@@ -689,7 +689,7 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	var revErr, saveErr error
 	if loadErr == nil && found {
 		record.card.Prompt = "Changed request"
-		record.card.RequestRevision, revErr = computeCanonicalRevision(record.card, record.owner, record.designSource)
+		record.card.RequestRevision, revErr = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 		if revErr == nil {
 			saveErr = cp.cards.save(record)
 		}

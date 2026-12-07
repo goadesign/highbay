@@ -457,12 +457,11 @@ func (f *draftUpdateFixture) remake() {
 func (f *draftUpdateFixture) save() {
 	f.t.Helper()
 	files, history := readDraftForTest(f.t, f.cp)
-	source, err := designSourceFromModuleSnapshot(files)
-	require.NoError(f.t, err)
-	snapshot := refreshedSnapshot{designSource: source, goMod: files["go.mod"], architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&history)}
+	source := saveDesignFixture(f.t, f.cp, files)
+	snapshot := refreshedSnapshot{files: files, architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: cloneMadeFromSnapshot(&history)}
 	f.cp.draftMu.Lock()
 	f.cp.mu.Lock()
-	err = f.cp.recordRefreshedSnapshot(trace.SpanFromContext(context.Background()), snapshot)
+	err := f.cp.recordRefreshedSnapshot(trace.SpanFromContext(context.Background()), snapshot)
 	f.cp.mu.Unlock()
 	f.cp.draftMu.Unlock()
 	require.NoError(f.t, err)
@@ -470,9 +469,8 @@ func (f *draftUpdateFixture) save() {
 	id := fmt.Sprintf("revision-%d", f.saves)
 	saveProposedCardFixture(f.t, f.cp, "alice@example.com", id, "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 	record := loadMetadataRecord(f.t, f.cp, id)
-	record.designSource = source
+	record.designCommit = source
 	record.architecture = snapshot.architecture
-	record.goMod = snapshot.goMod
 	record.madeFrom = snapshot.madeFrom
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, source)
 	require.NoError(f.t, err)

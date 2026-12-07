@@ -80,41 +80,22 @@ func populateStudioSnapshotChanges(
 	targetRev storedRevision,
 	comparedWith, baseCommit string,
 	baseEval *designeval.SystemEvaluation,
-	baseDesignSource string,
-) error {
+	baseAuthored map[string]string,
+) {
 	if targetRev.systemEval == nil || baseEval == nil {
-		return nil
+		return
 	}
 	switch comparedWith {
 	case "confirmed_revision":
-		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
-		if err != nil {
-			return err
-		}
 		res.ComparedWith = "confirmed_revision"
-		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 	case "base_commit":
-		baseDocs, err := studioDocsForEvalOrSource(baseEval, baseDesignSource)
-		if err != nil {
-			return err
-		}
 		res.ComparedWith = "base_commit"
 		res.BaseCommit = &baseCommit
-		res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
+	default:
+		return
 	}
-	return nil
-}
-
-// studioDocsForEvalOrSource combines the evaluated links with their saved text.
-func studioDocsForEvalOrSource(
-	sysEval *designeval.SystemEvaluation,
-	designSource string,
-) (*genhighbay.StudioDesignDocsItem, error) {
-	decoded, err := decodeDesignSource(designSource)
-	if err != nil {
-		return nil, err
-	}
-	return studioDesignDocsFromAuthored(decoded, sysEval), nil
+	baseDocs := studioDesignDocsFromAuthored(baseAuthored, baseEval)
+	res.Changes = computeStudioChanges(baseEval, targetRev.systemEval, baseDocs, res.DesignDocs)
 }
 
 // computeStudioChanges returns all added, changed, and removed items between

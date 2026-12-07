@@ -401,14 +401,14 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
-	comparedWith, baseCommit, baselineEval, baselineDesignSource, err := c.studioComparisonBaseline(record, targetRev, adopting)
+	comparedWith, baseCommit, baselineEval, baselineDesignCommit, err := c.studioComparisonBaseline(record, targetRev, adopting)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
 	var baselineAuthored map[string]string
-	if subjectKind == "proposal" && baselineEval != nil {
-		baselineAuthored, err = decodeDesignSource(baselineDesignSource)
+	if baselineEval != nil {
+		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baselineDesignCommit)
 		if err != nil {
 			return nil, err
 		}
@@ -444,11 +444,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	refreshState, _ := effectiveProposalRefreshState(
 		targetRev.systemEval,
-		targetRev.designSource != "",
+		targetRev.designCommit != "",
 		opState,
 		opDiag,
 	)
-	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designSource != "")
+	stale := opState == storyRefreshStateFailed && (targetRev.systemEval != nil || targetRev.designCommit != "")
 	var extraDiags []*genhighbay.StudioDesignDiagnosticItem
 	if opState == storyRefreshStateFailed && opDiag != "" {
 		extraDiags = append(extraDiags, &genhighbay.StudioDesignDiagnosticItem{
@@ -457,7 +457,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		})
 	}
 
-	authoredFiles, err := decodeDesignSource(targetRev.designSource)
+	authoredFiles, err := c.cards.readAuthoredDesign(ctx, targetRev.designCommit)
 	if err != nil {
 		return nil, err
 	}
@@ -490,14 +490,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			targetRev,
 			baselineEval,
 			baselineAuthored,
+			authoredFiles,
 			refreshState,
 			res.Diagnostics,
 			skepticStatus,
 		)
 	}
-	if err := populateStudioSnapshotChanges(res, targetRev, comparedWith, baseCommit, baselineEval, baselineDesignSource); err != nil {
-		return nil, err
-	}
+	populateStudioSnapshotChanges(res, targetRev, comparedWith, baseCommit, baselineEval, baselineAuthored)
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid

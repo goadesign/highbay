@@ -151,14 +151,12 @@ func (c *ControlPlane) withDraftSnapshot(
 		}
 	}
 	if remake {
-		var restored *storedRevision
+		var restoredDesign map[string]string
+		var restoredHistory *madeFromSnapshot
 		if !fromProject {
-			selected, found, err := c.newestDraftDesign(list.Start, list.Entries)
+			restoredDesign, restoredHistory, err = c.newestDraftDesign(ctx, list.Start, list.Entries)
 			if err != nil {
 				return err
-			}
-			if found {
-				restored = &selected
 			}
 		}
 		var commit string
@@ -200,7 +198,7 @@ func (c *ControlPlane) withDraftSnapshot(
 				))
 			}
 		}
-		if err := c.makeDraft(wsDir, project, &list, restored, fromProject, commit, committed,
+		if err := c.makeDraft(wsDir, project, &list, restoredDesign, restoredHistory, fromProject, commit, committed,
 			draftInfo, markerMissing); err != nil {
 			return genhighbay.MakeUnprocessable(err)
 		}
@@ -215,18 +213,14 @@ func (c *ControlPlane) withDraftSnapshot(
 // makeDraft prepares a complete module with its ignore written first, saves
 // all new blobs and one list write, then publishes the folder. draftMu is held.
 func (c *ControlPlane) makeDraft(
-	wsDir string, project *os.Root, list *madeFromRecord, restored *storedRevision, fromProject bool,
+	wsDir string, project *os.Root, list *madeFromRecord,
+	design map[string]string, restored *madeFromSnapshot, fromProject bool,
 	commit string, committed map[string]string,
 	draftInfo fs.FileInfo, markerMissing bool,
 ) error {
-	var design map[string]string
 	var err error
 	if restored != nil {
-		design, err = decodeDesignSource(restored.designSource)
-		if err != nil {
-			return err
-		}
-		list.Entries = cloneMadeFromSnapshot(restored.madeFrom).Entries
+		list.Entries = cloneMadeFromSnapshot(restored).Entries
 	}
 	var files map[string]string
 	usingProject := design == nil
@@ -378,27 +372,27 @@ func (c *ControlPlane) enterDraftVersion(
 // newestDraftDesign considers waiting proposals before their confirmed card,
 // and ignores declined revisions because the card owner no longer stores them.
 func (c *ControlPlane) newestDraftDesign(
-	start madeFromStart, entries map[string][]madeFromVersion,
-) (storedRevision, bool, error) {
+	ctx context.Context, start madeFromStart, entries map[string][]madeFromVersion,
+) (map[string]string, *madeFromSnapshot, error) {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
 	records, err := c.cards.all()
+	c.mu.RUnlock()
 	if err != nil {
-		return storedRevision{}, false, err
+		return nil, nil, err
 	}
 	slices.SortStableFunc(records, func(a, b storedChangeCard) int { return b.savedAt.Compare(a.savedAt) })
 	for _, record := range records {
 		revisions := []storedRevision{record.latest()}
 		if record.proposed != nil {
-			revisions = append(revisions, storedRevision{designSource: record.designSource, madeFrom: record.madeFrom})
+			revisions = append(revisions, record.revisionInForce())
 		}
 		for _, revision := range revisions {
 			if revision.madeFrom == nil || revision.madeFrom.Start.Write != start.Write {
 				continue
 			}
-			design, err := decodeDesignSource(revision.designSource)
+			design, err := c.cards.readAuthoredDesign(ctx, revision.designCommit)
 			if err != nil {
-				return storedRevision{}, false, err
+				return nil, nil, err
 			}
 			paths := map[string]bool{}
 			for file := range revision.madeFrom.Entries {
@@ -407,7 +401,7 @@ func (c *ControlPlane) newestDraftDesign(
 			for file, text := range design {
 				canonical, err := designversion.Canonical(file, text)
 				if err != nil {
-					return storedRevision{}, false, err
+					return nil, nil, err
 				}
 				design[file], paths[file] = canonical, true
 			}
@@ -417,11 +411,11 @@ func (c *ControlPlane) newestDraftDesign(
 				eligible = eligible && slices.ContainsFunc(entries[file], func(v madeFromVersion) bool { return v.Version == version })
 			}
 			if eligible {
-				return revision, true, nil
+				return design, revision.madeFrom, nil
 			}
 		}
 	}
-	return storedRevision{}, false, nil
+	return nil, nil, nil
 }
 
 // draftDesignFiles selects only the canonical authored design entries from ReadDraft.

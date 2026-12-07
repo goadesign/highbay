@@ -458,7 +458,7 @@ func (c *ControlPlane) confirm(
 	saveChoices := c.prepareAgentChoices(ctx, p.BuildChoices)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno, saveChoices)
+	record, changed, err := c.confirmLocked(ctx, principal, p, wsDir, wsDev, wsIno, saveChoices)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -474,6 +474,7 @@ func (c *ControlPlane) confirm(
 // saved change and true when the submission adopted the proposal or changed
 // the answers or examples, or the unchanged saved change and false.
 func (c *ControlPlane) confirmLocked(
+	ctx context.Context,
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
 	wsDir string,
@@ -507,16 +508,23 @@ func (c *ControlPlane) confirmLocked(
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
-	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(record, base, adopting)
+	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
+	}
+	var authored map[string]string
+	if effectiveBaseEval != nil {
+		authored, err = c.cards.readAuthoredDesign(ctx, base.designCommit)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
 	}
 
 	var opState, opDiag string
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}
-	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, opState, opDiag, p.WaiveSkeptic)
+	effectiveSkepticStatus, err := validateStudioAgreementGate(base, effectiveBaseEval, effectiveBaseAuthored, authored, opState, opDiag, p.WaiveSkeptic)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -553,7 +561,7 @@ func (c *ControlPlane) confirmLocked(
 			confirmed.SkepticFindings = []*genhighbay.SkepticFindingItem{}
 		}
 	}
-	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designSource, base.designDeps)
+	rev, err := computeCanonicalRevisionWithDeps(confirmed, record.owner, base.designCommit, base.designDeps)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -607,15 +615,14 @@ func (c *ControlPlane) confirmLocked(
 	saved := storedChangeCard{
 		card:                 confirmed,
 		owner:                record.owner,
-		designSource:         base.designSource,
+		designCommit:         base.designCommit,
 		designDeps:           maps.Clone(base.designDeps),
 		stories:              cloneStorySummaries(base.stories),
 		architecture:         base.architecture,
 		systemEval:           base.systemEval,
-		goMod:                base.goMod,
 		madeFrom:             base.madeFrom,
 		baselineCommit:       base.baselineCommit,
-		baselineDesignSource: base.baselineDesignSource,
+		baselineDesignCommit: base.baselineDesignCommit,
 		baselineEval:         base.baselineEval,
 		skepticStatus:        effectiveSkepticStatus,
 		skepticPass:          base.skepticPass,

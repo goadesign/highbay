@@ -46,7 +46,7 @@ func TestBuilderCopyCheckPublishesOnlyInItsCopy(t *testing.T) {
 				record := loadMetadataRecord(t, cp, card.ChangeID)
 				record.card.Prompt += " More agreed work."
 				var err error
-				record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+				record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 				require.NoError(t, err)
 				saveMetadataRecord(t, cp, record)
 			}
@@ -665,9 +665,10 @@ func builderCheckCopyFixture(t *testing.T, prefix string) (
 		"Build the shop.", refundAnalysis("Build the shop."))
 	record := loadMetadataRecord(t, cp, proposed.ChangeID)
 	var err error
-	record.designSource, err = encodeDesignSource(map[string]string{"design/design.go": buildProbeDesign})
-	require.NoError(t, err)
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designSource)
+	record.designCommit = saveDesignFixture(t, cp, map[string]string{"design/design.go": buildProbeDesign})
+	record.architecture = &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}
+	record.madeFrom = fixtureStoryProvenance(t, cp)
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 	require.NoError(t, err)
 	saveMetadataRecord(t, cp, record)
 	proposed = attachBuildSnapshot(t, cp, proposed.ChangeID)

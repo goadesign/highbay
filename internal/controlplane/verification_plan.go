@@ -342,10 +342,10 @@ func (c *ControlPlane) checkBuildCommit(
 // checkCandidateDesign admits the candidate's canonical agreed design only
 // when its merge base with the current project belongs to this build's own
 // immutable provenance. Only VerifyChange uses this execution-entry policy.
-func checkCandidateDesign(
+func (c *ControlPlane) checkCandidateDesign(
 	ctx context.Context, workspace string, saved buildFile, candidate string,
 ) error {
-	expected, err := decodeDesignSource(saved.DesignSource)
+	expected, err := c.cards.readAuthoredDesign(ctx, saved.DesignCommit)
 	if err != nil {
 		return err
 	}

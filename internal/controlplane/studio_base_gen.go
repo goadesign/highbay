@@ -55,7 +55,7 @@ type (
 func applyCommittedBaseGeneration(
 	saved *buildFile,
 	prevGen, nextGen int,
-	nextBaseCommit, newGoMod string,
+	nextBaseCommit string,
 	rebasedCallerSlot int,
 	transplanted map[string]transplantedSliceOutcome,
 ) {
@@ -64,9 +64,6 @@ func applyCommittedBaseGeneration(
 	}
 	saved.BaseGeneration = nextGen
 	saved.BaseCommits[nextGen] = nextBaseCommit
-	if newGoMod != "" {
-		saved.GoMod = newGoMod
-	}
 	saved.PendingBaseGen = nil
 	saved.AssembledCommit = ""
 	now := time.Now().UTC()
@@ -489,7 +486,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	if err := work.Err(); err != nil {
 		return "", false, err
 	}
-	applyCommittedBaseGeneration(&latest, prevGen, nextGen, nextBaseCommit, pending.GoMod, rebasedCallerSlot, transplanted)
+	applyCommittedBaseGeneration(&latest, prevGen, nextGen, nextBaseCommit, rebasedCallerSlot, transplanted)
 	if allSlicesCheckedAt(latest) {
 		assembled, asmErr := assembleStudioCandidate(work, repo, latest)
 		if asmErr != nil {
@@ -585,7 +582,7 @@ func (c *ControlPlane) verifyBaseManifestInvariants(
 	saved buildFile,
 	newManifests map[string]string,
 ) ([]string, error) {
-	agreedDesign, err := decodeDesignSource(saved.DesignSource)
+	agreedDesign, err := c.cards.readAuthoredDesign(ctx, saved.DesignCommit)
 	if err != nil {
 		return nil, err
 	}

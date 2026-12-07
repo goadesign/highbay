@@ -229,10 +229,11 @@ exec "$HIGHBAY_TEST_STUDIO_REAL_GIT" "$@"
 func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
 	repo := t.TempDir()
 	saved := codecOpenBuild()
+	manifest := "module example.com/shop\n\ngo 1.27.3\n"
 	productionBuildGit(t, repo, "init")
 	productionBuildGit(t, repo, "config", "user.name", "Base Replay Test")
 	productionBuildGit(t, repo, "config", "user.email", "base-replay-test@example.test")
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(saved.GoMod), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(manifest), 0o600))
 	productionBuildGit(t, repo, "add", "go.mod")
 	productionBuildGit(t, repo, "commit", "-m", "Record initial manifests")
 	saved.Base = strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
@@ -246,7 +247,7 @@ func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
 	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
 	saved.PendingBaseGen = &pendingBaseGeneration{
 		Generation: 1,
-		GoMod:      saved.GoMod + "// Resolved dependencies\n",
+		GoMod:      manifest + "// Resolved dependencies\n",
 	}
 	cards, err := openCardStore(t.TempDir())
 	require.NoError(t, err)

@@ -99,7 +99,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		StartedAt:          startedAt,
 		Number:             1,
 		Base:               g0,
-		GoMod:              "module example.com/mixed\n\ngo 1.24\n",
+		DesignCommit:       strings.Repeat("d", 40),
 		MadeFrom:           madeFrom,
 		Roles:              buildRolesBuilderAndTestWriter,
 		Stories:            stories,

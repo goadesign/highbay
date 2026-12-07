@@ -85,20 +85,23 @@ func (c *ControlPlane) ReviseChange(
 	}
 
 	snapshot := refreshedSnapshot{
-		designSource: latest.designSource,
 		designDeps:   latest.designDeps,
 		stories:      cloneStorySummaries(latest.stories),
 		architecture: latest.architecture,
 		systemEval:   latest.systemEval,
-		goMod:        latest.goMod,
 		madeFrom:     latest.madeFrom,
 	}
+	var prepared, preparedBaseline preparedDesignCommit
 	if p.StoryRefreshOpID != nil {
 		snapshot, err = c.adoptStoryRefresh(principal, *p.StoryRefreshOpID)
 		if err != nil {
 			return nil, err
 		}
-	} else if snapshot.designSource == "" {
+		prepared, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
+		if err != nil {
+			return nil, err
+		}
+	} else if latest.designCommit == "" {
 		if err := c.requireRefreshForModule(); err != nil {
 			return nil, err
 		}
@@ -137,27 +140,19 @@ func (c *ControlPlane) ReviseChange(
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
 	}
-	rev, err := computeCanonicalRevisionWithDeps(revised, principal.ID, snapshot.designSource, snapshot.designDeps)
-	if err != nil {
-		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultRevision)))
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "compute revised cp1 card revision")
-		return nil, err
-	}
-	revised.RequestRevision = rev
-
 	baselineCommit := latest.baselineCommit
-	baselineSource, baselineEval := latest.baselineDesignSource, latest.baselineEval
+	baselineDesign, baselineEval := latest.baselineDesignCommit, latest.baselineEval
 	if baselineCommit == "" && baselineEval != nil && latest.madeFrom != nil {
 		baselineCommit = latest.madeFrom.Start.ProjectCommit
 	}
 	if p.StoryRefreshOpID != nil {
 		switch {
 		case snapshot.systemEval == nil || snapshot.madeFrom == nil || snapshot.madeFrom.Start.ProjectCommit == "":
-			baselineCommit, baselineSource, baselineEval = "", "", nil
+			baselineCommit, baselineDesign, baselineEval = "", "", nil
 		case snapshot.madeFrom.Start.ProjectCommit != baselineCommit:
 			baselineCommit = snapshot.madeFrom.Start.ProjectCommit
-			baselineEval, baselineSource, err = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
+			baselineDesign = ""
+			baselineEval, preparedBaseline, err = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
 			if err != nil {
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "evaluate baseline commit for cp1 revision")
@@ -170,18 +165,17 @@ func (c *ControlPlane) ReviseChange(
 	// change since Phase 1.
 	next := storedRevision{
 		card:                 revised,
-		designSource:         snapshot.designSource,
+		designCommit:         latest.designCommit,
 		designDeps:           snapshot.designDeps,
 		stories:              snapshot.stories,
 		architecture:         snapshot.architecture,
 		systemEval:           snapshot.systemEval,
-		goMod:                snapshot.goMod,
 		madeFrom:             snapshot.madeFrom,
 		baselineCommit:       baselineCommit,
-		baselineDesignSource: baselineSource,
+		baselineDesignCommit: baselineDesign,
 		baselineEval:         baselineEval,
 	}
-	saved, err := c.saveRevision(span, principal, p, next)
+	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline)
 	if err != nil {
 		return nil, err
 	}
@@ -229,15 +223,14 @@ func (r storedChangeCard) latest() storedRevision {
 func (r storedChangeCard) revisionInForce() storedRevision {
 	return storedRevision{
 		card:                 r.card,
-		designSource:         r.designSource,
+		designCommit:         r.designCommit,
 		designDeps:           r.designDeps,
 		stories:              r.stories,
 		architecture:         r.architecture,
 		systemEval:           r.systemEval,
-		goMod:                r.goMod,
 		madeFrom:             r.madeFrom,
 		baselineCommit:       r.baselineCommit,
-		baselineDesignSource: r.baselineDesignSource,
+		baselineDesignCommit: r.baselineDesignCommit,
 		baselineEval:         r.baselineEval,
 		skepticStatus:        r.skepticStatus,
 		skepticPass:          r.skepticPass,
@@ -292,19 +285,14 @@ func checkLatestRevision(record storedChangeCard, requestRevision string) error 
 // never confirmed, or becomes the proposal beside a confirmed card. It
 // returns the saved change.
 func (c *ControlPlane) saveRevision(
+	ctx context.Context,
 	span trace.Span,
 	principal Principal,
 	p *genhighbay.ReviseChangePayload,
 	next storedRevision,
+	files map[string]string,
+	prepared, preparedBaseline preparedDesignCommit,
 ) (storedChangeCard, error) {
-	var authored map[string]string
-	if p.StoryRefreshOpID != nil {
-		var err error
-		authored, err = decodeDesignSource(next.designSource)
-		if err != nil {
-			return storedChangeCard{}, err
-		}
-	}
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		c.draftMu.Lock()
 		defer c.draftMu.Unlock()
@@ -335,19 +323,13 @@ func (c *ControlPlane) saveRevision(
 		// saved a newer module/history with the same hash after Phase 1, so
 		// omission preserves the complete latest group read under this lock.
 		latest := current.latest()
-		next.designSource, next.designDeps, next.stories = latest.designSource, latest.designDeps, latest.stories
-		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
-		next.baselineCommit, next.baselineDesignSource, next.baselineEval = latest.baselineCommit, latest.baselineDesignSource, latest.baselineEval
+		next.designCommit, next.designDeps, next.stories = latest.designCommit, latest.designDeps, latest.stories
+		next.architecture, next.systemEval, next.madeFrom = latest.architecture, latest.systemEval, latest.madeFrom
+		next.baselineCommit, next.baselineDesignCommit, next.baselineEval = latest.baselineCommit, latest.baselineDesignCommit, latest.baselineEval
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
-	} else if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
-		return storedChangeCard{}, err
-	}
-	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
-		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{
-			designSource: next.designSource, designDeps: next.designDeps, stories: next.stories,
-			architecture: next.architecture, systemEval: next.systemEval,
-			goMod: next.goMod, madeFrom: next.madeFrom,
-		}); err != nil {
+	} else {
+		authored, _ := splitAuthoredAndManifests(files)
+		if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
 			return storedChangeCard{}, err
 		}
 	}
@@ -365,6 +347,29 @@ func (c *ControlPlane) saveRevision(
 	if err := validateSkepticFindingLinks(priorRev.skepticFindings, next.systemEval); err != nil {
 		return storedChangeCard{}, genhighbay.MakeUnprocessable(err)
 	}
+	if p.StoryRefreshOpID != nil {
+		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{files: files, madeFrom: next.madeFrom}); err != nil {
+			return storedChangeCard{}, err
+		}
+		next.designCommit, err = c.cards.anchorDesignCommit(ctx, prepared)
+		if err != nil {
+			return storedChangeCard{}, err
+		}
+		if preparedBaseline != (preparedDesignCommit{}) {
+			next.baselineDesignCommit, err = c.cards.anchorDesignCommit(ctx, preparedBaseline)
+			if err != nil {
+				return storedChangeCard{}, err
+			}
+		}
+	}
+	rev, err := computeCanonicalRevisionWithDeps(next.card, principal.ID, next.designCommit, next.designDeps)
+	if err != nil {
+		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultRevision)))
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "compute revised cp1 card revision")
+		return storedChangeCard{}, err
+	}
+	next.card.RequestRevision = rev
 	revTargets := cloneRevisionTargets(current.revisionTargets)
 	var revOrder []string
 	if next.systemEval != nil {
@@ -384,15 +389,14 @@ func (c *ControlPlane) saveRevision(
 	saved := storedChangeCard{
 		card:                 next.card,
 		owner:                principal.ID,
-		designSource:         next.designSource,
+		designCommit:         next.designCommit,
 		designDeps:           next.designDeps,
 		stories:              next.stories,
 		architecture:         next.architecture,
 		systemEval:           next.systemEval,
-		goMod:                next.goMod,
 		madeFrom:             next.madeFrom,
 		baselineCommit:       next.baselineCommit,
-		baselineDesignSource: next.baselineDesignSource,
+		baselineDesignCommit: next.baselineDesignCommit,
 		baselineEval:         next.baselineEval,
 		skepticStatus:        next.skepticStatus,
 		skepticPass:          next.skepticPass,
@@ -490,7 +494,7 @@ func (c *ControlPlane) changeResult(ctx context.Context, record storedChangeCard
 		return nil, err
 	}
 	out := *card
-	if err := reportLatest(record, &out); err != nil {
+	if err := c.reportLatest(ctx, record, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -498,13 +502,12 @@ func (c *ControlPlane) changeResult(ctx context.Context, record storedChangeCard
 
 // proposedRevisionItem is record's waiting proposal as a change result
 // reports it, naming the design files it was made from that differ from the
-// agreed revision's, or nil when no proposal waits. A saved design source
-// that does not decode is an error.
-func proposedRevisionItem(record storedChangeCard) (*genhighbay.ProposedRevisionItem, error) {
+// agreed revision's, or nil when no proposal waits.
+func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedChangeCard) (*genhighbay.ProposedRevisionItem, error) {
 	if record.proposed == nil {
 		return nil, nil
 	}
-	changed, err := changedDesignFiles(record.designSource, record.proposed.designSource)
+	changed, err := c.cards.changedDesignPaths(ctx, record.designCommit, record.proposed.designCommit)
 	if err != nil {
 		return nil, fmt.Errorf("change card %q: %w", record.card.ChangeID, err)
 	}

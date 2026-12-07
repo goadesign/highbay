@@ -72,9 +72,13 @@ func (s *cardStore) prepareDesignCommit(
 	if err != nil {
 		return preparedDesignCommit{}, err
 	}
-	commit, err := runGitPlumbingWithStdin(
-		ctx, repo, index, nil, "commit-tree", "--no-gpg-sign", tree, "-m", "Record evaluated Highbay design",
-	)
+	// The card owns who agreed and when. Fixed Git headers give the same
+	// evaluated files the same identity across retries and project stores.
+	commitBytes := []byte("tree " + tree + "\n" +
+		"author Highbay <highbay@example.com> 946684800 +0000\n" +
+		"committer Highbay <highbay@example.com> 946684800 +0000\n\n" +
+		"Record evaluated Highbay design\n")
+	commit, err := runGitPlumbingWithStdin(ctx, repo, index, commitBytes, "hash-object", "-w", "-t", "commit", "--stdin")
 	if err != nil {
 		return preparedDesignCommit{}, err
 	}
@@ -83,10 +87,14 @@ func (s *cardStore) prepareDesignCommit(
 
 // anchorDesignCommit makes the commit durable before a card references it.
 // If a previous attempt already recorded the same tree, the card uses that
-// commit. The caller holds the card write lock and has checked its revision.
+// commit. With no prepared design it records nothing. The caller holds the
+// card write lock and has checked its revision.
 func (s *cardStore) anchorDesignCommit(ctx context.Context, prepared preparedDesignCommit) (string, error) {
 	if s.lock == nil {
 		return "", errCardsClosed
+	}
+	if prepared == (preparedDesignCommit{}) {
+		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -118,17 +126,16 @@ func (s *cardStore) anchorDesignCommit(ctx context.Context, prepared preparedDes
 // readDesignCommit reads authored files and the evaluated module manifests from
 // one exact commit. It accepts the commit recorded by the card or build owner.
 func (s *cardStore) readDesignCommit(ctx context.Context, commit string) (map[string]string, error) {
-	parsed, err := hex.DecodeString(commit)
-	if err != nil || len(parsed) != 20 || strings.ToLower(commit) != commit {
-		return nil, fmt.Errorf("invalid design commit ID %q", commit)
+	if commit == "" {
+		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	repo := filepath.Join(s.dir, designRepoName)
-	files, err := committedDesignFiles(ctx, repo, repo, "", commit)
+	files, err := s.readAuthoredDesign(ctx, commit)
 	if err != nil {
-		return nil, fmt.Errorf("read recorded design commit: %w", err)
+		return nil, err
 	}
+	repo := filepath.Join(s.dir, designRepoName)
 	for _, file := range []string{"go.mod", "go.sum"} {
 		content, found, err := readGitBlob(ctx, repo, commit, file)
 		if err != nil {
@@ -139,6 +146,67 @@ func (s *cardStore) readDesignCommit(ctx context.Context, commit string) (map[st
 		}
 	}
 	return files, nil
+}
+
+// readAuthoredDesign reads user-authored files from a recorded design. An
+// empty commit represents an intent saved before any design was evaluated.
+func (s *cardStore) readAuthoredDesign(ctx context.Context, commit string) (map[string]string, error) {
+	if commit == "" {
+		return nil, nil
+	}
+	if !isDesignCommit(commit) {
+		return nil, fmt.Errorf("invalid design commit ID %q", commit)
+	}
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo := filepath.Join(s.dir, designRepoName)
+	files, err := committedDesignFiles(ctx, repo, repo, "", commit)
+	if err != nil {
+		return nil, fmt.Errorf("read recorded design commit: %w", err)
+	}
+	return files, nil
+}
+
+// changedDesignPaths names the authored files that differ between revisions,
+// including changes to or from an intent with no evaluated design.
+func (s *cardStore) changedDesignPaths(ctx context.Context, before, after string) ([]string, error) {
+	if before == after {
+		return []string{}, nil
+	}
+	args := []string{"diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z"}
+	if before == "" || after == "" {
+		args = append(args, "--root")
+	}
+	for _, commit := range []string{before, after} {
+		if commit == "" {
+			continue
+		}
+		if !isDesignCommit(commit) {
+			return nil, fmt.Errorf("invalid design commit ID %q", commit)
+		}
+		args = append(args, commit)
+	}
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo := filepath.Join(s.dir, designRepoName)
+	paths, err := runGitRead(ctx, repo, args...)
+	if err != nil {
+		return nil, fmt.Errorf("compare recorded designs: %w", err)
+	}
+	changed := make([]string, 0)
+	for path := range strings.SplitSeq(string(paths), "\x00") {
+		if validProvenancePath(path) {
+			changed = append(changed, path)
+		}
+	}
+	slices.Sort(changed)
+	return changed, nil
+}
+
+// isDesignCommit checks the full object ID of the card store's SHA-1 Git format.
+func isDesignCommit(commit string) bool {
+	parsed, err := hex.DecodeString(commit)
+	return err == nil && len(parsed) == 20 && strings.ToLower(commit) == commit
 }
 
 // ensureDesignRepository installs the complete repository on first use and

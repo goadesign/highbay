@@ -92,9 +92,9 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	build := buildFile{
 		ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64), StartedAt: time.Now().UTC(),
 		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderAndTestWriter,
-		GoMod:      "module example.com/refunds\n\ngo 1.27.3\n",
-		MadeFrom:   madeFromSnapshot{Start: madeFromStart{Write: 1}},
-		TestWriter: testWriterAssignment{State: testsAssigned},
+		DesignCommit: strings.Repeat("d", 40),
+		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
+		TestWriter:   testWriterAssignment{State: testsAssigned},
 	}
 	require.NoError(t, cards.saveOpenBuild(build))
 	recorder := sdktrace.NewTracerProvider().Tracer("test")

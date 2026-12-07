@@ -343,6 +343,14 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
 	}
+	authored, err := c.cards.readAuthoredDesign(work, held.file.DesignCommit)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read agreed design")
+	}
+	source, err := encodeDesignSource(authored)
+	if err != nil {
+		return nil, recordBuildError(span, err, "encode agreed design")
+	}
 	item := testWriterAssignmentItem(held)
 	findings := []string{}
 	if item.Progress.Tests.Kind() == genhighbay.TestsKindNeedsChanges {
@@ -355,7 +363,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		Progress:           item.Progress,
 		Findings:           findings,
 		WorkingFolder:      folder,
-		DesignSource:       held.file.DesignSource,
+		DesignSource:       source,
 		Stories:            storySummaryItems(held.file.Stories),
 		RequiredTests:      required,
 		Answers:            held.file.Answers,

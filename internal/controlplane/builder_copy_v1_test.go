@@ -345,7 +345,7 @@ func builderCopyV1Fixture(t *testing.T, stored bool) (
 	builder := filepath.Join(workspace, testwriter.BuilderRole.Folder)
 	productionBuildGit(t, workspace, "worktree", "add", "-q", "-b", "highbay/build-1", builder, build.Base)
 	productionBuildGit(t, workspace, "branch", "highbay/tests-1", build.Base)
-	writeBuilderDesignFixture(t, builder, build.DesignSource)
+	writeBuilderDesignFixture(t, cp, builder, build.DesignCommit)
 	writeWorkspaceFiles(t, builder, map[string]string{"implementation.go": "package shop\n"})
 	candidate := commitAllForLayoutTest(t, builder)
 	return cp, card, build, candidate, builder

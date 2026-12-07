@@ -589,7 +589,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	if err == nil && found {
 		saved.PendingBaseGen = &pendingBaseGeneration{
 			Generation: 2,
-			GoMod:      saved.GoMod + "// recovered g2\n",
+			GoMod:      readDesignFixture(t, cp, saved.DesignCommit)["go.mod"] + "// recovered g2\n",
 		}
 		saveOpenErr = cp.cards.saveOpenBuild(saved)
 	}
@@ -1128,9 +1128,8 @@ func confirmStudioChange(
 		stories:        sysEval.Stories,
 		architecture:   &savedArchitecture{DesignDigest: digest, SystemName: "Studio Build System"},
 		systemEval:     sysEval,
-		designSource:   encoded,
+		files:          decodeFixtureDesign(t, encoded, goMod),
 		designDeps:     maps.Clone(designDeps),
-		goMod:          goMod,
 		madeFrom:       snapMadeFrom,
 	}
 	cp.storyRefreshMu.Lock()

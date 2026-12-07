@@ -148,13 +148,12 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		StartedAt:          time.Now().UTC(),
 		Roles:              buildRolesBuilderAndTestWriter,
 		Stories:            cloneStorySummaries(reloadedCard.stories),
-		DesignSource:       "studio",
+		DesignCommit:       reloadedCard.designCommit,
 		Answers:            []*genhighbay.ConfirmedAnswer{},
 		Examples:           confirmed.Examples,
 		PreservedBehaviors: []string{},
 		Number:             1,
 		Base:               standInCommit,
-		GoMod:              "module example.com/incidents\n\ngo 1.24\n",
 		MadeFrom:           codecOpenBuild().MadeFrom,
 		StudioBuild:        true,
 		AttemptID:          "attempt-d1b",
@@ -413,6 +412,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	// rejected again until a card-level example is provided.
 	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 	seedLegacyOp := func(opID, tag string) string {
+		provenance := fixtureStoryProvenance(t, cp)
 		cp.storyRefreshMu.Lock()
 		if cp.storyRefreshes == nil {
 			cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
@@ -427,8 +427,9 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 			state:          storyRefreshStateSucceeded,
 			evalOutcome:    designeval.OutcomeSucceeded,
 			snapshotDigest: "snap-legacy-" + tag,
-			designSource:   "package design\n",
-			systemEval:     nil,
+			files:          map[string]string{"design/design.go": "package design\n", "go.mod": "module example.com/studio\n"},
+			architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: provenance,
+			systemEval: nil,
 		}
 		cp.storyRefreshMu.Unlock()
 		return opID

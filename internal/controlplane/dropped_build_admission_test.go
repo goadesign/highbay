@@ -294,10 +294,16 @@ func assertRefuseChangedDropRecoveryInputs(t *testing.T, cp *ControlPlane, saved
 		change func(*storedRevision)
 	}{
 		{"edited design", func(next *storedRevision) {
-			next.designSource = strings.Replace(next.designSource, "Alpha recorded item", "Alpha stored item", 1)
+			files := readDesignFixture(t, cp, next.designCommit)
+			for path, text := range files {
+				files[path] = strings.Replace(text, "Alpha recorded item", "Alpha stored item", 1)
+			}
+			next.designCommit = saveDesignFixture(t, cp, files)
 		}},
 		{"changed module manifest", func(next *storedRevision) {
-			next.goMod += "\n// Additional module guidance.\n"
+			files := readDesignFixture(t, cp, next.designCommit)
+			files["go.mod"] += "\n// Additional module guidance.\n"
+			next.designCommit = saveDesignFixture(t, cp, files)
 		}},
 		{"different dependency graph", func(next *storedRevision) {
 			next.designDeps = maps.Clone(next.designDeps)
@@ -313,7 +319,7 @@ func assertRefuseChangedDropRecoveryInputs(t *testing.T, cp *ControlPlane, saved
 			target := *saved.proposed
 			tc.change(&target)
 			cp.mu.RLock()
-			comparison, _, err := cp.studioAgreementBaseline(saved, target, true)
+			comparison, _, err := cp.studioAgreementBaseline(t.Context(), saved, target, true)
 			cp.mu.RUnlock()
 			require.NoError(t, err)
 			assert.Same(t, saved.systemEval, comparison)

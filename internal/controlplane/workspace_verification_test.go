@@ -816,7 +816,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	// a new draft generation. The snapshot keeps the new folder's real base.
 	record := loadMetadataRecord(t, cp, card2.ChangeID)
 	readDraftForTest(t, cp)
-	writeBuilderDesignFixture(t, filepath.Join(repo.workspace, draftFolderName), record.designSource)
+	writeBuilderDesignFixture(t, cp, filepath.Join(repo.workspace, draftFolderName), record.designCommit)
 	opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, record.stories, "")
 	require.Empty(t, card2.Ambiguities)
 	examples := make([]*genhighbay.CP1RevisionAnalysisExample, 0, len(card2.Examples))
@@ -844,7 +844,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 	record = loadMetadataRecord(t, cp, card2.ChangeID)
 	saveAssignedBuildFixture(t, cp, card2)
 	builderProject = readBuilderCandidateFixture(t, cp, card2, m1)
-	writeBuilderDesignFixture(t, builderProject, record.designSource)
+	writeBuilderDesignFixture(t, cp, builderProject, record.designCommit)
 	testsWorktree = readTests(card2)
 	assert.Equal(t, m1, strings.TrimSpace(gitForLayoutTest(t, testsWorktree, "rev-parse", "HEAD")),
 		"the new marking read joins the tests copy to the second build's base")

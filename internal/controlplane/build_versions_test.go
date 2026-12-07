@@ -177,7 +177,7 @@ func TestChangeVersionUsesRenderedBuild(t *testing.T) {
 	assert.NotEqual(t, unusable.Version, usable.Version)
 	before, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	saved.DesignSource = "unexposed saved design"
+	saved.DesignCommit = strings.Repeat("e", 40)
 	require.NoError(t, cp.cards.saveOpenBuild(saved))
 	after, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 	require.NoError(t, err)

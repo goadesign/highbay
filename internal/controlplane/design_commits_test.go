@@ -10,6 +10,63 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// saveDesignFixture records the source bytes used by a unit test's saved revision.
+func saveDesignFixture(t *testing.T, cp *ControlPlane, files map[string]string) string {
+	t.Helper()
+	if len(files) == 0 {
+		return ""
+	}
+	prepared, err := cp.cards.prepareDesignCommit(t.Context(), files)
+	require.NoError(t, err)
+	cp.mu.Lock()
+	commit, err := cp.cards.anchorDesignCommit(t.Context(), prepared)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	return commit
+}
+
+// readDesignFixture lets consumers verify the exact files held by a recorded design.
+func readDesignFixture(t *testing.T, cp *ControlPlane, commit string) map[string]string {
+	t.Helper()
+	files, err := cp.cards.readDesignCommit(t.Context(), commit)
+	require.NoError(t, err)
+	return files
+}
+
+// authoredDesignFixture reads the recorded design while excluding its module manifests.
+func authoredDesignFixture(t *testing.T, cp *ControlPlane, commit string) map[string]string {
+	t.Helper()
+	files, err := cp.cards.readAuthoredDesign(t.Context(), commit)
+	require.NoError(t, err)
+	return files
+}
+
+// decodeFixtureDesign adapts existing serialized test inputs to evaluated files.
+func decodeFixtureDesign(t *testing.T, source, goMod string) map[string]string {
+	t.Helper()
+	files, err := decodeDesignSource(source)
+	require.NoError(t, err)
+	if goMod != "" {
+		files["go.mod"] = goMod
+	}
+	return files
+}
+
+// fixtureStoryProvenance takes the current draft generation for a test's
+// synthesized evaluation, creating the first generation if needed.
+func fixtureStoryProvenance(t *testing.T, cp *ControlPlane) *madeFromSnapshot {
+	t.Helper()
+	cp.draftMu.Lock()
+	defer cp.draftMu.Unlock()
+	provenance, exists, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	if !exists {
+		provenance = madeFromRecord{Write: 1, Start: madeFromStart{Write: 1}}
+		require.NoError(t, cp.cards.saveMadeFrom(provenance))
+	}
+	return cloneMadeFromSnapshot(&madeFromSnapshot{Start: provenance.Start, Entries: provenance.Entries})
+}
+
 // TestDesignCommitSurvivesCardWriterRestart checks that a commit anchored before
 // the card write can be reused after a restart, and older source remains readable.
 func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
@@ -34,6 +91,7 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, store.close()) })
 	retry, err := store.prepareDesignCommit(t.Context(), first)
 	require.NoError(t, err)
+	assert.Equal(t, firstCommit, retry.commit)
 	repo := filepath.Join(dir, designRepoName)
 	// Git may create a different commit object for the same tree on a later
 	// attempt. Give the retry distinct metadata to exercise that case.
@@ -66,4 +124,10 @@ func TestDesignCommitSurvivesCardWriterRestart(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, want, files)
 	}
+	changed, err := store.changedDesignPaths(t.Context(), firstCommit, secondCommit)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"docs/design/index.md"}, changed)
+	changed, err = store.changedDesignPaths(t.Context(), "", firstCommit)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"design/design.go", "docs/design/index.md"}, changed)
 }

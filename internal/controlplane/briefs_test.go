@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -330,12 +331,14 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		encoded, err := designSourceFromModuleSnapshot(authored)
 		require.NoError(t, err)
 		evaluated := baseStudioSystemEval()
+		provenance := fixtureStoryProvenance(t, cp)
 		cp.storyRefreshMu.Lock()
 		defer cp.storyRefreshMu.Unlock()
 		cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
 			{owner: pageOwner, workspaceDir: workspace, workspaceDev: dev, workspaceIno: ino}: {
 				id: operationID, state: storyRefreshStateSucceeded, evalOutcome: evaluated.Outcome,
-				systemEval: evaluated, designSource: encoded,
+				systemEval: evaluated, files: decodeFixtureDesign(t, encoded, "module example.com/arrivals\n"),
+				architecture: &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: provenance,
 			},
 		}
 	}

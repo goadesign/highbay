@@ -536,11 +536,11 @@ func TestCurrentSavedCardRoundTripExcludesResponseOnlyApproval(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cp := newControlPlane(t, Options{})
-			rev, err := computeCanonicalRevision(tc.card, "alice@example.com", "package design")
+			rev, err := computeCanonicalRevision(tc.card, "alice@example.com", "")
 			require.NoError(t, err)
 			tc.card.RequestRevision = rev
 			require.NoError(t, cp.cards.save(storedChangeCard{
-				card: tc.card, owner: "alice@example.com", designSource: "package design",
+				card: tc.card, owner: "alice@example.com",
 			}))
 
 			raw, err := os.ReadFile(cp.cards.path(tc.card.ChangeID))
@@ -633,10 +633,10 @@ func TestCardsWithInvalidUTF8RoundTrip(t *testing.T) {
 	cp := newControlPlane(t, Options{})
 	confirmedBy := "alice\xff"
 	card := &genhighbay.ChangeCardResult{ChangeID: "chg", Status: StatusConfirmed, Prompt: "Refunds \xff", ConfirmedBy: &confirmedBy}
-	rev, err := computeCanonicalRevision(card, "alice\xff", "design \xff")
+	rev, err := computeCanonicalRevision(card, "alice\xff", "")
 	require.NoError(t, err)
 	card.RequestRevision = rev
-	require.NoError(t, cp.cards.save(storedChangeCard{card: card, owner: "alice\xff", designSource: "design \xff"}))
+	require.NoError(t, cp.cards.save(storedChangeCard{card: card, owner: "alice\xff"}))
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
 	require.True(t, ok)

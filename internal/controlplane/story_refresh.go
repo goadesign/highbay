@@ -31,8 +31,8 @@ type (
 	// refreshedSnapshot contains the immutable facts retained by a succeeded
 	// operation. Revision producers save these facts without reading design files.
 	refreshedSnapshot struct {
-		// designSource is the canonical encoded design actually evaluated.
-		designSource string
+		// files are the exact authored files and module manifests evaluated.
+		files map[string]string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
 		// stories and architecture are the evaluation's domain and preview facts.
@@ -40,8 +40,6 @@ type (
 		architecture *savedArchitecture
 		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
 		systemEval *designeval.SystemEvaluation
-		// goMod is the evaluated draft's module text.
-		goMod string
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
 	}
@@ -91,12 +89,10 @@ type (
 		// stories holds the evaluated Story summaries when state is
 		// storyRefreshStateSucceeded.
 		stories []designeval.StorySummary
-		// designSource is the canonical encoded design actually evaluated.
-		designSource string
+		// files are the exact authored files and module manifests supplied for evaluation.
+		files map[string]string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
-		// goMod is the evaluated draft module, retained for revision adoption.
-		goMod string
 		// architecture holds the successful evaluation's preview facts.
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation.
@@ -143,10 +139,6 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		return nil, err
 	}
 	digest := designeval.SnapshotDigest(files)
-	designSource, err := designSourceFromModuleSnapshot(files)
-	if err != nil {
-		return nil, err
-	}
 
 	c.workspaceMu.RLock()
 	if c.serverCtx.Err() != nil {
@@ -202,8 +194,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		state:          storyRefreshStateRunning,
 		snapshotDigest: digest,
 		cancel:         cancel,
-		designSource:   designSource,
-		goMod:          files["go.mod"],
+		files:          files,
 		madeFrom:       &madeFromSnapshot{Start: madeFrom.Start, Entries: madeFrom.Entries},
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
@@ -398,12 +389,11 @@ func (c *ControlPlane) adoptStoryRefresh(
 		))
 	}
 	return refreshedSnapshot{
-		designSource: op.designSource,
+		files:        op.files,
 		designDeps:   maps.Clone(op.designDeps),
 		stories:      cloneStorySummaries(op.stories),
 		architecture: op.architecture,
 		systemEval:   op.systemEval,
-		goMod:        op.goMod,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 	}, nil
 }
@@ -516,10 +506,7 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 	if snapshot.madeFrom.Start.Write != current.Start.Write {
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance no longer matches the draft start; call refresh_story again"))
 	}
-	design, err := decodeDesignSource(snapshot.designSource)
-	if err != nil {
-		return err
-	}
+	design, _ := splitAuthoredAndManifests(snapshot.files)
 	paths := map[string]bool{}
 	for file := range snapshot.madeFrom.Entries {
 		paths[file] = true

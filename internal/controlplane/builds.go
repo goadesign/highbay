@@ -490,7 +490,7 @@ func (c *ControlPlane) buildableCard(principal Principal, changeID, revision str
 	if agreed != revision {
 		return storedChangeCard{}, genhighbay.MakeConflict(fmt.Errorf("request_revision %q is not the agreed revision of %q, %q; a proposed revision is built only after the user adopts it", revision, changeID, agreed))
 	}
-	if record.architecture == nil || record.goMod == "" || record.madeFrom == nil || record.designSource == "" {
+	if record.designCommit == "" {
 		return storedChangeCard{}, genhighbay.MakeConflict(errors.New("The agreed revision records no design, so there is nothing to build from. Ask your coding agent to propose a revision from its draft, adopt it, then build."))
 	}
 	return record, nil

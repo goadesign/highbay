@@ -274,7 +274,7 @@ func TestStartBuildChecksTheChangeAgainAfterPreparing(t *testing.T) {
 				revised.card.Status = status
 				revised.card.Prompt = "Record the new limit."
 				revision, err := computeCanonicalRevisionWithDeps(
-					revised.card, revised.owner, revised.designSource, revised.designDeps,
+					revised.card, revised.owner, revised.designCommit, revised.designDeps,
 				)
 				require.NoError(t, err)
 				require.NotEqual(t, card.RequestRevision, revision)

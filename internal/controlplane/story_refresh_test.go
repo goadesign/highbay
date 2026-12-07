@@ -714,7 +714,7 @@ func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStory
 	withoutStory := *cardWithStory
 	withoutStory.Stories = nil
 	savedStory := loadMetadataRecord(t, cp, cardWithStory.ChangeID)
-	withoutStoryRevision, err := computeCanonicalRevision(&withoutStory, savedStory.owner, savedStory.designSource)
+	withoutStoryRevision, err := computeCanonicalRevision(&withoutStory, savedStory.owner, savedStory.designCommit)
 	require.NoError(t, err)
 	assert.NotEqual(t, withoutStoryRevision, cardWithStory.RequestRevision)
 
@@ -773,7 +773,7 @@ var _ = Service("orders", func() {
 	emptyStories := *adoptedZero
 	emptyStories.Stories = []*genhighbay.StorySummaryItem{}
 	savedZero := loadMetadataRecord(t, cp, adoptedZero.ChangeID)
-	emptyRevision, err := computeCanonicalRevision(&emptyStories, savedZero.owner, savedZero.designSource)
+	emptyRevision, err := computeCanonicalRevision(&emptyStories, savedZero.owner, savedZero.designCommit)
 	require.NoError(t, err)
 	assert.Equal(t, emptyRevision, adoptedZero.RequestRevision)
 }
