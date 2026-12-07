@@ -21,6 +21,7 @@ interface BuildAgreementRow {
 interface SetAsideSelection {
   title: string;
   endsBuild: boolean;
+  hasDependentChanges: boolean;
   confirm: () => void;
 }
 
@@ -325,12 +326,12 @@ export function BuildView({
       {included.length === 0 && agreedDesign === undefined ? null : <aside className="build-membership" aria-label={membershipTitle}>
         <h2>{membershipTitle}</h2>
         {included.length === 0 ? null : <ul>
-          {included.map((item) => <li key={item.id}>
+          {included.map((item, index) => <li key={item.id}>
             <div>
               <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
               {item.detail === undefined ? null : <small>{item.detail}</small>}
             </div>
-            {busy ? null : <BuildChangeMenu item={item} endsBuild={included.length === 1} onSelect={setChangeToSetAside} />}
+            {busy ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
           </li>)}
         </ul>}
         {included.length < 2 ? agreedDesign : null}
@@ -363,25 +364,26 @@ function ProjectAgreementList({ label, agreements, onNavigate, onSetAside }: {
   onSetAside?: (selection: SetAsideSelection) => void;
 }) {
   return agreements.length === 0 ? null : <ul className="workspace-rows" aria-label={label}>
-    {agreements.map((item) => <li key={item.id} className="project-build-agreement">
+    {agreements.map((item, index) => <li key={item.id} className="project-build-agreement">
       <WorkspaceLink address={item.address} onNavigate={onNavigate}>
         <strong>{item.title}</strong>
         {item.detail === undefined ? null : <span>{item.detail}</span>}
       </WorkspaceLink>
-      {onSetAside === undefined ? null : <BuildChangeMenu item={item} endsBuild={agreements.length === 1} onSelect={onSetAside} />}
+      {onSetAside === undefined ? null : <BuildChangeMenu item={item} index={index} count={agreements.length} onSelect={onSetAside} />}
     </li>)}
   </ul>;
 }
 
 // BuildChangeMenu opens a confirmation for the agreement and build shown on the row.
-function BuildChangeMenu({ item, endsBuild, onSelect }: {
+function BuildChangeMenu({ item, index, count, onSelect }: {
   item: BuildAgreementRow;
-  endsBuild: boolean;
+  index: number;
+  count: number;
   onSelect: (selection: SetAsideSelection) => void;
 }) {
   const confirm = item.setAside;
   return confirm === undefined ? null : <BuildActionMenu label={`Actions for ${item.title}`} action="Set aside"
-    onSelect={() => onSelect({ title: item.title, endsBuild, confirm })} />;
+    onSelect={() => onSelect({ title: item.title, endsBuild: index === 0, hasDependentChanges: index < count - 1, confirm })} />;
 }
 
 // BuildActionMenu waits for focus to return to the trigger before opening the confirmation.
@@ -416,7 +418,10 @@ function SetAsideDialog({ selection, busy, onClose }: {
     </div>}>
     {selection === undefined ? null : <>
       <strong>{selection.title}</strong>
-      {selection.endsBuild ? <p>This build will end. Its working copies and commits will be kept.</p>
+      {selection.endsBuild ? <p>
+        This build will end. Its working copies and commits will be kept.
+        {selection.hasDependentChanges ? " You’ll review the changes that depend on it before building them again." : null}
+      </p>
         : <p>The Builders will remove this behavior and check the build again. You’ll review any dependent changes that need a new agreement. Existing commits and working copies are kept.</p>}
     </>}
   </ModalDialog>, document.body);
