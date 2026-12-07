@@ -272,8 +272,10 @@ export function BuildView({
             <BuildActionMenu label="Build options" action="Rebuild from scratch" onSelect={() => setBuildToRebuild(rebuild)} />
           </div>}
         </header>
-        {verdict === undefined ? null : <WorkspaceLink address={verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
-        {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try running services</Button>}
+        {verdict === undefined && onTry === undefined ? null : <div className="workspace-actions">
+          {verdict === undefined ? null : <WorkspaceLink address={verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
+          {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try running services</Button>}
+        </div>}
         {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
         {recovery === undefined ? null : <Alert variant="warning">
           <p>{recovery.reason}</p>

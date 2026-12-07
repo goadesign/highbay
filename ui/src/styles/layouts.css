@@ -448,6 +448,11 @@ button.workspace-link:disabled {
 .verification-record dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .verification-record dl { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr); gap: var(--s2) var(--s4); }
 .verification-record dt { color: var(--fg-muted); }
+.verification-update { padding: var(--s3) var(--s4); border-inline-start: 2px solid var(--border-control); }
+.verification-update > * + * { margin-block-start: var(--s2); }
+.verification-update h2 { margin: 0; font-size: 16px; }
+.verification-update .workspace-link { display: inline-flex; align-items: center; min-block-size: 24px; }
+.verification-destination small { display: block; color: var(--fg-muted); }
 .verification-agreements h2 { margin-block-end: var(--s2); font-size: 16px; }
 .verification-agreements li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
 .verification-agreements li button { flex: none; }

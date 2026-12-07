@@ -35,6 +35,11 @@ export function VerificationEvidenceView({
     {error === undefined ? null : <p role="alert">{error}</p>}
     {approvalOnly ? <>
       <VerificationRecord result={result} />
+      {result.state.type === "completed" && result.state.value.report.scenarios.length > 0 ?
+        <section className="verification-record">
+          <h2>Verification results</h2>
+          <VerificationGroups result={result} onNavigate={onNavigate} />
+        </section> : null}
       <WorkspaceLink address={{ ...verdict, evidence: { kind: "runs", runID: address.runID } }} onNavigate={onNavigate}>
         See verification runs
       </WorkspaceLink>
@@ -83,7 +88,8 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
       <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
         {group.title}
       </WorkspaceLink>}</h3>
-      {group.changes.length === 0 ? null : <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
+      {result.agreements.length < 2 || group.changes.length === 0 ? null :
+        <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
       <ul>
         {group.scenarios.map(({ scenario, explanation }) => {
           const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];

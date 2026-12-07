@@ -114,6 +114,31 @@ page.close();
 `)
 }
 
+// TestViewsPageKeepsSupersededApprovalReadable opens an earlier approval after
+// a new verification has replaced that run as the target's merge choice.
+func TestViewsPageKeepsSupersededApprovalReadable(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	original := fixture.current
+	_, err := fixture.ApproveAndMerge(t.Context(), &genhighbay.ApproveAndMergePayload{RunID: original.RunID})
+	require.ErrorContains(t, err, "The branch moved")
+	fixture.earlier = original
+	fixture.current = pageVerification("newer-result", original.TargetID, original.Agreements, true)
+	fixture.target.LatestRun.RunID = fixture.current.RunID
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{"change": original.ChangeID, "earlier": original.RunID}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.earlier});
+await until(() => page.$('main[data-view="verdict"]'), "the earlier approved result did not open");
+expect(!page.$$("main button").some(button => button.textContent.trim() === "Merge"),
+  "the superseded result still offered to retry its merge");
+expect(page.text("main h1") === "Approval on record", "the earlier approval still claimed a pending merge");
+const approval = page.$$("main a").find(link => link.textContent === "Verification and approval record");
+approval.click();
+await until(() => page.text("main").includes("Approved by"), "the superseded approval record could not be read");
+page.close();
+`)
+}
+
 // TestViewsPageOnlyTriesTheObservedCandidate refuses to show another result's
 // services and qualifies Stop with the candidate the owner actually saw.
 func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
@@ -330,14 +355,15 @@ func (fixture *verificationPageFixture) ReviewVerification(
 ) (*genhighbay.VerificationReviewResult, error) {
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
-	if payload.RunID == fixture.earlier.RunID {
-		return fixture.earlier, nil
+	run := fixture.current
+	if payload.RunID != run.RunID {
+		run = fixture.earlier
 	}
-	if payload.RunID != fixture.current.RunID {
+	if payload.RunID != run.RunID {
 		return nil, genhighbay.MakeNotFound(errors.New("The selected run does not exist."))
 	}
-	result, review := *fixture.current, *fixture.current.Review
-	if fixture.approval != nil {
+	result, review := *run, *run.Review
+	if fixture.approval != nil && fixture.approval.RunID == run.RunID {
 		review.Approval = genhighbay.NewRunApprovalObservationRecorded(fixture.approval)
 	}
 	result.Review = &review

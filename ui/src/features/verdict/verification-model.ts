@@ -59,11 +59,9 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
   const coverage = story.state === "recorded" && story.test_coverage.state === "recorded"
     ? story.test_coverage.coverage_statements : [];
   const recordedFlows = story.state === "recorded" ? story.stories : [];
-  const agreements = new Map(run.agreements.map((agreement) =>
-    [JSON.stringify([agreement.change_id, agreement.request_revision]), agreement]));
   const testsByScenario = new Map(tests.map((test) => [test.scenario, test]));
   const explanations = new Map(coverage.map((item) => [item.scenario, item.explanation]));
-  const byFlow = new Map<string, VerificationFlow>();
+  const byFlow = new Map<string, Omit<VerificationFlow, "changes"> & { touching: Set<string> }>();
   for (const scenario of run.state.value.report.scenarios) {
     const test = testsByScenario.get(scenario.id);
     const flow = test === undefined ? undefined : recordedFlows.find(({ name }) => name === test.story)
@@ -78,15 +76,20 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
             revision: run.request_revision, design: { kind: "overview", flowKey: flow.key },
           },
         },
-        changes: flow === undefined ? [] : test?.touching_agreements.flatMap((agreement) => {
-          const saved = agreements.get(JSON.stringify([agreement.change_id, agreement.request_revision]));
-          return saved === undefined ? [] : [saved];
-        }) ?? [],
+        touching: new Set(),
         scenarios: [],
       };
       byFlow.set(key, group);
     }
+    if (flow !== undefined && test !== undefined) {
+      for (const agreement of test.touching_agreements) {
+        group.touching.add(JSON.stringify([agreement.change_id, agreement.request_revision]));
+      }
+    }
     group.scenarios.push({ scenario, explanation: explanations.get(scenario.id) });
   }
-  return [...byFlow.values()];
+  return Array.from(byFlow.values(), ({ touching, ...group }) => ({
+    ...group,
+    changes: run.agreements.filter((agreement) => touching.has(JSON.stringify([agreement.change_id, agreement.request_revision]))),
+  }));
 }

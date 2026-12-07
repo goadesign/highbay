@@ -1568,9 +1568,12 @@ export function bootstrapViewsPage() {
         const markedMerged = history.merged_branch?.run_id === run.run_id ? history.merged_branch : undefined;
         const earlierRun = earlier === undefined ? undefined : history.runs.find(({ run_id }) => run_id === earlier.run_id);
         const approval = run.review.approval.state;
-        const allowable = run.run_id === latestRun?.run_id && run.target_id === target?.id || run.run_id === earlier?.run_id;
+        // A recorded approval can stay readable after its run stops being a merge choice.
+        const canRetry = approval === "recorded" && (
+          (run.run_id === latestRun?.run_id && run.target_id === target?.id) || run.run_id === earlier?.run_id
+        );
         const canMerge = branch !== undefined && branchCommit !== undefined && completed !== undefined &&
-          markedMerged === undefined && allowable && (approval === "recorded" || approval === "available");
+          markedMerged === undefined && (canRetry || approval === "available");
         const waitingProposal = workspace.ready_proposals[0];
         if (at.evidence !== undefined) {
           body = <VerificationEvidenceView address={at} result={run} history={history}
