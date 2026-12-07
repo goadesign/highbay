@@ -305,7 +305,11 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	assert.True(t, afterMerged.Merged, "supervisor must observe merge of an eligible older pass even after inputs change")
 	assert.False(t, afterMerged.BuilderHasWork)
 	assert.False(t, afterMerged.TestWriterHasWork)
-	assert.Empty(t, afterMerged.Unread)
+	// Taking the build ends its worker assignments. The fixture agreed early,
+	// so the independent design review still needs to report.
+	assert.True(t, afterMerged.SkepticHasWork)
+	require.Len(t, afterMerged.Unread, 1)
+	assert.Equal(t, "skeptic", afterMerged.Unread[0].Role)
 	project := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	files, _, _, goMod := studioTwoServiceDesign(t)
 	const flow = "design/stories/flows.go"
