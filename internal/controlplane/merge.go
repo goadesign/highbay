@@ -101,7 +101,6 @@ func (c *ControlPlane) mergeAndFinish(
 		return nil, err
 	}
 	c.stopFinishedBuildWorkers(ctx, team, build)
-	c.wakeBuildQueue()
 	return result, nil
 }
 

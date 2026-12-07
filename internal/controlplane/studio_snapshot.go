@@ -72,6 +72,7 @@ func buildStudioSnapshotFromEval(
 ) *genhighbay.StudioSnapshot {
 	res := &genhighbay.StudioSnapshot{
 		SubjectKind:         subjectKind,
+		BasedOn:             []*genhighbay.ChangeRevision{},
 		HeadVerified:        false,
 		RefreshState:        refreshState,
 		Stale:               stale,
@@ -538,6 +539,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid
 	res.RequestRevision = &rev
+	res.BasedOn = targetRev.card.BasedOn
 	return res, nil
 }
 

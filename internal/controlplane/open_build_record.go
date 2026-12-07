@@ -24,6 +24,18 @@ type (
 	projectBuilds struct {
 		Current  *buildFile       `json:"current,omitempty"`
 		SetAside []buildAgreement `json:"set_aside,omitempty"`
+		Finished []finishedBuild  `json:"finished,omitempty"`
+	}
+
+	// finishedBuild keeps the build's exact targets and closure after a new
+	// build opens or all its agreements leave. Git owns its retained branches.
+	finishedBuild struct {
+		Number     int           `json:"number"`
+		ChangeID   string        `json:"change_id"`
+		StartedAt  time.Time     `json:"started_at"`
+		Targets    []buildTarget `json:"targets"`
+		Merged     bool          `json:"merged"`
+		ChecksOnly bool          `json:"checks_only"`
 	}
 
 	// buildFile is the project's numbered build, including a snapshot of
@@ -58,6 +70,8 @@ type (
 		TargetSetup buildTargetSetup `json:"target_setup,omitzero"`
 		// Paused preserves the current build while stopping its work admission.
 		Paused bool `json:"paused,omitempty"`
+		// ReplaceCopies records the owner's pending rebuild before copy removal.
+		ReplaceCopies bool `json:"replace_copies,omitempty"`
 		// Base is the project commit from which this build's branches begin.
 		Base string `json:"base"`
 		// MadeFrom is the immutable provenance evaluated with the agreed design.
@@ -391,8 +405,24 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateBuildAgreements(state.SetAside); err != nil {
 		return err
 	}
+	last := 0
+	ids := map[string]struct{}{}
+	for _, build := range state.Finished {
+		if build.Number <= last || build.ChangeID == "" || build.StartedAt.IsZero() || len(build.Targets) == 0 {
+			return errors.New("the project has an invalid finished build")
+		}
+		last = build.Number
+		for _, target := range build.Targets {
+			if err := validateBuildTargetInputs(target, ids); err != nil {
+				return err
+			}
+		}
+	}
 	if state.Current == nil {
 		return nil
+	}
+	if state.Current.Number <= last {
+		return errors.New("the current build does not follow its finished builds")
 	}
 	if err := validateOpenBuild(*state.Current); err != nil {
 		return err
@@ -401,6 +431,26 @@ func validateProjectBuilds(state projectBuilds) error {
 		return err
 	}
 	return validateBuildTargets(*state.Current)
+}
+
+// finishCurrentBuild records the current build's targets before it is closed.
+// The previous writable assignments are no longer used.
+func (state *projectBuilds) finishCurrentBuild(merged bool) {
+	current := state.Current
+	if len(current.Targets) > 0 {
+		build := finishedBuild{
+			Number: current.Number, ChangeID: current.ChangeID, StartedAt: current.StartedAt,
+			Merged: merged, ChecksOnly: current.TestWriterOnly,
+		}
+		for _, target := range current.Targets {
+			build.Targets = append(build.Targets, target.buildTarget)
+		}
+		for _, transition := range current.PendingTargets {
+			build.Targets = append(build.Targets, transition.buildTarget)
+		}
+		state.Finished = append(state.Finished, build)
+	}
+	state.Current = nil
 }
 
 // saveProjectBuilds atomically saves target acceptance and agreement

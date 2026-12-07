@@ -33,16 +33,9 @@ func (c *ControlPlane) StartBuild(
 	return c.startBuild(ctx, p, nil)
 }
 
-// startBuild is StartBuild for the user or, when turn is not nil, for the
-// build queue's turn: the queued entry it is starting. A queue start saves
-// only while turn is still the first entry the queue may start and the queue
-// is not paused, checked under the same lock as the save, so pausing,
-// removing or reordering after the queue chose turn always wins; it then
-// returns errQueueTurnChanged and saves nothing. A queue start also returns
-// errQueueHeld, saving nothing, when its own read finds an open build that
-// is neither merged nor dropped.
+// startBuild prepares a numbered build and pins its agreement membership.
 func (c *ControlPlane) startBuild(
-	ctx context.Context, p *genhighbay.StartBuildPayload, turn *queuedBuild,
+	ctx context.Context, p *genhighbay.StartBuildPayload, agreements []buildAgreement,
 ) (*genhighbay.StartBuildResult, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
@@ -142,12 +135,8 @@ func (c *ControlPlane) startBuild(
 		if err != nil {
 			return nil, recordBuildError(span, err, "read the open build's passed runs")
 		}
-		// The queue never replaces an open build, not even one of the same
-		// change, whose passed result the user may still merge.
-		if kind := openProgress.Taking.Kind(); turn != nil &&
-			kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
-			span.AddEvent("queue_held_by_open_build")
-			return nil, errQueueHeld
+		if len(agreements) != 0 && isOpenTarget(openProgress) {
+			return nil, buildTargetChanged(open.newestAcceptedTarget())
 		}
 		if err := checkBuildReplacement(p, open, openProgress); err != nil {
 			if refusal, ok := err.(*genhighbay.OpenBuildRefusal); ok && refusal.Name == "previous_change_open" {
@@ -166,7 +155,15 @@ func (c *ControlPlane) startBuild(
 			return nil, err
 		}
 	}
-	reuseBase := openFound && openProgress.Taking.Kind() != genhighbay.BuildDispositionKindMerged && openProgress.Taking.Kind() != genhighbay.BuildDispositionKindDropped
+	if len(agreements) != 0 {
+		c.mu.RLock()
+		err = c.checkReadyAgreements(principal, agreements, openProgress)
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+	}
+	reuseBase := openFound && isOpenTarget(openProgress)
 	if reuseBase {
 		base = open.Base
 	}
@@ -211,7 +208,7 @@ func (c *ControlPlane) startBuild(
 		cancel()
 	}
 	return c.startStudioBuild(
-		work, accepted, span, team, principal, p, turn, record, checkedHistory,
+		work, accepted, span, team, principal, p, agreements, record, checkedHistory,
 		open, openFound, openProgress, source, workspace, repo, prefix, preflightTip,
 		base, number, finishPreparation,
 	)

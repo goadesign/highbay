@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -261,12 +260,7 @@ func saveStoredBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.Cha
 	defer func() { <-cp.builderCopyTurn }()
 	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
 	cp.mu.Lock()
-	queue, qErr := cp.cards.loadBuildQueue()
-	if qErr == nil && len(queue.Entries) > 0 {
-		queue.Entries = slices.DeleteFunc(queue.Entries, func(e queuedBuild) bool { return e.ChangeID == card.ChangeID })
-		qErr = cp.cards.saveBuildQueue(queue)
-	}
-	err := errors.Join(qErr, cp.cards.saveOpenBuild(build))
+	err := cp.cards.saveOpenBuild(build)
 	cp.mu.Unlock()
 	require.NoError(t, err)
 }

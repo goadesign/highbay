@@ -47,10 +47,8 @@ var ChangeList = Type("ChangeList", func() {
 		Enum("initialized", "editing", "evaluating_story", "story_ready", "story_failed")
 	})
 	Attribute("target_branch", String, "Local branch checked out in the project folder while open_build is present: the branch approve_and_merge and merge_change merge the open build's approved result into. The page shows it on the final action and sends it back as target_branch; the merge checks the branch again immediately before each Git write. Absent without open_build or while HEAD is detached. version changes with it.")
-	Attribute("build_queue", ArrayOf(QueuedBuild), "Agreed changes waiting to build, in the project owner's priority order; empty when none wait, and always empty for any other caller. version changes with it.")
-	Attribute("build_paused", Boolean, "Whether the user paused the build queue: while true, no queued change starts automatically. version changes with it.")
-	Attribute("open_build", OpenBuildSummary, "The open build while it holds the queue: started and neither merged nor dropped. Absent otherwise. version changes with it.")
-	Required("changes", "designing", "version", "approval_available", "build_queue", "build_paused")
+	Attribute("open_build", OpenBuildSummary, "The project's open build and its current revision. Absent after it closes. version changes with it.")
+	Required("changes", "designing", "version", "approval_available")
 })
 
 // ChangeListVersion names the change list current when a wait ends.

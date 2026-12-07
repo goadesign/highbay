@@ -91,6 +91,8 @@ type (
 		Examples []*genhighbay.AcceptanceExample
 		// PreservedBehaviors lists contract invariants preserved by this change.
 		PreservedBehaviors []string
+		// BasedOn records the ordered earlier agreements this revision implements.
+		BasedOn []changeRevision `json:"based_on"`
 		// ConfirmedBy is the project owner whose user session confirmed the card.
 		ConfirmedBy *string
 		// RequestRevision is the SHA-256 digest of the canonical versioned card.
@@ -532,6 +534,7 @@ func decodeRevision(
 		Answers:            saved.Answers,
 		Examples:           saved.Examples,
 		PreservedBehaviors: saved.PreservedBehaviors,
+		BasedOn:            revisionReferences(saved.BasedOn),
 		Stories:            storySummaryItemsOrNil(stories),
 		ConfirmedBy:        saved.ConfirmedBy,
 		RequestRevision:    saved.RequestRevision,
@@ -549,6 +552,9 @@ func decodeRevision(
 	}
 	if card.Status != StatusNeedsConfirmation && card.Status != StatusConfirmed {
 		return nil, nil, fmt.Errorf("change card %q has unknown status %q", label, card.Status)
+	}
+	if err := validateDesignPredecessors(saved.ChangeID, saved.BasedOn); err != nil {
+		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
 	rev, err := computeCanonicalRevisionWithDeps(card, owner, designCommit, designDeps)
 	if err != nil {
@@ -699,6 +705,7 @@ func savedCardOf(card *genhighbay.ChangeCard) *savedCard {
 		Answers:            card.Answers,
 		Examples:           card.Examples,
 		PreservedBehaviors: card.PreservedBehaviors,
+		BasedOn:            changeRevisions(card.BasedOn),
 		ConfirmedBy:        card.ConfirmedBy,
 		RequestRevision:    card.RequestRevision,
 		Approval:           savedApprovalOf(card.Approval),

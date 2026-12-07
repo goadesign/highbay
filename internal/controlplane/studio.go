@@ -514,11 +514,13 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		next.pendingOptionChecks = nil
 	}
 
+	basisChanged := prior.card != nil && next.card != nil &&
+		!slices.Equal(changeRevisions(prior.card.BasedOn), changeRevisions(next.card.BasedOn))
 	switch {
 	case !isCompleteStudioDraft(next.systemEval):
 		next.skepticStatus = skepticStatusDidNotRun
 	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval) ||
-		refreshed && (skepticTriggerChanged(prior.systemEval, next.systemEval) ||
+		refreshed && (basisChanged || skepticTriggerChanged(prior.systemEval, next.systemEval) ||
 			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
 				slices.ContainsFunc(next.skepticFindings, openDefect))):
 		next.skepticStatus = skepticStatusPending

@@ -24,6 +24,21 @@ import (
 // guide is refused, and a running worker is left alone. The control plane
 // authorizes the user once. A disconnected request can repeat the operation.
 func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error) {
+	return s.startAgents(ctx, requested, "")
+}
+
+// StartBuildWorkers starts missing assigned workers for the observed target.
+// The comparison occurs in the same serialized operation as role selection.
+func (s *Server) StartBuildWorkers(ctx context.Context, targetID genhighbay.BuildTargetID) error {
+	_, err := s.startAgents(ctx, nil, targetID)
+	return err
+}
+
+// startAgents selects roles from the saved assignments reported by Highbay.
+// A request for a specific target must still match that observation.
+func (s *Server) startAgents(
+	ctx context.Context, requested map[string]*genhighbay.RoleAgentChoice, targetID genhighbay.BuildTargetID,
+) (*genhighbay.ProjectTeam, error) {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.start_agents")
@@ -37,6 +52,20 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 	assignments, err := s.readAssignments(ctx)
 	if err != nil {
 		return nil, userTeamError(stateUnavailable(ctx, "assignments", err))
+	}
+	if targetID != "" {
+		current := assignments.Target
+		if assignments.Merged || assignments.Dropped {
+			current = nil
+		}
+		if current == nil || current.ID != targetID {
+			return nil, &genhighbay.BuildTargetChanged{
+				Name: "target_changed", Message: "Review the current build before starting its workers.", Target: current,
+			}
+		}
+		if !assignments.TargetReady || assignments.Paused {
+			return nil, genhighbay.MakeConflict(errors.New("Resume the build or finish setup before starting its workers."))
+		}
 	}
 	var wanted []teamRole
 	choice, explicitGuide := requested["guide"]

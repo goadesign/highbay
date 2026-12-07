@@ -21,7 +21,7 @@ type agreementPlacements struct {
 
 // projectAgreements uses design order for waiting work. It keeps the ready
 // prefix intact when an earlier agreement is still being reconciled.
-func projectAgreements(records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild) agreementPlacements {
+func projectAgreements(records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild) (agreementPlacements, error) {
 	groups := agreementPlacements{
 		Ready:     []*genhighbay.BuildAgreement{},
 		Waiting:   []*genhighbay.BuildAgreement{},
@@ -34,8 +34,19 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 		cards[record.card.ChangeID] = record
 	}
 	var visible []buildAgreement
+	var members, merged []buildAgreement
 	member := map[buildAgreement]struct{}{}
 	var previousProjectCommit string
+	for _, build := range state.Finished {
+		if build.Merged {
+			for _, agreement := range build.Targets[len(build.Targets)-1].Agreements {
+				member[agreement] = struct{}{}
+			}
+			if build.ChecksOnly {
+				visible = append(visible, build.Targets[len(build.Targets)-1].Agreements...)
+			}
+		}
+	}
 	if state.Current != nil {
 		if target := state.Current.newestAcceptedTarget(); target != nil {
 			visible = append(visible, target.Agreements...)
@@ -44,6 +55,9 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			}
 			if held != nil && held.Taking.Kind() == genhighbay.BuildTakingKindMerged {
 				previousProjectCommit = target.ProjectCommit
+				merged = target.Agreements
+			} else if held == nil || held.Taking.Kind() != genhighbay.BuildTakingKindDropped {
+				members = target.Agreements
 			}
 		}
 		if count := len(state.Current.Targets); count > 0 {
@@ -58,15 +72,16 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 	}
 	ordered := slices.Clone(records)
 	slices.SortFunc(ordered, func(a, b storedChangeCard) int {
-		if order := cmp.Compare(a.draftSeq, b.draftSeq); order != 0 {
+		if order := cmp.Compare(a.agreementOrder(), b.agreementOrder()); order != 0 {
 			return order
 		}
 		return cmp.Compare(a.card.ChangeID, b.card.ChangeID)
 	})
 	prefixReady := true
+	prefix := slices.Clone(members)
 	for _, record := range ordered {
 		revision := record.agreedRevision()
-		if revision == "" || record.designCommit == "" {
+		if revision == "" || record.designCommit == "" || record.madeFrom == nil {
 			continue
 		}
 		agreement := buildAgreement{ChangeID: record.card.ChangeID, RequestRevision: revision}
@@ -82,9 +97,36 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 			prefixReady = false
 			continue
 		}
+		basis := changeRevisions(record.card.BasedOn)
+		// A merged prefix now belongs to the project. Its exact agreement IDs
+		// still identify the design the Architect and Skeptic combined.
+		if len(merged) != 0 && len(basis) >= len(merged) {
+			reconciled, err := designBasisMatches(basis[:len(merged)], merged, cards)
+			if err != nil {
+				return agreementPlacements{}, err
+			}
+			if reconciled {
+				basis = basis[len(merged):]
+			}
+		}
+		before := prefixBeforeChange(prefix, agreement.ChangeID)
+		matches, err := designBasisMatches(basis, before, cards)
+		if err != nil {
+			return agreementPlacements{}, err
+		}
+		if !matches {
+			if len(basis) == 0 {
+				groups.Waiting = append(groups.Waiting, agreement.reference())
+			} else {
+				groups.Preparing = append(groups.Preparing, agreement.reference())
+			}
+			prefixReady = false
+			continue
+		}
 		groups.Waiting = append(groups.Waiting, agreement.reference())
 		if prefixReady {
 			groups.Ready = append(groups.Ready, agreement.reference())
+			prefix = append(before, agreement)
 		}
 	}
 	seen := make(map[buildAgreement]struct{}, len(visible))
@@ -94,28 +136,70 @@ func projectAgreements(records []storedChangeCard, state projectBuilds, held *ge
 		}
 		seen[agreement] = struct{}{}
 		if card, found := cards[agreement.ChangeID]; found {
-			if exact := card.savedAgreement(agreement.RequestRevision); exact != nil {
+			if summary, agreed := card.agreementSummary(agreement.RequestRevision); agreed {
 				groups.Summaries = append(groups.Summaries, &genhighbay.AgreedChangeSummary{
-					ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision, Summary: exact.Summary,
+					ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision, Summary: summary,
 				})
 			}
 		}
 	}
-	return groups
+	return groups, nil
 }
 
-// savedAgreement returns the terms that were agreed at the named revision.
-func (record storedChangeCard) savedAgreement(revision string) *genhighbay.ChangeCardResult {
+// agreementOrder preserves a change's position when the Architect saves a new
+// evaluated revision with a later draft sequence.
+func (record storedChangeCard) agreementOrder() uint64 {
+	first := record.draftSeq
+	for _, entry := range record.designHistory {
+		if seq := entry.Revision.DraftSeq; seq != 0 && seq < first {
+			first = seq
+		}
+	}
+	return first
+}
+
+// prefixBeforeChange is the ordered design that may precede an agreement.
+// A later revision of an included change requires any successors to be
+// reconsidered against that new revision.
+func prefixBeforeChange(members []buildAgreement, changeID string) []buildAgreement {
+	for i, agreement := range members {
+		if agreement.ChangeID == changeID {
+			return members[:i:i]
+		}
+	}
+	return members
+}
+
+// agreementSummary returns the title that was agreed at the named revision.
+func (record storedChangeCard) agreementSummary(revision string) (string, bool) {
 	if record.agreedRevision() == revision {
-		return record.card
+		return record.card.Summary, true
 	}
 	if entry, found := record.designHistory[revision]; found && entry.Revision.Card.Status == StatusConfirmed {
-		return entry.Revision.Card
+		return entry.Revision.Card.Summary, true
 	}
-	return nil
+	return "", false
 }
 
 // reference exposes the two fields of an agreement the owner can act on.
 func (agreement buildAgreement) reference() *genhighbay.BuildAgreement {
 	return &genhighbay.BuildAgreement{ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision}
+}
+
+// buildAgreements converts exact references to values for comparison and storage.
+func buildAgreements(refs []*genhighbay.BuildAgreement) []buildAgreement {
+	agreements := make([]buildAgreement, len(refs))
+	for i, ref := range refs {
+		agreements[i] = buildAgreement{ChangeID: ref.ChangeID, RequestRevision: ref.RequestRevision}
+	}
+	return agreements
+}
+
+// agreementReferences returns the ordered agreement references used on the wire.
+func agreementReferences(agreements []buildAgreement) []*genhighbay.BuildAgreement {
+	refs := make([]*genhighbay.BuildAgreement, len(agreements))
+	for i, agreement := range agreements {
+		refs[i] = agreement.reference()
+	}
+	return refs
 }

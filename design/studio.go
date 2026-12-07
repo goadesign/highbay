@@ -530,6 +530,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	})
 	Attribute("change_id", String, "Bound Change Card ID when subject_kind is proposal or confirmed.")
 	Attribute("request_revision", String, "Bound request_revision when subject_kind is proposal or confirmed.")
+	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.")
 	Attribute("head_commit", String, "Repository HEAD commit when subject_kind is repository_head.")
 	Attribute("head_verified", Boolean, "True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.")
 	Attribute("refresh_state", String, "Latest system design evaluation state.", func() {
@@ -568,6 +569,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("changes", ArrayOf(StudioChange), "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).")
 	Required(
 		"subject_kind",
+		"based_on",
 		"head_verified",
 		"refresh_state",
 		"stale",

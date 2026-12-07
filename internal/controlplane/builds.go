@@ -119,6 +119,18 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 			return nil, err
 		}
 		build.TargetProgress = saved.targetProgress(observed)
+		if c.runsDir != "" {
+			runs, err := verifyrun.List(c.runsDir, record.owner, saved.ChangeID)
+			if err != nil {
+				return nil, err
+			}
+			for _, run := range runs {
+				if id := c.verifyingRunID(record, saved, run); id != nil {
+					build.TargetProgress.VerifyingRunID = id
+					break
+				}
+			}
+		}
 	}
 	return result, nil
 }

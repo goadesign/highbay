@@ -274,6 +274,11 @@ func (f *workflowTeamFixture) StartAgents(
 	return nil, errors.New("the test host does not launch agents")
 }
 
+// StartBuildWorkers refuses because this fixture has no agents to start.
+func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error {
+	return errors.New("the test host does not launch agents")
+}
+
 // ListAgentOptions reports that this fixture has no installed clients.
 func (f *workflowTeamFixture) ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
 	return &genhighbay.ListTeamAgentOptionsResult{

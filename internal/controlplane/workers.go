@@ -541,6 +541,9 @@ func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (h
 	if saved.Paused {
 		return heldBuild{}, pausedBuildWork()
 	}
+	if saved.newestAcceptedTarget() != nil && saved.TargetSetup.State != "ready" {
+		return heldBuild{}, preparingBuildWork()
+	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
 		return heldBuild{}, err
@@ -602,6 +605,10 @@ func (c *ControlPlane) builderCopyReady(
 	if saved.Paused {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, pausedBuildWork()
+	}
+	if saved.newestAcceptedTarget() != nil && saved.TargetSetup.State != "ready" {
+		c.mu.RUnlock()
+		return builderReadyCopy{}, preparingBuildWork()
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {

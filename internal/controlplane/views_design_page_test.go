@@ -299,9 +299,9 @@ func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context) (*genh
 		ChangeID: fixture.change.ChangeID, RequestRevision: fixture.change.RequestRevision,
 		StartedAt: time.Unix(0, 0).UTC().Format(time.RFC3339),
 	}
-	overview.Building = []*genhighbay.WorkspaceChange{{
-		ChangeID: fixture.change.ChangeID, Summary: fixture.change.Summary, State: "building",
-	}}
+	overview.OpenBuild.TargetProgress, overview.AgreementSummaries = viewsBuildTargetFixture(
+		fixture.change.ChangeID, fixture.change.RequestRevision, fixture.change.Summary, "main",
+	)
 	return overview, nil
 }
 

@@ -10,17 +10,32 @@ var BuildTargetID = Type("BuildTargetID", String, func() {
 	Pattern("^[0-9a-f]{32}$")
 })
 
-// BuildAgreement names the exact agreement included in a build target.
-var BuildAgreement = Type("BuildAgreement", func() {
-	Description("A change and the exact revision the project owner agreed to. Each target records these agreements in design order.")
-	Attribute("change_id", String, "Identifier of the agreed Change Card.", func() {
+// OpenBuildSummary identifies the build's current evaluated design.
+var OpenBuildSummary = Type("OpenBuildSummary", func() {
+	Description("The open build and the revision that supplies its currently published design.")
+	Attribute("change_id", String, "Change whose evaluated design provides the build's source.")
+	Attribute("request_revision", String, "Exact agreed revision that provides the evaluated design.")
+	Attribute("started_at", String, "When this numbered build first started.", func() { Format(FormatDateTime) })
+	Required("change_id", "request_revision", "started_at")
+})
+
+// ChangeRevision names a saved revision of a Change Card.
+var ChangeRevision = Type("ChangeRevision", func() {
+	Description("The Change Card and the exact saved revision to read.")
+	Attribute("change_id", String, "Identifier of the Change Card.", func() {
 		MinLength(1)
 		MaxLength(128)
 	})
-	Attribute("request_revision", String, "Identifier of the exact agreement included in the target.", func() {
+	Attribute("request_revision", String, "Identifier of the exact saved revision.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Required("change_id", "request_revision")
+})
+
+// BuildAgreement names the exact agreement included in a build target.
+var BuildAgreement = Type("BuildAgreement", func() {
+	Description("A change and the exact revision the project owner agreed to. Each target records these agreements in design order.")
+	Extend(ChangeRevision)
 })
 
 // AgreedChangeSummary names the title saved with an exact agreement.
@@ -106,6 +121,7 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
 	Attribute("unavailable_workers", ArrayOf(BuildWorker), "Assigned workers observed unavailable after setup completed.")
+	Attribute("verifying_run_id", String, "Identifier of a verification run currently running for this exact target. Omitted when no verification of this target is running.", func() { MinLength(1) })
 	Required("target", "setup", "paused", "running_attached_workers", "unavailable_workers")
 })
 
@@ -210,6 +226,27 @@ func buildTargetMethods() {
 			Response(StatusOK)
 			Response("target_changed", StatusConflict)
 			Response("conflict", StatusConflict)
+			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("start_build_workers", func() {
+		Description("Start missing assigned Builders and Tester for the exact ready target the owner saw. Running and attached workers keep their terminals.")
+		Payload(func() {
+			Attribute("target_id", BuildTargetID, "Target whose missing agents the owner chose to start.")
+			Required("target_id")
+		})
+		Result(BuildTargetProgress)
+		Error("target_changed", BuildTargetChanged, "The target changed before the owner started its workers.")
+		Error("conflict", ErrorResult, "The build is paused or its setup is incomplete.")
+		Error("unprocessable", ErrorResult, "An agent preference or client policy prevents the worker from starting.")
+		Error("unavailable", ErrorResult, "Highbay could not start the missing workers. The target and copies are still available.")
+		HTTP(func() {
+			POST("/build/target/{target_id}/start-workers")
+			Response(StatusOK)
+			Response("target_changed", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("unavailable", StatusServiceUnavailable)
 		})
 	})

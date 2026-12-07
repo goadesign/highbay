@@ -9,13 +9,16 @@ import (
 )
 
 type (
-	// buildAgreement pins the agreed revision of one change in a target.
-	buildAgreement struct {
+	// changeRevision names an exact saved version of a Change Card.
+	changeRevision struct {
 		ChangeID        string `json:"change_id"`
 		RequestRevision string `json:"request_revision"`
 	}
 
-	// buildTarget are fixed before Highbay moves any build branch.
+	// buildAgreement pins a confirmed revision included in a build target.
+	buildAgreement changeRevision
+
+	// buildTarget pins the inputs before Highbay moves any build branch.
 	buildTarget struct {
 		ID            string           `json:"id"`
 		Agreements    []buildAgreement `json:"agreements"`
@@ -36,6 +39,9 @@ type (
 	buildTargetTransition struct {
 		buildTarget
 		PredecessorID string `json:"predecessor_id,omitempty"`
+		// BaseCommit and Services are saved before publishing the generated ref.
+		BaseCommit string   `json:"base_commit,omitempty"`
+		Services   []string `json:"services,omitempty"`
 	}
 
 	// buildTargetSetup records the preparation stage reached for the open build.
@@ -195,6 +201,10 @@ func validateBuildTargets(build buildFile) error {
 		}
 		if err := validateBuildTargetInputs(target.buildTarget, ids); err != nil {
 			return err
+		}
+		if target.BaseCommit != "" && !commitIDPattern.MatchString(target.BaseCommit) ||
+			target.BaseCommit == "" && len(target.Services) != 0 {
+			return errors.New("a pending build target records invalid generated inputs")
 		}
 		predecessor = target.ID
 	}

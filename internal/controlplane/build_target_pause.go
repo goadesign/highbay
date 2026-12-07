@@ -26,11 +26,7 @@ func (c *ControlPlane) PauseBuild(
 	if err := team.StopWorkers(ctx, identity); err != nil {
 		return nil, genhighbay.MakeUnavailable(fmt.Errorf("the build is paused but its managed workers could not be stopped; retry Pause: %w", err))
 	}
-	observed, err := team.ReadTeam(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return saved.targetProgress(observed), nil
+	return c.readBuildTarget(ctx, team, string(p.TargetID))
 }
 
 // pauseBuildTarget compares the newest accepted target, including pending
@@ -66,13 +62,21 @@ func (c *ControlPlane) buildAtTarget(targetID string) (buildFile, error) {
 	if active && current != nil && current.ID == targetID {
 		return saved, nil
 	}
+	if !active {
+		current = nil
+	}
+	return buildFile{}, buildTargetChanged(current)
+}
+
+// buildTargetChanged returns the target the owner can review after a stale action.
+func buildTargetChanged(current *buildTarget) *genhighbay.BuildTargetChanged {
 	refusal := &genhighbay.BuildTargetChanged{
 		Name: "target_changed", Message: "Review the current build before trying this action again.",
 	}
-	if active && current != nil {
+	if current != nil {
 		refusal.Target = buildTargetResult(current)
 	}
-	return buildFile{}, refusal
+	return refusal
 }
 
 // pausedBuildWork names the owner's next action when an assigned worker

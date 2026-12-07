@@ -64,6 +64,8 @@ type (
 		// SaveParallelBuilderLimit sets the cap future build plans read.
 		SaveParallelBuilderLimit(context.Context, int) error
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
+		// StartBuildWorkers starts missing workers only for the specified ready target.
+		StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
 		EnsureSkeptic(context.Context) error
@@ -148,6 +150,10 @@ type (
 	TeamAssignments struct {
 		// BuildIdentity selects the currently observed saved build, including a dropped one.
 		BuildIdentity *BuildIdentity
+		// Target is the latest accepted build target, with its saved setup and pause.
+		Target *genhighbay.BuildTarget
+		// TargetReady means the saved target's preparation has finished.
+		TargetReady bool
 		// Merged and Dropped end workers only for the exact observed build.
 		Merged  bool
 		Dropped bool
@@ -735,7 +741,13 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.Dropped = hasProvenance && buildDropped(provenance, saved)
 			result.Paused = saved.Paused
 			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported
-			if !result.Dropped && !result.Paused && c.usableBuild(saved) {
+			target := saved.newestAcceptedTarget()
+			if target != nil {
+				result.Target = buildTargetResult(target)
+				result.TargetReady = saved.TargetSetup.State == "ready"
+			}
+			setupReady := target == nil || result.TargetReady
+			if !result.Dropped && !result.Paused && setupReady && c.usableBuild(saved) {
 				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
 			}
 		}

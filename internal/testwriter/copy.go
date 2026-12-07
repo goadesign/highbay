@@ -207,6 +207,22 @@ func InspectCopy(ctx context.Context, projectDir string, role Role,
 	return WorkingCopy{}, false, nil
 }
 
+// DiscardCopy removes a registered Highbay working copy after an explicit
+// rebuild. Git keeps the branch and its commits. Missing copies are already
+// removed, and a folder that is not a registered copy cannot be removed.
+func DiscardCopy(ctx context.Context, projectDir string, role Role) error {
+	copy, exists, err := OpenCopy(ctx, projectDir, role)
+	if err != nil || !exists {
+		return err
+	}
+	project, _, err := resolveProject(ctx, projectDir)
+	if err != nil {
+		return err
+	}
+	_, err = git(ctx, project, nil, "worktree", "remove", "--force", "--", copy.dir)
+	return err
+}
+
 // MakeCopy returns the role's linked working copy of the project in
 // projectDir at <project>/<role.Folder>, creating it on branch (started at
 // base when branch does not yet exist) when the folder is missing. An existing

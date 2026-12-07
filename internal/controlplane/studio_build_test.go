@@ -1055,9 +1055,6 @@ func newStudioBuildHarness(
 	cp, err := New(opts)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-	pauseCtx := asCaller(opts.Team.Owner, CallerUser)
-	_, err = cp.SetBuildPaused(pauseCtx, &genhighbay.SetBuildPausedPayload{Paused: true})
-	require.NoError(t, err)
 	return repo, tracker, cp
 }
 

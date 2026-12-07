@@ -387,35 +387,46 @@ func (c *ControlPlane) newestDraftDesign(
 			revisions = append(revisions, record.revisionInForce())
 		}
 		for _, revision := range revisions {
-			if revision.madeFrom == nil || revision.madeFrom.Start.Write != start.Write {
-				continue
-			}
-			design, err := c.cards.readAuthoredDesign(ctx, revision.designCommit)
+			design, matching, err := c.designInDraftHistory(ctx, revision, start, entries)
 			if err != nil {
 				return nil, nil, err
 			}
-			paths := map[string]bool{}
-			for file := range revision.madeFrom.Entries {
-				paths[file] = true
-			}
-			for file, text := range design {
-				canonical, err := designversion.Canonical(file, text)
-				if err != nil {
-					return nil, nil, err
-				}
-				design[file], paths[file] = canonical, true
-			}
-			eligible := true
-			for file := range paths {
-				version := designFileVersion(design, file)
-				eligible = eligible && slices.ContainsFunc(entries[file], func(v madeFromVersion) bool { return v.Version == version })
-			}
-			if eligible {
+			if matching {
 				return design, revision.madeFrom, nil
 			}
 		}
 	}
 	return nil, nil, nil
+}
+
+// designInDraftHistory reads a saved design only within the same draft
+// generation and checks all its authored versions against that draft's list.
+func (c *ControlPlane) designInDraftHistory(
+	ctx context.Context, revision storedRevision, start madeFromStart, entries map[string][]madeFromVersion,
+) (map[string]string, bool, error) {
+	if revision.madeFrom == nil || revision.madeFrom.Start.Write != start.Write || revision.designCommit == "" {
+		return nil, false, nil
+	}
+	design, err := c.cards.readAuthoredDesign(ctx, revision.designCommit)
+	if err != nil {
+		return nil, false, err
+	}
+	for file, text := range design {
+		canonical, err := designversion.Canonical(file, text)
+		if err != nil {
+			return nil, false, err
+		}
+		design[file] = canonical
+		if _, found := enteredVersion(entries[file], designFileVersion(design, file)); !found {
+			return nil, false, nil
+		}
+	}
+	for file := range revision.madeFrom.Entries {
+		if _, found := enteredVersion(entries[file], designFileVersion(design, file)); !found {
+			return nil, false, nil
+		}
+	}
+	return design, true, nil
 }
 
 // draftDesignFiles selects only the canonical authored design entries from ReadDraft.

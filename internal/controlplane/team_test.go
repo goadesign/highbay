@@ -217,6 +217,12 @@ func (f *teamServiceFixture) StartAgents(ctx context.Context, choices map[string
 	return &genhighbay.ProjectTeam{Team: "team", Step: "The fixture agents have started.", Roles: []*genhighbay.ProjectTeamRole{}}, nil
 }
 
+// StartBuildWorkers records the fixture's worker start without launching a process.
+func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay.BuildTargetID) error {
+	_, err := f.StartAgents(ctx, nil)
+	return err
+}
+
 // EnsureSkeptic runs the optional ensureSkeptic hook when bound by a Studio test.
 func (f *teamServiceFixture) EnsureSkeptic(ctx context.Context) error {
 	f.mu.Lock()
