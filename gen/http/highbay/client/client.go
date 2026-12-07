@@ -176,6 +176,10 @@ type Client struct {
 	// approve_and_merge endpoint.
 	ApproveAndMergeDoer goahttp.Doer
 
+	// GetWorkspace Doer is the HTTP client used to make requests to the
+	// get_workspace endpoint.
+	GetWorkspaceDoer goahttp.Doer
+
 	// ListChanges Doer is the HTTP client used to make requests to the
 	// list_changes endpoint.
 	ListChangesDoer goahttp.Doer
@@ -183,6 +187,30 @@ type Client struct {
 	// WaitForChanges Doer is the HTTP client used to make requests to the
 	// wait_for_changes endpoint.
 	WaitForChangesDoer goahttp.Doer
+
+	// SubmitBrief Doer is the HTTP client used to make requests to the
+	// submit_brief endpoint.
+	SubmitBriefDoer goahttp.Doer
+
+	// RecoverBriefSubmission Doer is the HTTP client used to make requests to the
+	// recover_brief_submission endpoint.
+	RecoverBriefSubmissionDoer goahttp.Doer
+
+	// ReadSubmittedBrief Doer is the HTTP client used to make requests to the
+	// read_submitted_brief endpoint.
+	ReadSubmittedBriefDoer goahttp.Doer
+
+	// SendBriefToArchitect Doer is the HTTP client used to make requests to the
+	// send_brief_to_architect endpoint.
+	SendBriefToArchitectDoer goahttp.Doer
+
+	// BeginChange Doer is the HTTP client used to make requests to the
+	// begin_change endpoint.
+	BeginChangeDoer goahttp.Doer
+
+	// GetBrief Doer is the HTTP client used to make requests to the get_brief
+	// endpoint.
+	GetBriefDoer goahttp.Doer
 
 	// StartBuild Doer is the HTTP client used to make requests to the start_build
 	// endpoint.
@@ -247,10 +275,6 @@ type Client struct {
 	// AnswerDecision Doer is the HTTP client used to make requests to the
 	// answer_decision endpoint.
 	AnswerDecisionDoer goahttp.Doer
-
-	// DismissSkepticFinding Doer is the HTTP client used to make requests to the
-	// dismiss_skeptic_finding endpoint.
-	DismissSkepticFindingDoer goahttp.Doer
 
 	// SubmitDesignReview Doer is the HTTP client used to make requests to the
 	// submit_design_review endpoint.
@@ -331,8 +355,15 @@ func NewClient(
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
+		GetWorkspaceDoer:                doer,
 		ListChangesDoer:                 doer,
 		WaitForChangesDoer:              doer,
+		SubmitBriefDoer:                 doer,
+		RecoverBriefSubmissionDoer:      doer,
+		ReadSubmittedBriefDoer:          doer,
+		SendBriefToArchitectDoer:        doer,
+		BeginChangeDoer:                 doer,
+		GetBriefDoer:                    doer,
 		StartBuildDoer:                  doer,
 		DropBuildDoer:                   doer,
 		GetBuildDoer:                    doer,
@@ -349,7 +380,6 @@ func NewClient(
 		ReviewVerificationDoer:          doer,
 		GetStudioSnapshotDoer:           doer,
 		AnswerDecisionDoer:              doer,
-		DismissSkepticFindingDoer:       doer,
 		SubmitDesignReviewDoer:          doer,
 		SaveDiagramLayoutDoer:           doer,
 		WriteBaselineLayoutDoer:         doer,
@@ -1250,6 +1280,25 @@ func (c *Client) ApproveAndMerge() goa.Endpoint {
 	}
 }
 
+// GetWorkspace returns an endpoint that makes HTTP requests to the highbay
+// service get_workspace server.
+func (c *Client) GetWorkspace() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetWorkspaceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetWorkspaceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetWorkspaceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_workspace", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // ListChanges returns an endpoint that makes HTTP requests to the highbay
 // service list_changes server.
 func (c *Client) ListChanges() goa.Endpoint {
@@ -1288,6 +1337,130 @@ func (c *Client) WaitForChanges() goa.Endpoint {
 		resp, err := c.WaitForChangesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "wait_for_changes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SubmitBrief returns an endpoint that makes HTTP requests to the highbay
+// service submit_brief server.
+func (c *Client) SubmitBrief() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSubmitBriefRequest(c.encoder)
+		decodeResponse = DecodeSubmitBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSubmitBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SubmitBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "submit_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RecoverBriefSubmission returns an endpoint that makes HTTP requests to the
+// highbay service recover_brief_submission server.
+func (c *Client) RecoverBriefSubmission() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRecoverBriefSubmissionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRecoverBriefSubmissionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RecoverBriefSubmissionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "recover_brief_submission", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ReadSubmittedBrief returns an endpoint that makes HTTP requests to the
+// highbay service read_submitted_brief server.
+func (c *Client) ReadSubmittedBrief() goa.Endpoint {
+	var (
+		decodeResponse = DecodeReadSubmittedBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildReadSubmittedBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ReadSubmittedBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "read_submitted_brief", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SendBriefToArchitect returns an endpoint that makes HTTP requests to the
+// highbay service send_brief_to_architect server.
+func (c *Client) SendBriefToArchitect() goa.Endpoint {
+	var (
+		decodeResponse = DecodeSendBriefToArchitectResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSendBriefToArchitectRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SendBriefToArchitectDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "send_brief_to_architect", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// BeginChange returns an endpoint that makes HTTP requests to the highbay
+// service begin_change server.
+func (c *Client) BeginChange() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeBeginChangeRequest(c.encoder)
+		decodeResponse = DecodeBeginChangeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildBeginChangeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.BeginChangeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "begin_change", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetBrief returns an endpoint that makes HTTP requests to the highbay service
+// get_brief server.
+func (c *Client) GetBrief() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetBriefResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetBriefRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetBriefDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_brief", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -1637,30 +1810,6 @@ func (c *Client) AnswerDecision() goa.Endpoint {
 		resp, err := c.AnswerDecisionDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "answer_decision", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// DismissSkepticFinding returns an endpoint that makes HTTP requests to the
-// highbay service dismiss_skeptic_finding server.
-func (c *Client) DismissSkepticFinding() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeDismissSkepticFindingRequest(c.encoder)
-		decodeResponse = DecodeDismissSkepticFindingResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildDismissSkepticFindingRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.DismissSkepticFindingDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "dismiss_skeptic_finding", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [pages-first, pages-remaining, controlplane-first, controlplane-remaining, compiler-first, testwriter-remaining, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
+        group: [pages, controlplane-first, controlplane-remaining, compiler-first, testwriter-remaining, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -41,11 +41,11 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
-      # The pages groups run controlplane page tests. The other-concurrency
+      # The pages group runs controlplane page tests. The other-concurrency
       # group runs project page tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: >-
-          matrix.group == 'pages-first' || matrix.group == 'pages-remaining' ||
+          matrix.group == 'pages' ||
           matrix.group == 'other-concurrency'
         with:
           node-version: 26.0.0
@@ -53,7 +53,7 @@ jobs:
           cache-dependency-path: ui/checkpoint/package-lock.json
       - name: Install page test dependencies
         if: >-
-          matrix.group == 'pages-first' || matrix.group == 'pages-remaining' ||
+          matrix.group == 'pages' ||
           matrix.group == 'other-concurrency'
         run: npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
       - name: Prefetch fixed compiler fixture inputs
@@ -195,7 +195,7 @@ jobs:
           fi
 
       - name: Test generated page contract consumers
-        run: node --test ui/checkpoint/build_test.mjs ui/checkpoint/studio_test.mjs ui/checkpoint/studio_work_test.mjs ui/checkpoint/studio_page_test.mjs ui/checkpoint/flows_test.mjs ui/checkpoint/system_test.mjs </dev/null
+        run: node --test ui/checkpoint/build_test.mjs </dev/null
 
       - name: Test Highbay npm launcher
         run: node --test npm/highbay/test_cli.mjs </dev/null

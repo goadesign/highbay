@@ -214,6 +214,11 @@ func (f *workflowTeamFixture) SendMessage(
 	return nil, errors.New("the test host has no conversation")
 }
 
+// WakeArchitect refuses because the test host has no channel or managed agent.
+func (f *workflowTeamFixture) WakeArchitect(context.Context, string) error {
+	return errors.New("the test host runs no agents")
+}
+
 // RestartRole refuses: this fixture runs no agent.
 func (f *workflowTeamFixture) RestartRole(context.Context, string, *genhighbay.RoleAgentChoice) error {
 	return errors.New("the test host runs no agents")

@@ -57,6 +57,8 @@ type teamServiceFixture struct {
 	typed int
 	// restartErr is what RestartRole returns.
 	restartErr error
+	// wakeErr is returned when a saved brief cannot reach the Architect.
+	wakeErr error
 }
 
 const (
@@ -136,6 +138,14 @@ func (f *teamServiceFixture) SendMessage(
 		return send(ctx, p)
 	}
 	return fixtureTeamMessage(p.Text), nil
+}
+
+// WakeArchitect records an attempt to deliver a saved brief to the fixture's Architect.
+func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "wake:"+changeID)
+	return f.wakeErr
 }
 
 // fixtureTeamMessage is the saved message SendMessage returns for text.

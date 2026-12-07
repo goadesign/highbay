@@ -298,7 +298,7 @@ func TestWaitForChangesReturnsWhenTheStoryEvaluationChanges(t *testing.T) {
 	assert.Equal(t, version(), unchanged.Version, "a waiting read with nothing changed returns the same version")
 
 	opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	_, err = cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-after-draft",
 		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: &opID,
@@ -375,6 +375,7 @@ func TestWaitForChangesReturnsOnChangeOrAfterItsBound(t *testing.T) {
 	cp.changesWait = 300 * time.Millisecond
 	cp.changesPoll = 10 * time.Millisecond
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
+	saveBriefFixture(t, cp, "alice@example.com", "chg-new", "Refunds up to $50 are instant.")
 	list, err := cp.ListChanges(alice)
 	require.NoError(t, err)
 
@@ -555,7 +556,7 @@ func TestChangeListOperationsFollowTheRoleTable(t *testing.T) {
 				var fields map[string]any
 				require.NoError(t, json.Unmarshal(body, &fields))
 				assert.Equal(t, true, fields["approval_available"], "every caller allowed to list sees whether approval is available")
-				assert.ElementsMatch(t, []string{"changes", "version", "approval_available", "build_queue", "build_paused"}, slices.Collect(maps.Keys(fields)))
+				assert.ElementsMatch(t, []string{"changes", "designing", "version", "approval_available", "build_queue", "build_paused"}, slices.Collect(maps.Keys(fields)))
 				for _, private := range []string{spec.SuiteID, spec.SuiteCommit, spec.Environment, spec.Artifacts["orders"], cp.cards.dir} {
 					assert.NotContains(t, string(body), private, "the list reveals no promotion setting or path")
 				}

@@ -195,8 +195,10 @@ func journeyBuild(
 	replaceOnce(t, filepath.Join(draft.DraftFolder, "design", "stories", "prices.go"),
 		"The helper answers $1.25 from the catalog.", "The helper still answers $1.25 with the new dependency.")
 	refresh := trustedSuiteRefresh(t, refreshCtx, client)
+	const words = "Keep the shop working while checking new Go dependencies."
+	changeID := beginJourneyChange(t, stepContext(t, journeyQuickWait), client, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID: "dependency-repair", Prompt: "Keep the shop working while checking new Go dependencies.",
+		ChangeID: changeID, Prompt: words,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     "Preserve the shop's behavior while building and testing with new Go dependencies.",

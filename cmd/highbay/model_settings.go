@@ -49,8 +49,8 @@ func handOverModelSettings(ctx context.Context, state *project.State, sel models
 //
 // For example: "Model settings held by the project server:
 // ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent:
-// ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6; change
-// it on the views page. highbay stop makes the project server forget them."
+// ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6.
+// highbay stop makes the project server forget them."
 func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSettingsResult) string {
 	type group struct {
 		names  []string
@@ -113,15 +113,15 @@ func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSett
 	return line.String()
 }
 
-// liveModelSentence says which model live targets use and where to change it.
+// liveModelSentence reports the model live targets use or how to supply a key.
 // The model name and gateway address come from the server, so only their
 // printable text is shown.
 func liveModelSentence(choice genhighbay.Connection) string {
 	if direct, ok := choice.AsDirect(); ok {
-		return "Live targets use " + printableTerminalText(direct.Provider+"/"+direct.ModelName) + "; change it on the views page."
+		return "Live targets use " + printableTerminalText(direct.Provider+"/"+direct.ModelName) + "."
 	}
 	if gateway, ok := choice.AsGateway(); ok {
-		return "Live targets use the model gateway at " + printableTerminalText(gateway.GatewayAddr) + "; change it on the views page."
+		return "Live targets use the model gateway at " + printableTerminalText(gateway.GatewayAddr) + "."
 	}
-	return "Live targets have no model: export a provider key in the shell your coding agent starts from and restart the agent, or in a shell where you run highbay, or choose a model gateway on the views page."
+	return "Live targets need a model. Export a provider key in the shell that starts your coding agent, then restart the agent. You can also run highbay from a shell with the key."
 }

@@ -361,7 +361,6 @@ var SkepticFindingItem = Type("SkepticFindingItem", func() {
 	Attribute("skeptic_view", String, "Plain-English failure scenario or review note.", func() { MinLength(1) })
 	Attribute("reviewed_revision", String, "request_revision the Skeptic originally inspected.", func() { MinLength(1) })
 	Attribute("addressed_by_decision_key", String, "Decision key whose AddressesFinding(id) links to this finding, when present.")
-	Attribute("dismissed_reason", String, "User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.")
 	Attribute("stale_target", Boolean, "True when carry-forward detected that target_key was modified or removed after reviewed_revision.")
 	Required("id", "target_key", "status", "title", "skeptic_view", "reviewed_revision", "stale_target")
 })
@@ -561,21 +560,6 @@ var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
 	Required("change_id", "request_revision", "decision_key", "seen_revision", "answer")
 })
 
-// DismissSkepticFindingPayload records an explicit user dismissal of a Skeptic needs_decision finding.
-var DismissSkepticFindingPayload = Type("DismissSkepticFindingPayload", func() {
-	Description("Browser request dismissing one landed Skeptic needs_decision finding with a user-supplied reason.")
-	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Target Change Card or proposed revision digest.", func() {
-		Pattern("^[0-9a-f]{64}$")
-	})
-	Attribute("finding_id", String, "Server-assigned finding ID to dismiss.", func() { MinLength(1) })
-	Attribute("reason", String, "Plain-English user reason recorded on the Change Card.", func() {
-		Pattern(nonBlank)
-		MaxLength(600)
-	})
-	Required("change_id", "request_revision", "finding_id", "reason")
-})
-
 // SaveDiagramLayoutPayload saves the C4 view layout object for a Change Card or repository HEAD baseline.
 var SaveDiagramLayoutPayload = Type("SaveDiagramLayoutPayload", func() {
 	Description("Save the C4 view layout JSON object (node positions, relationship bend-point routes, and deleted-route flags) for view_key into the Change Card's layout map (when change_id is set) or baseline_layout.json (when viewing repository HEAD).")
@@ -635,22 +619,6 @@ func studioMethods() {
 		Error("unprocessable", ErrorResult, "The answer is blank or invalid.")
 		HTTP(func() {
 			POST("/changes/{change_id}/decisions/answer")
-			Response(StatusOK)
-			Response("not_found", StatusNotFound)
-			Response("conflict", StatusConflict)
-			Response("unprocessable", StatusUnprocessableEntity)
-		})
-	})
-
-	Method("dismiss_skeptic_finding", func() {
-		Description("Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.")
-		Payload(DismissSkepticFindingPayload)
-		Result(ChangeCardResult)
-		Error("not_found", ErrorResult, "No Change Card or Skeptic finding exists with the given identifiers.")
-		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
-		Error("unprocessable", ErrorResult, "The dismissal reason is blank.")
-		HTTP(func() {
-			POST("/changes/{change_id}/skeptic-findings/dismiss")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

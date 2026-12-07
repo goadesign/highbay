@@ -92,13 +92,14 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 		}
 	}
 	propose := func(changeID string, analysis *genhighbay.CP1Analysis) (*genhighbay.ChangeCardResult, error) {
-		return cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: "private-prompt-secret", Analysis: analysis})
+		return proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: "private-prompt-secret", Analysis: analysis})
 	}
 	revise := func(changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCardResult, error) {
 		return cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{ChangeID: changeID, RequestRevision: rev, Prompt: "private-prompt-secret", RevisionNote: "Revise the change.", Analysis: analysis})
 	}
 
 	// Success over HTTP, so the bearer token reaches the server.
+	saveBriefFixture(t, cp, "alice@example.com", "chg", "private-prompt-secret")
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"private-bearer-token-secret": {ID: "alice@example.com"}})))
 	t.Cleanup(srv.Close)
 	status, body := postJSON(t, srv.URL+"/changes/propose", "private-bearer-token-secret", string(proposeArgs(t, &genhighbay.ProposeChangePayload{
@@ -121,7 +122,7 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 	_, err = propose("chg", secretAnalysis())
 	assertServiceError(t, err, "conflict")
 	assertSummary(t, exp, "highbay.controlplane.propose_change",
-		"Change Card ID already exists (this request did not overwrite the existing Change Card); call get_change or choose a new change_id.", codes.Unset)
+		"This brief already has a Change Card. Read it with get_change and update it with revise_change.", codes.Unset)
 
 	// Revision success, then an accounting error, which the caller's error
 	// names but the span summary does not.
@@ -260,14 +261,14 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 	t.Run("concurrent proposal of the same change_id", func(t *testing.T) {
 		s := newSetup(t, "highbay.controlplane.propose_change")
 		done := s.hold.run(t, func() error {
-			_, err := s.cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: "chg-race", Prompt: "Request A", Analysis: refundAnalysis("Request A")})
+			_, err := proposeWithBriefFixture(t, s.cp, alice, &genhighbay.ProposeChangePayload{ChangeID: "chg-race", Prompt: "Request A", Analysis: refundAnalysis("Request A")})
 			return err
 		})
 		winner := mustPropose(t, s.cp, alice, "chg-race", "Request B", refundAnalysis("Request B"))
 		s.hold.releaseOnce()
 		assertServiceError(t, awaitHeld(t, done), "conflict")
 		assertSummary(t, s.exp, "highbay.controlplane.propose_change",
-			"Change Card ID already exists (this request did not overwrite the existing Change Card); call get_change or choose a new change_id.", codes.Unset)
+			"This brief already has a Change Card. Read it with get_change and update it with revise_change.", codes.Unset)
 		got, err := s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-race"})
 		require.NoError(t, err)
 		assert.Equal(t, winner.RequestRevision, got.RequestRevision)

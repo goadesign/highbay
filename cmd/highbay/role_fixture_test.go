@@ -48,6 +48,8 @@ func workflowAuthenticator(owners map[string]controlplane.Principal) controlplan
 func workflowAuthorization(request *http.Request, token string) {
 	operation := ""
 	switch request.URL.Path {
+	case "/changes/begin":
+		operation = "begin_change"
 	case "/changes/propose":
 		operation = "propose_change"
 	case "/changes/revise":

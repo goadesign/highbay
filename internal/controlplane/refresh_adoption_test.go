@@ -49,7 +49,7 @@ func TestAdoptionKeepsOnlyItsOwnSnapshotHistory(t *testing.T) {
 	// Neither folder remains readable as a design. Adoption still selects B.
 	writeWorkspaceFiles(t, project, map[string]string{"go.mod": "broken", file: "not Go"})
 	writeWorkspaceFiles(t, filepath.Join(project, draftFolderName), map[string]string{file: "not Go"})
-	card, err := cp.ProposeChange(asCaller("alice@example.com", CallerGuide), &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, asCaller("alice@example.com", CallerGuide), &genhighbay.ProposeChangePayload{
 		ChangeID: "selected-b", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"),
 		StoryRefreshOpID: &opID,
 	})
@@ -88,7 +88,7 @@ func TestSnapshotStorageFailureLeavesTheCardAbsent(t *testing.T) {
 	before, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
 	require.NoError(t, err)
 	require.NoError(t, os.Mkdir(filepath.Join(cp.cards.dir, madeFromStagingFile), 0o700))
-	_, err = cp.ProposeChange(asCaller("alice@example.com", CallerGuide), &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, cp, asCaller("alice@example.com", CallerGuide), &genhighbay.ProposeChangePayload{
 		ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
 	})
 	require.Error(t, err)
@@ -124,7 +124,7 @@ func TestADropBetweenSelectionAndSaveRejectsTheSnapshot(t *testing.T) {
 			var before []byte
 			if operation == "revise_change" {
 				var err error
-				card, err = cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+				card, err = proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 					ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
 				})
 				require.NoError(t, err)
@@ -135,7 +135,7 @@ func TestADropBetweenSelectionAndSaveRejectsTheSnapshot(t *testing.T) {
 			hold.armed.Store(true)
 			done := hold.run(t, func() error {
 				if operation == "propose_change" {
-					_, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+					_, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 						ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
 					})
 					return err
@@ -181,7 +181,7 @@ func TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot(t *testing.T) {
 			}
 			guide := asCaller("alice@example.com", CallerGuide)
 			opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, stories, "")
-			card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+			card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 				ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
 			})
 			require.NoError(t, err)
@@ -216,7 +216,7 @@ func TestNoOpRevisionKeepsAConcurrentMetadataOnlyRefresh(t *testing.T) {
 	cp := newControlPlane(t, Options{WorkspaceDir: project, TracerProvider: provider})
 	guide := asCaller("alice@example.com", CallerGuide)
 	opA := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opA,
 	})
 	require.NoError(t, err)
@@ -283,7 +283,7 @@ func TestSavingACurrentRevisionClearsTheDropNote(t *testing.T) {
 	before, err := cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
 	assert.Contains(t, before.Message, "user dropped change")
-	_, err = cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
 	})
 	require.NoError(t, err)
@@ -325,7 +325,7 @@ func TestMissingRefreshOpCannotReadAProjectDesign(t *testing.T) {
 	writeWorkspaceFiles(t, project, map[string]string{"go.mod": "broken module", "design/design.go": "not Go"})
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	guide := asCaller("alice@example.com", CallerGuide)
-	_, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	_, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 		ChangeID: "new", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"),
 	})
 	assertServiceError(t, err, "unprocessable")

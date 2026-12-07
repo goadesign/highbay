@@ -1,23 +1,20 @@
 // role-labels.ts maps internal team wire identifiers ("guide", "builder",
-// "test_writer") and Change Card records into plain-English Studio labels and
+// "test_writer") and saved changes into plain-English workspace labels and
 // short scannable titles without exposing internal handles, channels, or
 // revision digests.
 
-import type { ChangeListItem, TeamMessage, TeamRoleState } from "../types";
+import type { TeamMessage, TeamRoleState, WorkspaceChange } from "../types";
 
-// StudioRole is one of the three collaborative agent roles in Highbay Studio.
-export type StudioRole = TeamRoleState["role"];
+// AgentRole identifies a role on the Highbay project team.
+export type AgentRole = TeamRoleState["role"];
 
-// ROLE_TITLES maps internal wire role keys to Highbay Studio role names.
-export const ROLE_TITLES: Readonly<Record<StudioRole, string>> = {
+// ROLE_TITLES maps internal wire role keys to workspace role names.
+export const ROLE_TITLES: Readonly<Record<AgentRole, string>> = {
   guide: "Architect",
   skeptic: "Skeptic",
   builder: "Builder",
   test_writer: "Tester",
 };
-
-// ROLE_ORDER lists the Studio roles in the order the page shows them.
-export const ROLE_ORDER: readonly StudioRole[] = ["guide", "skeptic", "builder", "test_writer"];
 
 // SENDER_TITLES maps conversation message sender roles to plain-English names.
 export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>> = {
@@ -32,7 +29,7 @@ export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>>
 
 // RoleChipPresentation describes a role's status dot, label, and live activity.
 export interface RoleChipPresentation {
-  role: StudioRole;
+  role: AgentRole;
   title: string;
   statusLabel: string;
   detail: string | null;
@@ -70,16 +67,10 @@ export function changeShortTitle(summary: string, fallbackId: string, maxChars =
   return (lastSpace >= 24 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
 }
 
-// isUserVisibleTeamMessage omits internal Highbay service wakeup pings directed
-// at Builder/Tester (sender_role === "service") from the Architect chat rail.
-export function isUserVisibleTeamMessage(msg: TeamMessage): boolean {
-  return msg.sender_role !== "service";
-}
-
 // findChangeTitle resolves active_change_id against known Change Cards.
 function findChangeTitle(
   changeId: string | undefined,
-  changes: readonly ChangeListItem[],
+  changes: readonly WorkspaceChange[],
 ): string | null {
   if (changeId === undefined || changeId === "") {
     return null;
@@ -109,8 +100,8 @@ export function describeRoleAttention(attention: TeamRoleState["attention"]): st
 // describeRoleChip computes the Studio header and terminal tab summary for a role.
 export function describeRoleChip(
   roleState: TeamRoleState | undefined,
-  role: StudioRole,
-  changes: readonly ChangeListItem[],
+  role: AgentRole,
+  changes: readonly WorkspaceChange[],
 ): RoleChipPresentation {
   const title = ROLE_TITLES[role];
   if (roleState === undefined || roleState.state === "not_started") {
@@ -225,20 +216,4 @@ export function describeRoleChip(
     needsAttention: false,
     hasTerminal: roleState.has_terminal,
   };
-}
-
-// isStudioRoleRelevant reports whether a role belongs in Studio Bar pills and
-// Terminal Drawer tabs: Architect is always shown, while Builder and Tester
-// appear only during an open build or while active, needing input, or holding a terminal.
-export function isStudioRoleRelevant(
-  chip: RoleChipPresentation,
-  hasOpenBuild: boolean,
-): boolean {
-  return (
-    chip.role === "guide" ||
-    chip.isActive ||
-    chip.needsAttention ||
-    chip.hasTerminal ||
-    (chip.role !== "skeptic" && hasOpenBuild)
-  );
 }

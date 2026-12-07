@@ -1,297 +1,137 @@
-# Product Direction
+# Product direction
 
-This page records what Highbay is meant to be and the product decisions that
-follow from it. It describes direction, not shipped behavior:
-[`README.md`](../README.md) and [the reference](REFERENCE.md) describe what
-Highbay does today.
+Highbay helps domain experts turn their goals, rules, and examples into
+software. You can decide what the system must do through a guided review
+of outcomes and flows. Engineers can inspect the architecture, service
+contracts, and Story at the depth they need to verify the design.
 
-[Decisions](#decisions) are settled. [Open questions](#open-questions) are
-not.
-
-## The product in five lines
-
-1. **User.** A technical builder — a backend or platform engineer, or an
-   architect — who is designing a cloud platform and wants to reason about
-   its architecture. Product partners are a secondary audience: they take
-   part when a decision is needed, when the result can be tried, and when
-   the verdict is in.
-2. **What they get.** Highbay is a **cloud platform factory**. It gives the
-   user an architecture they can reason about, built on best practices that
-   are part of the product, with a compiler writing the plumbing and an
-   independent verifier proving the result.
-3. **Rules that do not bend.** They are listed under
-   [Decisions](#decisions).
-4. **Out of scope.** A catalogue or console of cloud services, deploying
-   or applying infrastructure, and an application builder for non-technical
-   users.
-5. **Delivery.** A browser workspace for working with the coding agents
-   the user already has. The user can start or attach agents, send messages,
-   and answer terminal prompts. They agree changes and approve results under
-   their own identity.
+This page describes the product direction. The [README](../README.md) and
+[reference](REFERENCE.md) describe the capabilities available today.
 
 ## Decisions
 
-### Highbay builds platforms, not applications
+### Start with what must happen
 
-Many tools turn a prompt into an application. Highbay is for the person
-building the platform underneath: several services, agents, data stores and
-the systems they depend on. The architecture is therefore the main thing
-the user looks at, not supporting evidence behind a link.
+A project represents one system. The person starts a change by describing
+who uses the system, what must happen, which rules apply, and what already
+exists. The Architect turns that brief into flows, services, contracts, and
+a design document. The Architect checks what is already present in the
+project and shows the person what the design will depend on.
 
-### The architecture is shown as real C4 diagrams
+The workspace guides the person through **Brief**, **Proposal**, **Build**,
+and **Verdict**. Each step shows the current change and the next action that
+can affect it. An engineer who wants more detail can walk through a flow or
+open its architecture, contracts, and design document. A person can follow
+the whole journey by reading the proposed behavior and verification result.
 
-Highbay renders the platform with [Model](https://github.com/goadesign/model)
-from the design code, so a diagram is always a true picture of the design.
-The user moves between the C4 views: context, containers, components and
-deployment.
+### Ask about consequences the person can decide
 
-- **Dependencies and placement live in the diagrams.** A database, a
-  workflow engine or an external provider is an element with relationships;
-  where things run is the deployment view. Highbay adds no separate lists for
-  "depends on" or "runs on".
-- **The diagrams are held to the same standard as the rest.** How a
-  diagram looks is part of the experience, not a given of the tool that
-  draws it. Where Model's rendering falls short, Model itself can be
-  changed and released.
+The Architect asks a question when different answers would change what the
+system does, who can act, what it exposes, what it costs, or a guarantee it
+makes. The choices explain what each answer means and why one might be
+preferable. The Architect also asks for access or authority only the person
+can provide. The affected work waits for that decision.
 
-### The model is a guide and thought partner
+The Architect records a safe, reversible assumption when the brief gives
+room for one. A person can change it where they see its effect. Engineers
+can inspect the implementation decisions and the rationale. The Architect
+repairs design defects, and the Skeptic independently checks the repair.
+A proposal that changes a requirement comes back for agreement.
 
-The model proposes an architecture, gives its reasons, lays out the
-trade-offs where a real choice exists, and flags risks. The user asks about
-any element and gets an answer about that element.
+### Trace the behavior from the brief to the build
 
-The user engages as little or as much as they want:
+For new behavior, the Architect drafts flows before choosing the service
+boundaries. Each flow names what starts it, what happens, and the outcome.
+Branches show alternate outcomes and the conditions that cause them. Cases
+attach concrete inputs and expected results to the flow. The walk shows the
+steps and where they happen in the system.
 
-- **A little.** Accept the proposal and decide only the choices Highbay
-  raises.
-- **Some.** Walk through the choices with the **Architect**, the coding
-  agent that drafts the design.
-- **A lot.** Reshape the architecture, by saying what to change or by
-  editing the diagram, and have Highbay check the result.
+The flow source, called the Story, is versioned in the repository. Stable
+step keys keep feedback linked to the step it concerns. Draft flows remain
+editable, and finished flows selected for a build supply the test scenarios.
+A change that leaves behavior intact uses the existing flows and checks.
+When a person adopts changed behavior, that revision becomes the basis for
+its next build and verification.
 
-Between the user's decisions the agent continues on its own. It stops for a
-decision only the user can make, and for a verdict.
+### Make the engineering detail inspectable
 
-A second agent, the **Skeptic**, reviews every complete proposal and never
-edits it. It runs on a different coding agent from the Architect when one is
-installed, and its review records when both run on the same one. Each of its
-notes names the flow, service or relationship it concerns. A note that needs
-the user's choice blocks agreement until the user decides it or dismisses it
-with a reason. The user may also agree without waiting for the review, and
-the record says so.
+Highbay uses [Model](https://github.com/goadesign/model) to draw the system
+from its design code. An engineer can inspect the system context, services,
+relationships, and calls behind a flow. Contracts expose the declared APIs
+and events. The design document records decisions and assumptions alongside
+the system and service designs. Each view names the proposal, build, or
+commit it describes.
 
-### Best practices are built in and drive the design
+A comment about a flow, service, or relationship reaches the Architect
+with its target. The Architect updates the design source and Highbay
+reevaluates it. Diagram arrangement belongs to the user and can be saved
+without changing the relationships, contracts, or behavior.
 
-The embedded playbook,
-[`GOLDEN_PATH.md`](../internal/goldenpath/GOLDEN_PATH.md), shapes every
-proposal. A choice the playbook settles is not offered as a choice.
+### Build around clear boundaries
 
-- **One owner for each piece of durable state.** One service owns each
-  table, collection or key; other services call its API. Two services may
-  share a physical database host. Whether they do is a deployment choice.
-- **A rule can be broken only on the record.** When the user insists on
-  something a rule forbids, Highbay offers the ways to get the same result
-  within the rule. If the user still chooses to break it, Highbay allows it,
-  records the exception, and marks it on the diagram until it is removed.
+The built-in [Golden Path](../internal/goldenpath/GOLDEN_PATH.md) defines the
+rules that shape a proposal. A service owns its stored data and exposes the
+contracts other services use. Different services can use the same database
+server while keeping ownership of their own data. The design records a
+permitted exception and why it was chosen.
 
-### Major work starts from what happens
+Use the same domain words in flows, contracts, code, and documents. Group
+related behavior inside a service. Represent work across service boundaries
+with declared APIs or events, and translate an outside system's terms and
+data at the boundary.
 
-For a new platform or a major feature, the Architect first drafts **flows** of
-what happens in the user's domain, from cause to effect, before the rest of
-the architecture takes shape. The method borrows Event Storming's causal
-discovery and leaves out its workshop ceremony. A small change that alters
-no flow skips this step.
+Use events when several consumers need the same fact or a producer must
+continue before a consumer acts. Keep steps that must commit or fail
+together in the same operation. [Pulse](https://github.com/goadesign/pulse)
+carries events for designs that use it.
 
-- **Plain labels.** A flow's steps are named in plain words: a
-  **Trigger** starts it, **What happens** records a fact, and a
-  **Reaction** responds to one. The interface does not use the method's own
-  vocabulary, such as "domain event" or "aggregate".
-- **Flows come first.** The page shows the flows and the first decisions as
-  soon as the Architect's Story evaluates, while the Architect is still
-  writing the services, diagram and contracts. The user changes a step on
-  the flow itself, which sends the Architect a request about that step, or by
-  messaging the Architect. Either way the Architect edits the source and
-  Highbay redraws.
-- **Its flows become end-to-end tests.** A flow is a path from what starts it
-  to an outcome. For example, an alert opens an incident, the correlator
-  links a recent deploy, and the commander pauses for on-call approval
-  before rolling it back. Each finished flow results in an end-to-end test
-  of the built platform. An agent that did not write the platform code, the
-  **Tester**, writes the tests.
-- **Finished flows are built; drafts wait.** Highbay builds and tests the
-  flows that are finished. A flow that is still a draft stays editable, is
-  left out of that build, and is clearly shown as untested. A draft does
-  not stop the finished flows from being built, and the user never has to
-  delete a draft idea to build.
-- **Later edits wait until adopted.** Once a change is agreed, a later
-  edit of the flows stays a draft until the user adopts it. The agreed
-  change, its answers, confirmation, and test results stay valid for the
-  flows that were agreed. The Tester's work is judged against the copy of
-  them saved with the build rather than the project's current files (see
-  [Story flows and the tests a build requires](STORY_TEST_DESIGN.md#from-a-story-to-the-required-tests)).
-  Adopting the edited flows creates a new revision that needs
-  confirmation.
-- **It leads to the architecture.** An open choice becomes a **Decision**
-  pinned to the flow or step it affects, unless the playbook already
-  settles it. Each option declares what it would add, change or remove in
-  the architecture, and the user can preview that before choosing. Steps
-  belong to **Areas**, groups of business rules. Areas suggest where
-  boundaries could go; the user and the Architect settle which Areas share a
-  service.
-- **It stays linked.** Each step names its Area and the call, event or job
-  that carries it, so the flows stay a current view of the platform after
-  the architecture exists. Stepping through a flow with one of its examples
-  highlights the same step on the flow and on the diagram.
+### Keep design, implementation, and verification independent
 
-The flows' source, called the Story, is written in a Go domain-specific
-language (DSL) and versioned in the platform's repository. Highbay evaluates
-that source and, for each finished flow, generates a test scenario and the
-hook method the Tester implements for it; it writes no stub. This
-generation lives in Highbay and must remain easy to move if it later needs
-its own home.
+The Architect drafts the design. The Skeptic reviews it independently.
+Builders implement the agreed contracts. The Tester writes tests from the
+accepted behavior independently of the Builders. Highbay generates the
+plumbing and runs verification against the candidate build. Builders see
+the feedback they need for repairs, and held-out verification cases stay
+private to the verifier.
 
-When the user changes the Story on the page or by telling the Architect,
-the Architect changes its source code. Highbay runs the changed Story code in the
-background and redraws the flows. Drafts and incomplete flows must still
-run without errors so the user can refine them in place. Each step in a
-flow has an explicit stable key: an on-call approval step can keep
-`approve-rollback` when its label changes. Actors name roles such as an
-on-call engineer or remediation agent, rather than architecture elements
-such as an API or worker.
+A verdict describes the exact result that was checked and what passed,
+failed, or remains unverified. The person can inspect that evidence and try
+the candidate before approving it. Approval and merge apply to the result
+covered by the evidence.
 
-### Domain-driven design, without the vocabulary
+### Keep the person in control of the workspace
 
-Highbay applies the principles of domain-driven design and does not ask the
-user to know them. Each appears in plain words, with the established term
-available to those who look for it.
+The project's Highbay server opens a browser session using a one-use
+sign-in link. The workspace lets the person reopen a saved change, check
+what needs their input, and resume a discussion from Project channel.
+Terminals and model choices live in the Agents pane. The person signs
+agreements and approvals under their own identity.
 
-- **Boundaries follow meaning.** A boundary is drawn where a set of words
-  and rules stays consistent (a bounded context). On the flows, such a
-  group is an **Area**. Areas live inside services, and an Area is not
-  automatically one service: a platform with one service and several Areas
-  is a complete design. Work that crosses Areas inside one service stays in
-  process; work that crosses services needs a declared contract.
-- **Within a boundary, one name for one thing.** Inside each boundary, the
-  same words name each thing on the flows and in its design, code and
-  docs (ubiquitous language). Two boundaries may use the same word
-  differently.
-- **A service knows only what another exposes.** That is its API and its
-  public messages: typed and declared in the design (published language).
-  It never sees another service's tables or internal types.
-- **Translate at the edge.** Where an outside system models things
-  differently, a translator at the boundary keeps that model out
-  (anti-corruption layer).
+The server owns saved changes, agreements, and verification results. The
+browser retains unsent words through a connection interruption and checks
+for fresh server state before accepting new actions. When a session ends,
+the person can recover their draft and open a fresh session.
 
-### Events where they fit
+### Leave deployment with the operator
 
-Highbay does not default to an event-driven architecture and does not avoid
-one. The playbook's rule decides: use events when several consumers need
-the same fact or the producer must not wait, and never for a step that
-must commit or fail atomically. Where that leaves a real choice, the user
-decides it. [Pulse](https://github.com/goadesign/pulse) carries events and
-is part of Highbay's toolset with Goa, Goa-AI and Model.
-
-### Four words the experience is held to
-
-The experience is held to four words: delightful, intuitive, street smart,
-and faithful to Google's user experience standards. Established methods
-are woven in so that their benefit arrives without the experience feeling
-like a method.
-
-### No walls of text
-
-A screen guides without asking the user to read paragraphs: one headline, a
-few one-line points, and at most one primary action. Detail is one step
-away. The interface uses the vocabulary of the user's platform and of
-software architecture, not Highbay's internal terms.
-
-### The builder never grades its own work
-
-An agent that did not write the design reviews it, and the verifier is
-independent of the agents that wrote the code. Hidden scenarios stay hidden
-from them. This holds for infrastructure code as well as application code.
-
-### Highbay knows no cloud, and never deploys
-
-- **No cloud-specific knowledge.** Highbay does not carry a catalogue of
-  cloud services or map the platform onto one. The cloud is whatever the
-  user says. The builder, the coding agent that writes the platform's code,
-  writes the Terraform from the deployment view, the same way it writes
-  service code, and reuses the Terraform conventions the repository
-  already has.
-- **Highbay can produce Terraform.** It is written the way service code is,
-  and checked independently of the agent that wrote it.
-- **Deployment is separate and explicit.** Highbay does not run
-  `terraform plan`, apply infrastructure or deploy. Planning, applying and
-  the credentials they need stay with the user. Approving and merging puts
-  the verified commit on the user's local branch; it does not deploy or
-  apply anything.
-- **A deployed copy can be checked, never created.** The user deploys the
-  platform however they choose and gives Highbay its address. Highbay runs the
-  same flow tests there and reports the result under that environment's own
-  name, for example "Checked in staging" beside "Checked in simulation".
-  Highbay does not start or provision that environment.
-
-### One workspace
-
-Deciding, trying the result, reading the verdict and looking at evidence
-all happen in the architecture workspace, with the affected elements marked
-on the diagram, so that a change has no separate sequence of screens.
-
-### Reshape by saying, or on the diagram
-
-The user changes the architecture in either of two ways, and the design
-code stays the source of truth for both.
-
-- **By saying.** The user selects an element or says what to change. The
-  Architect edits the design code and the diagram redraws with the difference
-  marked.
-- **On the flows and the diagram.** The user adds, rewords, moves and
-  removes flow steps, and adds, edits and removes diagram elements and
-  relationships, through gestures. A gesture gives the Architect an instruction
-  to edit the design code; Highbay evaluates that code and redraws the flows
-  and the diagram. When the user moves an element to improve its layout,
-  Highbay saves the new position directly, without the Architect. Highbay reuses
-  Model's diagram editor, or pieces of it, where that is practical.
-
-### Every view says what it shows
-
-- **Each element carries a state.** Planned, changing, or checked. "Checked"
-  means an independent check passed for a named commit in a named
-  environment.
-- **The view names its subject.** A proposal, a build in progress, a checked
-  commit, or a design read from an existing repository that has not been
-  checked. Highbay does not show a platform as running, because it does not
-  observe that.
+Highbay can write and check Terraform against the deployment design. The
+operator chooses the provider, holds its credentials, and runs its planning
+and apply steps. Merging a verified result updates the project branch.
+The operator provisions and deploys the system separately.
 
 ### Checking Terraform
 
-Highbay validates the Terraform files and compares them with the deployment
-view, reporting an element with no resource and a resource missing from the
-diagram.
-
-### Delivered as a page in the browser
-
-- **Served by the project's Highbay server.** Running `highbay` opens the page
-  with a one-time link. The browser stays signed in across reloads while the
-  project server is running.
-- **The page is the architecture workspace,** and the only place where a
-  person agrees a change or approves a result. No agent holds the user's
-  identity.
-- **State lives on the Highbay server.** A view can be rebuilt at any time
-  from what the server holds, and the page updates when server state changes.
-  An accepted in-place release update preserves the session. A separate
-  stop and start requires a new session.
+The design names the resources and relationships Terraform should declare.
+Highbay validates the Terraform files and reports a resource missing from
+the design or a design element without a corresponding resource.
 
 ## Open questions
 
-- **Testing a deployed copy.** Running the flow tests against an address
-  the user supplies is decided; how is not. A test such as a rollback could
-  have real effects there, outside services are real instead of simulated,
-  and Highbay needs a way to call the platform's API in that environment.
-  None of these is decided.
-- **Diagram gestures.** A change requested on a flow step reaches the
-  Architect as an instruction about that step, and the user can ask the
-  Architect about any diagram element. How gestures that add, change or
-  remove diagram elements and relationships reach the Architect is not
-  decided.
+- **Checking a deployed copy.** The proposed workflow runs flow tests against
+  an address the person supplies and labels that environment's results.
+  How it obtains access and prevents unwanted side effects is open.
+- **Diagram gestures.** An engineer can ask about a named element or request
+  a change to a flow step. How direct diagram editing expresses changes to
+  elements and relationships is open.
+
+[Future needs](FUTURE.md) records additional areas of work.

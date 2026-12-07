@@ -11,7 +11,6 @@ fi
 cd "$(cd "$(dirname "$0")/../.." && pwd)"
 
 pages='^Test(ViewsPage|Checkpoint)'
-first_pages='^TestViewsPageFollowsRealTestReports$'
 first_controlplane='^Test(GenerateCodeRequestRejectsLegacyTarget|ProjectCompilerCacheOutlivesEvaluators|StudioSliceGenerateCodeRefreshesExternalMocksOnly|CheckProjectLifecycle|UpdateDependenciesLifecycle|BuilderCopyCheckPublishesOnlyInItsCopy|BuilderCopyCheckTurnCoversCleanup|BuilderCheckVerdictStaysWithTheCheckedBuild|CheckOperationsRecoveryAndRetainedOwner|CheckOperationsConcurrentIsolation|CheckHelperFinishesTheOperationWhenItsServerIsKilled|OwnerRecordIsWrittenBeforeEachStep|CanceledCreateIsAnsweredAndItsContainerRemoved|CheckHelperSpansJoinTheServerTrace|UnansweredCreateKeepsItsPendingRecord|ModuleDownloadKeepsDiagnosticsOutOfSpans|CheckHelperWithoutASpecMakesNoDockerCall|ConfirmRemovedNeedsAListingThatShowsItGone|MergeChangeRollsBackSecondGitFailure|MergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree)$'
 first_compiler='^Test(CheckJudgesTheWorkingCopy|EvaluationAndGenerationUseTheExplicitParent)$'
 first_cli='^TestGenKeepsTheStoryTablesTests$'
@@ -19,13 +18,8 @@ run=.
 skip=
 packages=()
 case "$1" in
-  pages-first)
-    run=$first_pages
-    packages=(./internal/controlplane)
-    ;;
-  pages-remaining)
+  pages)
     run=$pages
-    skip=$first_pages
     packages=(./internal/controlplane)
     ;;
   controlplane-first)

@@ -56,7 +56,7 @@ You are taking part in a usability study of a developer tool called
 - You may use these coding agents in `work/`: {{CODING_AGENTS}}. Use the
   browser to talk to the Architect, the agent that drafts your design,
   unless the challenge starts from an existing coding session. Save the
-  relevant Conversation or Terminal output under
+  relevant Project channel messages or terminal output under
   `{{PARTICIPANT}}/work/agent-logs/`. Keep the Architect's session through
   the project. Tell the Architect to use Highbay's documented operations for
   building, generating and running your product, to stop when a required operation is
@@ -67,7 +67,7 @@ You are taking part in a usability study of a developer tool called
 
 ## Your screen
 
-Use the browser workspace, including Conversation and the Terminal drawer,
+Use the browser workspace, including Project channel and an agent's terminal,
 to see what Highbay is doing and act. If the challenge starts in an existing
 coding session, observe that client too.
 
@@ -76,7 +76,7 @@ coding session, observe that client too.
 They are study tools, not part of Highbay. Looking means viewing the image a
 tool saves, not only reading the text it prints.
 
-- **Look early.** Once you have sent your first message, look at the browser
+- **Look early.** Once you have submitted your brief, look at the browser
   every few seconds until a page appears. Look at that page at once, and
   again about ten seconds later.
 - **Keep looking while you wait.** Whenever your agent or Highbay is working,
@@ -94,7 +94,7 @@ tool saves, not only reading the text it prints.
 - **Be impatient.** Report at once, before you try anything, when:
   - the page goes back to an earlier or empty state, or asks for something
     you already gave;
-  - an error appears in the workspace, Conversation, or Terminal;
+  - an error appears in the workspace, Project channel, or an agent's terminal;
   - a click changes nothing you can see within ten seconds;
   - the screen shows no change and no explanation for two minutes.
 - **Use what the screen offers.** If the workspace offers a way to contact an
@@ -123,8 +123,8 @@ Think aloud. Say what you are trying to do, what you expect to happen, and
 what surprised you. Do not hide confusion or make the tool look better than
 it was. An honest report of a wrong turn is the most valuable thing you can
 produce here. Start the way an impatient real user does: skim only enough to
-begin, open the workspace and start with a one-sentence summary of what you
-want to build. Call out in `THINKING` whenever Highbay or its Architect asks for
+begin, open the workspace and describe what you want to build in the brief.
+Call out in `THINKING` whenever Highbay or its Architect asks for
 details it could derive, such as Go module paths or folder names. Describe
 where the Architect asks open product questions and which answers the page offers.
 
@@ -150,7 +150,7 @@ DID:
 - <each command you ran, message you typed to your agent and button you
   pressed, exactly, with the key part of its output; quote errors verbatim>
 SCREEN:
-- <time> <workspace | Conversation | Terminal | existing client>: <its heading and status line
+- <time> <workspace | Project channel | agent terminal | existing client>: <its heading and status line
   word for word, or what the frame shows> (<frame file>)
 PAGE TEXT:
 - <file holding the complete text of each proposal you read>

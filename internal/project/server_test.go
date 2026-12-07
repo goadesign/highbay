@@ -108,7 +108,14 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	_, err = exchange.ExchangeBrowserLink(t.Context(), &genproject.ExchangeBrowserLinkPayload{Link: strings.TrimPrefix(u.Fragment, "link=")})
 	assert.Error(t, err)
 	// The same owner can see a guide draft, but caller attribution records the user's session.
-	payload := &genhighbay.ProposeChangePayload{ChangeID: "change", Prompt: "Keep refunds bounded", Analysis: &genhighbay.CP1Analysis{Summary: "Bound refunds", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1AnalysisExample{{Scenario: "refund", InputSummary: "refund 10", ExpectedOutcome: "refund 10", VerificationKind: "deterministic"}}, PreservedBehaviors: []string{}}}
+	begun := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/begin", `{"brief":"Keep refunds bounded"}`, string(guideRaw), true)
+	require.Equal(t, http.StatusCreated, begun.StatusCode)
+	briefBody, err := io.ReadAll(begun.Body)
+	require.NoError(t, err)
+	brief, err := genhighbay.DecodeBegunChange(briefBody)
+	require.NoError(t, err)
+	require.NoError(t, begun.Body.Close())
+	payload := &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Prompt: "Keep refunds bounded", Analysis: &genhighbay.CP1Analysis{Summary: "Bound refunds", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1AnalysisExample{{Scenario: "refund", InputSummary: "refund 10", ExpectedOutcome: "refund 10", VerificationKind: "deterministic"}}, PreservedBehaviors: []string{}}}
 	raw, err := genhighbay.EncodeProposeChangePayload(payload)
 	require.NoError(t, err)
 	response := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/propose", string(raw), string(guideRaw), true)
@@ -120,7 +127,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, card.Status)
 	assert.Nil(t, card.ConfirmedBy)
-	read := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/change", "", session.Session, true)
+	read := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, "", session.Session, true)
 	assert.Equal(t, http.StatusOK, read.StatusCode)
 	require.NoError(t, read.Body.Close())
 	confirm := &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples}
@@ -142,13 +149,13 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NotNil(t, confirmed.ConfirmedBy)
 	assert.Equal(t, state.Record.Owner, *confirmed.ConfirmedBy)
 	// Native clients cannot accidentally use browser sessions without browser same-origin metadata.
-	unmarked := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/change", "", session.Session, false)
+	unmarked := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, "", session.Session, false)
 	assert.Equal(t, http.StatusUnauthorized, unmarked.StatusCode)
 	var serviceError map[string]any
 	require.NoError(t, json.NewDecoder(unmarked.Body).Decode(&serviceError))
 	assert.NotEmpty(t, serviceError["message"])
 	require.NoError(t, unmarked.Body.Close())
-	req, err := http.NewRequest(http.MethodGet, state.Origin()+"/changes/change", nil)
+	req, err := http.NewRequest(http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+session.Session)
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
@@ -156,7 +163,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusForbidden, cross.StatusCode)
 	require.NoError(t, cross.Body.Close())
-	req, err = http.NewRequest(http.MethodGet, state.Origin()+"/changes/change", nil)
+	req, err = http.NewRequest(http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, nil)
 	require.NoError(t, err)
 	req.Host = "localhost:" + strconv.Itoa(state.Record.Port)
 	req.Header.Set("Authorization", "Bearer "+management)
@@ -165,7 +172,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, wrong.StatusCode)
 	require.NoError(t, wrong.Body.Close())
 	// A wrong Origin and an unmarked link exchange fail before consuming the one-use value.
-	wrongOrigin, err := http.NewRequest(http.MethodGet, state.Origin()+"/changes/change", nil)
+	wrongOrigin, err := http.NewRequest(http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, nil)
 	require.NoError(t, err)
 	wrongOrigin.Header.Set("Authorization", "Bearer "+session.Session)
 	wrongOrigin.Header.Set("Sec-Fetch-Site", "same-origin")
@@ -221,13 +228,13 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				}
 				// The views page's HTTP-only operations are not listed as tools.
 				httpOrResourceOnly := map[string]bool{
-					"golden_path": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
+					"golden_path": true, "get_workspace": true, "wait_for_changes": true, "start_build": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
 					"get_team": true, "start_team_agents": true, "hand_over_model_settings": true,
 					"get_team_conversation": true, "send_team_message": true, "restart_team_role": true,
 					"create_terminal_ticket": true, "attach_role_terminal": true,
 					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true, "approve_and_merge": true,
 					"set_build_queue": true, "set_build_paused": true,
-					"answer_decision": true, "dismiss_skeptic_finding": true, "save_diagram_layout": true, "write_baseline_layout": true,
+					"answer_decision": true, "save_diagram_layout": true, "write_baseline_layout": true,
 				}
 				for _, name := range genhighbay.MethodNames {
 					if !httpOrResourceOnly[name] {
@@ -307,7 +314,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				assert.Equal(t, http.StatusOK, guidance.StatusCode)
 			}
 			require.NoError(t, guidance.Body.Close())
-			read := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/change", "", tc.token, tc.role == controlplane.CallerUser)
+			read := testRequest(t, api.Client(), http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, "", tc.token, tc.role == controlplane.CallerUser)
 			if tc.role == controlplane.CallerManagement || tc.role == controlplane.CallerTestWriter {
 				assert.Equal(t, http.StatusForbidden, read.StatusCode)
 			} else {
@@ -315,7 +322,8 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 			}
 			require.NoError(t, read.Body.Close())
 			if tc.role == controlplane.CallerGuide || tc.role == controlplane.CallerBuilder {
-				called := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_change","arguments":{"change_id":"change"}}}`, tc.token, false)
+				raw := fmt.Sprintf(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_change","arguments":{"change_id":%q}}}`, brief.ChangeID)
+				called := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp", raw, tc.token, false)
 				require.Equal(t, http.StatusOK, called.StatusCode)
 				var envelope struct {
 					Error  any `json:"error"`
@@ -350,7 +358,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	// Restart discards user sessions while keeping the agent file and role.
 	fresh, err := NewServer(state, func() {}, fixtureTeamDependencies(state))
 	require.NoError(t, err)
-	oldSession := httptest.NewRequest(http.MethodGet, state.Origin()+"/changes/change", nil)
+	oldSession := httptest.NewRequest(http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, nil)
 	oldSession.Header.Set("Authorization", "Bearer "+session.Session)
 	oldSession.Header.Set("Sec-Fetch-Site", "same-origin")
 	recorder := httptest.NewRecorder()
@@ -362,7 +370,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	assert.NotEmpty(t, failure["name"])
 	assert.NotEmpty(t, failure["message"])
 
-	request := httptest.NewRequest(http.MethodGet, state.Origin()+"/changes/change", nil)
+	request := httptest.NewRequest(http.MethodGet, state.Origin()+"/changes/"+brief.ChangeID, nil)
 	request.Header.Set("Authorization", "Bearer "+session.Session)
 	request.Header.Set("Sec-Fetch-Site", "same-origin")
 	_, err = fresh.Authenticate(request)
@@ -488,6 +496,12 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"set_build_paused", http.MethodPut, "/builds/paused", `{"paused":true}`},
 		{"golden_path", "GET", "/golden-path", ""},
 		{"propose_change", "POST", "/changes/propose", propose},
+		{"submit_brief", http.MethodPost, "/changes/briefs", `{"submission_key":"056b336d-1e0f-41ad-bb39-093d3cbe960d","brief":"Keep refunds bounded","attachments":[]}`},
+		{"recover_brief_submission", http.MethodGet, "/changes/brief-submissions/056b336d-1e0f-41ad-bb39-093d3cbe960d", ""},
+		{"read_submitted_brief", http.MethodGet, "/changes/briefs/" + card.ChangeID, ""},
+		{"send_brief_to_architect", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/send", ""},
+		{"begin_change", http.MethodPost, "/changes/begin", `{"brief":"Keep refunds bounded"}`},
+		{"get_brief", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/open", ""},
 		{"revise_change", "POST", "/changes/revise", revise},
 		{"confirm_intent", "POST", "/changes/confirm", confirm},
 		{"get_change", "GET", "/changes/change", ""},
@@ -514,6 +528,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"refresh_story", "POST", "/workspace/story/refresh", ""},
 		{"get_story_refresh", "GET", "/workspace/story/refresh?op_id=op", ""},
 		{"list_changes", "GET", "/changes", ""},
+		{"get_workspace", http.MethodGet, "/workspace/overview", ""},
 		{"wait_for_changes", "GET", "/change-updates?since=version", ""},
 		{"start_build", "POST", "/changes/change/build", fmt.Sprintf(`{"request_revision":%q}`, revision)},
 		{"get_build", "GET", "/changes/change/build", ""},
@@ -528,7 +543,6 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
 		{"answer_decision", "POST", "/changes/change/decisions/answer", fmt.Sprintf(`{"request_revision":%q,"decision_key":"dec","seen_revision":%q,"answer":"opt"}`, revision, revision)},
-		{"dismiss_skeptic_finding", "POST", "/changes/change/skeptic-findings/dismiss", fmt.Sprintf(`{"request_revision":%q,"finding_id":"finding_01","reason":"Handled downstream"}`, revision)},
 		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[]}`, revision)},
 		{"save_diagram_layout", "POST", "/studio/layout", `{"view_key":"containers","view_layout_json":"{}"}`},
 		{"write_baseline_layout", "POST", "/studio/layout/write", ""},

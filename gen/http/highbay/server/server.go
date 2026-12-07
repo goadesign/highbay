@@ -59,8 +59,15 @@ type Server struct {
 	OpenViews                   http.Handler
 	MergeChange                 http.Handler
 	ApproveAndMerge             http.Handler
+	GetWorkspace                http.Handler
 	ListChanges                 http.Handler
 	WaitForChanges              http.Handler
+	SubmitBrief                 http.Handler
+	RecoverBriefSubmission      http.Handler
+	ReadSubmittedBrief          http.Handler
+	SendBriefToArchitect        http.Handler
+	BeginChange                 http.Handler
+	GetBrief                    http.Handler
 	StartBuild                  http.Handler
 	DropBuild                   http.Handler
 	GetBuild                    http.Handler
@@ -77,7 +84,6 @@ type Server struct {
 	ReviewVerification          http.Handler
 	GetStudioSnapshot           http.Handler
 	AnswerDecision              http.Handler
-	DismissSkepticFinding       http.Handler
 	SubmitDesignReview          http.Handler
 	SaveDiagramLayout           http.Handler
 	WriteBaselineLayout         http.Handler
@@ -155,8 +161,15 @@ func New(
 			{"OpenViews", "POST", "/views/open"},
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
+			{"GetWorkspace", "GET", "/workspace/overview"},
 			{"ListChanges", "GET", "/changes"},
 			{"WaitForChanges", "GET", "/change-updates"},
+			{"SubmitBrief", "POST", "/changes/briefs"},
+			{"RecoverBriefSubmission", "GET", "/changes/brief-submissions/{submission_key}"},
+			{"ReadSubmittedBrief", "GET", "/changes/briefs/{change_id}"},
+			{"SendBriefToArchitect", "POST", "/changes/briefs/{change_id}/send"},
+			{"BeginChange", "POST", "/changes/begin"},
+			{"GetBrief", "POST", "/changes/briefs/{change_id}/open"},
 			{"StartBuild", "POST", "/changes/{change_id}/build"},
 			{"DropBuild", "POST", "/changes/{change_id}/build/drop"},
 			{"GetBuild", "GET", "/changes/{change_id}/build"},
@@ -173,7 +186,6 @@ func New(
 			{"ReviewVerification", "GET", "/verifications/{run_id}/review"},
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
 			{"AnswerDecision", "POST", "/changes/{change_id}/decisions/answer"},
-			{"DismissSkepticFinding", "POST", "/changes/{change_id}/skeptic-findings/dismiss"},
 			{"SubmitDesignReview", "POST", "/changes/{change_id}/design-review"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
 			{"WriteBaselineLayout", "POST", "/studio/layout/write"},
@@ -218,8 +230,15 @@ func New(
 		OpenViews:                   NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
 		MergeChange:                 NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
 		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
+		GetWorkspace:                NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
 		ListChanges:                 NewListChangesHandler(e.ListChanges, mux, decoder, encoder, errhandler, formatter),
 		WaitForChanges:              NewWaitForChangesHandler(e.WaitForChanges, mux, decoder, encoder, errhandler, formatter),
+		SubmitBrief:                 NewSubmitBriefHandler(e.SubmitBrief, mux, decoder, encoder, errhandler, formatter),
+		RecoverBriefSubmission:      NewRecoverBriefSubmissionHandler(e.RecoverBriefSubmission, mux, decoder, encoder, errhandler, formatter),
+		ReadSubmittedBrief:          NewReadSubmittedBriefHandler(e.ReadSubmittedBrief, mux, decoder, encoder, errhandler, formatter),
+		SendBriefToArchitect:        NewSendBriefToArchitectHandler(e.SendBriefToArchitect, mux, decoder, encoder, errhandler, formatter),
+		BeginChange:                 NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
+		GetBrief:                    NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
 		StartBuild:                  NewStartBuildHandler(e.StartBuild, mux, decoder, encoder, errhandler, formatter),
 		DropBuild:                   NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
 		GetBuild:                    NewGetBuildHandler(e.GetBuild, mux, decoder, encoder, errhandler, formatter),
@@ -236,7 +255,6 @@ func New(
 		ReviewVerification:          NewReviewVerificationHandler(e.ReviewVerification, mux, decoder, encoder, errhandler, formatter),
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
 		AnswerDecision:              NewAnswerDecisionHandler(e.AnswerDecision, mux, decoder, encoder, errhandler, formatter),
-		DismissSkepticFinding:       NewDismissSkepticFindingHandler(e.DismissSkepticFinding, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignReview:          NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:           NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
 		WriteBaselineLayout:         NewWriteBaselineLayoutHandler(e.WriteBaselineLayout, mux, decoder, encoder, errhandler, formatter),
@@ -288,8 +306,15 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.OpenViews = m(s.OpenViews)
 	s.MergeChange = m(s.MergeChange)
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
+	s.GetWorkspace = m(s.GetWorkspace)
 	s.ListChanges = m(s.ListChanges)
 	s.WaitForChanges = m(s.WaitForChanges)
+	s.SubmitBrief = m(s.SubmitBrief)
+	s.RecoverBriefSubmission = m(s.RecoverBriefSubmission)
+	s.ReadSubmittedBrief = m(s.ReadSubmittedBrief)
+	s.SendBriefToArchitect = m(s.SendBriefToArchitect)
+	s.BeginChange = m(s.BeginChange)
+	s.GetBrief = m(s.GetBrief)
 	s.StartBuild = m(s.StartBuild)
 	s.DropBuild = m(s.DropBuild)
 	s.GetBuild = m(s.GetBuild)
@@ -306,7 +331,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ReviewVerification = m(s.ReviewVerification)
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
 	s.AnswerDecision = m(s.AnswerDecision)
-	s.DismissSkepticFinding = m(s.DismissSkepticFinding)
 	s.SubmitDesignReview = m(s.SubmitDesignReview)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
 	s.WriteBaselineLayout = m(s.WriteBaselineLayout)
@@ -357,8 +381,15 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountOpenViewsHandler(mux, h.OpenViews)
 	MountMergeChangeHandler(mux, h.MergeChange)
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
+	MountGetWorkspaceHandler(mux, h.GetWorkspace)
 	MountListChangesHandler(mux, h.ListChanges)
 	MountWaitForChangesHandler(mux, h.WaitForChanges)
+	MountSubmitBriefHandler(mux, h.SubmitBrief)
+	MountRecoverBriefSubmissionHandler(mux, h.RecoverBriefSubmission)
+	MountReadSubmittedBriefHandler(mux, h.ReadSubmittedBrief)
+	MountSendBriefToArchitectHandler(mux, h.SendBriefToArchitect)
+	MountBeginChangeHandler(mux, h.BeginChange)
+	MountGetBriefHandler(mux, h.GetBrief)
 	MountStartBuildHandler(mux, h.StartBuild)
 	MountDropBuildHandler(mux, h.DropBuild)
 	MountGetBuildHandler(mux, h.GetBuild)
@@ -375,7 +406,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountReviewVerificationHandler(mux, h.ReviewVerification)
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
 	MountAnswerDecisionHandler(mux, h.AnswerDecision)
-	MountDismissSkepticFindingHandler(mux, h.DismissSkepticFinding)
 	MountSubmitDesignReviewHandler(mux, h.SubmitDesignReview)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
 	MountWriteBaselineLayoutHandler(mux, h.WriteBaselineLayout)
@@ -2436,6 +2466,52 @@ func NewApproveAndMergeHandler(
 	})
 }
 
+// MountGetWorkspaceHandler configures the mux to serve the "highbay" service
+// "get_workspace" endpoint.
+func MountGetWorkspaceHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/overview", f)
+}
+
+// NewGetWorkspaceHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "get_workspace" endpoint.
+func NewGetWorkspaceHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeGetWorkspaceResponse(encoder)
+		encodeError    = EncodeGetWorkspaceError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_workspace")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountListChangesHandler configures the mux to serve the "highbay" service
 // "list_changes" endpoint.
 func MountListChangesHandler(mux goahttp.Muxer, h http.Handler) {
@@ -2512,6 +2588,324 @@ func NewWaitForChangesHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_changes")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSubmitBriefHandler configures the mux to serve the "highbay" service
+// "submit_brief" endpoint.
+func MountSubmitBriefHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/briefs", f)
+}
+
+// NewSubmitBriefHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "submit_brief" endpoint.
+func NewSubmitBriefHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSubmitBriefRequest(mux, decoder)
+		encodeResponse = EncodeSubmitBriefResponse(encoder)
+		encodeError    = EncodeSubmitBriefError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "submit_brief")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRecoverBriefSubmissionHandler configures the mux to serve the "highbay"
+// service "recover_brief_submission" endpoint.
+func MountRecoverBriefSubmissionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/brief-submissions/{submission_key}", f)
+}
+
+// NewRecoverBriefSubmissionHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "recover_brief_submission" endpoint.
+func NewRecoverBriefSubmissionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRecoverBriefSubmissionRequest(mux, decoder)
+		encodeResponse = EncodeRecoverBriefSubmissionResponse(encoder)
+		encodeError    = EncodeRecoverBriefSubmissionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "recover_brief_submission")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountReadSubmittedBriefHandler configures the mux to serve the "highbay"
+// service "read_submitted_brief" endpoint.
+func MountReadSubmittedBriefHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/briefs/{change_id}", f)
+}
+
+// NewReadSubmittedBriefHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "read_submitted_brief" endpoint.
+func NewReadSubmittedBriefHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeReadSubmittedBriefRequest(mux, decoder)
+		encodeResponse = EncodeReadSubmittedBriefResponse(encoder)
+		encodeError    = EncodeReadSubmittedBriefError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "read_submitted_brief")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSendBriefToArchitectHandler configures the mux to serve the "highbay"
+// service "send_brief_to_architect" endpoint.
+func MountSendBriefToArchitectHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/briefs/{change_id}/send", f)
+}
+
+// NewSendBriefToArchitectHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "send_brief_to_architect" endpoint.
+func NewSendBriefToArchitectHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSendBriefToArchitectRequest(mux, decoder)
+		encodeResponse = EncodeSendBriefToArchitectResponse(encoder)
+		encodeError    = EncodeSendBriefToArchitectError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "send_brief_to_architect")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountBeginChangeHandler configures the mux to serve the "highbay" service
+// "begin_change" endpoint.
+func MountBeginChangeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/begin", f)
+}
+
+// NewBeginChangeHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "begin_change" endpoint.
+func NewBeginChangeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeBeginChangeRequest(mux, decoder)
+		encodeResponse = EncodeBeginChangeResponse(encoder)
+		encodeError    = EncodeBeginChangeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "begin_change")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetBriefHandler configures the mux to serve the "highbay" service
+// "get_brief" endpoint.
+func MountGetBriefHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/briefs/{change_id}/open", f)
+}
+
+// NewGetBriefHandler creates a HTTP handler which loads the HTTP request and
+// calls the "highbay" service "get_brief" endpoint.
+func NewGetBriefHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetBriefRequest(mux, decoder)
+		encodeResponse = EncodeGetBriefResponse(encoder)
+		encodeError    = EncodeGetBriefError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_brief")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
@@ -3350,59 +3744,6 @@ func NewAnswerDecisionHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "answer_decision")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountDismissSkepticFindingHandler configures the mux to serve the "highbay"
-// service "dismiss_skeptic_finding" endpoint.
-func MountDismissSkepticFindingHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/changes/{change_id}/skeptic-findings/dismiss", f)
-}
-
-// NewDismissSkepticFindingHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "dismiss_skeptic_finding" endpoint.
-func NewDismissSkepticFindingHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeDismissSkepticFindingRequest(mux, decoder)
-		encodeResponse = EncodeDismissSkepticFindingResponse(encoder)
-		encodeError    = EncodeDismissSkepticFindingError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "dismiss_skeptic_finding")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

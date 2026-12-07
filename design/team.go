@@ -73,15 +73,6 @@ var TeamConversation = Type("TeamConversation", func() {
 	Required("team", "channel", "chorus_status", "messages")
 })
 
-// NewChangeContext requests a separate new Change Card rather than revising an open card.
-var NewChangeContext = Type("NewChangeContext", func() {
-	Description("Browser request to prepare a separate new Change Card in the draft and propose it with propose_change.")
-	Attribute("scope", String, "Scope of the requested Change Card.", func() {
-		Enum("separate_card")
-	})
-	Required("scope")
-})
-
 // RefineChangeContext identifies an existing Change Card revision the user wants revised in free form.
 var RefineChangeContext = Type("RefineChangeContext", func() {
 	Description("Existing Change Card and latest request_revision that the user is asking the guide to update with revise_change.")
@@ -117,22 +108,6 @@ var StoryFlowContext = Type("StoryFlowContext", func() {
 	Attribute("story", String, "Story name.", func() { MinLength(1) })
 	Attribute("flow_key", String, "Optional flow key within the Story.")
 	Required("story")
-})
-
-// StudioKeyContext identifies a causal Story step, Area, Service, Decision, or
-// Design Doc @symbol targeted by a direct Studio gesture to the Architect.
-var StudioKeyContext = Type("StudioKeyContext", func() {
-	Description("Key-addressed Studio target and gesture sent to the Architect (guide).")
-	Attribute("change_id", String, "Change Card identifier when viewing a saved card.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Reviewed request_revision when viewing a saved card.", func() { MinLength(1) })
-	Attribute("target_kind", String, "Kind of Studio element targeted by the gesture.", func() {
-		Enum("flow", "step", "area", "container", "relationship", "decision", "skeptic_finding", "doc_symbol")
-	})
-	Attribute("target_key", String, "Stable key of the targeted Studio element.", func() { MinLength(1) })
-	Attribute("gesture", String, "Optional direct canvas action requested by the user.", func() {
-		Enum("add_step", "rename", "delete", "move_to_area", "move_to_service", "split_area_to_service", "ask_architect")
-	})
-	Required("target_kind", "target_key")
 })
 
 // TeamMessageAttachment carries one user-attached file or screenshot uploaded from the browser composer.
@@ -174,12 +149,10 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		MaxLength(5)
 	})
 	OneOf("context", "Optional structured workspace context formatted into the Chorus message by the server.", func() {
-		Attribute("new_change", NewChangeContext)
 		Attribute("refine_change", RefineChangeContext)
 		Attribute("revise_answers", ReviseAnswersContext)
 		Attribute("architecture_element", ArchitectureElementContext)
 		Attribute("story_flow", StoryFlowContext)
-		Attribute("studio_key", StudioKeyContext)
 	})
 	Required("to", "text")
 })

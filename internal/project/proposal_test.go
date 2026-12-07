@@ -32,8 +32,10 @@ func TestAgentsCannotDeclineAProposalOverMCP(t *testing.T) {
 		Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 		ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 	}
+	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Refunds up to $50 are instant."})
+	require.NoError(t, err)
 	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Prompt: "Refunds up to $50 are instant.",
+		ChangeID: brief.ChangeID, Prompt: "Refunds up to $50 are instant.",
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 			Examples: []*genhighbay.CP1AnalysisExample{example}, PreservedBehaviors: []string{},
@@ -41,12 +43,12 @@ func TestAgentsCannotDeclineAProposalOverMCP(t *testing.T) {
 	})
 	require.NoError(t, err)
 	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
+		ChangeID: brief.ChangeID, RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
 	})
 	require.NoError(t, err)
 	kept := agreed.Examples[0].ID
 	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
-		ChangeID: "chg", RequestRevision: agreed.RequestRevision, Prompt: "Refunds up to $60 are instant.",
+		ChangeID: brief.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary: "Refunds up to $60 are instant.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
@@ -60,7 +62,7 @@ func TestAgentsCannotDeclineAProposalOverMCP(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	proposal := revised.ProposedRevision.RequestRevision
-	call := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"decline_revision","arguments":{"change_id":"chg","request_revision":%q}}}`, proposal)
+	call := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"decline_revision","arguments":{"change_id":%q,"request_revision":%q}}}`, brief.ChangeID, proposal)
 
 	for _, role := range []string{"guide", "builder", "test_writer"} {
 		t.Run(role, func(t *testing.T) {
@@ -75,7 +77,7 @@ func TestAgentsCannotDeclineAProposalOverMCP(t *testing.T) {
 			assert.Equal(t, true, result["isError"], "the %s's decline was not refused", role)
 			assert.Contains(t, fmt.Sprint(result["content"]), "may not call decline_revision")
 
-			change, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			change, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: brief.ChangeID})
 			require.NoError(t, err)
 			assert.Equal(t, agreed.RequestRevision, change.RequestRevision, "the %s's refused decline changed the agreed revision", role)
 			require.NotNil(t, change.ProposedRevision, "the %s's refused decline removed the proposal", role)

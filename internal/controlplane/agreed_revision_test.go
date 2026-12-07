@@ -827,7 +827,7 @@ func flowKeys(stories []*genhighbay.StorySummaryItem) []string {
 // proposeWithStory saves a change whose Story is the succeeded evaluation op.
 func proposeWithStory(t *testing.T, cp *ControlPlane, guide context.Context, changeID, op string) {
 	t.Helper()
-	_, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	_, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
 		ChangeID:         changeID,
 		Prompt:           "Route refunds to a manager.",
 		Analysis:         refundAnalysis("Route refunds to a manager."),

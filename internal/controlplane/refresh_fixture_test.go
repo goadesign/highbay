@@ -21,7 +21,7 @@ func mustProposeFromRefresh(
 ) *genhighbay.ChangeCardResult {
 	t.Helper()
 	refreshed := mustRefreshStory(t, cp, caller)
-	card, err := cp.ProposeChange(caller, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, caller, &genhighbay.ProposeChangePayload{
 		ChangeID: changeID, Prompt: prompt, Analysis: analysis, StoryRefreshOpID: refreshed.OpID,
 	})
 	require.NoError(t, err)

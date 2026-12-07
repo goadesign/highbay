@@ -1,0 +1,103 @@
+// This file declares the saved changes and current requests a project owner
+// sees in the browser workspace.
+package design
+
+import . "goa.design/goa/v3/dsl"
+
+// WorkspaceChange identifies one change and its current stage of work.
+var WorkspaceChange = Type("WorkspaceChange", func() {
+	Description("One saved change as seen from the project workspace.")
+	Attribute("change_id", String, "Server-issued identifier used to open the brief or evaluated Change Card.")
+	Attribute("summary", String, "The brief's first line or the evaluated change's plain-English summary.")
+	Attribute("state", String, "Current stage of the saved change.", func() {
+		Enum("brief_saved", "reading", "proposal", "agreed", "queued", "building", "verified", "merged")
+	})
+	Required("change_id", "summary", "state")
+})
+
+// UnreadableWorkspaceChange reports a saved change that could not be read.
+var UnreadableWorkspaceChange = Type("UnreadableWorkspaceChange", func() {
+	Description("A saved Change Card or pending brief could not be read. The change's identity is included when the project owner's readable brief proves it.")
+	Attribute("change_id", String, "Identifier of the owner's matching brief, when it can be established.")
+	Attribute("summary", String, "The matching owner's brief's first line, when it can be established.")
+})
+
+// WorkspaceOpenBuild identifies the build currently holding the queue.
+var WorkspaceOpenBuild = Type("WorkspaceOpenBuild", func() {
+	Description("The exact started build holding the queue, with progress when it contains service slices.")
+	Extend(OpenBuildSummary)
+	Attribute("checked_slices", Int, "The number of service slices whose checks passed; omitted when the build has no service slices.", func() { Minimum(0) })
+	Attribute("total_slices", Int, "The number of service slices in this build; omitted when the build has no service slices.", func() { Minimum(1) })
+})
+
+// WorkspaceProposal identifies the exact proposal available for user review.
+var WorkspaceProposal = Type("WorkspaceProposal", func() {
+	Description("A saved change proposal awaiting the user's review.")
+	Attribute("change_id", String, "Identifier of the change with this proposal.")
+	Attribute("summary", String, "Plain-English summary of the proposed revision.")
+	Attribute("request_revision", String, "The exact proposed revision being reviewed.")
+	Required("change_id", "summary", "request_revision")
+})
+
+// WorkspaceQuestion identifies an unanswered question in a proposal.
+var WorkspaceQuestion = Type("WorkspaceQuestion", func() {
+	Description("A proposed decision or ambiguity ready for the user to answer.")
+	Extend(WorkspaceProposal)
+	Attribute("decision_key", String, "The decision key or ambiguity ID within this revision.")
+	Attribute("prompt", String, "The exact question the user is being asked.")
+	Required("decision_key", "prompt")
+})
+
+// WorkspaceAgentRequest identifies the agent waiting for a human response.
+var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
+	Description("An agent is waiting for sign-in, permission, or an answer from the project owner.")
+	Attribute("role", String, "Registered project role that needs the user's attention.", func() {
+		Enum("guide", "skeptic", "builder", "test_writer")
+	})
+	Attribute("handle", String, "Chorus handle that identifies the agent.")
+	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
+	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {
+		Enum("auth", "permission", "question")
+	})
+	Attribute("summary", String, "A short description of what the agent is waiting for.")
+	Required("role", "handle", "kind", "summary")
+})
+
+// WorkspaceVerdict identifies the passing result of the build in force.
+var WorkspaceVerdict = Type("WorkspaceVerdict", func() {
+	Description("A passing verification of the exact open build awaiting the user's review.")
+	Extend(WorkspaceProposal)
+	Attribute("started_at", String, "When this build was started.", func() { Format(FormatDateTime) })
+	Attribute("run_id", String, "Passing verification result; get_verification takes this identifier.")
+	Required("started_at", "run_id")
+})
+
+// WorkspaceWaitingItem carries one actual request for the user's attention.
+var WorkspaceWaitingItem = Type("WorkspaceWaitingItem", func() {
+	Description("One request for the project owner's attention.")
+	OneOf("request", "The proposal, design question, agent request, or passing verdict.", func() {
+		TypeName("WorkspaceRequest")
+		Attribute("proposal", WorkspaceProposal)
+		Attribute("question", WorkspaceQuestion)
+		Attribute("agent", WorkspaceAgentRequest)
+		Attribute("verdict", WorkspaceVerdict)
+	})
+	Required("request")
+})
+
+// WorkspaceOverview is the project state the browser reads together.
+var WorkspaceOverview = Type("WorkspaceOverview", func() {
+	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
+	Attribute("version", String, "Opaque current workspace version to pass to wait_for_changes.")
+	Attribute("team", TeamSnapshot, "The project team's last observed role states and Chorus connectivity.")
+	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes whose first agreement is still being designed or reviewed.")
+	Attribute("building", ArrayOf(WorkspaceChange), "The open build, queued changes, and other agreed changes waiting to build, in that order.")
+	Attribute("merged", ArrayOf(WorkspaceChange), "The held build, if its passing result is present in the checked-out branch.")
+	Attribute("waiting", ArrayOf(WorkspaceWaitingItem), "Actual requests requiring the project owner's attention, drawn from readable project state.")
+	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
+	Attribute("open_build", WorkspaceOpenBuild, "The build holding the queue, when it can be read.")
+	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
+	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
+	Attribute("build_paused", Boolean, "Whether the user paused automatic starts from the build queue.")
+	Required("version", "team", "designing", "building", "merged", "waiting", "unreadable", "build_paused")
+})

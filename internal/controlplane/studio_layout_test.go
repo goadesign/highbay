@@ -1,20 +1,16 @@
 // This file tests System Studio repository_head C4 layout overlays,
 // WriteBaselineLayout worktree safety, per-card diagram/layout.json Git merge
-// commits, and shared UI fixture conformance to generated Goa JSON decoders.
+// commits.
 package controlplane
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,60 +19,8 @@ import (
 	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/testmodule"
-)
-
-type (
-	// cachedIncidentsRepo memoizes a committed incidents_v2 Git repository tree
-	// so repository_head Studio tests reuse one evaluated module layout.
-	cachedIncidentsRepo struct {
-		// once guards one-time construction of entries and headSnap.
-		once sync.Once
-		// owner names the first test that initialized the seed.
-		owner string
-		// ready reports whether once.Do completed without aborting early.
-		ready bool
-		// entries holds the committed repository files copied into per-test temp dirs.
-		entries []cachedFixtureTreeEntry
-		// headSnap holds the evaluated GetStudioSnapshot for Day-1 incidents_v2.
-		headSnap *genhighbay.StudioSnapshotResult
-		// headEval holds the evaluated SystemEvaluation for Day-1 incidents_v2.
-		headEval *designeval.SystemEvaluation
-		// day2Eval holds the evaluated SystemEvaluation for Day-2 incidents_v2.
-		day2Eval *designeval.SystemEvaluation
-		// day2TraceTicks holds the evaluated TraceTicks for Day-2 incidents_v2
-		// (adding Example "sev2_cursor_pagination").
-		day2TraceTicks []*genhighbay.TraceTickItem
-		// day2StoriesSource holds the Day-2 design/stories/incidents.go text.
-		day2StoriesSource string
-		// day2Services holds the services a build of the Day-2 change works
-		// on (designeval.AffectedServices of the Day-1 and Day-2 designs).
-		day2Services []string
-		// err records any setup failure during one-time construction.
-		err error
-	}
-
-	// studioFixtureEnvelope mirrors the top-level JSON structure of
-	// ui/checkpoint/src/fixtures/*.json for generated Goa JSON decoder checks.
-	studioFixtureEnvelope struct {
-		// Name is the fixture identifier (for example "4_open_decisions_skeptic").
-		Name string `json:"name"`
-		// Studio holds the raw GetStudioSnapshot HTTP response JSON.
-		Studio json.RawMessage `json:"studio"`
-		// Change holds the raw GetChange HTTP response JSON, or JSON null.
-		Change json.RawMessage `json:"change"`
-		// Build holds the raw GetBuild HTTP response JSON, or JSON null.
-		Build json.RawMessage `json:"build"`
-		// Team holds the raw GetTeam HTTP response JSON.
-		Team json.RawMessage `json:"team"`
-	}
-)
-
-var (
-	// sharedIncidentsRepo caches the committed incidents_v2 Git repository tree.
-	sharedIncidentsRepo cachedIncidentsRepo
 )
 
 // TestStudioRepositoryHeadAndBaselineLayoutWrite exercises GetStudioSnapshot on
@@ -245,7 +189,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	day2Card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	day2Card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-initial-day2-parity",
 		Prompt:           "Clarify commander timeout note",
 		StoryRefreshOpID: &opDay2,
@@ -326,7 +270,7 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	repairCard, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	repairCard, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-repair-broken-head",
 		Prompt:           "Repair broken Story DSL at HEAD",
 		StoryRefreshOpID: &opRepair,
@@ -1068,325 +1012,44 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 	})
 }
 
-// TestStudioFixturesConformToGeneratedHTTPDecoders verifies that all 8 shared
-// Studio fixtures in ui/checkpoint/src/fixtures/*.json decode cleanly through
-// Goa's generated JSON decoders and match live EvaluateSystem(incidents_v2)
-// model_json, trace_ticks, skeptic_status, and Agreement readiness.
-func TestStudioFixturesConformToGeneratedHTTPDecoders(t *testing.T) {
-	t.Parallel()
-
-	copyIncidentsRepo(t)
-	liveSnap := sharedIncidentsRepo.headSnap
-	require.NotNil(t, liveSnap)
-
-	fixturesDir := filepath.Join("..", "..", "ui", "checkpoint", "src", "fixtures")
-	entries, err := os.ReadDir(fixturesDir)
-	require.NoError(t, err)
-	var jsonNames []string
-	for _, entry := range entries {
-		if filepath.Ext(entry.Name()) == ".json" && !strings.HasSuffix(entry.Name(), ".workspace.json") {
-			jsonNames = append(jsonNames, entry.Name())
-		}
-	}
-	require.Len(t, jsonNames, 8)
-
-	for _, name := range jsonNames {
-		t.Run(name, func(t *testing.T) {
-			fixturePath := filepath.Join(fixturesDir, name)
-			raw, err := os.ReadFile(fixturePath)
-			require.NoError(t, err)
-
-			var env studioFixtureEnvelope
-			require.NoError(t, json.Unmarshal(raw, &env))
-			assert.NotEmpty(t, env.Name)
-
-			studio, err := genhighbay.DecodeStudioSnapshotResult(env.Studio)
-			require.NoError(t, err, "studio snapshot decoder")
-			if name == "1_empty_welcome.json" {
-				assert.Equal(t, "did_not_run", studio.SkepticStatus, "repository_head welcome fixture must use did_not_run")
-			}
-			if name == "8_verified_day2_diff.json" {
-				assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "day2 fixture model_json must match live EvaluateSystem(incidents_v2)")
-				assert.Equal(t, sharedIncidentsRepo.day2TraceTicks, studio.TraceTicks, "day2 fixture trace_ticks must match live Day-2 EvaluateSystem(incidents_v2)")
-				require.NotNil(t, studio.DesignDocs)
-				assert.Equal(t, sharedIncidentsRepo.day2StoriesSource, studio.DesignDocs.SourceFiles["design/stories/incidents.go"])
-				assert.Equal(t, "base_commit", studio.ComparedWith)
-				require.NotNil(t, studio.BaseCommit)
-				assert.Equal(t, computeStudioChanges(sharedIncidentsRepo.headEval, sharedIncidentsRepo.day2Eval, nil, nil), studio.Changes)
-				// The build's slices are the services a build of this change
-				// works on, so the fixture's build cannot drift from its changes.
-				var build struct {
-					Build struct {
-						Slices []struct {
-							ServiceKey string `json:"service_key"`
-						} `json:"slices"`
-					} `json:"build"`
-				}
-				require.NoError(t, json.Unmarshal(env.Build, &build))
-				sliced := make([]string, 0, len(build.Build.Slices))
-				for _, slice := range build.Build.Slices {
-					sliced = append(sliced, slice.ServiceKey)
-				}
-				require.NotEmpty(t, sharedIncidentsRepo.day2Services, "the Day-2 change affects no service")
-				assert.ElementsMatch(t, sharedIncidentsRepo.day2Services, sliced, "day2 fixture build slices must be the services the change affects")
-			} else {
-				assert.Equal(t, "none", studio.ComparedWith)
-				assert.Empty(t, studio.Changes)
-				if name != "1_empty_welcome.json" && name != "2_first_frame_story.json" {
-					assert.Equal(t, liveSnap.ModelJSON, studio.ModelJSON, "fixture model_json must match live EvaluateSystem(incidents_v2)")
-					assert.Equal(t, liveSnap.TraceTicks, studio.TraceTicks, "fixture trace_ticks must match live EvaluateSystem(incidents_v2)")
-				}
-			}
-			if studio.DesignDocs != nil && len(studio.DesignDocs.MarkdownFiles) > 0 {
-				reparsed := studioDesignDocsFromAuthored(studio.DesignDocs.MarkdownFiles)
-				assert.Equal(t, reparsed.Refs, studio.DesignDocs.Refs, "fixture %s design_docs.refs must match designdoc.Parse", name)
-			}
-			if !studio.Stale {
-				tickExampleKeys := make(map[string]bool)
-				for _, tick := range studio.TraceTicks {
-					if tick != nil && tick.ExampleKey != nil {
-						tickExampleKeys[*tick.ExampleKey] = true
-					}
-				}
-				for _, flow := range studio.Flows {
-					if flow == nil || !flow.Complete {
-						continue
-					}
-					for _, ex := range flow.Examples {
-						if ex != nil {
-							assert.Truef(t, tickExampleKeys[ex.Key], "fixture %s flow %q example %q must have matching trace_ticks", name, flow.Key, ex.Key)
-						}
-					}
-				}
-			}
-			topDecisionKeys := make(map[string]bool, len(studio.Decisions))
-			for _, d := range studio.Decisions {
-				if d != nil {
-					topDecisionKeys[d.Key] = true
-				}
-			}
-			confirmedDecisionKeys := make(map[string]bool, len(studio.DecisionAnswers))
-			for _, ans := range studio.DecisionAnswers {
-				if ans != nil && ans.Status == "confirmed" {
-					confirmedDecisionKeys[ans.DecisionKey] = true
-				}
-			}
-			for _, flow := range studio.Flows {
-				if flow == nil {
-					continue
-				}
-				for _, d := range flow.Decisions {
-					if d == nil {
-						continue
-					}
-					assert.Truef(t, topDecisionKeys[d.Key], "fixture %s flow decision %q must also appear in top-level studio.decisions", name, d.Key)
-					if studio.SubjectKind == "confirmed" {
-						assert.Truef(t, confirmedDecisionKeys[d.Key], "confirmed fixture %s decision %q must have a confirmed answer in studio.decision_answers", name, d.Key)
-					}
-				}
-			}
-			if studio.SubjectKind == "proposal" {
-				require.NotNil(t, studio.Agreement, "proposal fixtures must include server Agreement readiness")
-				expected := computeStudioAgreementReadiness(
-					storedRevision{
-						systemEval: &designeval.SystemEvaluation{
-							Outcome:          studio.RefreshState,
-							Areas:            studio.Areas,
-							Flows:            studio.Flows,
-							Decisions:        studio.Decisions,
-							ServiceContracts: studio.ServiceContracts,
-							Diagnostics:      studio.Diagnostics,
-						},
-						skepticStatus:   studio.SkepticStatus,
-						skepticFindings: studio.SkepticFindings,
-						decisionAnswers: studio.DecisionAnswers,
-					},
-					nil,
-					nil,
-					studio.RefreshState,
-					studio.Diagnostics,
-					studio.SkepticStatus,
-				)
-				assert.Equal(t, expected, studio.Agreement, "fixture agreement readiness must match server computation")
-			} else {
-				assert.Nil(t, studio.Agreement, "non-proposal fixtures must omit agreement readiness")
-			}
-			if string(bytes.TrimSpace(env.Change)) != "null" {
-				_, err = genhighbay.DecodeChangeCardResult(env.Change)
-				require.NoError(t, err, "get_change decoder")
-			}
-			if string(bytes.TrimSpace(env.Build)) != "null" {
-				_, err = genhighbay.DecodeChangeBuild(env.Build)
-				require.NoError(t, err, "get_build decoder")
-			}
-			_, err = genhighbay.DecodeTeamSnapshot(env.Team)
-			require.NoError(t, err, "get_team decoder")
-		})
-	}
-}
-
-// copyIncidentsRepo materializes a clean Git repository initialized from
-// internal/designeval/testdata/incidents_v2 using neutral commit identity.
+// copyIncidentsRepo creates a committed incidents design with the pinned
+// module versions so the baseline layout test reads the live evaluated model.
 func copyIncidentsRepo(t *testing.T) string {
 	t.Helper()
-	sharedIncidentsRepo.once.Do(func() {
-		sharedIncidentsRepo.owner = t.Name()
-		srcDir := filepath.Join("..", "designeval", "testdata", "incidents_v2")
-		tmpRepo, err := os.MkdirTemp("", "highbay-incidents-seed-*")
+	source := filepath.Join("..", "designeval", "testdata", "incidents_v2")
+	repo := filepath.Join(t.TempDir(), "incidents")
+	require.NoError(t, copyDirContents(source, repo))
+	files := map[string]string{
+		"go.mod": "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
+			"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
+			"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
+			"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
+			"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
+			")\n",
+	}
+	require.NoError(t, filepath.WalkDir(repo, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(repo, path)
 		if err != nil {
-			sharedIncidentsRepo.err = err
-			return
+			return err
 		}
-		defer func() {
-			if rmErr := os.RemoveAll(tmpRepo); rmErr != nil && sharedIncidentsRepo.err == nil {
-				sharedIncidentsRepo.err = rmErr
-			}
-		}()
-		if err := copyDirContents(srcDir, tmpRepo); err != nil {
-			sharedIncidentsRepo.err = err
-			return
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
 		}
-		files := map[string]string{
-			"go.mod": "module example.com/incidents\n\ngo 1.24\n\nrequire (\n" +
-				"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
-				"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
-				"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
-				"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
-				")\n",
-		}
-		if walkErr := filepath.WalkDir(tmpRepo, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			rel, relErr := filepath.Rel(tmpRepo, path)
-			if relErr != nil {
-				return relErr
-			}
-			data, readErr := os.ReadFile(path)
-			if readErr != nil {
-				return readErr
-			}
-			files[filepath.ToSlash(rel)] = string(data)
-			return nil
-		}); walkErr != nil {
-			sharedIncidentsRepo.err = walkErr
-			return
-		}
-		tidied := testmodule.Tidy(t, files)
-		for _, manifest := range []string{"go.mod", "go.sum"} {
-			if err := os.WriteFile(filepath.Join(tmpRepo, manifest), []byte(tidied[manifest]), 0o600); err != nil {
-				sharedIncidentsRepo.err = err
-				return
-			}
-		}
-		productionBuildGit(t, tmpRepo, "init", "-b", "main")
-		productionBuildGit(t, tmpRepo, "add", ".")
-		productionBuildGit(t, tmpRepo, "commit", "-m", "Seed incidents_v2")
-		sharedIncidentsRepo.entries, sharedIncidentsRepo.err = snapshotFixtureTree(tmpRepo)
-		if sharedIncidentsRepo.err != nil {
-			return
-		}
-		tmpCards, cardsErr := os.MkdirTemp("", "highbay-incidents-cards-*")
-		if cardsErr != nil {
-			sharedIncidentsRepo.err = cardsErr
-			return
-		}
-		defer func() {
-			if rmErr := os.RemoveAll(tmpCards); rmErr != nil && sharedIncidentsRepo.err == nil {
-				sharedIncidentsRepo.err = rmErr
-			}
-		}()
-		cacheDir := os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
-		if cacheDir == "" {
-			cacheDir = filepath.Join(tmpCards, "cache")
-		}
-		seedCP, cpErr := New(Options{
-			CardsDir:      filepath.Join(tmpCards, "cards"),
-			WorkspaceDir:  tmpRepo,
-			BuildCacheDir: cacheDir,
-			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
-		})
-		if cpErr != nil {
-			sharedIncidentsRepo.err = cpErr
-			return
-		}
-		defer func() {
-			if closeErr := seedCP.Close(); closeErr != nil && sharedIncidentsRepo.err == nil {
-				sharedIncidentsRepo.err = closeErr
-			}
-		}()
-		snapCtx := WithPrincipal(context.Background(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
-		sharedIncidentsRepo.headSnap, sharedIncidentsRepo.err = seedCP.GetStudioSnapshot(snapCtx, &genhighbay.GetStudioSnapshotPayload{})
-		if sharedIncidentsRepo.err != nil {
-			return
-		}
-		const day2ExampleBlock = "\n\t\tExample(\"sev2_cursor_pagination\", \"Day-2: Paginate >50 error spans via next_cursor without dropping release tags\", func() {\n" +
-			"\t\t\tInput(`POST /webhooks/alerts {\"service_slug\":\"checkout\",\"severity\":\"sev2\",\"symptom\":\"75 anomalous error spans\"}`)\n" +
-			"\t\t\tStepValue(\"agent_triages\", `read_error_spans(cursor=\"page_2\") -> 25 remaining spans inspected cleanly`)\n" +
-			"\t\t\tExpect(`All 75 spans paginated across 2 bounded windows before proposing rollback`)\n" +
-			"\t\t\tKind(\"deterministic\")\n" +
-			"\t\t})"
-		day2Authored := make(map[string]string, len(files))
-		for k, v := range files {
-			if k != "go.mod" && k != "go.sum" {
-				day2Authored[k] = v
-			}
-		}
-		headEval, headEvalErr := seedCP.evaluator.EvaluateSystem(context.Background(), day2Authored, map[string]string{
-			"go.mod": tidied["go.mod"],
-			"go.sum": tidied["go.sum"],
-		})
-		if headEvalErr != nil {
-			sharedIncidentsRepo.err = headEvalErr
-			return
-		}
-		sharedIncidentsRepo.headEval = headEval
-		headAuthored := maps.Clone(day2Authored)
-		origStories := day2Authored["design/stories/incidents.go"]
-		day2Stories := strings.TrimSuffix(origStories, "\t\t})\n\t})\n})\n") + "\t\t})" + day2ExampleBlock + "\n\t})\n})\n"
-		day2Authored["design/stories/incidents.go"] = day2Stories
-		sharedIncidentsRepo.day2StoriesSource = day2Stories
-
-		origIntakeDesign := day2Authored["services/intake/design/design.go"]
-		day2IntakeDesign := strings.Replace(
-			origIntakeDesign,
-			"Attribute(\"cursor\", String, \"Opaque pagination cursor.\")",
-			"Attribute(\"cursor\", String, \"Opaque pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")",
-			1,
-		)
-		day2IntakeDesign = strings.Replace(
-			day2IntakeDesign,
-			"Attribute(\"cursor\", String, \"Pagination cursor.\")",
-			"Attribute(\"cursor\", String, \"Pagination cursor.\")\n\t\t\tAttribute(\"release_tag\", String, \"Optional release tag filter.\")",
-			1,
-		)
-		day2Authored["services/intake/design/design.go"] = day2IntakeDesign
-
-		day2Authored["docs/design/intake.md"] = strings.Replace(
-			day2Authored["docs/design/intake.md"],
-			"paginates spans with `BoundedResult`",
-			"filters spans by optional `release_tag` and paginates windows with `BoundedResult`",
-			1,
-		)
-
-		day2Eval, day2Err := seedCP.evaluator.EvaluateSystem(context.Background(), day2Authored, map[string]string{
-			"go.mod": tidied["go.mod"],
-			"go.sum": tidied["go.sum"],
-		})
-		if day2Err != nil {
-			sharedIncidentsRepo.err = day2Err
-			return
-		}
-		sharedIncidentsRepo.day2Eval = day2Eval
-		sharedIncidentsRepo.day2TraceTicks = day2Eval.TraceTicks
-		sharedIncidentsRepo.day2Services = designeval.AffectedServices(headEval, day2Eval, headAuthored, day2Authored)
-		sharedIncidentsRepo.ready = true
-	})
-	require.NoError(t, sharedIncidentsRepo.err)
-	require.Truef(t, sharedIncidentsRepo.ready, "shared incidents repo setup failed in %s", sharedIncidentsRepo.owner)
-	dst := filepath.Join(t.TempDir(), "incidents")
-	require.NoError(t, materializeFixtureTree(dst, sharedIncidentsRepo.entries))
-	return dst
+		files[filepath.ToSlash(rel)] = string(data)
+		return nil
+	}))
+	tidied := testmodule.Tidy(t, files)
+	for _, manifest := range []string{"go.mod", "go.sum"} {
+		require.NoError(t, os.WriteFile(filepath.Join(repo, manifest), []byte(tidied[manifest]), 0o600))
+	}
+	productionBuildGit(t, repo, "init", "-b", "main")
+	productionBuildGit(t, repo, "add", "--", "design", "diagram", "docs", "services", "go.mod", "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Seed incidents design")
+	return repo
 }
 
 // copyDirContents recursively copies regular files from src to dst.

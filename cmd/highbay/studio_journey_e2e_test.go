@@ -47,7 +47,7 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 	require.NoError(t, err)
 	j.confirmed = j.agreeStudioJourney(t, design)
 	started, err := j.user.StartBuild(stepContext(t, journeyStepWait), &genhighbay.StartBuildPayload{
-		ChangeID: studioJourneyID, RequestRevision: j.confirmed,
+		ChangeID: j.changeID, RequestRevision: j.confirmed,
 	})
 	require.NoError(t, err)
 	build := started.Build
@@ -70,9 +70,11 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
 	}
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
+	const words = "Route support tickets to a queue and return a receipt."
+	j.changeID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID:         studioJourneyID,
-		Prompt:           "Route support tickets to a queue and return a receipt.",
+		ChangeID:         j.changeID,
+		Prompt:           words,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Submit a support ticket, assign its queue, and record the routing outcome.",
@@ -87,7 +89,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.NoError(t, err)
 	j.reviewStudioJourney(t, card.RequestRevision)
 	ctx = stepContext(t, journeyQuickWait)
-	change, revision := studioJourneyID, card.RequestRevision
+	change, revision := j.changeID, card.RequestRevision
 	snapshot, err := j.user.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &change, RequestRevision: &revision,
 	})
@@ -151,7 +153,7 @@ func (j *wholeJourney) reviewStudioJourney(t *testing.T, revision string) {
 	require.NoError(t, err)
 	skeptic, _ := journeyAgentByHandle(t, state, handle)
 	args, err := genhighbay.EncodeSubmitDesignReviewPayload(&genhighbay.SubmitDesignReviewPayload{
-		ChangeID: studioJourneyID, ReviewedRevision: revision, Findings: []*genhighbay.SkepticFindingInput{},
+		ChangeID: j.changeID, ReviewedRevision: revision, Findings: []*genhighbay.SkepticFindingInput{},
 	})
 	require.NoError(t, err)
 	result, err := genhighbay.DecodeSubmitDesignReviewResult(
@@ -186,7 +188,7 @@ func (j *wholeJourney) checkStudioJourneySlices(t *testing.T) {
 				t.Parallel()
 				client, _ := journeyAgentByHandle(t, state, handles[service])
 				assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(
-					t, stepContext(t, journeyQuickWait), client, "get_builder_assignment", journeyChangeArgs(studioJourneyID),
+					t, stepContext(t, journeyQuickWait), client, "get_builder_assignment", journeyChangeArgs(j.changeID),
 				))
 				require.NoError(t, err)
 				require.NotNil(t, assignment.ServiceKey)
@@ -225,7 +227,7 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 	t.Helper()
 	j.testWriter, _ = j.scriptedAgent(t, "test_writer")
 	ctx := stepContext(t, journeyStepWait)
-	assignment := j.readTestWriterAssignment(t, ctx, studioJourneyID)
+	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
 	require.Len(t, required.ExampleIds, 1)
 	eval := filepath.Join(assignment.WorkingFolder, "eval")
 	writeJourneyFile(t, filepath.Join(assignment.WorkingFolder, "eval/acceptance/hooks.go"),
@@ -233,7 +235,7 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 	require.NoError(t, runGen([]string{"-dir", eval}, io.Discard, io.Discard),
 		"the Tester regenerates its evaluator before reporting it finished")
 	args, err := genhighbaytools.MarshalReportTestsFinishedPayload(&genhighbaytools.ReportTestsFinishedPayload{
-		ChangeID: studioJourneyID, RequestRevision: j.confirmed,
+		ChangeID: j.changeID, RequestRevision: j.confirmed,
 		CoverageStatements: []*genhighbaytools.TestCoverageStatement{{
 			Scenario:    genhighbaytools.TestCoverageReference(required.Scenario),
 			QuestionIds: []genhighbaytools.TestCoverageReference{},
@@ -249,7 +251,7 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		build := readBuild(t, ctx, j.testWriter, studioJourneyID)
+		build := readBuild(t, ctx, j.testWriter, j.changeID)
 		if accepted, ok := build.TestWriter.Tests.AsAccepted(); ok {
 			assert.Contains(t, runTestGit(t, assignment.WorkingFolder,
 				"show", accepted.Commit+":eval/design/story_tests.go"), required.Scenario,
@@ -257,7 +259,7 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 			return accepted.Commit
 		}
 		if _, needsChanges := build.TestWriter.Tests.AsNeedsChanges(); needsChanges {
-			findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: studioJourneyID})
+			findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: j.changeID})
 			require.NoError(t, err)
 			t.Fatalf("the Tester's report needs changes: %s", strings.Join(findings.Findings, "\n"))
 		}
@@ -277,7 +279,7 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 // checks the saved evidence for all three binaries, then verifies the merge.
 func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, scenario string) {
 	t.Helper()
-	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), studioJourneyID)
+	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), j.changeID)
 	accepted, ok := assignment.WrittenTests.AsAccepted()
 	require.True(t, ok, "the Builder sees the accepted tests")
 	require.Equal(t, testsCommit, accepted.Commit)
@@ -286,7 +288,7 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 
 	ctx := stepContext(t, journeyStepWait)
 	run, err := genhighbay.DecodeVerificationStatusResult(trustedSuiteCall(
-		t, ctx, j.builder, "verify_change", journeyVerifyArgs(t, studioJourneyID, j.confirmed, candidate),
+		t, ctx, j.builder, "verify_change", journeyVerifyArgs(t, j.changeID, j.confirmed, candidate),
 	))
 	require.NoError(t, err)
 	require.NotEmpty(t, run.RunID)
@@ -317,7 +319,7 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	studioJourneyArtifacts(t, filepath.Join(j.state.Dir, "reports"), completed.Report.ReportDigest)
 
 	merged, err := j.user.ApproveAndMerge(stepContext(t, journeyStepWait), &genhighbay.ApproveAndMergePayload{
-		ChangeID: studioJourneyID, RequestRevision: j.confirmed, CandidateCommit: candidate,
+		ChangeID: j.changeID, RequestRevision: j.confirmed, CandidateCommit: candidate,
 		ReportDigest: completed.Report.ReportDigest, TargetBranch: "main",
 	})
 	require.NoError(t, err)

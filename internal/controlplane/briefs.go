@@ -1,0 +1,260 @@
+// This file accepts a brief, lets its owner recover it, and supplies it to the Architect.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+)
+
+// SubmitBrief saves the person's brief and files before requesting a wake. A failed
+// wake leaves the saved brief available for the workspace's Send to Architect action.
+func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBriefPayload) (
+	*genhighbay.SubmittedBrief, error,
+) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated browser session is required"))
+	}
+	key := strings.ToLower(p.SubmissionKey)
+	changeID := briefIdentity(principal.ID, "browser", key, 0)
+	brief, created, err := c.acceptBrowserBrief(principal.ID, changeID, key, p)
+	if err != nil {
+		return nil, err
+	}
+	if created && c.team.Service != nil {
+		if err := c.wakeArchitect(ctx, brief.ChangeID); err != nil {
+			trace.SpanFromContext(ctx).AddEvent("brief_saved_wake_failed")
+		}
+	}
+	return submittedBrief(brief), nil
+}
+
+// RecoverBriefSubmission finds a saved browser submission without uploading the files again.
+func (c *ControlPlane) RecoverBriefSubmission(
+	ctx context.Context, p *genhighbay.RecoverBriefSubmissionPayload,
+) (*genhighbay.BriefSubmissionLookup, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated browser session is required"))
+	}
+	changeID := briefIdentity(principal.ID, "browser", strings.ToLower(p.SubmissionKey), 0)
+	brief, found, err := c.lookupOwnedBrief(principal.ID, changeID)
+	if err != nil {
+		return nil, err
+	}
+	var result genhighbay.BriefSubmissionLookup
+	if found {
+		result.Submission.SetSaved(submittedBrief(brief))
+	} else {
+		result.Submission.SetUnsubmitted(&genhighbay.UnsubmittedBrief{})
+	}
+	return &result, nil
+}
+
+// ReadSubmittedBrief returns the saved words and metadata without recording an Architect read.
+func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.ReadSubmittedBriefPayload) (
+	*genhighbay.SubmittedBrief, error,
+) {
+	brief, err := c.readOwnedBrief(ctx, p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	return submittedBrief(brief), nil
+}
+
+// SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
+func (c *ControlPlane) SendBriefToArchitect(
+	ctx context.Context, p *genhighbay.SendBriefToArchitectPayload,
+) error {
+	brief, err := c.readOwnedBrief(ctx, p.ChangeID)
+	if err != nil {
+		return err
+	}
+	return c.wakeArchitect(ctx, brief.ChangeID)
+}
+
+// BeginChange accepts a new brief given to the Architect in the user's coding session.
+func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChangePayload) (
+	*genhighbay.BegunChange, error,
+) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// The authenticated session and exact normalized request narrow the replay check
+	// to this request's previous identities. Unrelated changes are never inspected.
+	request := fmt.Sprintf("%q %q", principal.CallerID, strings.TrimSpace(p.Brief))
+	for ordinal := 0; ; ordinal++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		changeID := briefIdentity(principal.ID, "architect", request, ordinal)
+		existing, found, err := c.cards.loadBrief(changeID)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			if existing.Owner != principal.ID {
+				return nil, errors.New("saved brief belongs to another owner")
+			}
+			_, proposed, err := c.cards.load(changeID)
+			if err != nil {
+				return nil, err
+			}
+			if proposed {
+				continue
+			}
+			return &genhighbay.BegunChange{ChangeID: changeID}, nil
+		}
+		brief := briefRecord{
+			ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
+			Brief: p.Brief, Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+		}
+		if err := c.cards.saveBrief(brief, nil); err != nil {
+			return nil, err
+		}
+		return &genhighbay.BegunChange{ChangeID: changeID}, nil
+	}
+}
+
+// GetBrief opens the latest saved inputs for the Architect and records the first read.
+func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPayload) (
+	*genhighbay.ArchitectBrief, error,
+) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if !found || brief.Owner != principal.ID {
+		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if brief.ArchitectReadAt == nil {
+		readAt := time.Now().UTC()
+		brief.ArchitectReadAt = &readAt
+		if err := c.cards.recordBriefRead(brief); err != nil {
+			return nil, err
+		}
+	}
+	files := make([]*genhighbay.ArchitectBriefFile, 0, len(brief.Attachments))
+	for i, attachment := range brief.Attachments {
+		files = append(files, &genhighbay.ArchitectBriefFile{
+			Name: attachment.Name,
+			Path: filepath.Join(c.cards.dir, briefsDirectory, briefDirectoryName(brief.ChangeID), briefFileName(i)),
+		})
+	}
+	return &genhighbay.ArchitectBrief{ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files}, nil
+}
+
+// acceptBrowserBrief validates a replay against the immutable request under the store lock.
+func (c *ControlPlane) acceptBrowserBrief(
+	owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
+) (briefRecord, bool, error) {
+	attachments := briefAttachmentInfo(p.Attachments)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return briefRecord{}, false, err
+	}
+	if found {
+		if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != p.Brief ||
+			!slices.Equal(brief.Attachments, attachments) {
+			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
+		}
+		return brief, false, nil
+	}
+	brief = briefRecord{
+		ChangeID: changeID, Owner: owner, SubmissionKey: key,
+		Brief: p.Brief, Attachments: attachments, SubmittedAt: time.Now().UTC(),
+	}
+	if err := c.cards.saveBrief(brief, p.Attachments); err != nil {
+		return briefRecord{}, false, err
+	}
+	return brief, true, nil
+}
+
+// readOwnedBrief admits reads only for the authenticated project owner.
+func (c *ControlPlane) readOwnedBrief(ctx context.Context, changeID string) (briefRecord, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return briefRecord{}, genhighbay.MakeForbidden(errors.New("an authenticated principal is required"))
+	}
+	brief, found, err := c.lookupOwnedBrief(principal.ID, changeID)
+	if err != nil {
+		return briefRecord{}, err
+	}
+	if !found {
+		return briefRecord{}, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	return brief, nil
+}
+
+// lookupOwnedBrief reads a brief as one authenticated owner, including a lookup by draft key.
+func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bool, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	return brief, found && brief.Owner == owner, err
+}
+
+// wakeArchitect records delivery separately from the already committed brief.
+func (c *ControlPlane) wakeArchitect(ctx context.Context, changeID string) error {
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.wake_architect",
+		trace.WithAttributes(attribute.String("highbay.change_id", changeID)))
+	defer span.End()
+	if err := team.WakeArchitect(ctx, changeID); err != nil {
+		var refusal *TeamPolicyRefusal
+		if errors.As(err, &refusal) {
+			err = genhighbay.MakeUnprocessable(errors.New(refusal.Step("then send the brief to the Architect again.")))
+		}
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "wake Architect")
+		return err
+	}
+	return nil
+}
+
+// submittedBrief returns the same accepted snapshot for submission, replay, and browser reads.
+func submittedBrief(brief briefRecord) *genhighbay.SubmittedBrief {
+	files := make([]*genhighbay.BriefAttachmentInfo, 0, len(brief.Attachments))
+	for _, attachment := range brief.Attachments {
+		files = append(files, &genhighbay.BriefAttachmentInfo{
+			Name: attachment.Name, MediaType: attachment.MediaType, SizeBytes: attachment.SizeBytes,
+		})
+	}
+	return &genhighbay.SubmittedBrief{
+		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files,
+		SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
+	}
+}
+
+// formatBriefRead gives the renderer an observed time only after the Architect opens the brief.
+func formatBriefRead(brief briefRecord) *string {
+	if brief.ArchitectReadAt == nil {
+		return nil
+	}
+	value := brief.ArchitectReadAt.Format(time.RFC3339Nano)
+	return &value
+}

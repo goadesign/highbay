@@ -27,6 +27,12 @@ import (
 )
 
 type (
+	// unreadableChangeFile identifies a saved record within the store and why it failed to load.
+	unreadableChangeFile struct {
+		name string
+		err  error
+	}
+
 	// cardStore keeps every CP1 Change Card in its own file under one
 	// directory, so cards outlive the process that wrote them. The files are
 	// the only copy: each read decodes the file and each change replaces it.
@@ -713,14 +719,28 @@ func persistedStories(card *genhighbay.ChangeCardResult, stories []designeval.St
 // file is validated with the same strict decoder as load, so one unreadable
 // card fails the call rather than being skipped.
 func (s *cardStore) all() ([]storedChangeCard, error) {
+	records, unreadable, err := s.scan()
+	if err != nil {
+		return nil, err
+	}
+	if len(unreadable) > 0 {
+		return nil, unreadable[0].err
+	}
+	return records, nil
+}
+
+// scan uses the strict card decoder for each file, collecting every per-file
+// problem separately from a failure to read the store itself.
+func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
 	if s.lock == nil {
-		return nil, errCardsClosed
+		return nil, nil, errCardsClosed
 	}
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
-		return nil, fmt.Errorf("read cards directory: %w", err)
+		return nil, nil, fmt.Errorf("read cards directory: %w", err)
 	}
 	var records []storedChangeCard
+	var unreadable []unreadableChangeFile
 	for _, entry := range entries {
 		name := entry.Name()
 		if !isHexCardFilename(name) {
@@ -728,15 +748,17 @@ func (s *cardStore) all() ([]storedChangeCard, error) {
 		}
 		raw, err := readCardRegularFileNoFollow(filepath.Join(s.dir, name))
 		if err != nil {
-			return nil, fmt.Errorf("read saved card %s: %w", name, err)
+			unreadable = append(unreadable, unreadableChangeFile{name, fmt.Errorf("read saved card %s: %w", name, err)})
+			continue
 		}
 		rec, err := decodeCardBytes(name, name, false, raw)
 		if err != nil {
-			return nil, err
+			unreadable = append(unreadable, unreadableChangeFile{name, err})
+			continue
 		}
 		records = append(records, rec)
 	}
-	return records, nil
+	return records, unreadable, nil
 }
 
 // hasWorkspaceCardsWithFiles reports whether any saved change in s captured

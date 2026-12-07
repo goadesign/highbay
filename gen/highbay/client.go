@@ -55,8 +55,15 @@ type Client struct {
 	OpenViewsEndpoint                   goa.Endpoint
 	MergeChangeEndpoint                 goa.Endpoint
 	ApproveAndMergeEndpoint             goa.Endpoint
+	GetWorkspaceEndpoint                goa.Endpoint
 	ListChangesEndpoint                 goa.Endpoint
 	WaitForChangesEndpoint              goa.Endpoint
+	SubmitBriefEndpoint                 goa.Endpoint
+	RecoverBriefSubmissionEndpoint      goa.Endpoint
+	ReadSubmittedBriefEndpoint          goa.Endpoint
+	SendBriefToArchitectEndpoint        goa.Endpoint
+	BeginChangeEndpoint                 goa.Endpoint
+	GetBriefEndpoint                    goa.Endpoint
 	StartBuildEndpoint                  goa.Endpoint
 	DropBuildEndpoint                   goa.Endpoint
 	GetBuildEndpoint                    goa.Endpoint
@@ -73,14 +80,13 @@ type Client struct {
 	ReviewVerificationEndpoint          goa.Endpoint
 	GetStudioSnapshotEndpoint           goa.Endpoint
 	AnswerDecisionEndpoint              goa.Endpoint
-	DismissSkepticFindingEndpoint       goa.Endpoint
 	SubmitDesignReviewEndpoint          goa.Endpoint
 	SaveDiagramLayoutEndpoint           goa.Endpoint
 	WriteBaselineLayoutEndpoint         goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, listChanges, waitForChanges, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, dismissSkepticFinding, submitDesignReview, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
+func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ProposeChangeEndpoint:               proposeChange,
@@ -122,8 +128,15 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		OpenViewsEndpoint:                   openViews,
 		MergeChangeEndpoint:                 mergeChange,
 		ApproveAndMergeEndpoint:             approveAndMerge,
+		GetWorkspaceEndpoint:                getWorkspace,
 		ListChangesEndpoint:                 listChanges,
 		WaitForChangesEndpoint:              waitForChanges,
+		SubmitBriefEndpoint:                 submitBrief,
+		RecoverBriefSubmissionEndpoint:      recoverBriefSubmission,
+		ReadSubmittedBriefEndpoint:          readSubmittedBrief,
+		SendBriefToArchitectEndpoint:        sendBriefToArchitect,
+		BeginChangeEndpoint:                 beginChange,
+		GetBriefEndpoint:                    getBrief,
 		StartBuildEndpoint:                  startBuild,
 		DropBuildEndpoint:                   dropBuild,
 		GetBuildEndpoint:                    getBuild,
@@ -140,7 +153,6 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		ReviewVerificationEndpoint:          reviewVerification,
 		GetStudioSnapshotEndpoint:           getStudioSnapshot,
 		AnswerDecisionEndpoint:              answerDecision,
-		DismissSkepticFindingEndpoint:       dismissSkepticFinding,
 		SubmitDesignReviewEndpoint:          submitDesignReview,
 		SaveDiagramLayoutEndpoint:           saveDiagramLayout,
 		WriteBaselineLayoutEndpoint:         writeBaselineLayout,
@@ -162,7 +174,8 @@ func (c *Client) GoldenPath(ctx context.Context) (res string, err error) {
 
 // ProposeChange calls the "propose_change" endpoint of the "highbay" service.
 // ProposeChange may return the following errors:
-//   - "conflict" (type *goa.ServiceError): A Change Card with this change_id already exists; use revise_change or a new change_id.
+//   - "not_found" (type *goa.ServiceError): There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.
+//   - "conflict" (type *goa.ServiceError): A Change Card with this change_id already exists; use revise_change.
 //   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -804,6 +817,19 @@ func (c *Client) ApproveAndMerge(ctx context.Context, p *ApproveAndMergePayload)
 	return ires.(*MergeChangeResult), nil
 }
 
+// GetWorkspace calls the "get_workspace" endpoint of the "highbay" service.
+// GetWorkspace may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetWorkspace(ctx context.Context) (res *WorkspaceOverview, err error) {
+	var ires any
+	ires, err = c.GetWorkspaceEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*WorkspaceOverview), nil
+}
+
 // ListChanges calls the "list_changes" endpoint of the "highbay" service.
 // ListChanges may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -829,6 +855,89 @@ func (c *Client) WaitForChanges(ctx context.Context, p *WaitForChangesPayload) (
 		return
 	}
 	return ires.(*ChangeListVersion), nil
+}
+
+// SubmitBrief calls the "submit_brief" endpoint of the "highbay" service.
+// SubmitBrief may return the following errors:
+//   - "conflict" (type *goa.ServiceError): This submission key already saved different words or files.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *SubmittedBrief, err error) {
+	var ires any
+	ires, err = c.SubmitBriefEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SubmittedBrief), nil
+}
+
+// RecoverBriefSubmission calls the "recover_brief_submission" endpoint of the
+// "highbay" service.
+// RecoverBriefSubmission may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RecoverBriefSubmission(ctx context.Context, p *RecoverBriefSubmissionPayload) (res *BriefSubmissionLookup, err error) {
+	var ires any
+	ires, err = c.RecoverBriefSubmissionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BriefSubmissionLookup), nil
+}
+
+// ReadSubmittedBrief calls the "read_submitted_brief" endpoint of the
+// "highbay" service.
+// ReadSubmittedBrief may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ReadSubmittedBrief(ctx context.Context, p *ReadSubmittedBriefPayload) (res *SubmittedBrief, err error) {
+	var ires any
+	ires, err = c.ReadSubmittedBriefEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*SubmittedBrief), nil
+}
+
+// SendBriefToArchitect calls the "send_brief_to_architect" endpoint of the
+// "highbay" service.
+// SendBriefToArchitect may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
+//   - "team_unavailable" (type *goa.ServiceError): The project channel or the Architect could not be reached.
+//   - "unprocessable" (type *goa.ServiceError): The Architect's selected client or permissions prevent starting it. The message explains how to recover.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SendBriefToArchitect(ctx context.Context, p *SendBriefToArchitectPayload) (err error) {
+	_, err = c.SendBriefToArchitectEndpoint(ctx, p)
+	return
+}
+
+// BeginChange calls the "begin_change" endpoint of the "highbay" service.
+// BeginChange may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) BeginChange(ctx context.Context, p *BeginChangePayload) (res *BegunChange, err error) {
+	var ires any
+	ires, err = c.BeginChangeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BegunChange), nil
+}
+
+// GetBrief calls the "get_brief" endpoint of the "highbay" service.
+// GetBrief may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *ArchitectBrief, err error) {
+	var ires any
+	ires, err = c.GetBriefEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ArchitectBrief), nil
 }
 
 // StartBuild calls the "start_build" endpoint of the "highbay" service.
@@ -1096,23 +1205,6 @@ func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (
 		return
 	}
 	return ires.(*StudioSnapshotResult), nil
-}
-
-// DismissSkepticFinding calls the "dismiss_skeptic_finding" endpoint of the
-// "highbay" service.
-// DismissSkepticFinding may return the following errors:
-//   - "not_found" (type *goa.ServiceError): No Change Card or Skeptic finding exists with the given identifiers.
-//   - "conflict" (type *goa.ServiceError): request_revision is not the change's latest revision.
-//   - "unprocessable" (type *goa.ServiceError): The dismissal reason is blank.
-//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - error: internal error
-func (c *Client) DismissSkepticFinding(ctx context.Context, p *DismissSkepticFindingPayload) (res *ChangeCardResult, err error) {
-	var ires any
-	ires, err = c.DismissSkepticFindingEndpoint(ctx, p)
-	if err != nil {
-		return
-	}
-	return ires.(*ChangeCardResult), nil
 }
 
 // SubmitDesignReview calls the "submit_design_review" endpoint of the

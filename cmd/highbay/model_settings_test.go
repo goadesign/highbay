@@ -58,14 +58,14 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 			},
 			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent: ANTHROPIC_ADMIN_KEY. " +
-				"Live targets use anthropic/claude-sonnet-4-6; change it on the views page. highbay stop makes the project server forget them.",
+				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
 		{
 			name:   "an earlier highbay",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
 			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"}}, Connection: anthropicDefault},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from an earlier highbay). " +
-				"Live targets use anthropic/claude-sonnet-4-6; change it on the views page. highbay stop makes the project server forget them.",
+				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
 		{
 			name: "mixed, with a setting whose key is not set",
@@ -76,21 +76,21 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: anthropicDefault},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY (from an earlier highbay), OPENAI_API_KEY (from this shell); " +
 				"not sent: ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not set), OPENAI_ADMIN_KEY. " +
-				"Live targets use anthropic/claude-sonnet-4-6; change it on the views page. highbay stop makes the project server forget them.",
+				"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.",
 		},
 		{
 			name:   "both from this shell",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{"anthropic": {"ANTHROPIC_API_KEY": "k"}, "openai": {"OPENAI_API_KEY": "k"}}},
 			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"anthropic": {"ANTHROPIC_API_KEY"}, "openai": {"OPENAI_API_KEY"}}, Connection: directChoice("openai", "gpt-5.4-mini")},
 			want: "Model settings held by the project server: ANTHROPIC_API_KEY, OPENAI_API_KEY (from this shell). " +
-				"Live targets use openai/gpt-5.4-mini; change it on the views page. highbay stop makes the project server forget them.",
+				"Live targets use openai/gpt-5.4-mini. highbay stop makes the project server forget them.",
 		},
 		{
 			name:   "nothing held, a setting without its key",
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}, NotSent: []modelsettings.Unsent{{Name: "ANTHROPIC_BASE_URL", MissingKey: "ANTHROPIC_API_KEY"}}},
 			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{}, Connection: noChoice()},
 			want: "No model settings are held by the project server; not sent: ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not set). " +
-				"Live targets have no model: export a provider key in the shell your coding agent starts from and restart the agent, or in a shell where you run highbay, or choose a model gateway on the views page.",
+				"Live targets need a model. Export a provider key in the shell that starts your coding agent, then restart the agent. You can also run highbay from a shell with the key.",
 		},
 		{
 			name:   "nothing held, nothing unsent, a gateway",
@@ -103,7 +103,7 @@ func TestModelSettingsLineNamesWhatIsHeld(t *testing.T) {
 			sel:    modelsettings.Selection{Send: map[string]map[string]string{}},
 			result: &genhighbay.ModelSettingsResult{Held: map[string][]string{"openai": {"OPENAI_API_KEY"}}, Connection: gatewayChoice("127.0.0.1:9090\x1b[2J")},
 			want: "Model settings held by the project server: OPENAI_API_KEY (from an earlier highbay). " +
-				"Live targets use the model gateway at 127.0.0.1:9090; change it on the views page. highbay stop makes the project server forget them.",
+				"Live targets use the model gateway at 127.0.0.1:9090. highbay stop makes the project server forget them.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -141,8 +141,7 @@ func TestHandOverSendsTheShellsRequestSettings(t *testing.T) {
 		"ANTHROPIC_API_KEY": shellFamily["ANTHROPIC_API_KEY"], "ANTHROPIC_BASE_URL": shellFamily["ANTHROPIC_BASE_URL"],
 	}}, sent, "the request carries the key and its request settings only")
 	assert.Equal(t, "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); "+
-		"not sent: OPENAI_BASE_URL (OPENAI_API_KEY is not set), ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6; "+
-		"change it on the views page. highbay stop makes the project server forget them.\n", first.String())
+		"not sent: OPENAI_BASE_URL (OPENAI_API_KEY is not set), ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.\n", first.String())
 	read, err := cp.GetModelConnection(controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: state.Record.Owner, Kind: controlplane.CallerUser}))
 	require.NoError(t, err)
 	assert.Equal(t, directChoice("anthropic", "claude-sonnet-4-6"), read.Connection)
@@ -153,7 +152,7 @@ func TestHandOverSendsTheShellsRequestSettings(t *testing.T) {
 	require.Len(t, *bodies, 2)
 	assert.JSONEq(t, `{}`, (*bodies)[1], "a shell without a key sends nothing")
 	assert.Equal(t, "Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from an earlier highbay). "+
-		"Live targets use anthropic/claude-sonnet-4-6; change it on the views page. highbay stop makes the project server forget them.\n", second.String())
+		"Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.\n", second.String())
 	for _, out := range []string{first.String(), second.String()} {
 		assertNoShellValue(t, out)
 	}

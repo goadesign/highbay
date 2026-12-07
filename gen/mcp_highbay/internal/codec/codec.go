@@ -387,8 +387,6 @@ type ApproveMergeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -843,6 +841,43 @@ func ValidateApproveMergeResultUnverifiedApprovalItemTransport(value *ApproveMer
 		if err2 := ValidateApproveMergeResultApprovalItemTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// BeginChangePayloadTransport stores JSON fields until they have been validated.
+type BeginChangePayloadTransport struct {
+	// The person's exact words asking for a new change in this session.
+	Brief *string `json:"brief"`
+}
+
+// ValidateBeginChangePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangePayloadTransport(value *BeginChangePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if value.Brief != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *value.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
+// BeginChangeResultTransport stores JSON fields until they have been validated.
+type BeginChangeResultTransport struct {
+	// Server-issued identity to name in propose_change.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateBeginChangeResultTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultTransport(value *BeginChangeResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
 	return err
 }
@@ -1368,8 +1403,6 @@ type ConfirmIntentResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -2187,8 +2220,6 @@ type DeclineRevisionResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -2838,6 +2869,85 @@ func ValidateGenerateCodeResultTransport(value *GenerateCodeResultTransport) (er
 	}
 	if value.Warnings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
+	}
+	return err
+}
+
+// GetBriefPayloadTransport stores JSON fields until they have been validated.
+type GetBriefPayloadTransport struct {
+	// Server-issued change identifier from begin_change, list_changes, or a notice
+	// in the project channel.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateGetBriefPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefPayloadTransport(value *GetBriefPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// GetBriefResultArchitectBriefFileTransport stores JSON fields until they have been validated.
+type GetBriefResultArchitectBriefFileTransport struct {
+	// Original file name supplied by the person.
+	Name *string `json:"name"`
+	// Absolute path to the saved file.
+	Path *string `json:"path"`
+}
+
+// ValidateGetBriefResultArchitectBriefFileTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultArchitectBriefFileTransport(value *GetBriefResultArchitectBriefFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return err
+}
+
+// GetBriefResultTransport stores JSON fields until they have been validated.
+type GetBriefResultTransport struct {
+	// Server-issued identity to name in propose_change.
+	ChangeID *string `json:"change_id"`
+	// The person's submitted words.
+	Brief *string `json:"brief"`
+	// The local files submitted with the brief, in attachment order.
+	Attachments []*GetBriefResultArchitectBriefFileTransport `json:"attachments"`
+}
+
+// ValidateGetBriefResultTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if value.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	for _, e := range value.Attachments {
+		if e != nil {
+			if err2 := ValidateGetBriefResultArchitectBriefFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -4315,8 +4425,6 @@ type GetChangeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -5537,8 +5645,6 @@ type GetStudioSnapshotResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -8808,6 +8914,41 @@ func ValidateListChangesResultChangeListItemTransport(value *ListChangesResultCh
 	return err
 }
 
+// ListChangesResultDesigningChangeTransport stores JSON fields until they have been validated.
+type ListChangesResultDesigningChangeTransport struct {
+	// The change to open, or to name in get_brief before making its first proposal.
+	ChangeID *string `json:"change_id"`
+	// An excerpt of the submitted brief for choosing a change from the list.
+	Summary *string `json:"summary"`
+	// When Highbay first committed the brief.
+	SubmittedAt *string `json:"submitted_at"`
+	// When the Architect first opened the brief. Absent until that read succeeds.
+	ArchitectReadAt *string `json:"architect_read_at,omitempty"`
+}
+
+// ValidateListChangesResultDesigningChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultDesigningChangeTransport(value *ListChangesResultDesigningChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.SubmittedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("submitted_at", "body"))
+	}
+	if value.SubmittedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.submitted_at", *value.SubmittedAt, goa.FormatDateTime))
+	}
+	if value.ArchitectReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.architect_read_at", *value.ArchitectReadAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // ListChangesResultLatestVerificationItemTransport stores JSON fields until they have been validated.
 type ListChangesResultLatestVerificationItemTransport struct {
 	// Verification run identifier; get_verification takes it.
@@ -8908,10 +9049,13 @@ func ValidateListChangesResultQueuedBuildItemTransport(value *ListChangesResultQ
 type ListChangesResultTransport struct {
 	// Saved Change Cards, most recently saved first.
 	Changes []*ListChangesResultChangeListItemTransport `json:"changes"`
-	// Opaque value for change detection. It changes whenever the listed cards, a
-	// card's get_build view (including the builder's branch head_commit and latest
-	// check), approval_available, initializing_phase, the owner's Story
-	// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+	// Saved briefs without a Change Card, most recently submitted first.
+	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
+	// Opaque value for change detection. It changes whenever a brief is saved or
+	// first opened by the Architect, the listed cards, a card's get_build view
+	// (including the builder's branch head_commit and latest check),
+	// approval_available, initializing_phase, the owner's Story evaluation,
+	// get_team, get_team_conversation, get_live_target, target_branch,
 	// build_queue, build_paused or open_build changes; list_changes items carry no
 	// build or branch fields, so read get_build for those facts. Compare it only
 	// for equality.
@@ -8963,6 +9107,9 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
 	}
+	if value.Designing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
+	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
@@ -8978,6 +9125,13 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateListChangesResultChangeListItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Designing {
+		if e != nil {
+			if err2 := ValidateListChangesResultDesigningChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -10474,7 +10628,7 @@ func ValidateProposeChangePayloadCP1AnalysisTransport(value *ProposeChangePayloa
 
 // ProposeChangePayloadTransport stores JSON fields until they have been validated.
 type ProposeChangePayloadTransport struct {
-	// Unique change identifier.
+	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
 	// The user's feature request in their terms, without adding capabilities,
 	// devices, or environment assumptions the user did not state.
@@ -10837,8 +10991,6 @@ type ProposeChangeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -13933,8 +14085,6 @@ type ReviseChangeResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -14593,8 +14743,6 @@ type SubmitDesignReviewResultSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-	DismissedReason *string `json:"dismissed_reason,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -20333,6 +20481,49 @@ func EncodeApproveMergeResult(in *highbay.ChangeCardResult) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeBeginChangePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeBeginChangePayload(data []byte) (out *highbay.BeginChangePayload, err error) {
+	var body *BeginChangePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BeginChangePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BeginChangePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BeginChangePayload JSON after first value: %w", err)
+	}
+	if err := ValidateBeginChangePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate BeginChangePayload JSON: %w", err)
+	}
+	{
+		out = &highbay.BeginChangePayload{
+			Brief: *body.Brief,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBeginChangeResult turns a service value into JSON using the field names in the Goa design.
+func EncodeBeginChangeResult(in *highbay.BegunChange) ([]byte, error) {
+	var body *BeginChangeResultTransport
+	{
+		body = &BeginChangeResultTransport{
+			ChangeID: &in.ChangeID,
+		}
+	}
+	if err := ValidateBeginChangeResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BeginChangeResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BeginChangeResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // EncodeCheckProjectResult turns a service value into JSON using the field names in the Goa design.
 func EncodeCheckProjectResult(in *highbay.CheckProjectResult) ([]byte, error) {
 	var body *CheckProjectResultTransport
@@ -20824,6 +21015,58 @@ func EncodeGenerateCodeResult(in *highbay.GenerateCodeResult) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode GenerateCodeResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// DecodeGetBriefPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeGetBriefPayload(data []byte) (out *highbay.GetBriefPayload, err error) {
+	var body *GetBriefPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GetBriefPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GetBriefPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GetBriefPayload JSON after first value: %w", err)
+	}
+	if err := ValidateGetBriefPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate GetBriefPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.GetBriefPayload{
+			ChangeID: *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeGetBriefResult turns a service value into JSON using the field names in the Goa design.
+func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
+	var body *GetBriefResultTransport
+	{
+		body = &GetBriefResultTransport{
+			ChangeID: &in.ChangeID,
+			Brief:    &in.Brief,
+		}
+		body.Attachments = make([]*GetBriefResultArchitectBriefFileTransport, len(in.Attachments))
+		for i, val := range in.Attachments {
+			if val == nil {
+				body.Attachments[i] = nil
+				continue
+			}
+			body.Attachments[i] = encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(val)
+		}
+	}
+	if err := ValidateGetBriefResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GetBriefResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GetBriefResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -21655,6 +21898,14 @@ func EncodeListChangesResult(in *highbay.ChangeList) ([]byte, error) {
 				continue
 			}
 			body.Changes[i] = encodeChangeListItemToListChangesResultChangeListItemTransport(val)
+		}
+		body.Designing = make([]*ListChangesResultDesigningChangeTransport, len(in.Designing))
+		for i, val := range in.Designing {
+			if val == nil {
+				body.Designing[i] = nil
+				continue
+			}
+			body.Designing[i] = encodeDesigningChangeToListChangesResultDesigningChangeTransport(val)
 		}
 		body.BuildQueue = make([]*ListChangesResultQueuedBuildItemTransport, len(in.BuildQueue))
 		for i, val := range in.BuildQueue {
@@ -23949,6 +24200,15 @@ func encodeApprovalItemToReviseChangeResultApprovalItemTransport2(v *highbay.App
 	return res
 }
 
+func encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(v *highbay.ArchitectBriefFile) *GetBriefResultArchitectBriefFileTransport {
+	res := &GetBriefResultArchitectBriefFileTransport{
+		Name: &v.Name,
+		Path: &v.Path,
+	}
+
+	return res
+}
+
 func encodeBuildBuildingToGetBuildResultBuildBuildingTransport(v *highbay.BuildBuilding) *GetBuildResultBuildBuildingTransport {
 	res := &GetBuildResultBuildBuildingTransport{}
 
@@ -24304,6 +24564,17 @@ func encodeDecisionAnswerStateItemToGetStudioSnapshotResultDecisionAnswerStateIt
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             &v.Status,
 		SupersededBy:       v.SupersededBy,
+	}
+
+	return res
+}
+
+func encodeDesigningChangeToListChangesResultDesigningChangeTransport(v *highbay.DesigningChange) *ListChangesResultDesigningChangeTransport {
+	res := &ListChangesResultDesigningChangeTransport{
+		ChangeID:        &v.ChangeID,
+		Summary:         &v.Summary,
+		SubmittedAt:     &v.SubmittedAt,
+		ArchitectReadAt: v.ArchitectReadAt,
 	}
 
 	return res
@@ -25373,7 +25644,6 @@ func encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport(v *
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25389,7 +25659,6 @@ func encodeSkepticFindingItemToApproveMergeResultSkepticFindingItemTransport2(v 
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25405,7 +25674,6 @@ func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport(v 
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25421,7 +25689,6 @@ func encodeSkepticFindingItemToConfirmIntentResultSkepticFindingItemTransport2(v
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25437,7 +25704,6 @@ func encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport(
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25453,7 +25719,6 @@ func encodeSkepticFindingItemToDeclineRevisionResultSkepticFindingItemTransport2
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25469,7 +25734,6 @@ func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport(v *hig
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25485,7 +25749,6 @@ func encodeSkepticFindingItemToGetChangeResultSkepticFindingItemTransport2(v *hi
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25501,7 +25764,6 @@ func encodeSkepticFindingItemToGetStudioSnapshotResultSkepticFindingItemTranspor
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25517,7 +25779,6 @@ func encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport(v 
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25533,7 +25794,6 @@ func encodeSkepticFindingItemToProposeChangeResultSkepticFindingItemTransport2(v
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25549,7 +25809,6 @@ func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport(v *
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25565,7 +25824,6 @@ func encodeSkepticFindingItemToReviseChangeResultSkepticFindingItemTransport2(v 
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 
@@ -25581,7 +25839,6 @@ func encodeSkepticFindingItemToSubmitDesignReviewResultSkepticFindingItemTranspo
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		DismissedReason:        v.DismissedReason,
 		StaleTarget:            &v.StaleTarget,
 	}
 

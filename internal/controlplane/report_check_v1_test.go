@@ -216,7 +216,7 @@ func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
 	readDraftForTest(t, cp)
 	writeBuilderDesignFixture(t, filepath.Join(workspace, draftFolderName), first.DesignSource)
 	op := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	card, err := cp.ProposeChange(asCaller("alice@example.com", CallerGuide), &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, asCaller("alice@example.com", CallerGuide), &genhighbay.ProposeChangePayload{
 		ChangeID: "next", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &op,
 	})
 	require.NoError(t, err)

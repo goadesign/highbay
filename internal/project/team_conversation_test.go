@@ -47,13 +47,6 @@ func TestMessageText(t *testing.T) {
 		{name: "the skeptic", payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Check deploy confirmation"}, want: "@skeptic-1 Check deploy confirmation"},
 		{name: "a worker", payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Why two commits?"}, want: "@builder-1 Why two commits?"},
 		{
-			name: "a separate new Change Card",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Add audit exports.", Context: genhighbay.NewContextNewChange(
-				&genhighbay.NewChangeContext{Scope: "separate_card"},
-			)},
-			want: "@guide-1 Add audit exports.\n\n**New Change Card requested:** Prepare a separate change in the draft and save it as a new Change Card with propose_change (do not call revise_change on an existing Change Card).",
-		},
-		{
 			name: "free-form refinement of an existing Change Card",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Support CSV output too.", Context: genhighbay.NewContextRefineChange(
 				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-3"},
@@ -130,24 +123,6 @@ func TestMessageText(t *testing.T) {
 			)},
 			want: "Edge case note.\n\n**About this Story:** Refunds, flow `over-limit`, change `refunds`",
 		},
-		{
-			name: "a Studio canvas gesture sent to the Architect",
-			payload: func() genhighbay.SendTeamMessagePayload {
-				rev, gesture := "rev-3", "split_area_to_service"
-				return genhighbay.SendTeamMessagePayload{
-					To:   "guide",
-					Text: "Extract correlator into its own service.",
-					Context: genhighbay.NewContextStudioKey(&genhighbay.StudioKeyContext{
-						ChangeID:        &change,
-						RequestRevision: &rev,
-						TargetKind:      "area",
-						TargetKey:       "correlator",
-						Gesture:         &gesture,
-					}),
-				}
-			}(),
-			want: "@guide-1 Extract correlator into its own service.\n\n**Studio target:** area `correlator`, gesture `split_area_to_service`, change `refunds`, request revision `rev-3`",
-		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := messageText(&test.payload, guide, skeptic, roles, test.answers, nil)
@@ -163,13 +138,6 @@ func TestMessageText(t *testing.T) {
 	}{
 		{name: "a worker no build has registered", payload: genhighbay.SendTeamMessagePayload{To: "test_writer", Text: "Hello"}, want: "not part of this project's team yet"},
 		{
-			name: "new_change context sent to team",
-			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Add exports", Context: genhighbay.NewContextNewChange(
-				&genhighbay.NewChangeContext{Scope: "separate_card"},
-			)},
-			want: "Send change authoring messages to the Architect.",
-		},
-		{
 			name: "refine_change context sent to builder",
 			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise card", Context: genhighbay.NewContextRefineChange(
 				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-1"},
@@ -180,13 +148,6 @@ func TestMessageText(t *testing.T) {
 			name: "revise_answers context sent to builder",
 			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Revise answers", Context: genhighbay.NewContextReviseAnswers(
 				&genhighbay.ReviseAnswersContext{ChangeID: "refunds", RequestRevision: "rev-1", Answers: map[string]string{"q1": "A"}},
-			)},
-			want: "Send change authoring messages to the Architect.",
-		},
-		{
-			name: "studio_key context sent to builder",
-			payload: genhighbay.SendTeamMessagePayload{To: "builder", Text: "Split area", Context: genhighbay.NewContextStudioKey(
-				&genhighbay.StudioKeyContext{TargetKind: "area", TargetKey: "correlator"},
 			)},
 			want: "Send change authoring messages to the Architect.",
 		},
@@ -207,13 +168,6 @@ func TestMessageText(t *testing.T) {
 			name:    "one multi-byte character past what Chorus stores",
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat("é", chorusTextLimit+1)},
 			want:    "too long",
-		},
-		{
-			name: "studio_key context sent to skeptic",
-			payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Split area", Context: genhighbay.NewContextStudioKey(
-				&genhighbay.StudioKeyContext{TargetKind: "area", TargetKey: "correlator"},
-			)},
-			want: "Send change authoring messages to the Architect.",
 		},
 		{
 			name:    "a mention that takes the text past what Chorus stores",
@@ -365,8 +319,8 @@ func TestSendMessageRefusals(t *testing.T) {
 		},
 		{
 			name: "Change Card authoring context sent to team refuses before starting guide",
-			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "New card", Context: genhighbay.NewContextNewChange(
-				&genhighbay.NewChangeContext{Scope: "separate_card"},
+			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Revise card", Context: genhighbay.NewContextRefineChange(
+				&genhighbay.RefineChangeContext{ChangeID: "refunds", RequestRevision: "rev-1"},
 			)},
 			arrange: func(*testing.T, *Server, *teamFakes) {},
 			want:    "unprocessable",

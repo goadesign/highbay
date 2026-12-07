@@ -61,7 +61,7 @@ func (j *wholeJourney) checkWholeJourneySlice(t *testing.T) {
 	runTestGit(t, j.builderFolder, "commit", "-qm", "Price scones at $2.75")
 	checked := journeyCheck(t, j.builder)
 	require.True(t, checked.Passed, "%s", checked.Message)
-	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), journeyChangeID)
+	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), j.changeID)
 	require.NotNil(t, assignment.AssembledCommit)
 	j.assembled = *assignment.AssembledCommit
 	assert.Equal(t, j.assembled, journeyBranchTip(t, j.dir, "highbay/build-1"))

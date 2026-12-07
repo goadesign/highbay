@@ -49,6 +49,8 @@ type (
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
+		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
+		WakeArchitect(context.Context, string) error
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
@@ -435,7 +437,7 @@ func (c *ControlPlane) StartTeamAgents(ctx context.Context, p *genhighbay.StartT
 	result, err := team.StartAgents(ctx, p.Choices)
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
-		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Start the agents again.")))
+		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then retry starting the agents.")))
 	}
 	return result, err
 }

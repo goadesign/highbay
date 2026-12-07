@@ -42,6 +42,7 @@ const generated = fs.readFileSync(path.join(copiedPage, "src/types.ts"), "utf8")
 fs.writeFileSync(validatorsPath, esbuild.transformSync(generated, { loader: "ts", format: "cjs", target: "node22" }).code);
 const types = require(validatorsPath);
 
+const overview = { version: "version", designing: [], building: [], merged: [], waiting: [], unreadable: [], build_paused: false };
 const base = { team: "bounds", channel: "#bounds", roles: [], saved_choices: {}, dismissed_notices: [], chorus_status: "connected",
   integer_min: 0, integer_max: 2, integer_between: 0,
   number_min: 0.25, number_max: 0.75, number_between: 0 };
@@ -56,27 +57,10 @@ for (const [field, cases] of Object.entries({
   number_between: [[-0.75, false], [-0.5, true], [0, true], [0.5, true], [0.75, false]],
 })) {
   for (const [value, expected] of [...cases, [NaN, false], [Infinity, false], [-Infinity, false], ["1", false]]) {
-    assert.equal(types.ROUTES.get_team.decode({ ...base, [field]: value }), expected, field + "=" + value);
+    assert.equal(types.ROUTES.get_workspace.decode({ ...overview, team: { ...base, [field]: value } }), expected, field + "=" + value);
   }
 }
 
-const saved = { request_revision: "revision", started_at: "2026-11-13T00:00:00Z", in_force: true, taking: { state: "building" },
-  answers: [], examples: [], coverage_statements: [],
-  required_test_count: 0, required_tests: [], builder: { read: false }, test_writer: { read: false, report: 0, tests: { state: "assigned" } } };
-for (const op of ["get_build", "start_build"]) {
-  const answer = (build) => op === "get_build"
-    ? { change_id: "chg", drafted_before_drop: false, build: { state: "started", ...build } }
-    : { build, team: { state: "unavailable", step: "Start herdr-core." } };
-  for (const value of [-1, 0, 1]) {
-    assert.equal(types.ROUTES[op].decode(answer({ ...saved, required_test_count: value })), value >= 0, op + " count=" + value);
-    assert.equal(types.ROUTES[op].decode(answer({ ...saved, test_writer: { ...saved.test_writer, report: value } })), value >= 0, op + " report=" + value);
-  }
-  for (const finding_count of [0, 1, 2]) {
-    assert.equal(types.ROUTES[op].decode(answer({ ...saved, test_writer: { ...saved.test_writer,
-      tests: { state: "needs_changes", finding_count, checked_at: "2026-11-13T00:00:00Z" } } })),
-    finding_count >= 1, op + " finding_count=" + finding_count);
-  }
-}
 for (const cols of [19, 20, 500, 501]) {
   assert.equal(
     types.WEBSOCKET_ROUTES.attach_role_terminal.decodeFrame({ server_frame: { kind: "resize", cols, rows: 30 } }),

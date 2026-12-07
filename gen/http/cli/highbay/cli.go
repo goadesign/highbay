@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|list-changes|wait-for-changes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|dismiss-skeptic-finding|submit-design-review|save-diagram-layout|write-baseline-layout)",
+		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|save-diagram-layout|write-baseline-layout)",
 	}
 }
 
@@ -214,10 +214,30 @@ func ParseEndpoint(
 		highbayApproveAndMergeBodyFlag     = new(cliStringFlag)
 		highbayApproveAndMergeChangeIDFlag = new(cliStringFlag)
 
+		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
 		highbayWaitForChangesFlags     = flag.NewFlagSet("wait-for-changes", flag.ExitOnError)
 		highbayWaitForChangesSinceFlag = new(cliStringFlag)
+
+		highbaySubmitBriefFlags    = flag.NewFlagSet("submit-brief", flag.ExitOnError)
+		highbaySubmitBriefBodyFlag = new(cliStringFlag)
+
+		highbayRecoverBriefSubmissionFlags             = flag.NewFlagSet("recover-brief-submission", flag.ExitOnError)
+		highbayRecoverBriefSubmissionSubmissionKeyFlag = new(cliStringFlag)
+
+		highbayReadSubmittedBriefFlags        = flag.NewFlagSet("read-submitted-brief", flag.ExitOnError)
+		highbayReadSubmittedBriefChangeIDFlag = new(cliStringFlag)
+
+		highbaySendBriefToArchitectFlags        = flag.NewFlagSet("send-brief-to-architect", flag.ExitOnError)
+		highbaySendBriefToArchitectChangeIDFlag = new(cliStringFlag)
+
+		highbayBeginChangeFlags    = flag.NewFlagSet("begin-change", flag.ExitOnError)
+		highbayBeginChangeBodyFlag = new(cliStringFlag)
+
+		highbayGetBriefFlags        = flag.NewFlagSet("get-brief", flag.ExitOnError)
+		highbayGetBriefChangeIDFlag = new(cliStringFlag)
 
 		highbayStartBuildFlags        = flag.NewFlagSet("start-build", flag.ExitOnError)
 		highbayStartBuildBodyFlag     = new(cliStringFlag)
@@ -270,10 +290,6 @@ func ParseEndpoint(
 		highbayAnswerDecisionBodyFlag     = new(cliStringFlag)
 		highbayAnswerDecisionChangeIDFlag = new(cliStringFlag)
 
-		highbayDismissSkepticFindingFlags        = flag.NewFlagSet("dismiss-skeptic-finding", flag.ExitOnError)
-		highbayDismissSkepticFindingBodyFlag     = new(cliStringFlag)
-		highbayDismissSkepticFindingChangeIDFlag = new(cliStringFlag)
-
 		highbaySubmitDesignReviewFlags        = flag.NewFlagSet("submit-design-review", flag.ExitOnError)
 		highbaySubmitDesignReviewBodyFlag     = new(cliStringFlag)
 		highbaySubmitDesignReviewChangeIDFlag = new(cliStringFlag)
@@ -322,6 +338,12 @@ func ParseEndpoint(
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeBodyFlag, "body", "")
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeChangeIDFlag, "change-id", "Change identifier.")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
+	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
+	highbayRecoverBriefSubmissionFlags.Var(highbayRecoverBriefSubmissionSubmissionKeyFlag, "submission-key", "The UUID kept with the submitted browser draft.")
+	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefChangeIDFlag, "change-id", "Server-issued change identifier.")
+	highbaySendBriefToArchitectFlags.Var(highbaySendBriefToArchitectChangeIDFlag, "change-id", "Server-issued change identifier.")
+	highbayBeginChangeFlags.Var(highbayBeginChangeBodyFlag, "body", "")
+	highbayGetBriefFlags.Var(highbayGetBriefChangeIDFlag, "change-id", "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.")
 	highbayStartBuildFlags.Var(highbayStartBuildBodyFlag, "body", "")
 	highbayStartBuildFlags.Var(highbayStartBuildChangeIDFlag, "change-id", "Confirmed Change Card identifier.")
 	highbayDropBuildFlags.Var(highbayDropBuildBodyFlag, "body", "")
@@ -341,8 +363,6 @@ func ParseEndpoint(
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
 	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionBodyFlag, "body", "")
 	highbayAnswerDecisionFlags.Var(highbayAnswerDecisionChangeIDFlag, "change-id", "Change Card identifier.")
-	highbayDismissSkepticFindingFlags.Var(highbayDismissSkepticFindingBodyFlag, "body", "")
-	highbayDismissSkepticFindingFlags.Var(highbayDismissSkepticFindingChangeIDFlag, "change-id", "Change Card identifier.")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
 	highbaySaveDiagramLayoutFlags.Var(highbaySaveDiagramLayoutBodyFlag, "body", "")
@@ -400,8 +420,15 @@ func ParseEndpoint(
 	highbayOpenViewsFlags.Usage = highbayOpenViewsUsage
 	highbayMergeChangeFlags.Usage = highbayMergeChangeUsage
 	highbayApproveAndMergeFlags.Usage = highbayApproveAndMergeUsage
+	highbayGetWorkspaceFlags.Usage = highbayGetWorkspaceUsage
 	highbayListChangesFlags.Usage = highbayListChangesUsage
 	highbayWaitForChangesFlags.Usage = highbayWaitForChangesUsage
+	highbaySubmitBriefFlags.Usage = highbaySubmitBriefUsage
+	highbayRecoverBriefSubmissionFlags.Usage = highbayRecoverBriefSubmissionUsage
+	highbayReadSubmittedBriefFlags.Usage = highbayReadSubmittedBriefUsage
+	highbaySendBriefToArchitectFlags.Usage = highbaySendBriefToArchitectUsage
+	highbayBeginChangeFlags.Usage = highbayBeginChangeUsage
+	highbayGetBriefFlags.Usage = highbayGetBriefUsage
 	highbayStartBuildFlags.Usage = highbayStartBuildUsage
 	highbayDropBuildFlags.Usage = highbayDropBuildUsage
 	highbayGetBuildFlags.Usage = highbayGetBuildUsage
@@ -418,7 +445,6 @@ func ParseEndpoint(
 	highbayReviewVerificationFlags.Usage = highbayReviewVerificationUsage
 	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
 	highbayAnswerDecisionFlags.Usage = highbayAnswerDecisionUsage
-	highbayDismissSkepticFindingFlags.Usage = highbayDismissSkepticFindingUsage
 	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
 	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
 	highbayWriteBaselineLayoutFlags.Usage = highbayWriteBaselineLayoutUsage
@@ -613,11 +639,32 @@ func ParseEndpoint(
 			case "approve-and-merge":
 				epf = highbayApproveAndMergeFlags
 
+			case "get-workspace":
+				epf = highbayGetWorkspaceFlags
+
 			case "list-changes":
 				epf = highbayListChangesFlags
 
 			case "wait-for-changes":
 				epf = highbayWaitForChangesFlags
+
+			case "submit-brief":
+				epf = highbaySubmitBriefFlags
+
+			case "recover-brief-submission":
+				epf = highbayRecoverBriefSubmissionFlags
+
+			case "read-submitted-brief":
+				epf = highbayReadSubmittedBriefFlags
+
+			case "send-brief-to-architect":
+				epf = highbaySendBriefToArchitectFlags
+
+			case "begin-change":
+				epf = highbayBeginChangeFlags
+
+			case "get-brief":
+				epf = highbayGetBriefFlags
 
 			case "start-build":
 				epf = highbayStartBuildFlags
@@ -666,9 +713,6 @@ func ParseEndpoint(
 
 			case "answer-decision":
 				epf = highbayAnswerDecisionFlags
-
-			case "dismiss-skeptic-finding":
-				epf = highbayDismissSkepticFindingFlags
 
 			case "submit-design-review":
 				epf = highbaySubmitDesignReviewFlags
@@ -838,11 +882,31 @@ func ParseEndpoint(
 			case "approve-and-merge":
 				endpoint = c.ApproveAndMerge()
 				data, err = highbayc.BuildApproveAndMergePayload(highbayApproveAndMergeBodyFlag.value, highbayApproveAndMergeChangeIDFlag.value)
+			case "get-workspace":
+				endpoint = c.GetWorkspace()
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
 				endpoint = c.WaitForChanges()
 				data, err = highbayc.BuildWaitForChangesPayload(highbayWaitForChangesSinceFlag.value)
+			case "submit-brief":
+				endpoint = c.SubmitBrief()
+				data, err = highbayc.BuildSubmitBriefPayload(highbaySubmitBriefBodyFlag.value)
+			case "recover-brief-submission":
+				endpoint = c.RecoverBriefSubmission()
+				data, err = highbayc.BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKeyFlag.value)
+			case "read-submitted-brief":
+				endpoint = c.ReadSubmittedBrief()
+				data, err = highbayc.BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeIDFlag.value)
+			case "send-brief-to-architect":
+				endpoint = c.SendBriefToArchitect()
+				data, err = highbayc.BuildSendBriefToArchitectPayload(highbaySendBriefToArchitectChangeIDFlag.value)
+			case "begin-change":
+				endpoint = c.BeginChange()
+				data, err = highbayc.BuildBeginChangePayload(highbayBeginChangeBodyFlag.value)
+			case "get-brief":
+				endpoint = c.GetBrief()
+				data, err = highbayc.BuildGetBriefPayload(highbayGetBriefChangeIDFlag.value)
 			case "start-build":
 				endpoint = c.StartBuild()
 				data, err = highbayc.BuildStartBuildPayload(highbayStartBuildBodyFlag.value, highbayStartBuildChangeIDFlag.value)
@@ -889,9 +953,6 @@ func ParseEndpoint(
 			case "answer-decision":
 				endpoint = c.AnswerDecision()
 				data, err = highbayc.BuildAnswerDecisionPayload(highbayAnswerDecisionBodyFlag.value, highbayAnswerDecisionChangeIDFlag.value)
-			case "dismiss-skeptic-finding":
-				endpoint = c.DismissSkepticFinding()
-				data, err = highbayc.BuildDismissSkepticFindingPayload(highbayDismissSkepticFindingBodyFlag.value, highbayDismissSkepticFindingChangeIDFlag.value)
 			case "submit-design-review":
 				endpoint = c.SubmitDesignReview()
 				data, err = highbayc.BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBodyFlag.value, highbaySubmitDesignReviewChangeIDFlag.value)
@@ -1101,7 +1162,7 @@ func highbayUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] highbay COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    golden-path: Serve the Highbay Golden Path architecture playbook for Goa-AI multi-service agentic platforms.`)
-	fmt.Fprintln(os.Stderr, `    propose-change: Save a new Checkpoint 1 Change Card from a feature request and the caller's analysis of it. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
+	fmt.Fprintln(os.Stderr, `    propose-change: Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
 	fmt.Fprintln(os.Stderr, `    revise-change: Save the next revision of an existing Checkpoint 1 Change Card from the change's complete feature request as it now stands, a note saying what this revision changes and why, and the guide's analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision's request_revision when one waits, otherwise the card's. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft's design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user's review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user's recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.`)
 	fmt.Fprintln(os.Stderr, `    confirm-intent: Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity answers and example table, or adopt the revision the guide proposed beside a confirmed card. Only the user's browser session calls it, from the views page; the guide revises with revise_change and never confirms. Naming the proposed revision's request_revision adopts it: its questions are answered, it becomes the confirmed revision in force under a new request_revision with no approval, and the proposal is gone. While a proposal waits, refining the confirmed revision is refused: adopt or decline the proposal first. Otherwise the request names the card's request_revision: changed answers or examples produce a new request_revision; unchanged ones return the card as it is, with a saved approval returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries. A decision that no option expresses goes to the guide, which records it with revise_change; the user then confirms the resulting revision. The same holds for an option the draft does not implement: when a question names its draft_option, any other answer is refused until the guide has revised the change so the design, Story, examples and preserved behaviors implement it. Every confirmation drops the answers recorded on the change (draft_answers and pending_answers), including one that changes nothing on an agreed card. Confirming also queues the change to build at its agreed revision (see set_build_queue), unless the open build already built or is building that revision; when the queue cannot be saved, the confirmation is still saved and the error says so.`)
 	fmt.Fprintln(os.Stderr, `    get-change: Return the current Change Card, including its request_revision, to its owner, for example after confirm_intent or revise_change refused an edit made against an older revision. The card's fields describe the revision in force; a revision the guide proposed beside a confirmed card is returned in proposed_revision while it waits. Reading never confirms or changes the card. A recorded approval is returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries.`)
@@ -1140,8 +1201,15 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    open-views: Open Highbay's browser workspace at the user's request and return the project's Chorus team, #channel, and guide handle. The project owner mints and opens the private browser link locally; no browser credential is returned to the caller.`)
 	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and lets the build queue start the next change. Repeating the exact already-taken approval is safe.`)
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop and the build queue may start the next change.`)
-	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The views page opens on this list; agents use it to find a change_id. Reading changes nothing.`)
-	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current change list's version as soon as it differs from since, the version of the list the caller last read, or after a bounded wait of a few seconds when nothing changed. The version also changes when a card's get_build view changes (including the builder's branch head_commit or latest check), the owner's Story evaluation starts, finishes or is replaced, or a public fact in get_team or get_live_target changes. The views page keeps one such read open and, only when the version changed, calls list_changes again and, while it shows the Story, get_story_refresh. Each call is traced but never saved in the diagnostics history list_traces reads, so an open page does not push real operations out of view.`)
+	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
+	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.`)
+	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
+	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.`)
+	fmt.Fprintln(os.Stderr, `    recover-brief-submission: Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
+	fmt.Fprintln(os.Stderr, `    read-submitted-brief: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
+	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.`)
+	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
+	fmt.Fprintln(os.Stderr, `    get-brief: Open the saved brief and its local attachment paths for the Architect. The first read records when the Architect opened the brief so the workspace can report it.`)
 	fmt.Fprintln(os.Stderr, `    start-build: Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.`)
 	fmt.Fprintln(os.Stderr, `    drop-build: The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.`)
 	fmt.Fprintln(os.Stderr, `    get-build: Return a change's build when it is the project's open build, with whether the user has taken it: building, passed with the commits to merge, merged, or dropped. not_started when it is not, including a builder-only build whose stored verification settings were removed; start a new build on the views page. Otherwise return the revision built, when, whether each role read its assignment, the builder's branch, while the build is still building its head_commit once the branch advances past the build's base, and its latest completed check_project verdict, the test writer's state with the number of Highbay's findings (never their text), and whether the build is for the change's revision in force. Reading changes nothing; reading the branch tip and deciding merged read the project's repository.`)
@@ -1158,7 +1226,6 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the System Studio snapshot for repository HEAD (when change_id is omitted) or for a Change Card revision (in force or proposed).`)
 	fmt.Fprintln(os.Stderr, `    answer-decision: Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.`)
-	fmt.Fprintln(os.Stderr, `    dismiss-skeptic-finding: Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
@@ -1190,7 +1257,7 @@ func highbayProposeChangeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save a new Checkpoint 1 Change Card from a feature request and the caller's analysis of it. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
+	fmt.Fprintln(os.Stderr, `Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -1705,7 +1772,7 @@ func highbaySendTeamMessageUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"refine_change\",\n         \"value\": {\n            \"change_id\": \"0sb\",\n            \"request_revision\": \"9h4\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"story_flow\",\n         \"value\": {\n            \"change_id\": \"Velit distinctio reiciendis tempora voluptatum ratione.\",\n            \"flow_key\": \"Ea qui voluptatibus.\",\n            \"story\": \"ob\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 }
 
 func highbayStartTeamAgentsUsage() {
@@ -1886,6 +1953,22 @@ func highbayApproveAndMergeUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-and-merge --body '{\n      \"candidate_commit\": \"22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41\",\n      \"report_digest\": \"lq5\",\n      \"request_revision\": \"da4\",\n      \"target_branch\": \"oge\"\n   }' --change-id \"a\"")
 }
 
+func highbayGetWorkspaceUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
+}
+
 func highbayListChangesUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-changes", os.Args[0])
@@ -1893,7 +1976,7 @@ func highbayListChangesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The views page opens on this list; agents use it to find a change_id. Reading changes nothing.`)
+	fmt.Fprintln(os.Stderr, `List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.`)
 
 	// Flags list
 
@@ -1910,7 +1993,7 @@ func highbayWaitForChangesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the current change list's version as soon as it differs from since, the version of the list the caller last read, or after a bounded wait of a few seconds when nothing changed. The version also changes when a card's get_build view changes (including the builder's branch head_commit or latest check), the owner's Story evaluation starts, finishes or is replaced, or a public fact in get_team or get_live_target changes. The views page keeps one such read open and, only when the version changed, calls list_changes again and, while it shows the Story, get_story_refresh. Each call is traced but never saved in the diagnostics history list_traces reads, so an open page does not push real operations out of view.`)
+	fmt.Fprintln(os.Stderr, `Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -since STRING: `)
@@ -1918,6 +2001,114 @@ func highbayWaitForChangesUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay wait-for-changes --since \"x\"")
+}
+
+func highbaySubmitBriefUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-brief", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+}
+
+func highbayRecoverBriefSubmissionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay recover-brief-submission", os.Args[0])
+	fmt.Fprint(os.Stderr, " -submission-key STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -submission-key STRING: The UUID kept with the submitted browser draft.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay recover-brief-submission --submission-key \"f4f77f8d-8317-4158-8504-d61087d0fc59\"")
+}
+
+func highbayReadSubmittedBriefUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay read-submitted-brief", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay read-submitted-brief --change-id \"ok\"")
+}
+
+func highbaySendBriefToArchitectUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay send-brief-to-architect", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-brief-to-architect --change-id \"h5\"")
+}
+
+func highbayBeginChangeUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay begin-change", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay begin-change --body '{\n      \"brief\": \"𐿰\"\n   }'")
+}
+
+func highbayGetBriefUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-brief", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Open the saved brief and its local attachment paths for the Architect. The first read records when the Architect opened the brief so the workspace can report it.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-brief --change-id \"3w\"")
 }
 
 func highbayStartBuildUsage() {
@@ -2212,26 +2403,6 @@ func highbayAnswerDecisionUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decision --body '{\n      \"answer\": \"\U000b49b8\",\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\",\n      \"seen_revision\": \"6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51\"\n   }' --change-id \"h\"")
-}
-
-func highbayDismissSkepticFindingUsage() {
-	// Header with flags
-	fmt.Fprintf(os.Stderr, "%s [flags] highbay dismiss-skeptic-finding", os.Args[0])
-	fmt.Fprint(os.Stderr, " -body JSON")
-	fmt.Fprint(os.Stderr, " -change-id STRING")
-	fmt.Fprintln(os.Stderr)
-
-	// Description
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Record the user's explicit dismissal reason for one landed Skeptic needs_decision finding on the Change Card.`)
-
-	// Flags list
-	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card identifier.`)
-
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay dismiss-skeptic-finding --body '{\n      \"finding_id\": \"e\",\n      \"reason\": \"pjl\",\n      \"request_revision\": \"57aac3c78b2a84bda6d8f8dbdb40022df4c59cb90301c25050a95eeab7bfa0bc\"\n   }' --change-id \"byr\"")
 }
 
 func highbaySubmitDesignReviewUsage() {

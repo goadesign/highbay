@@ -109,6 +109,22 @@ type (
 		// fields describe the revision in force.
 		ProposedRevision *ProposedRevisionItemTransport `json:"proposed_revision,omitempty"`
 	}
+	// BeginChangePayloadTransport is the internal JSON transport type for BeginChangePayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BeginChangePayloadTransport struct {
+		// The person's exact words asking for a new change in this session.
+		Brief *string `json:"brief"`
+	}
+	// BeginChangeResultTransport is the internal JSON transport type for BeginChangeResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BeginChangeResultTransport struct {
+		// Server-issued identity to name in propose_change.
+		ChangeID *string `json:"change_id"`
+	}
 	// CheckProjectPayloadTransport is the internal JSON transport type for CheckProjectPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -437,6 +453,27 @@ type (
 		FilesWritten []string `json:"files_written"`
 		// Publication warnings that do not prevent using the generated mocks.
 		Warnings []string `json:"warnings"`
+	}
+	// GetBriefPayloadTransport is the internal JSON transport type for GetBriefPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetBriefPayloadTransport struct {
+		// Server-issued change identifier from begin_change, list_changes, or a notice
+		// in the project channel.
+		ChangeID *string `json:"change_id"`
+	}
+	// GetBriefResultTransport is the internal JSON transport type for GetBriefResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetBriefResultTransport struct {
+		// Server-issued identity to name in propose_change.
+		ChangeID *string `json:"change_id"`
+		// The person's submitted words.
+		Brief *string `json:"brief"`
+		// The local files submitted with the brief, in attachment order.
+		Attachments []*ArchitectBriefFileTransport `json:"attachments"`
 	}
 	// GetBuildPayloadTransport is the internal JSON transport type for GetBuildPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -924,10 +961,13 @@ type (
 	ListChangesResultTransport struct {
 		// Saved Change Cards, most recently saved first.
 		Changes []*ChangeListItemTransport `json:"changes"`
-		// Opaque value for change detection. It changes whenever the listed cards, a
-		// card's get_build view (including the builder's branch head_commit and latest
-		// check), approval_available, initializing_phase, the owner's Story
-		// evaluation, get_team, get_team_conversation, get_live_target, target_branch,
+		// Saved briefs without a Change Card, most recently submitted first.
+		Designing []*DesigningChangeTransport `json:"designing"`
+		// Opaque value for change detection. It changes whenever a brief is saved or
+		// first opened by the Architect, the listed cards, a card's get_build view
+		// (including the builder's branch head_commit and latest check),
+		// approval_available, initializing_phase, the owner's Story evaluation,
+		// get_team, get_team_conversation, get_live_target, target_branch,
 		// build_queue, build_paused or open_build changes; list_changes items carry no
 		// build or branch fields, so read get_build for those facts. Compare it only
 		// for equality.
@@ -1093,7 +1133,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ProposeChangePayloadTransport struct {
-		// Unique change identifier.
+		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID *string `json:"change_id"`
 		// The user's feature request in their terms, without adding capabilities,
 		// devices, or environment assumptions the user did not state.
@@ -1737,6 +1777,16 @@ type (
 		// or written_tests with their commit and a notice.
 		TestSource *ApprovalTestSource `json:"test_source"`
 	}
+	// ArchitectBriefFileTransport is the internal JSON transport type for ArchitectBriefFileTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ArchitectBriefFileTransport struct {
+		// Original file name supplied by the person.
+		Name *string `json:"name"`
+		// Absolute path to the saved file.
+		Path *string `json:"path"`
+	}
 	// BuildBuildingTransport is the internal JSON transport type for BuildBuildingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2134,6 +2184,20 @@ type (
 		// go.mod.
 		Files map[string]string `json:"files"`
 	}
+	// DesigningChangeTransport is the internal JSON transport type for DesigningChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesigningChangeTransport struct {
+		// The change to open, or to name in get_brief before making its first proposal.
+		ChangeID *string `json:"change_id"`
+		// An excerpt of the submitted brief for choosing a change from the list.
+		Summary *string `json:"summary"`
+		// When Highbay first committed the brief.
+		SubmittedAt *string `json:"submitted_at"`
+		// When the Architect first opened the brief. Absent until that read succeeds.
+		ArchitectReadAt *string `json:"architect_read_at,omitempty"`
+	}
 	// DraftCorrectionTransport is the internal JSON transport type for DraftCorrectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2495,8 +2559,6 @@ type (
 		ReviewedRevision *string `json:"reviewed_revision"`
 		// Decision key whose AddressesFinding(id) links to this finding, when present.
 		AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-		// User-supplied reason when explicitly dismissed via dismiss_skeptic_finding.
-		DismissedReason *string `json:"dismissed_reason,omitempty"`
 		// True when carry-forward detected that target_key was modified or removed
 		// after reviewed_revision.
 		StaleTarget *bool `json:"stale_target"`

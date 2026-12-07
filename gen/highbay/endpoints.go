@@ -55,8 +55,15 @@ type Endpoints struct {
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
+	GetWorkspace                goa.Endpoint
 	ListChanges                 goa.Endpoint
 	WaitForChanges              goa.Endpoint
+	SubmitBrief                 goa.Endpoint
+	RecoverBriefSubmission      goa.Endpoint
+	ReadSubmittedBrief          goa.Endpoint
+	SendBriefToArchitect        goa.Endpoint
+	BeginChange                 goa.Endpoint
+	GetBrief                    goa.Endpoint
 	StartBuild                  goa.Endpoint
 	DropBuild                   goa.Endpoint
 	GetBuild                    goa.Endpoint
@@ -73,7 +80,6 @@ type Endpoints struct {
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
 	AnswerDecision              goa.Endpoint
-	DismissSkepticFinding       goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
 	SaveDiagramLayout           goa.Endpoint
 	WriteBaselineLayout         goa.Endpoint
@@ -132,8 +138,15 @@ func NewEndpoints(s Service) *Endpoints {
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
+		GetWorkspace:                NewGetWorkspaceEndpoint(s),
 		ListChanges:                 NewListChangesEndpoint(s),
 		WaitForChanges:              NewWaitForChangesEndpoint(s),
+		SubmitBrief:                 NewSubmitBriefEndpoint(s),
+		RecoverBriefSubmission:      NewRecoverBriefSubmissionEndpoint(s),
+		ReadSubmittedBrief:          NewReadSubmittedBriefEndpoint(s),
+		SendBriefToArchitect:        NewSendBriefToArchitectEndpoint(s),
+		BeginChange:                 NewBeginChangeEndpoint(s),
+		GetBrief:                    NewGetBriefEndpoint(s),
 		StartBuild:                  NewStartBuildEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
 		GetBuild:                    NewGetBuildEndpoint(s),
@@ -150,7 +163,6 @@ func NewEndpoints(s Service) *Endpoints {
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		AnswerDecision:              NewAnswerDecisionEndpoint(s),
-		DismissSkepticFinding:       NewDismissSkepticFindingEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
 		SaveDiagramLayout:           NewSaveDiagramLayoutEndpoint(s),
 		WriteBaselineLayout:         NewWriteBaselineLayoutEndpoint(s),
@@ -199,8 +211,15 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
+	e.GetWorkspace = m(e.GetWorkspace)
 	e.ListChanges = m(e.ListChanges)
 	e.WaitForChanges = m(e.WaitForChanges)
+	e.SubmitBrief = m(e.SubmitBrief)
+	e.RecoverBriefSubmission = m(e.RecoverBriefSubmission)
+	e.ReadSubmittedBrief = m(e.ReadSubmittedBrief)
+	e.SendBriefToArchitect = m(e.SendBriefToArchitect)
+	e.BeginChange = m(e.BeginChange)
+	e.GetBrief = m(e.GetBrief)
 	e.StartBuild = m(e.StartBuild)
 	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
@@ -217,7 +236,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.AnswerDecision = m(e.AnswerDecision)
-	e.DismissSkepticFinding = m(e.DismissSkepticFinding)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
 	e.WriteBaselineLayout = m(e.WriteBaselineLayout)
@@ -570,6 +588,14 @@ func NewApproveAndMergeEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewGetWorkspaceEndpoint returns an endpoint function that calls the method
+// "get_workspace" of service "highbay".
+func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.GetWorkspace(ctx)
+	}
+}
+
 // NewListChangesEndpoint returns an endpoint function that calls the method
 // "list_changes" of service "highbay".
 func NewListChangesEndpoint(s Service) goa.Endpoint {
@@ -584,6 +610,60 @@ func NewWaitForChangesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*WaitForChangesPayload)
 		return s.WaitForChanges(ctx, p)
+	}
+}
+
+// NewSubmitBriefEndpoint returns an endpoint function that calls the method
+// "submit_brief" of service "highbay".
+func NewSubmitBriefEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SubmitBriefPayload)
+		return s.SubmitBrief(ctx, p)
+	}
+}
+
+// NewRecoverBriefSubmissionEndpoint returns an endpoint function that calls
+// the method "recover_brief_submission" of service "highbay".
+func NewRecoverBriefSubmissionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RecoverBriefSubmissionPayload)
+		return s.RecoverBriefSubmission(ctx, p)
+	}
+}
+
+// NewReadSubmittedBriefEndpoint returns an endpoint function that calls the
+// method "read_submitted_brief" of service "highbay".
+func NewReadSubmittedBriefEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ReadSubmittedBriefPayload)
+		return s.ReadSubmittedBrief(ctx, p)
+	}
+}
+
+// NewSendBriefToArchitectEndpoint returns an endpoint function that calls the
+// method "send_brief_to_architect" of service "highbay".
+func NewSendBriefToArchitectEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SendBriefToArchitectPayload)
+		return nil, s.SendBriefToArchitect(ctx, p)
+	}
+}
+
+// NewBeginChangeEndpoint returns an endpoint function that calls the method
+// "begin_change" of service "highbay".
+func NewBeginChangeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*BeginChangePayload)
+		return s.BeginChange(ctx, p)
+	}
+}
+
+// NewGetBriefEndpoint returns an endpoint function that calls the method
+// "get_brief" of service "highbay".
+func NewGetBriefEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetBriefPayload)
+		return s.GetBrief(ctx, p)
 	}
 }
 
@@ -726,15 +806,6 @@ func NewAnswerDecisionEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*AnswerDecisionPayload)
 		return s.AnswerDecision(ctx, p)
-	}
-}
-
-// NewDismissSkepticFindingEndpoint returns an endpoint function that calls the
-// method "dismiss_skeptic_finding" of service "highbay".
-func NewDismissSkepticFindingEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*DismissSkepticFindingPayload)
-		return s.DismissSkepticFinding(ctx, p)
 	}
 }
 

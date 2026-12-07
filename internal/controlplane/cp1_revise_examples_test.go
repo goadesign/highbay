@@ -61,7 +61,7 @@ func TestProposeChangeAssignsDefaultExampleIDs_Decision2A(t *testing.T) {
 	}`
 	cp := newControlPlane(t, Options{})
 
-	card, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "feat-refunds-1",
 		Prompt:   "Instant refunds under $50.",
 	}, proposalJSON))
@@ -102,7 +102,7 @@ func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
 	}`
 	cp := newControlPlane(t, Options{})
 
-	card1, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "search-feature",
 		Prompt:   "Search products.",
 	}, proposalJSON))
@@ -173,7 +173,7 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		}`
 		cp := newControlPlane(t, Options{})
 
-		card1, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+		card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 			ChangeID: "chg-gap",
 			Prompt:   "Feature.",
 		}, proposalJSON))
@@ -234,7 +234,7 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		}`
 		cp := newControlPlane(t, Options{})
 
-		card1, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+		card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 			ChangeID: "chg-retired",
 			Prompt:   "Feature.",
 		}, proposalJSON))
@@ -283,7 +283,7 @@ func TestReviseChangeRejectsOmittedPriorExampleID_Decision1A(t *testing.T) {
 	}`
 	cp := newControlPlane(t, Options{})
 
-	card1, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-omission",
 		Prompt:   "Feature.",
 	}, proposalJSON))
@@ -410,7 +410,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			}`
 			cp := newControlPlane(t, Options{})
 
-			card1, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+			card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 				ChangeID: "chg-test",
 				Prompt:   "Feature.",
 			}, proposalJSON))
@@ -488,7 +488,7 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 
 	cp := newControlPlane(t, Options{})
 
-	r1, err := cp.ProposeChange(aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	r1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-ws-ids",
 		Prompt:   "Initial feature.",
 	}, proposeR1JSON))

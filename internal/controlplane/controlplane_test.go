@@ -81,7 +81,7 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 	require.NoError(t, os.WriteFile(filepath.Join(workspace, "design", "design.go"), []byte("package design // orders service"), 0o644))
 	cp := newControlPlane(t, Options{WorkspaceDir: workspace})
 	designSrc := "" // Intent before initialization does not inspect project design files.
-	if _, err := cp.ProposeChange(context.Background(), &genhighbay.ProposeChangePayload{
+	if _, err := proposeWithBriefFixture(t, cp, context.Background(), &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-refund-50",
 		Prompt:   "Refunds under $50 should be automatic, otherwise ask a manager.",
 
@@ -90,7 +90,7 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 		t.Fatal("expected unauthenticated ProposeChange to fail")
 	}
 
-	proposed, err := cp.ProposeChange(aliceCtx, &genhighbay.ProposeChangePayload{
+	proposed, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-refund-50",
 		Prompt:   "Refunds under $50 should be automatic, otherwise ask a manager.",
 
@@ -116,13 +116,13 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 	require.True(t, ok)
 	assert.Equal(t, designSrc, stored.designSource)
 
-	// Attempting to overwrite an existing change_id must be rejected.
-	_, err = cp.ProposeChange(bobCtx, &genhighbay.ProposeChangePayload{
+	// A different owner cannot use the saved brief to replace or discover the change.
+	_, err = proposeWithBriefFixture(t, cp, bobCtx, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-refund-50",
 		Prompt:   "Attempt to clobber Alice's change_id",
 		Analysis: refundAnalysis("Clobber"),
 	})
-	assertServiceError(t, err, "conflict")
+	assertServiceError(t, err, "not_found")
 
 	answers := map[string]string{
 		"chg-refund-50-ambiguity-01": "item_subtotal_cents",
@@ -163,7 +163,7 @@ func TestProposeChangeWaitsForUserWithoutQuestions(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(ws, "design", "design.go"), []byte("package design // refunds\n"), 0o644))
 	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), WorkspaceDir: ws})
 
-	card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-instant",
 		Prompt:   "Refunds up to $50 are instant.",
 		Analysis: refundAnalysis("Refunds up to $50 are instant."),
@@ -199,7 +199,7 @@ func TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cp := newControlPlane(t, Options{CardsDir: t.TempDir(), WorkspaceDir: tc.workspace})
-			card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
+			card, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
 				ChangeID: "chg", Prompt: "Refunds up to $50 are instant.",
 				Analysis: refundAnalysis("Refunds up to $50 are instant."),
 			})
@@ -302,6 +302,7 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 
 	// A repeated option is a rule across list elements: the service rejects
 	// it as unprocessable over both transports.
+	saveBriefFixture(t, cp, "alice@example.com", "chg", "Refunds up to $50 are instant.")
 	duplicate := analysis(strings.Replace(valid, `"ambiguities":[]`, `"ambiguities":[{"question":"Is $50.00 itself instant?","options":["instant"," instant "]}]`, 1))
 	res, err := adapter.ToolsCall(alice, &genmcpadapter.ToolsCallPayload{Name: "propose_change", Arguments: json.RawMessage(duplicate)})
 	require.NoError(t, err)
@@ -336,6 +337,7 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 	assert.False(t, saved, "no rejected analysis saves a card")
 
 	// The same complete analysis is accepted over both transports.
+	saveBriefFixture(t, cp, "alice@example.com", "chg-http", "Refunds up to $50 are instant.")
 	res, err = adapter.ToolsCall(alice, &genmcpadapter.ToolsCallPayload{Name: "propose_change", Arguments: json.RawMessage(analysis(valid))})
 	require.NoError(t, err)
 	complete, ok = res.Outcome.AsComplete()
@@ -407,7 +409,7 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 		{"change_id not valid UTF-8", "chg\xff", refundAnalysis("Refunds up to $50 are instant."), "invalid UTF-8"},
 	} {
 		t.Run("propose "+tc.name, func(t *testing.T) {
-			_, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: tc.changeID, Prompt: "Refunds up to $50 are instant.", Analysis: tc.analysis})
+			_, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{ChangeID: tc.changeID, Prompt: "Refunds up to $50 are instant.", Analysis: tc.analysis})
 			assertServiceError(t, err, "unprocessable")
 			assert.ErrorContains(t, err, tc.want)
 			_, ok, err := cp.cards.load(tc.changeID)
@@ -659,6 +661,7 @@ var _ = Service("orders", func() {
 		toolNames = append(toolNames, tool.Name)
 	}
 	assert.ElementsMatch(t, []string{
+		"begin_change", "get_brief",
 		"propose_change", "revise_change", "confirm_intent", "get_change", "configure_model", "init_project", "generate_code", "preview_architecture", "draft_override", "approve_merge", "diff",
 		"start_live_target", "stop_live_target", "get_live_target", "open_views",
 		"verify_change", "get_verification", "review_verification", "list_verifications",
@@ -985,7 +988,7 @@ func mustPropose(
 	analysis *genhighbay.CP1Analysis,
 ) *genhighbay.ChangeCardResult {
 	t.Helper()
-	card, err := cp.ProposeChange(ctx, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: prompt, Analysis: analysis})
+	card, err := proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: prompt, Analysis: analysis})
 	require.NoError(t, err)
 	return card
 }

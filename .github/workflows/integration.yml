@@ -127,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [pages-first, pages-remaining, controlplane-first, controlplane-remaining, compiler-first, testwriter-remaining, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
+        group: [pages, controlplane-first, controlplane-remaining, compiler-first, testwriter-remaining, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -142,7 +142,7 @@ jobs:
       # group runs project page tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: >-
-          matrix.group == 'pages-first' || matrix.group == 'pages-remaining' ||
+          matrix.group == 'pages' ||
           matrix.group == 'other-concurrency'
         with:
           node-version: 26.0.0
@@ -150,7 +150,7 @@ jobs:
           cache-dependency-path: ui/checkpoint/package-lock.json
       - name: Install page test dependencies
         if: >-
-          matrix.group == 'pages-first' || matrix.group == 'pages-remaining' ||
+          matrix.group == 'pages' ||
           matrix.group == 'other-concurrency'
         run: npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
       - name: Prefetch fixed compiler fixture inputs

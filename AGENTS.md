@@ -156,6 +156,12 @@ evidence.
   `highbay-ux-review` once as journey evidence rather than repeating full
   walkthroughs in every package test. Keep examples and starters focused on
   CP1–CP5 through the real CLI/MCP entrypoints.
+- On a fresh project, ask what the person wants to build without assuming a
+  sample name or domain. Use one instruction per field, and remove labels
+  that repeat the step, the user's turn, or an empty status. Use a labeled
+  control to open submitted words from later stages. Name Project channel where it
+  opens, preserve a reader's place as messages arrive, and open a terminal
+  from the agent it belongs to.
 
 ## 3. Ownership, Goa contracts, and Goa-AI runtime rules
 
@@ -340,9 +346,9 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 
 ## 6. Documentation, Positioning, and Repository Safety
 
-- **Before Highbay v1.0.0:** Update callers and current documentation as
-  contracts change. Backward compatibility and upgrade instructions are
-  optional during initial development.
+- **Before Highbay v1.0.0:** Update callers and stored formats in place.
+  Remove superseded paths in the same change. Keep the documentation
+  focused on current use and omit upgrade instructions.
 - **Documentation & positioning:** Update affected docs in the same change:
   [README.md](README.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md),
   [docs/REFERENCE.md](docs/REFERENCE.md),

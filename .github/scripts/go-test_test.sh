@@ -120,7 +120,7 @@ bash "$fixture/.github/scripts/test-root.sh" designeval
 } > "$scratch/expected"
 cmp "$scratch/expected" "$WRAPPER_TEST_CALLS"
 
-for arguments in '' unknown 'pages-first extra'; do
+for arguments in '' unknown 'pages extra'; do
   if bash "$fixture/.github/scripts/test-root.sh" $arguments > "$scratch/output" 2>&1; then
     echo "Root selection accepted invalid arguments: $arguments" >&2
     exit 1

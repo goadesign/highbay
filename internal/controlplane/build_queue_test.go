@@ -742,7 +742,7 @@ func proposeQueueChange(t *testing.T, cp *ControlPlane, repo, changeID string) *
 	cp.storyRefreshMu.Unlock()
 
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
-	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         changeID,
 		Prompt:           "Build " + changeID,
 		StoryRefreshOpID: &opID,

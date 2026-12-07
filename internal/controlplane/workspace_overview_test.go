@@ -1,0 +1,169 @@
+// These tests exercise the project facts used by the browser workspace.
+package controlplane
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// TestWorkspaceKeepsReadableChanges proves that a damaged card cannot hide
+// another proposal, duplicate an accepted brief, or expose untrusted identity.
+func TestWorkspaceKeepsReadableChanges(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
+		Roles: []*genhighbay.TeamRoleState{{
+			Role: "builder", Handle: "builder", State: "needs_you", Attention: "permission",
+		}},
+	}}
+	cp := newControlPlane(t, Options{
+		Team: &TeamBinding{Owner: "alice", Service: team},
+	})
+	cp.changesWait = 30 * time.Millisecond
+	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "guide", Kind: CallerGuide})
+	readable := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds",
+		&genhighbay.CP1AnalysisAmbiguity{Question: "Which limit applies?", Options: []string{"$50", "$100"}},
+	))
+	owned := mustPropose(t, cp, guide, "credits", "Record credits", refundAnalysis("Record credits"))
+	initial, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, initial.Waiting, 4, "two proposals, one question, and one agent request")
+	listed, err := cp.ListChanges(guide)
+	require.NoError(t, err)
+	assert.Equal(t, listed.Version, initial.Version)
+
+	path := cp.cards.path(owned.ChangeID)
+	good, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+	partial, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, partial.Designing, 1)
+	assert.Equal(t, readable.ChangeID, partial.Designing[0].ChangeID)
+	require.Len(t, partial.Waiting, 3)
+	var questions []*genhighbay.WorkspaceQuestion
+	for _, item := range partial.Waiting {
+		if question, ok := item.Request.AsQuestion(); ok {
+			questions = append(questions, question)
+		}
+	}
+	require.Len(t, questions, 1)
+	assert.Equal(t, "Which limit applies?", questions[0].Prompt)
+	assert.Equal(t, readable.RequestRevision, questions[0].RequestRevision)
+	require.Len(t, partial.Unreadable, 1)
+	assert.Equal(t, owned.ChangeID, derefStr(partial.Unreadable[0].ChangeID))
+	assert.Equal(t, "Record credits", derefStr(partial.Unreadable[0].Summary))
+	_, err = cp.ListChanges(guide)
+	require.ErrorContains(t, err, "saved change cards could not be read")
+
+	// A damaged file without an owner-proven brief contributes a warning and
+	// changes the version even though the readable data did not change.
+	orphan := cp.cards.path("untrusted identity")
+	require.NoError(t, os.WriteFile(orphan, []byte(`{"card":{"change_id":"untrusted identity"}}`), 0o600))
+	waited, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: partial.Version})
+	require.NoError(t, err)
+	assert.NotEqual(t, partial.Version, waited.Version)
+	withOrphan, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, waited.Version, withOrphan.Version)
+	require.Len(t, withOrphan.Unreadable, 2)
+	assert.Contains(t, withOrphan.Unreadable, &genhighbay.UnreadableWorkspaceChange{})
+	nonOwner := WithPrincipal(t.Context(), Principal{ID: "bob", CallerID: "browser", Kind: CallerUser})
+	_, err = cp.GetWorkspace(nonOwner)
+	require.Error(t, err)
+
+	require.NoError(t, os.Remove(orphan))
+	require.NoError(t, os.WriteFile(path, good, 0o600))
+	waited, err = cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: withOrphan.Version})
+	require.NoError(t, err)
+	assert.Equal(t, initial.Version, waited.Version, "repair wakes the browser and restores its readable state")
+	repaired, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, repaired.Unreadable)
+	assert.Equal(t, initial.Waiting, repaired.Waiting)
+}
+
+// TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged proves that a corrupt
+// or missing brief manifest cannot hide other saved work or expose brief text.
+func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	cp.changesWait = 30 * time.Millisecond
+	owner := "alice@example.com"
+	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
+	guide := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "guide", Kind: CallerGuide})
+	saved := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds"))
+	saveBriefFixture(t, cp, owner, "credits", "Keep track of credits")
+	initial, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, initial.Designing, 2)
+
+	manifest := filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName("credits"), briefManifest)
+	good, err := os.ReadFile(manifest)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(manifest, []byte("{"), 0o600))
+	partial, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, partial.Designing, 1)
+	assert.Equal(t, saved.ChangeID, partial.Designing[0].ChangeID)
+	assert.Equal(t, []*genhighbay.UnreadableWorkspaceChange{{}}, partial.Unreadable)
+	assert.Equal(t, initial.Waiting, partial.Waiting)
+	woke, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: initial.Version})
+	require.NoError(t, err)
+	assert.Equal(t, partial.Version, woke.Version)
+	assert.NotEqual(t, initial.Version, woke.Version)
+	_, err = cp.ListChanges(guide)
+	require.ErrorContains(t, err, "saved briefs could not be read")
+
+	require.NoError(t, os.Remove(manifest))
+	missing, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, partial.Unreadable, missing.Unreadable)
+	assert.Equal(t, partial.Version, missing.Version)
+	require.NoError(t, os.WriteFile(manifest, good, 0o600))
+	woke, err = cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: missing.Version})
+	require.NoError(t, err)
+	assert.Equal(t, initial.Version, woke.Version)
+}
+
+// TestWorkspaceVerdictNamesTheOpenBuild verifies the identity the workspace
+// exposes when a build is ready for review, including after a newer agreement.
+func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
+	t.Parallel()
+	overview := &genhighbay.WorkspaceOverview{}
+	row := &genhighbay.WorkspaceChange{ChangeID: "refunds", Summary: "Cap refunds"}
+	open := &genhighbay.OpenBuildSummary{
+		ChangeID: row.ChangeID, RequestRevision: "agreed-revision", StartedAt: "2026-11-06T00:00:00Z",
+	}
+	held := &genhighbay.StartedBuild{
+		InForce: true,
+		Taking:  genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "passed-run"}),
+		Slices:  []*genhighbay.BuilderSliceProgressItem{{State: "checked"}, {State: "active"}},
+	}
+	addWorkspaceBuild(overview, row, open, held)
+	require.Len(t, overview.Waiting, 1)
+	verdict, ok := overview.Waiting[0].Request.AsVerdict()
+	require.True(t, ok)
+	assert.Equal(t, open.RequestRevision, verdict.RequestRevision)
+	assert.Equal(t, open.StartedAt, verdict.StartedAt)
+	assert.Equal(t, "passed-run", verdict.RunID)
+	assert.Equal(t, "verified", row.State)
+	require.NotNil(t, overview.OpenBuild.CheckedSlices)
+	require.NotNil(t, overview.OpenBuild.TotalSlices)
+	assert.Equal(t, 1, *overview.OpenBuild.CheckedSlices)
+	assert.Equal(t, 2, *overview.OpenBuild.TotalSlices)
+	assert.Nil(t, overview.TargetBranch, "the build can be reviewed without a checked-out target")
+
+	held.InForce = false
+	overview.Waiting = nil
+	addWorkspaceBuild(overview, row, open, held)
+	assert.Empty(t, overview.Waiting)
+	assert.Equal(t, "building", row.State)
+}

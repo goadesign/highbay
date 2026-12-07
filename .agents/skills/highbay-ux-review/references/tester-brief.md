@@ -20,7 +20,7 @@ and brings back their step reports.
 - The complete text of each proposal the page showed, saved word for word
   beside the screen record's frames.
 - The screen record of each attempt, `{{TESTER}}/attempt-<N>/screen/`: timed
-  frames of the browser workspace, including Conversation and Terminal,
+  frames of the browser workspace, including Project channel and agent terminals,
   indexed in `screen-log.md`. If the user attaches an existing session,
   the record may include that client. View the frames themselves.
 - Your own notes file, `{{TESTER}}/observations.md`, which you keep up to
@@ -77,8 +77,9 @@ excuse things a real user cannot see.
    Separate installation/setup, later user-entered terminal commands,
    commands the coding agent runs internally, and harness-only invocations. Include agreement,
    build, verification, approval and merge as distinct outcomes, and record
-   whether the user can start the Architect, send it a message, read its
-   reply, open a role's Terminal, and recover the current work after
+   whether the user can submit a brief, see it saved before the Architect opens
+   it, send a Project channel message, read the reply, open the relevant agent's
+   terminal, and recover the current work after
    reloading the tab. Cover applicable choices: attaching an existing
    session as the Architect, one installed family, builder-only configured tests, saved choices and dismissed
    notices, agreeing without waiting for the Skeptic, a Decision answer the

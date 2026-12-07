@@ -66,6 +66,8 @@ type (
 		// draftFolder is the guide's draft of the project's design, which its
 		// first Story refresh makes and where it drafts every flow.
 		draftFolder string
+		// changeID, muffinID and bagelID are allocated by Highbay when each brief is saved.
+		changeID, muffinID, bagelID string
 		// proposed and confirmed are the first change's revisions before and
 		// after the user confirmed it; confirmed is the agreed revision build 1
 		// is for.
@@ -97,9 +99,6 @@ type (
 )
 
 const (
-	// journeyChangeID is the first change the guide proposes, the one build 1
-	// builds, verifies and the user merges.
-	journeyChangeID = "add-scone-price"
 	// journeyDraftFolder is the guide's draft folder inside the project
 	// folder, as the control plane names it (draftFolderName).
 	journeyDraftFolder = ".highbay-draft"
@@ -380,7 +379,7 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 	assert.Equal(t, filepath.Join(j.dir, journeyDraftFolder), seed.DraftFolder,
 		"the guide drafts in its own folder inside the project folder")
 	j.draftFolder = seed.DraftFolder
-	j.proposed, j.confirmed = j.agreeChange(t, journeySconeProposal)
+	j.changeID, j.proposed, j.confirmed = j.agreeChange(t, journeySconeProposal)
 
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"),
 		"the draft and the agreed change leave the project's git status empty")
@@ -397,7 +396,7 @@ func (j *wholeJourney) proposeAndConfirm(t *testing.T) {
 // branches without changing the project's git status. The Test Writer reads
 // the required scenarios and their concrete examples from its assignment.
 func (j *wholeJourney) startBuild(t *testing.T) {
-	started := j.awaitQueuedBuild(t, journeyChangeID)
+	started := j.awaitQueuedBuild(t, j.changeID)
 	assert.Equal(t, j.confirmed, started.RequestRevision)
 	assert.True(t, started.InForce)
 	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")
@@ -447,8 +446,8 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 		trustedSuiteCall(t, ctx, j.builder, "list_builder_assignments", []byte(`{}`)))
 	require.NoError(t, err)
 	require.Len(t, listed.Assignments, 1)
-	assert.Equal(t, journeyChangeID, listed.Assignments[0].ChangeID)
-	built := j.readBuilderAssignment(t, ctx, journeyChangeID)
+	assert.Equal(t, j.changeID, listed.Assignments[0].ChangeID)
+	built := j.readBuilderAssignment(t, ctx, j.changeID)
 	j.builderFolder = built.WorkingFolder
 	require.Equal(t, buildCopyDir, j.builderFolder)
 	assert.Equal(t, j.confirmed, built.RequestRevision)
@@ -461,7 +460,7 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 		trustedSuiteCall(t, ctx, j.testWriter, "list_test_writer_assignments", []byte(`{}`)))
 	require.NoError(t, err)
 	require.Len(t, tests.Assignments, 1)
-	assert.Equal(t, journeyChangeID, tests.Assignments[0].ChangeID)
+	assert.Equal(t, j.changeID, tests.Assignments[0].ChangeID)
 	// The Story table declares the required tests, and the suite generated
 	// from it the hook each one calls.
 	table := filepath.Join(copyDir, "eval", "design", "story_tests.go")
@@ -472,7 +471,7 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	)
 	// The first read prepares the required tests under the server's own
 	// build-start limit, so it waits as long as a start does.
-	assignment := j.readTestWriterAssignment(t, stepContext(t, journeyStepWait), journeyChangeID)
+	assignment := j.readTestWriterAssignment(t, stepContext(t, journeyStepWait), j.changeID)
 	assert.Contains(t, journeyFile(t, table), sconeRow,
 		"the test writer's first read writes the Story's required tests into its copy")
 	assert.Contains(t, journeyFile(t, suite), sconeHook,
@@ -497,9 +496,9 @@ func (j *wholeJourney) refuseEarlierReport(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	refused := journeyRefusal(t, ctx, j.testWriter, "report_tests_finished",
-		j.journeyReportArgs(t, journeyChangeID, j.proposed))
+		j.journeyReportArgs(t, j.changeID, j.proposed))
 	assert.Contains(t, refused, fmt.Sprintf("is for request_revision %q, not %q", j.confirmed, j.proposed))
-	assignment := j.readTestWriterAssignment(t, ctx, journeyChangeID)
+	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
 	assert.Equal(t, genhighbay.TestsKindAssigned, assignment.Progress.Tests.Kind(),
 		"a refused report changes nothing")
 }
@@ -511,10 +510,10 @@ func (j *wholeJourney) refuseUnacceptedVerification(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	refused := journeyRefusal(t, ctx, j.builder, "verify_change",
-		journeyVerifyArgs(t, journeyChangeID, j.confirmed, j.assembled))
+		journeyVerifyArgs(t, j.changeID, j.confirmed, j.assembled))
 	assert.Contains(t, refused, "the tests of this build are not accepted; their state is assigned")
 	assert.Contains(t, refused, "the test writer writes the required tests and reports them finished")
-	assert.Empty(t, listRuns(t, ctx, j.builder, journeyChangeID), "a refused verification starts no run")
+	assert.Empty(t, listRuns(t, ctx, j.builder, j.changeID), "a refused verification starts no run")
 }
 
 // sendBackOutsideChange has the test writer change the README at the top of
@@ -528,7 +527,7 @@ func (j *wholeJourney) sendBackOutsideChange(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(readme, append(raw, "\nThe test writer's notes.\n"...), 0o644))
 
-	build := j.reportTests(t, stepContext(t, journeyCheckWait), journeyChangeID, j.confirmed, 1)
+	build := j.reportTests(t, stepContext(t, journeyCheckWait), j.changeID, j.confirmed, 1)
 	ctx := stepContext(t, journeyQuickWait)
 	needs, ok := build.TestWriter.Tests.AsNeedsChanges()
 	require.True(t, ok, "the report is sent back: %s", build.TestWriter.Tests.Kind())
@@ -536,31 +535,31 @@ func (j *wholeJourney) sendBackOutsideChange(t *testing.T) {
 	for role, client := range map[string]*genmcphighbay.Client{
 		"guide": j.guide, "builder": j.builder, "test writer": j.testWriter,
 	} {
-		seen := readBuild(t, ctx, client, journeyChangeID)
+		seen := readBuild(t, ctx, client, j.changeID)
 		assert.Equal(t, build.TestWriter.Tests, seen.TestWriter.Tests, "the %s sees the count", role)
 	}
-	page, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: journeyChangeID})
+	page, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	shown, ok := page.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, build.TestWriter.Tests, shown.TestWriter.Tests, "the user's page sees the count")
 
-	findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: journeyChangeID})
+	findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	assert.Equal(t, j.confirmed, findings.RequestRevision)
 	assert.Equal(t, 1, findings.Report)
 	require.Len(t, findings.Findings, 1)
 	assert.Contains(t, findings.Findings[0], "README.md is changed outside the test module eval")
-	assignment := j.readTestWriterAssignment(t, ctx, journeyChangeID)
+	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
 	assert.Equal(t, findings.Findings, assignment.Findings, "the test writer reads the user's findings")
 	for role, client := range map[string]*genmcphighbay.Client{"guide": j.guide, "builder": j.builder} {
-		raw := trustedSuiteCall(t, ctx, client, "get_build", journeyChangeArgs(journeyChangeID))
+		raw := trustedSuiteCall(t, ctx, client, "get_build", journeyChangeArgs(j.changeID))
 		assert.NotContains(t, string(raw), "README.md", "the %s's build holds no finding text", role)
 		refused := journeyRefusal(t, ctx, client, "get_test_writer_assignment",
-			journeyChangeArgs(journeyChangeID))
+			journeyChangeArgs(j.changeID))
 		assert.Contains(t, refused, "caller may not call get_test_writer_assignment", "the %s", role)
 		_, err := client.ToolsCall(ctx, &genmcphighbay.ToolsCallPayload{
-			Name: "get_test_findings", Arguments: journeyChangeArgs(journeyChangeID),
+			Name: "get_test_findings", Arguments: journeyChangeArgs(j.changeID),
 		})
 		assert.ErrorContains(t, err, "unknown tool", "no tool gives the %s the findings", role)
 	}
@@ -575,19 +574,19 @@ func (j *wholeJourney) sendBackOutsideChange(t *testing.T) {
 func (j *wholeJourney) sendBackMissingHook(t *testing.T) {
 	runTestGit(t, j.testsFolder, "checkout", "--", "README.md")
 
-	build := j.reportTests(t, stepContext(t, journeyCheckWait), journeyChangeID, j.confirmed, 2)
+	build := j.reportTests(t, stepContext(t, journeyCheckWait), j.changeID, j.confirmed, 2)
 	ctx := stepContext(t, journeyQuickWait)
 	needs, ok := build.TestWriter.Tests.AsNeedsChanges()
 	require.True(t, ok, "a test program without the hook is sent back: %s", build.TestWriter.Tests.Kind())
 	assert.Equal(t, 1, needs.FindingCount, "the build is the one step that failed")
-	findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: journeyChangeID})
+	findings, err := j.user.GetTestFindings(ctx, &genhighbay.GetTestFindingsPayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	assert.Equal(t, 2, findings.Report)
 	require.Len(t, findings.Findings, 1)
 	assert.True(t, strings.HasPrefix(findings.Findings[0], "The suite command does not compile:"),
 		"the finding is the compiler's: %s", findings.Findings[0])
 	assert.Contains(t, findings.Findings[0], "PricesScone", "the compiler names the missing hook")
-	assignment := j.readTestWriterAssignment(t, ctx, journeyChangeID)
+	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
 	assert.Equal(t, findings.Findings, assignment.Findings, "the test writer reads the compiler's finding")
 	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(1, 0)), j.testsBranch(t, 1), "a report sent back records nothing")
 }
@@ -599,14 +598,14 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	replaceOnce(t, filepath.Join(j.testsFolder, "eval", "acceptance", "acceptance.go"),
 		journeyCookieHook, journeyCookieHook+journeySconeHook)
 
-	build := j.reportTests(t, stepContext(t, journeyCheckWait), journeyChangeID, j.confirmed, 3)
+	build := j.reportTests(t, stepContext(t, journeyCheckWait), j.changeID, j.confirmed, 3)
 	ctx := stepContext(t, journeyQuickWait)
 	accepted, ok := build.TestWriter.Tests.AsAccepted()
 	require.True(t, ok, "the tests are accepted: %s", build.TestWriter.Tests.Kind())
 	require.Regexp(t, "^[0-9a-f]{40}$", accepted.Commit)
 	assert.NotEqual(t, j.projectCommit, accepted.Commit, "the accepted tests are a new commit")
 	assert.Equal(t, accepted.Commit, j.testsBranch(t, 1), "the accepted commit is the tests branch's tip")
-	assignment := j.readTestWriterAssignment(t, ctx, journeyChangeID)
+	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
 	assert.Equal(t, build.TestWriter.Tests, assignment.Progress.Tests)
 	assert.Empty(t, assignment.Findings)
 
@@ -615,7 +614,7 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed.Assignments, 1)
 	assert.False(t, listed.Assignments[0].Read, "an acceptance makes the builder's assignment unread")
-	built := j.readBuilderAssignment(t, ctx, journeyChangeID)
+	built := j.readBuilderAssignment(t, ctx, j.changeID)
 	shown, ok := built.WrittenTests.AsAccepted()
 	require.True(t, ok, "the builder sees the accepted tests: %s", built.WrittenTests.Kind())
 	assert.Equal(t, accepted, shown)
@@ -644,7 +643,7 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 		trustedSuiteCall(t, ctx, j.testWriter, "get_verification", args))
 	require.NoError(t, err)
 	assert.Equal(t, run, read, "the test writer reads the run of its assignment's change")
-	runs := listRuns(t, ctx, j.testWriter, journeyChangeID)
+	runs := listRuns(t, ctx, j.testWriter, j.changeID)
 	require.Len(t, runs, 1)
 	assert.Equal(t, run.RunID, runs[0].RunID)
 	running, err := j.state.ReadRunning()
@@ -657,7 +656,7 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 	var refused *goa.ServiceError
 	require.ErrorAs(t, err, &refused, "the management credential may not read a run")
 	assert.Equal(t, "forbidden", refused.Name)
-	for who, latest := range j.latestVerifications(t, ctx, journeyChangeID) {
+	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
 		assert.Equal(t, &genhighbay.LatestVerificationItem{RunID: run.RunID, State: "passed", InputsCurrent: true},
 			latest, "the %s sees the run passed, for the revision and tests selected now", who)
 	}
@@ -701,7 +700,7 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 	}
 	assert.Equal(t, j.confirmed, approved.RequestRevision, "approval does not change the revision")
 	assert.Equal(t, want, approved.Approval)
-	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: journeyChangeID})
+	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	assert.Equal(t, want, read.Approval, "the user's next read of the change returns the approval")
 	assert.Nil(t, read.UnverifiedApproval)
@@ -721,7 +720,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 		"// PricesScone is the test the Story's finished flow prices-scone requires:\n"+
 			"// the helper answers a scone's price from the catalog.\n")
 
-	build := j.reportTests(t, stepContext(t, journeyCheckWait), journeyChangeID, j.confirmed, 4)
+	build := j.reportTests(t, stepContext(t, journeyCheckWait), j.changeID, j.confirmed, 4)
 	ctx := stepContext(t, journeyQuickWait)
 	accepted, ok := build.TestWriter.Tests.AsAccepted()
 	require.True(t, ok, "the changed tests are accepted: %s", build.TestWriter.Tests.Kind())
@@ -735,7 +734,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed.Assignments, 1)
 	assert.False(t, listed.Assignments[0].Read, "the new acceptance makes the builder's assignment unread")
-	shown, ok := j.readBuilderAssignment(t, ctx, journeyChangeID).WrittenTests.AsAccepted()
+	shown, ok := j.readBuilderAssignment(t, ctx, j.changeID).WrittenTests.AsAccepted()
 	require.True(t, ok)
 	assert.Equal(t, accepted.Commit, shown.Commit, "the builder sees the new tests")
 
@@ -749,11 +748,11 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.True(t, completed.Report.Passed, "the earlier run still reads passed")
 	assert.Equal(t, j.testsCommit, earlier.SuiteCommit, "it ran the earlier tests")
 	notCurrent := &genhighbay.LatestVerificationItem{RunID: j.passed.RunID, State: "passed", InputsCurrent: false}
-	for who, latest := range j.latestVerifications(t, ctx, journeyChangeID) {
+	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
 		assert.Equal(t, notCurrent, latest, "the %s sees the earlier run passed, for tests no longer selected", who)
 	}
 
-	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: journeyChangeID})
+	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	assert.Nil(t, read.Approval, "the approval of the earlier tests is no longer shown")
 	assert.Nil(t, read.UnverifiedApproval)

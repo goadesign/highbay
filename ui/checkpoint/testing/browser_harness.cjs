@@ -416,38 +416,22 @@ async function captureScreenshot(tab, filePath) {
   fs.writeFileSync(filePath, Buffer.from(data, "base64"));
 }
 
-// STUDIO_READY is true once the page shows the Studio for what it read (not
-// the frame that holds the page's parts until the Studio's first read).
-const STUDIO_READY = "document.querySelector('#highbay-checkpoint-view[data-stage=\"studio\"] .studio[data-subject]') !== null";
+// WORKSPACE_READY is true once the page has read the project.
+const WORKSPACE_READY = "document.querySelector('.workspace-bar') !== null";
 
-// listedChanges opens the Studio's Workstreams drawer when it is closed and
-// returns the IDs of the changes it lists, or null until it lists at least
-// count of them.
 function listedChanges(count) {
-  return (
-    "(() => { const button = document.querySelector('.studio-workstreams');" +
-    " if (button && !document.querySelector('.studio-workstreams-drawer')) { button.click(); }" +
-    " const rows = Array.from(document.querySelectorAll('.studio-workstreams-drawer .studio-change'), (el) => el.dataset.changeId);" +
-    " return rows.length >= " +
-    count +
-    " ? rows : null; })()"
-  );
+  return `(() => {
+    const links = Array.from(document.querySelectorAll(".workspace-rows a"));
+    return links.length >= ${count} ? links.map((link) => new URL(link.href).searchParams.get("change")) : null;
+  })()`;
 }
 
-// closeDrawer closes the Studio drawer open over the stage, as Escape does.
-const CLOSE_DRAWER =
-  "(() => { const drawer = document.querySelector('.studio-drawer'); if (drawer) { drawer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } return true; })()";
-
-// runSessionAndSecurityScenario exercises CSP, same-origin headers, zero cookies,
-// framing refusal, cross-origin refusal, vertical Story layout without overflow,
-// live reload, restart sign-out, and deferred #link= reload.
 async function runSessionAndSecurityScenario(dt, input, facts) {
   const views = await openTab(dt);
   await setViewport(views, 1280, 820, false);
   await navigate(views, input.origin + "/views#link=" + input.link);
 
   const listed = await until(views, listedChanges(input.change_ids.length));
-  await evaluate(views, CLOSE_DRAWER);
 
   const isWait = (r) => r.url.includes("/change-updates");
   const requestsSettled = await settle(
@@ -521,24 +505,60 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     console: views.console.slice(),
   };
 
-  // The Studio for the story's change, opened from the Workstreams drawer:
-  // measure zero horizontal overflow.
-  const vBeforeStory = await evaluate(views, "window.__highbayViolations.length");
+  const needsYou = await evaluate(views, "document.querySelector('.workspace-count')?.textContent");
+  await evaluate(views, "document.querySelector('a[href=\"/views?view=needs-you\"]').click(), true");
+  const waiting = await until(views, `document.querySelectorAll('main .workspace-rows a').length === ${Number(needsYou)}`);
+  if (waiting.timed_out || Number(needsYou) !== input.change_ids.length) {
+    throw new Error("Needs you did not show the same requests as the workspace count");
+  }
+  await captureBriefScreens(views, input.capture_directory, "needs-you");
+  await evaluate(views, "document.querySelector('.workspace-where a').click(), true");
+
+  // The project options menu must open and dismiss using a real keyboard.
+  const vBeforeMenu = await evaluate(views, "window.__highbayViolations.length");
+  await evaluate(views, "document.querySelector('[aria-label=\"Project options\"]').focus(), true");
+  await views.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40,
+  }, views.sessionId);
+  const openMenu = await until(views, "document.activeElement?.getAttribute('role') === 'menuitem'");
+  if (openMenu.timed_out) throw new Error("ArrowDown did not open the project menu and focus an item");
+  await views.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, views.sessionId);
+  const menuClosed = await until(views, "document.activeElement?.getAttribute('aria-label') === 'Project options'");
+  if (menuClosed.timed_out) throw new Error("Escape did not return focus to the project menu");
+  const menuViolations = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeMenu + ")");
+  if (menuViolations.length > 0) throw new Error("The project menu violated the workspace's content security policy");
+
+  await evaluate(views, "document.querySelector('.workspace-help').click(), true");
+  const reference = await until(views,
+    "document.querySelector('#workspace-reference[open]')?.textContent.includes('Event Storming') && document.querySelectorAll('.workspace-reference section').length === 4");
+  if (reference.timed_out) throw new Error("Reference did not open with the design and agent guidance");
+  await captureBriefScreens(views, input.capture_directory, "reference");
+  await evaluate(views, "document.querySelector('#workspace-reference .highbay-modal-footer button').click(), true");
+  const support = await until(views, "document.querySelector('#workspace-support[open]') && !document.querySelector('#workspace-reference[open]')");
+  if (support.timed_out) throw new Error("Support info did not open from Reference");
+  await views.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, views.sessionId);
+  const supportClosed = await until(views, "!document.querySelector('#workspace-support[open]')");
+  if (supportClosed.timed_out) throw new Error("Escape did not close Support info");
+
+  // Open a saved change and measure the viewport without layout assumptions.
+  const vBeforeChange = await evaluate(views, "window.__highbayViolations.length");
   await until(views, listedChanges(input.change_ids.length));
   await evaluate(
     views,
-    `document.querySelector(${JSON.stringify('.studio-workstreams-drawer .studio-change[data-change-id="' + input.story_change_id + '"] .studio-change-open')})?.click(), true`
+    `Array.from(document.querySelectorAll(".workspace-rows a")).find((link) =>
+      new URL(link.href).searchParams.get("change") === ${JSON.stringify(input.open_change_id)})?.click(), true`
   );
-  const storyReady = await until(
-    views,
-    `document.querySelector(${JSON.stringify('.studio[data-subject="' + input.story_change_id + '"]')}) !== null`
-  );
-  const storyMeasured = storyReady.timed_out
+  const selectedReady = await until(views, "document.querySelector('.brief-original') !== null");
+  const selectedMeasured = selectedReady.timed_out
     ? { found: false, document_scroll_width: 0, viewport_width: 0, panes_right: 0, stage_right: 0 }
     : await evaluate(
         views,
         `(() => {
-          const panes = document.querySelector(".studio-panes") || document.querySelector(".studio-stage");
+          const panes = document.querySelector(".workspace-brief");
           const stage = document.getElementById("highbay-checkpoint-view");
           return {
             found: true,
@@ -549,10 +569,11 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
           };
         })()`
       );
-  const vAfterStory = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeStory + ")");
-  facts.story = {
-    ...storyMeasured,
-    violations: vAfterStory,
+  if (!selectedReady.timed_out) await captureBriefScreens(views, input.capture_directory, "brief");
+  const vAfterChange = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeChange + ")");
+  facts.selected = {
+    ...selectedMeasured,
+    violations: vAfterChange,
   };
 
   // Responsive widths [1440, 1280, 960, 768, 375, 320]: measure zero horizontal overflow everywhere.
@@ -564,11 +585,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       `({
         width: ${width},
         document_scroll_width: document.documentElement.scrollWidth,
-        viewport_width: document.documentElement.clientWidth,
-        mobile_tabs_visible: (() => {
-          const el = document.querySelector(".studio-surfaces");
-          return el !== null && getComputedStyle(el).display !== "none";
-        })()
+        viewport_width: document.documentElement.clientWidth
       })`
     );
     facts.responsive.push(measured);
@@ -645,64 +662,47 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     await dt.send("Target.closeTarget", { targetId: otherTab.targetId });
   }
 
-  // Deferred #link= recovery in the same tab (clean reload vs dirty deferred reload).
+  // Exchange an explicitly opened new session without replacing the draft.
+  await evaluate(views, "document.querySelector('.workspace-where a').click(), true");
   const mintLink = () =>
     fetch(input.origin + "/__test/link", { method: "POST" }).then((r) => r.text());
   const cleanLink = await mintLink();
-  await evaluate(views, "window.__beforeCleanReload = true");
   const cleanReqStart = views.requests.length;
-  const cleanLoaded = views.dt.waitForEvent(
-    (m) => m.sessionId === views.sessionId && m.method === "Page.loadEventFired",
-    "clean hashchange reload"
-  );
   await evaluate(views, `location.hash = ${JSON.stringify("link=" + cleanLink)}, true`);
-  await cleanLoaded;
-  await until(views, STUDIO_READY);
-  await settle(views, (r) => r.type === "Fetch", 3, isWait);
-  const cleanReload = await evaluate(views, "!window.__beforeCleanReload");
+  const isExchange = (r) => r.method === "POST" && r.url.endsWith("/project/browser-session");
+  const cleanReload = await settle(views, isExchange, 2);
   const cleanRequests = views.requests.slice(cleanReqStart);
-
-  // Write words to the Architect and leave them unsent, then navigate to #link=<fresh>.
-  await until(views, "document.getElementById('highbay-composer-input') !== null");
+  await until(views, WORKSPACE_READY);
+  await until(views, "document.querySelector('textarea[name=brief]') !== null");
   await evaluate(
     views,
     `(() => {
-      const inputEl = document.getElementById("highbay-composer-input");
-      inputEl.focus();
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-      setter.call(inputEl, "Unsaved browser draft");
-      inputEl.dispatchEvent(new Event("input", { bubbles: true }));
-      inputEl.setSelectionRange(2, 9);
+      const field = document.querySelector("textarea[name=brief]");
+      field.focus();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Unsaved browser draft");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.setSelectionRange(2, 9);
       return true;
     })()`
   );
   const deferredLink = await mintLink();
-  const exchBeforeDefer = views.requests.filter((r) => r.method === "POST" && r.url.endsWith("/project/browser-session")).length;
+  const exchBeforeDefer = views.requests.filter(isExchange).length;
   await evaluate(views, `location.hash = ${JSON.stringify("link=" + deferredLink)}, true`);
   const pendingShown = await until(views, "document.getElementById('highbay-pending-link') !== null && location.hash === ''");
   const exchAfterDefer = views.requests.filter((r) => r.method === "POST" && r.url.endsWith("/project/browser-session")).length;
   const draftPreserved = await evaluate(
     views,
     `(() => {
-      const inputEl = document.getElementById("highbay-composer-input");
+      const inputEl = document.querySelector("textarea[name=brief]");
       return inputEl !== null && inputEl.value === "Unsaved browser draft" && document.activeElement === inputEl && inputEl.selectionStart === 2 && inputEl.selectionEnd === 9;
     })()`
   );
 
-  // Discard and click Open link -> reloads and exchanges deferredLink once.
-  await evaluate(views, "document.getElementById('highbay-discard-draft').click(), true");
-  await until(views, "!document.getElementById('highbay-open-pending-link').disabled");
   const resReqStart = views.requests.length;
-  const resolvedLoaded = views.dt.waitForEvent(
-    (m) => m.sessionId === views.sessionId && m.method === "Page.loadEventFired",
-    "resolved pending link reload"
-  );
   await evaluate(views, "document.getElementById('highbay-open-pending-link').click(), true");
-  await resolvedLoaded;
-  await until(views, STUDIO_READY);
-  await settle(views, (r) => r.type === "Fetch", 3, isWait);
+  const resolvedReload = await settle(views, isExchange, exchBeforeDefer + 1);
+  await until(views, WORKSPACE_READY);
   const resolvedRequests = views.requests.slice(resReqStart);
-
   // Reusing cleanLink in another tab is rejected as already used.
   const usedTab = await openTab(dt);
   await navigate(usedTab, input.origin + "/views#link=" + cleanLink);
@@ -715,7 +715,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     deferred: !pendingShown.timed_out,
     draft_preserved: draftPreserved,
     no_early_exchange: exchAfterDefer === exchBeforeDefer,
-    resolved_reload: true,
+    resolved_reload: resolvedReload,
     resolved_requests: resolvedRequests,
     used_link_reported: !usedReported.timed_out,
   };
@@ -723,13 +723,13 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // Live reload, sibling tab session sharing, other-port isolation, and post-restart 401 sign-out.
   const liveReqStart = views.requests.length;
   await reload(views);
-  const stayedSignedIn = await until(views, STUDIO_READY);
+  const stayedSignedIn = await until(views, WORKSPACE_READY);
   await settle(views, (r) => r.type === "Fetch", 2, isWait);
   const liveRequests = views.requests.slice(liveReqStart);
 
   const siblingTab = await openTab(dt);
   await navigate(siblingTab, input.origin + "/views");
-  const siblingSignedIn = await until(siblingTab, STUDIO_READY);
+  const siblingSignedIn = await until(siblingTab, WORKSPACE_READY);
   await dt.send("Target.closeTarget", { targetId: siblingTab.targetId });
 
   const otherPortTab = await openTab(dt);
@@ -746,7 +746,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     views,
     `({
       href: location.href,
-      storage: localStorage.length,
+      storage: localStorage.getItem("highbay.session") === null ? 0 : 1,
       text: document.getElementById("highbay-signed-out")?.innerText || ""
     })`
   );
@@ -775,403 +775,6 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: views.targetId });
 }
 
-// runStudioLayoutAndTerminalScenario verifies the Studio's welcome, at
-// 1280x820 the first question to settle in the initial viewport and an
-// Architect message log >= 60% of the conversation's height, at 375x800 the
-// Studio's surface tabs and touch targets, dark/light screenshots, and the
-// live WebSocket TerminalDrawer opened from the Team rail with
-// Ctrl+Shift+Escape focus escape.
-async function runStudioLayoutAndTerminalScenario(dt, input, facts) {
-  const tab = await openTab(dt);
-  await setViewport(tab, 1280, 820, false);
-  await navigate(tab, input.origin + "/views#link=" + input.link);
-  await until(tab, "document.querySelector('.studio-welcome') !== null");
-
-  // On a phone, the welcome's bar has no button: the page's menu still
-  // keeps the bar's right edge.
-  await setViewport(tab, 375, 800, true);
-  const welcomePhone = await evaluate(
-    tab,
-    `(async () => {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const bar = document.querySelector(".studio-bar");
-      const summary = document.querySelector("#highbay-more-menu summary");
-      if (bar === null || summary === null) {
-        return { without_primary: false, menu_flush_right: false };
-      }
-      const edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
-      return {
-        without_primary: document.querySelector(".studio-primary") === null,
-        menu_flush_right: Math.abs(summary.getBoundingClientRect().right - edge) <= 2
-      };
-    })()`
-  );
-  await setViewport(tab, 1280, 820, false);
-
-  if (input.capture_directory) {
-    // Before this, the scheme is the machine's own, which may be dark. Each
-    // capture also asks for reduced motion, which makes the page's color
-    // transitions instant, so that a capture never lands mid-way between
-    // the two schemes.
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-    await sleep(40);
-    await captureScreenshot(tab, path.join(input.capture_directory, "welcome-desktop-light.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-    await sleep(40);
-    await captureScreenshot(tab, path.join(input.capture_directory, "welcome-desktop-dark.png"));
-    await setViewport(tab, 375, 800, true);
-    await captureScreenshot(tab, path.join(tab.targetId ? input.capture_directory : "", "welcome-phone-dark.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-    await sleep(40);
-    await captureScreenshot(tab, path.join(input.capture_directory, "welcome-phone-light.png"));
-    await setViewport(tab, 1280, 820, false);
-  }
-
-  // Propose the first Change Card as the Architect while the page watches.
-  if (input.onboarding) {
-    const res = await fetch(input.origin + "/changes/propose", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: "Bearer " + input.onboarding.guide,
-      },
-      body: JSON.stringify(input.onboarding.proposal),
-    });
-    if (!res.ok) {
-      throw new Error("proposing onboarding change failed: " + res.status);
-    }
-  }
-
-  // The only change opens by itself; a notice above the design says its
-  // question of the earlier card format.
-  await until(tab, "document.querySelector('.studio-questions-notice li') !== null && " + STUDIO_READY);
-  await sleep(80);
-
-  // Measure 1280x820 desktop geometry: 2-column Studio, first open question inside
-  // initial 820px viewport without scroll, and Architect chat feed >= 60% of rail height.
-  const desktopGeometry = await evaluate(
-    tab,
-    `(() => {
-      const qCard = document.querySelector(".studio-questions-notice li");
-      const qRect = qCard ? qCard.getBoundingClientRect() : null;
-      const rail = document.getElementById("highbay-conversation-panel");
-      const feed = document.getElementById("highbay-conversation-messages");
-      const railRect = rail ? rail.getBoundingClientRect() : null;
-      const feedRect = feed ? feed.getBoundingClientRect() : null;
-      const primaryButtons = document.querySelectorAll("button.shadcn-btn-primary").length;
-      return {
-        viewport_width: document.documentElement.clientWidth,
-        viewport_height: window.innerHeight,
-        document_scroll_width: document.documentElement.scrollWidth,
-        question_visible_in_initial_viewport: qRect !== null && qRect.top >= 0 && qRect.bottom <= window.innerHeight,
-        question_bottom: qRect ? Math.round(qRect.bottom) : 0,
-        rail_height: railRect ? Math.round(railRect.height) : 0,
-        feed_height: feedRect ? Math.round(feedRect.height) : 0,
-        feed_share: railRect && railRect.height > 0 && feedRect ? feedRect.height / railRect.height : 0,
-        primary_button_count: primaryButtons,
-        composer_right: Math.round(document.getElementById("highbay-composer-form")?.getBoundingClientRect().right ?? 0),
-        rail_right: Math.round(document.querySelector(".studio-rail")?.getBoundingClientRect().right ?? 0),
-        terminal_beside_name: (() => {
-          const name = document.querySelector('.studio-role[data-role="guide"] .studio-role-name');
-          const button = document.querySelector('.studio-role[data-role="guide"] .studio-role-terminal');
-          return name !== null && button !== null && Math.abs(name.getBoundingClientRect().top - button.getBoundingClientRect().top) < 12;
-        })()
-      };
-    })()`
-  );
-
-  // A rail the user widened still collapses to its strip of agents, from
-  // the button on its edge.
-  const railCollapse = await evaluate(
-    tab,
-    `(async () => {
-      const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const resizer = document.getElementById("highbay-conversation-resizer");
-      const toggle = document.querySelector(".studio-rail-toggle");
-      if (resizer === null || toggle === null) {
-        return { widened: false, collapsed_width: -1, toggle_found: false };
-      }
-      // The button lies over the conversation's own edge, which drags the
-      // rail's width: the browser finds the button at both of its sides.
-      const box = toggle.getBoundingClientRect();
-      const found = [box.left + 2, box.right - 2].every((x) => {
-        const hit = document.elementFromPoint(x, box.top + box.height / 2);
-        return hit !== null && toggle.contains(hit);
-      });
-      for (let step = 0; step < 4; step++) {
-        resizer.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
-      }
-      await frames();
-      const widened = document.querySelector(".studio").style.getPropertyValue("--studio-rail-custom-width") !== "";
-      toggle.click();
-      await frames();
-      const collapsed = document.querySelector(".studio-rail").getBoundingClientRect().width;
-      document.querySelector(".studio-rail-toggle").click();
-      await frames();
-      document.getElementById("highbay-conversation-resizer")?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
-      );
-      await frames();
-      return { widened, collapsed_width: Math.round(collapsed), toggle_found: found };
-    })()`
-  );
-  desktopGeometry.rail_widened = railCollapse.widened;
-  desktopGeometry.collapsed_rail_width = railCollapse.collapsed_width;
-  desktopGeometry.rail_toggle_found = railCollapse.toggle_found;
-
-  if (input.capture_directory) {
-    await captureScreenshot(tab, path.join(input.capture_directory, "agree-desktop-light.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-    await sleep(40);
-    await captureScreenshot(tab, path.join(input.capture_directory, "agree-desktop-dark.png"));
-    await setViewport(tab, 375, 800, true);
-    await captureScreenshot(tab, path.join(input.capture_directory, "agree-phone-dark.png"));
-    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-    await sleep(40);
-    await captureScreenshot(tab, path.join(input.capture_directory, "agree-phone-light.png"));
-  } else {
-    await setViewport(tab, 375, 800, true);
-  }
-
-  // Measure 375x800 phone surface tabs and touch targets.
-  const phoneGeometry = await evaluate(
-    tab,
-    `(async () => {
-      const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const tabs = Array.from(document.querySelectorAll(".studio-surface-tab"));
-      const named = (label) => tabs.find((button) => button.textContent.startsWith(label));
-      const tabWork = named("Design");
-      const tabArch = named("Chat & team");
-      const tabAgents = named("Terminals");
-      const minTabHeight = Math.min(
-        tabWork?.getBoundingClientRect().height || 0,
-        tabArch?.getBoundingClientRect().height || 0,
-        tabAgents?.getBoundingClientRect().height || 0
-      );
-      tabArch?.click();
-      await frames();
-      const archVisible = document.getElementById("highbay-conversation-panel")?.getBoundingClientRect().height > 200;
-      tabWork?.click();
-      await frames();
-      // The page's menu keeps the bar's first row, at its right, and its
-      // popover opens inside the screen.
-      const menu = document.getElementById("highbay-more-menu");
-      const identity = document.querySelector(".studio-bar-identity");
-      const menuRect = menu?.querySelector("summary")?.getBoundingClientRect();
-      const identityRect = identity?.getBoundingClientRect();
-      let popoverInside = false;
-      if (menu) {
-        menu.open = true;
-        await frames();
-        const popover = menu.querySelector(".highbay-more-popover")?.getBoundingClientRect();
-        popoverInside = popover !== undefined && popover.left >= 0 && popover.right <= document.documentElement.clientWidth + 1;
-        menu.open = false;
-        await frames();
-      }
-      return {
-        document_scroll_width: document.documentElement.scrollWidth,
-        viewport_width: document.documentElement.clientWidth,
-        min_tab_height: Math.round(minTabHeight),
-        architect_tab_switched: Boolean(archVisible),
-        menu_in_first_row:
-          menuRect !== undefined && identityRect !== undefined && Math.abs(menuRect.top - identityRect.top) < 16 && menuRect.left > identityRect.right,
-        menu_popover_inside: popoverInside,
-        workstreams_width: Math.round(document.querySelector(".studio-workstreams")?.getBoundingClientRect().width ?? 0)
-      };
-    })()`
-  );
-
-  await setViewport(tab, 1280, 820, false);
-
-  // Verify end-to-end composer attachment privacy against real project.Server +
-  // real Chromium soft-wrap ArrowUp line navigation vs. first-line history recall (#255.2 & #254).
-  await evaluate(
-    tab,
-    `(() => {
-      const fileInput = document.getElementById("highbay-composer-file-input");
-      const envFile = new File(["SECRET_TOKEN=never-inline-in-chorus\\n"], ".env", { type: "text/plain" });
-      const dt = new DataTransfer();
-      dt.items.add(envFile);
-      fileInput.files = dt.files;
-      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
-      const input = document.getElementById("highbay-composer-input");
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-      setter.call(input, "Audit production env handling");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      return true;
-    })()`
-  );
-  await until(
-    tab,
-    `document.querySelector('.highbay-composer-attachment-chip[data-attachment-name=".env"]') !== null && !document.getElementById("highbay-composer-send").disabled`
-  );
-  await evaluate(tab, `document.getElementById("highbay-composer-send").click(), true`);
-  await until(
-    tab,
-    `(document.getElementById("highbay-conversation-messages")?.innerText || "").includes("Audit production env handling") && document.querySelector(".highbay-attachment-pill") !== null`
-  );
-  const softWrapText =
-    "This is a deliberately long single-paragraph draft without any hard newline characters so Chromium soft-wraps it across at least three visual lines inside the Studio conversation composer box while the user edits.";
-  await evaluate(
-    tab,
-    `(() => {
-      const input = document.getElementById("highbay-composer-input");
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-      setter.call(input, ${JSON.stringify(softWrapText)});
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-      return true;
-    })()`
-  );
-  await sleep(40);
-  await tab.dt.send(
-    "Input.dispatchKeyEvent",
-    { type: "rawKeyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 },
-    tab.sessionId
-  );
-  await tab.dt.send(
-    "Input.dispatchKeyEvent",
-    { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 },
-    tab.sessionId
-  );
-  await sleep(40);
-  const afterWrappedArrowUp = await evaluate(
-    tab,
-    `(() => {
-      const input = document.getElementById("highbay-composer-input");
-      return {
-        value: input.value,
-        selection_start: input.selectionStart,
-        history_open: document.getElementById("highbay-composer-history-hint") !== null
-      };
-    })()`
-  );
-  await evaluate(
-    tab,
-    `(() => {
-      const input = document.getElementById("highbay-composer-input");
-      input.focus();
-      input.setSelectionRange(0, 0);
-      return true;
-    })()`
-  );
-  await tab.dt.send(
-    "Input.dispatchKeyEvent",
-    { type: "rawKeyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 },
-    tab.sessionId
-  );
-  await tab.dt.send(
-    "Input.dispatchKeyEvent",
-    { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 },
-    tab.sessionId
-  );
-  await sleep(40);
-  const composerFacts = await evaluate(
-    tab,
-    `(() => {
-      const input = document.getElementById("highbay-composer-input");
-      const bodyText = document.body ? document.body.innerText : "";
-      const pillText = document.querySelector(".highbay-attachment-pill")?.innerText || "";
-      return {
-        attachment_pill_rendered: pillText.includes(".env"),
-        leaked_secret_in_dom: bodyText.includes("never-inline-in-chorus"),
-        preserved_soft_wrap_draft: ${JSON.stringify(afterWrappedArrowUp.value === softWrapText && !afterWrappedArrowUp.history_open)},
-        caret_moved_up_in_wrap: ${JSON.stringify(afterWrappedArrowUp.selection_start < softWrapText.length)},
-        recalled_on_first_line: input.value === "Audit production env handling"
-      };
-    })()`
-  );
-  // Restore clean composer state before opening terminal drawer.
-  await evaluate(
-    tab,
-    `(() => {
-      const input = document.getElementById("highbay-composer-input");
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-      setter.call(input, "");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      return true;
-    })()`
-  );
-
-  // If terminal WebSocket fixture is active, open Architect terminal, verify PTY
-  // output arrives, controls fit inside viewport, and Ctrl+Shift+Escape escapes focus.
-  let terminalFacts = null;
-  if (input.terminal_ws) {
-    await evaluate(tab, "document.querySelector('.studio-role[data-role=\"guide\"] .studio-role-terminal')?.click(), true");
-    const connected = await until(
-      tab,
-      "document.querySelector('.highbay-terminal-pane[data-role=\"guide\"][data-status=\"connected\"]') !== null"
-    );
-    await until(
-      tab,
-      "(document.getElementById('highbay-terminal-host-guide')?.innerText || '').includes('STUDIO-PTY-READY')"
-    );
-    if (input.capture_directory) {
-      await captureScreenshot(tab, path.join(input.capture_directory, "terminal-desktop-light.png"));
-      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-      await sleep(40);
-      await captureScreenshot(tab, path.join(input.capture_directory, "terminal-desktop-dark.png"));
-      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] }, tab.sessionId);
-    }
-    await evaluate(tab, "document.querySelector('#highbay-terminal-host-guide .xterm-helper-textarea')?.focus(), true");
-    await tab.dt.send(
-      "Input.dispatchKeyEvent",
-      {
-        type: "rawKeyDown",
-        key: "Escape",
-        code: "Escape",
-        windowsVirtualKeyCode: 27,
-        modifiers: 2 | 8, // Ctrl (2) + Shift (8)
-      },
-      tab.sessionId
-    );
-    await tab.dt.send(
-      "Input.dispatchKeyEvent",
-      { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
-      tab.sessionId
-    );
-    terminalFacts = await evaluate(
-      tab,
-      `(() => {
-        const drawer = document.getElementById("highbay-terminal-drawer");
-        const rect = drawer ? drawer.getBoundingClientRect() : null;
-        return {
-          connected: ${!connected.timed_out},
-          rendered_output: (document.getElementById("highbay-terminal-host-guide")?.innerText || "").includes("STUDIO-PTY-READY"),
-          fits_viewport: rect !== null && rect.bottom <= window.innerHeight + 1 && rect.right <= document.documentElement.clientWidth + 1,
-          has_resize_sash: document.getElementById("highbay-terminal-resize")?.getAttribute("role") === "separator",
-          has_interrupt: document.getElementById("highbay-terminal-interrupt") !== null,
-          has_restart: document.getElementById("highbay-terminal-restart") !== null,
-          has_stop: document.getElementById("highbay-terminal-stop") !== null,
-          escaped_focus_id: document.activeElement?.id || ""
-        };
-      })()`
-    );
-    // Narrower than the drawer needs for them, its resize handle and Split
-    // toggle hide.
-    await setViewport(tab, 1000, 820, false);
-    terminalFacts.narrow_hides_resize = await evaluate(
-      tab,
-      "(() => { const sash = document.getElementById('highbay-terminal-resize'); return sash !== null && getComputedStyle(sash).display === 'none'; })()"
-    );
-    await setViewport(tab, 1280, 820, false);
-    await evaluate(tab, "document.querySelector('.studio-role[data-role=\"guide\"] .studio-role-terminal')?.click(), true");
-    const closedToggle = await until(tab, "document.getElementById('highbay-terminal-drawer') === null");
-    terminalFacts.toggled_closed = !closedToggle.timed_out;
-  }
-
-  facts.studio = {
-    desktop: desktopGeometry,
-    phone: { ...phoneGeometry, welcome_without_primary: welcomePhone.without_primary, welcome_menu_flush_right: welcomePhone.menu_flush_right },
-    composer: composerFacts,
-    terminal: terminalFacts,
-  };
-
-  await dt.send("Target.closeTarget", { targetId: tab.targetId });
-}
-
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const dt = await DevTools.connect(input.devtools);
@@ -1184,21 +787,85 @@ async function main() {
         user_agent: version.userAgent || "",
       },
     };
-    if (input.studio_layout) {
-      await runStudioLayoutAndTerminalScenario(dt, input, facts);
-    } else {
-      await runSessionAndSecurityScenario(dt, input, facts);
-    }
+    if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
+    else await runSessionAndSecurityScenario(dt, input, facts);
     process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
   }
 }
 
-// The Studio frame harness (studio_frame_harness.cjs) drives the browser with
-// the same DevTools helpers; the scenarios above run only when this file is
-// the script node was started with.
-module.exports = { DevTools, openTab, openWindow, navigate, evaluate, setViewport, captureScreenshot };
+// runFirstBriefScenario opens a new project and uses the actual browser form
+// to submit a file. The Architect uses the separate authenticated read.
+async function runFirstBriefScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views#link=" + input.link);
+  const empty = await until(tab,
+    "document.querySelector('main h1')?.textContent === 'What do you want to build?' && document.querySelector('.brief-form button[type=submit]').disabled");
+  for (const theme of ["light", "dark"]) {
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+    const contrast = await evaluate(tab, `(() => {
+      const style = getComputedStyle(document.querySelector(".brief-submit button"));
+      const luminance = (rgb) => rgb.match(/\\d+/g).map((byte, index) => {
+        const channel = Number(byte) / 255;
+        const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        return linear * [0.2126, 0.7152, 0.0722][index];
+      }).reduce((total, part) => total + part, 0);
+      const values = [luminance(style.color), luminance(style.backgroundColor)];
+      return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+    })()`);
+    if (contrast < 4.5) throw new Error("The disabled brief action had low contrast in " + theme + " mode: " + contrast);
+  }
+  await captureBriefScreens(tab, input.capture_directory, "cold-start");
+  await evaluate(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
+      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    const picker = document.querySelector('.brief-field input[type=file]');
+    const files = new DataTransfer();
+    files.items.add(new File(["Every parcel has a carrier and tracking number."], "parcel-notes.txt", { type: "text/plain" }));
+    picker.files = files.files;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  const files = await until(tab, "document.querySelector('.brief-files')?.textContent.includes('parcel-notes.txt')");
+  await captureBriefScreens(tab, input.capture_directory, "brief-with-file");
+  await evaluate(tab, "document.querySelector('.brief-form button[type=submit]').click(), true");
+  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Brief saved.' && location.search.startsWith('?change=')");
+  await captureBriefScreens(tab, input.capture_directory, "brief-saved");
+  const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
+  let opened = false;
+  if (id) {
+    const response = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/open",
+      { method: "POST", headers: { Authorization: "Bearer " + input.brief_guide } });
+    opened = response.ok;
+  }
+  const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Reading your brief.'");
+  await captureBriefScreens(tab, input.capture_directory, "brief-reading");
+  if (!read.timed_out) {
+    await evaluate(tab, "document.querySelector('.workspace-channel-note button').click(), true");
+    const channel = await until(tab,
+      "document.querySelector('.workspace-channel header p')?.textContent.includes('Where your agents coordinate')");
+    if (channel.timed_out) throw new Error("The brief activity link did not open the project channel");
+    await captureBriefScreens(tab, input.capture_directory, "project-channel");
+  }
+  facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+async function captureBriefScreens(tab, directory, name) {
+  if (!directory) return;
+  fs.mkdirSync(directory, { recursive: true });
+  for (const [width, height, viewport] of [[1440, 900, "desktop"], [960, 800, "tablet"], [390, 844, "phone"]]) {
+    await setViewport(tab, width, height, width === 390);
+    for (const theme of ["light", "dark"]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+      await captureScreenshot(tab, directory + "/" + name + "-" + viewport + "-" + theme + ".png");
+    }
+  }
+}
 
 if (require.main === module) {
   main().catch((err) => {

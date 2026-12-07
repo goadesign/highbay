@@ -186,18 +186,14 @@ func (c *ControlPlane) AnswerDecision(
 	c.mu.Unlock()
 
 	if notifyArchitect {
-		gesture := "ask_architect"
 		msgText := fmt.Sprintf(
 			"Decision %q (%s): apply answer %q in the system design draft, run refresh_story, and call revise_change.",
 			decisionKey, decisionPrompt, p.Answer,
 		)
 		var ctxUnion genhighbay.Context
-		ctxUnion.SetStudioKey(&genhighbay.StudioKeyContext{
-			ChangeID:        &p.ChangeID,
-			RequestRevision: &latestRev,
-			TargetKind:      "decision",
-			TargetKey:       decisionKey,
-			Gesture:         &gesture,
+		ctxUnion.SetRefineChange(&genhighbay.RefineChangeContext{
+			ChangeID:        p.ChangeID,
+			RequestRevision: latestRev,
 		})
 		if _, err := postTeamMessage(ctx, team, &genhighbay.SendTeamMessagePayload{
 			To:      "guide",
@@ -390,98 +386,6 @@ func (c *ControlPlane) SubmitDesignReview(
 		SkepticStatus:   effectiveStatus,
 		Findings:        cloneSkepticFindings(mergedFindings),
 	}, nil
-}
-
-// DismissSkepticFinding records an explicit user dismissal reason on a landed
-// Skeptic needs_decision finding for the latest Change Card revision.
-func (c *ControlPlane) DismissSkepticFinding(
-	ctx context.Context,
-	p *genhighbay.DismissSkepticFindingPayload,
-) (*genhighbay.ChangeCardResult, error) {
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	if err := genhighbay.ValidateDismissSkepticFindingPayloadValue(p); err != nil {
-		return nil, genhighbay.MakeUnprocessable(err)
-	}
-	reason := strings.TrimSpace(p.Reason)
-	if reason == "" {
-		return nil, genhighbay.MakeUnprocessable(errors.New("dismissal reason must not be blank"))
-	}
-
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.dismiss_skeptic_finding")
-	defer span.End()
-	span.SetAttributes(
-		attribute.String("highbay.change_id", p.ChangeID),
-		attribute.String("highbay.finding_id", p.FindingID),
-	)
-
-	c.mu.Lock()
-	record, exists, err := c.cards.load(p.ChangeID)
-	if err != nil {
-		c.mu.Unlock()
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "load change card")
-		return nil, err
-	}
-	if !exists {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
-	}
-	if record.owner != principal.ID {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
-	}
-	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
-	if record.proposed == nil && record.card.Status == StatusConfirmed {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New(
-			"this Change Card revision is already confirmed; ask the Architect to propose a new revision before dismissing findings",
-		))
-	}
-
-	var findings []*genhighbay.SkepticFindingItem
-	if record.proposed != nil {
-		findings = cloneSkepticFindings(record.proposed.skepticFindings)
-	} else {
-		findings = cloneSkepticFindings(record.skepticFindings)
-	}
-	found := false
-	for _, f := range findings {
-		if f.ID == p.FindingID {
-			if f.Status != "needs_decision" {
-				c.mu.Unlock()
-				return nil, genhighbay.MakeUnprocessable(fmt.Errorf("skeptic finding %q has status %q; only needs_decision findings require dismissal", p.FindingID, f.Status))
-			}
-			r := reason
-			f.DismissedReason = &r
-			found = true
-			break
-		}
-	}
-	if !found {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown skeptic finding %q on change_id %q", p.FindingID, p.ChangeID))
-	}
-
-	if record.proposed != nil {
-		record.proposed.skepticFindings = findings
-	} else {
-		record.skepticFindings = findings
-	}
-	if err := c.cards.save(record); err != nil {
-		c.mu.Unlock()
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "save skeptic dismissal")
-		return nil, err
-	}
-	c.mu.Unlock()
-
-	return c.changeResult(ctx, record)
 }
 
 // applyRevisionStudioTransitions carries forward Skeptic findings, verifies

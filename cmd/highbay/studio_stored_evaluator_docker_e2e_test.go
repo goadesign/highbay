@@ -64,13 +64,13 @@ func TestStudioStoredEvaluatorJourney(t *testing.T) {
 	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{StartBuildEndpoint: userTransport.StartBuild(), SetBuildPausedEndpoint: userTransport.SetBuildPaused()}
-	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, "trusted-suite", promotion)
+	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, promotion)
 }
 
 // assertTrustedSuiteJourney drives the real MCP and HTTP consumers of the
 // operator's verification and promotion settings.
 func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user *genhighbay.Client,
-	projectDir, cardsDir, runsDir, suiteCommit, changeID string, promotion promotionFile,
+	projectDir, cardsDir, runsDir, suiteCommit string, promotion promotionFile,
 ) {
 	t.Helper()
 	setupCtx, cancelSetup := context.WithTimeout(t.Context(), journeyOwnerWait)
@@ -89,6 +89,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	phaseStart := time.Now()
 	refresh := trustedSuiteRefresh(t, setupCtx, client)
 	t.Logf("refresh: %s", time.Since(phaseStart))
+	changeID := beginJourneyChange(t, setupCtx, client, "Keep answering price questions.")
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: changeID, Prompt: "Keep answering price questions.", StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{

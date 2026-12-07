@@ -248,11 +248,11 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	// Both preview refusals use one server so its evaluator reuses its own
 	// compiler workspace while the handler preserves each distinct error.
 	cp := newControlPlane(t, Options{})
-	pending, err := cp.ProposeChange(aliceCtx, &genhighbay.ProposeChangePayload{ChangeID: "chg", Prompt: "Refunds.", Analysis: ambiguous})
+	pending, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{ChangeID: "chg", Prompt: "Refunds.", Analysis: ambiguous})
 	require.NoError(t, err)
 	confirmed, err := cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg-ok", RequestRevision: func() string {
-			c, err := cp.ProposeChange(aliceCtx, &genhighbay.ProposeChangePayload{ChangeID: "chg-ok", Prompt: "Refunds.", Analysis: ambiguous})
+			c, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{ChangeID: "chg-ok", Prompt: "Refunds.", Analysis: ambiguous})
 			require.NoError(t, err)
 			return c.RequestRevision
 		}(),
@@ -444,7 +444,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 		case *genhighbay.ProposeChangePayload:
 			tool, route = "propose_change", "/changes/propose"
 			if entry == "go" {
-				_, goErr = cp.ProposeChange(alice, p)
+				_, goErr = proposeWithBriefFixture(t, cp, alice, p)
 			}
 		case *genhighbay.ReviseChangePayload:
 			tool, route = "revise_change", "/changes/revise"
@@ -597,6 +597,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 				propose := &genhighbay.ProposeChangePayload{
 					ChangeID: changeID, Prompt: "Refunds up to $50 are instant.", Analysis: proposal(tc.text),
 				}
+				saveBriefFixture(t, cp, "alice@example.com", changeID, propose.Prompt)
 				ok, msg := send(t, entry, propose, proposeArgs(t, propose))
 				require.True(t, ok, msg)
 				proposed, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})
