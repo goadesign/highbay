@@ -12764,6 +12764,10 @@ definitions:
                             type: string
                             description: New proposal produced by this update.
                             example: Enim voluptatibus incidunt tempore illo.
+                        reworded:
+                            type: boolean
+                            description: Whether the resulting authored document differs from the prepared merge of the person's edit.
+                            example: true
                         state:
                             type: string
                             enum:
@@ -12771,6 +12775,7 @@ definitions:
                       required:
                         - request_revision
                         - changes
+                        - reworded
                         - state
                     - type: object
                       properties:

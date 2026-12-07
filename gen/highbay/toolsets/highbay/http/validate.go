@@ -4537,6 +4537,9 @@ func ValidateStatusAppliedTransport(body *StatusAppliedTransport) (err error) {
 	if body.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
 	}
+	if body.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := ValidateStudioChangeItemTransport(e); err2 != nil {

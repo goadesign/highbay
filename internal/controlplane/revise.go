@@ -110,9 +110,9 @@ func (c *ControlPlane) ReviseChange(
 			return nil, err
 		}
 	}
-	var updateChanges []*genhighbay.StudioChangeItem
+	var updateResult *genhighbay.StatusBranchApplied
 	if applying != nil {
-		updateChanges, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
+		updateResult, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +186,7 @@ func (c *ControlPlane) ReviseChange(
 		baselineDesignCommit: baselineDesign,
 		baselineEval:         baselineEval,
 	}
-	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline, updateChanges)
+	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline, updateResult)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ func (c *ControlPlane) saveRevision(
 	next storedRevision,
 	files map[string]string,
 	prepared, preparedBaseline preparedDesignCommit,
-	updateChanges []*genhighbay.StudioChangeItem,
+	updateResult *genhighbay.StatusBranchApplied,
 ) (storedChangeCard, error) {
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		c.draftMu.Lock()
@@ -387,9 +387,8 @@ func (c *ControlPlane) saveRevision(
 	}
 	next.card.RequestRevision = rev
 	if applying != nil {
-		applying.Item.Status = genhighbay.NewStatusApplied(&genhighbay.StatusBranchApplied{
-			RequestRevision: rev, Changes: nonNilSlice(updateChanges),
-		})
+		updateResult.RequestRevision = rev
+		applying.Item.Status = genhighbay.NewStatusApplied(updateResult)
 		applying.ResolveAgainst = ""
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)

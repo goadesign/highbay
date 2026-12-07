@@ -8547,6 +8547,9 @@ type StatusAppliedResponseBody struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*StudioChangeItemResponseBody `form:"changes" json:"changes" xml:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded bool `form:"reworded" json:"reworded" xml:"reworded"`
 }
 
 // StudioChangeItemResponseBody is used to define fields on response body types.

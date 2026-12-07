@@ -3303,6 +3303,9 @@ type StatusBranchApplied struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*StudioChangeItem
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded bool
 }
 
 // StopLiveTargetResult is the result type of the highbay service
@@ -11840,6 +11843,9 @@ type jsonStatusBranchAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*jsonStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // validatejsonStatusBranchAppliedTransport checks decoded JSON before it becomes a service value.
@@ -11852,6 +11858,9 @@ func validatejsonStatusBranchAppliedTransport(value *jsonStatusBranchAppliedTran
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -58374,6 +58383,7 @@ func decodeStartedBuildTransportToStartedBuild(v *jsonStartedBuildTransport) *St
 func decodeStatusAppliedTransportToStatusApplied(v *jsonStatusBranchAppliedTransport) *StatusBranchApplied {
 	res := &StatusBranchApplied{
 		RequestRevision: *v.RequestRevision,
+		Reworded:        *v.Reworded,
 	}
 	res.Changes = make([]*StudioChangeItem, len(v.Changes))
 	for i, val := range v.Changes {
@@ -62048,6 +62058,7 @@ func encodeStartedBuildToStartedBuildTransport3(v *StartedBuild) *jsonStartedBui
 func encodeStatusAppliedToStatusAppliedTransport(v *StatusBranchApplied) *jsonStatusBranchAppliedTransport {
 	res := &jsonStatusBranchAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*jsonStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -70720,10 +70731,18 @@ func validateChangeCardResultJSONValue17(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "reworded":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"changes",
 				"request_revision",
+				"reworded",
 			})
 		}
 	}

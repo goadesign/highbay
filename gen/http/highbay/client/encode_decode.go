@@ -12264,6 +12264,7 @@ func unmarshalAttentionCannotApplyResponseBodyToHighbayAttentionCannotApply(v *A
 func unmarshalStatusAppliedResponseBodyToHighbayStatusApplied(v *StatusAppliedResponseBody) *highbay.StatusBranchApplied {
 	res := &highbay.StatusBranchApplied{
 		RequestRevision: *v.RequestRevision,
+		Reworded:        *v.Reworded,
 	}
 	res.Changes = make([]*highbay.StudioChangeItem, len(v.Changes))
 	for i, val := range v.Changes {

@@ -156,7 +156,7 @@ export interface DesignUpdateItem {
   base: DesignUpdateBase;
   input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "answer": string; "decision_key": string; "kind": "answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
-  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChangeItem[]; "request_revision": string; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
+  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChangeItem[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
 
@@ -2525,6 +2525,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "required": [
               "request_revision",
               "changes",
+              "reworded",
               "state"
             ],
             "properties": {
@@ -2536,6 +2537,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "request_revision": {
                 "type": "string"
+              },
+              "reworded": {
+                "type": "boolean"
               },
               "state": {
                 "type": "string",

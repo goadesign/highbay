@@ -3113,6 +3113,9 @@ type (
 		// Changed design targets beyond the person's edited words. Empty for
 		// wording-only changes.
 		Changes []*StudioChangeItemTransport `json:"changes"`
+		// Whether the resulting authored document differs from the prepared merge of
+		// the person's edit.
+		Reworded *bool `json:"reworded"`
 	}
 	// StoryActorItemTransport is the internal JSON transport type for StoryActorItemTransport.
 	// It lives in the toolset-local http package and is used only for JSON

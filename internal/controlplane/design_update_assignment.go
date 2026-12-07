@@ -139,19 +139,11 @@ func (c *ControlPlane) prepareDesignUpdate(
 	if err != nil {
 		return nil, nil, err
 	}
-	useEdit := update.ResolveAgainst == latest.card.RequestRevision
 	if edit, ok := update.Item.Input.AsDocumentEdit(); ok {
-		base, err := c.designUpdateMarkdown(ctx, record, update.Item.Base, edit.Path)
-		if err != nil {
-			return nil, nil, err
-		}
-		current, exists := files[edit.Path]
-		if update.Item.Source == "outside_file" && !slices.Equal(generatedMarkdownBlocks(base), generatedMarkdownBlocks(edit.Markdown)) {
-			return files, nil, nil
-		}
-		conflict, err := applyDesignTextChange(ctx, files, edit.Path, base, edit.Markdown, true, current, exists, useEdit)
+		_, conflict, err := c.prepareDesignDocument(ctx, record, update, edit, files, latest.card.RequestRevision)
 		return files, conflict, err
 	}
+	useEdit := update.ResolveAgainst == latest.card.RequestRevision
 	if undo, ok := update.Item.Input.AsUndo(); ok {
 		item := record.designUpdate(undo.TargetUpdateID)
 		applied, _ := item.Item.Status.AsApplied()
@@ -177,6 +169,26 @@ func (c *ControlPlane) prepareDesignUpdate(
 		}
 	}
 	return files, nil, nil
+}
+
+// prepareDesignDocument applies the edit to the proposal's authored files.
+// An outside save that touches generated sections needs the Architect to
+// interpret the accepted input, so it has no prepared wording to compare.
+func (c *ControlPlane) prepareDesignDocument(
+	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
+	edit *genhighbay.InputBranchDocumentEdit, files map[string]string, revision string,
+) (bool, *genhighbay.AttentionBranchConflict, error) {
+	base, err := c.designUpdateMarkdown(ctx, record, update.Item.Base, edit.Path)
+	if err != nil {
+		return false, nil, err
+	}
+	if update.Item.Source == "outside_file" && !slices.Equal(generatedMarkdownBlocks(base), generatedMarkdownBlocks(edit.Markdown)) {
+		return false, nil, nil
+	}
+	current, exists := files[edit.Path]
+	useEdit := update.ResolveAgainst == revision
+	conflict, err := applyDesignTextChange(ctx, files, edit.Path, base, edit.Markdown, true, current, exists, useEdit)
+	return conflict == nil && err == nil, conflict, err
 }
 
 // applyDesignTextChange applies one text edit and leaves overlaps for the owner.

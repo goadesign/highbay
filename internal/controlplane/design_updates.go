@@ -15,7 +15,6 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 )
 
 // savedDesignUpdate holds one accepted input and its current outcome. The
@@ -368,7 +367,7 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 // calculates the changes the person will see after publication.
 func (c *ControlPlane) checkDesignUpdateResult(
 	ctx context.Context, record storedChangeCard, prior storedRevision, applying savedDesignUpdate, snapshot refreshedSnapshot,
-) ([]*genhighbay.StudioChangeItem, error) {
+) (*genhighbay.StatusBranchApplied, error) {
 	if snapshot.systemEval == nil {
 		return nil, genhighbay.MakeUnprocessable(errors.New("the Design update needs a succeeded evaluation of its system design"))
 	}
@@ -393,15 +392,26 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	after, _ := splitAuthoredAndManifests(snapshot.files)
 	changes := computeStudioChanges(prior.systemEval, snapshot.systemEval,
 		studioDesignDocsFromAuthored(before, prior.systemEval), studioDesignDocsFromAuthored(after, snapshot.systemEval))
+	applied := &genhighbay.StatusBranchApplied{Changes: nonNilSlice(changes)}
 	if edit, ok := applying.Item.Input.AsDocumentEdit(); ok {
-		text, err := designversion.Canonical(edit.Path, edit.Markdown)
-		if err == nil && text == after[edit.Path] {
-			changes = slices.DeleteFunc(changes, func(change *genhighbay.StudioChangeItem) bool {
-				return change.Kind == "doc" && change.Key == edit.Path
-			})
+		merged, conflict, err := c.prepareDesignDocument(ctx, record, applying, edit, before, prior.card.RequestRevision)
+		if err != nil {
+			return nil, err
+		}
+		if conflict != nil {
+			return nil, genhighbay.MakeConflict(errors.New("the assigned edit now overlaps the proposal; reopen the Design update"))
+		}
+		if saved, exists := after[edit.Path]; merged && exists {
+			prepared := strings.ReplaceAll(before[edit.Path], "\r\n", "\n")
+			applied.Reworded = prepared != saved
+			if !applied.Reworded {
+				applied.Changes = slices.DeleteFunc(applied.Changes, func(change *genhighbay.StudioChangeItem) bool {
+					return change.Kind == "doc" && change.Key == edit.Path
+				})
+			}
 		}
 	}
-	return changes, nil
+	return applied, nil
 }
 
 // designUpdateView reports the change's saved queue and the two current counts.

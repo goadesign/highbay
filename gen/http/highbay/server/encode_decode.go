@@ -9243,6 +9243,7 @@ func marshalHighbayAttentionCannotApplyToAttentionCannotApplyResponseBody(v *hig
 func marshalHighbayStatusAppliedToStatusAppliedResponseBody(v *highbay.StatusBranchApplied) *StatusAppliedResponseBody {
 	res := &StatusAppliedResponseBody{
 		RequestRevision: v.RequestRevision,
+		Reworded:        v.Reworded,
 	}
 	if v.Changes != nil {
 		res.Changes = make([]*StudioChangeItemResponseBody, len(v.Changes))

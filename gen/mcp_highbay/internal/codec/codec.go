@@ -1604,6 +1604,9 @@ type ApproveMergeResultstatusAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*ApproveMergeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // ValidateApproveMergeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
@@ -1616,6 +1619,9 @@ func ValidateApproveMergeResultstatusAppliedTransport(value *ApproveMergeResults
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -3457,6 +3463,9 @@ type ConfirmIntentResultstatusAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*ConfirmIntentResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // ValidateConfirmIntentResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
@@ -3469,6 +3478,9 @@ func ValidateConfirmIntentResultstatusAppliedTransport(value *ConfirmIntentResul
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -5056,6 +5068,9 @@ type DeclineRevisionResultstatusAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*DeclineRevisionResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // ValidateDeclineRevisionResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
@@ -5068,6 +5083,9 @@ func ValidateDeclineRevisionResultstatusAppliedTransport(value *DeclineRevisionR
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -8429,6 +8447,9 @@ type GetChangeResultstatusAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*GetChangeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // ValidateGetChangeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
@@ -8441,6 +8462,9 @@ func ValidateGetChangeResultstatusAppliedTransport(value *GetChangeResultstatusA
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -16735,6 +16759,9 @@ type ProposeChangeResultstatusAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*ProposeChangeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // ValidateProposeChangeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
@@ -16747,6 +16774,9 @@ func ValidateProposeChangeResultstatusAppliedTransport(value *ProposeChangeResul
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -21291,6 +21321,9 @@ type ReviseChangeResultstatusAppliedTransport struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*ReviseChangeResultStudioChangeItemTransport `json:"changes"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `json:"reworded"`
 }
 
 // ValidateReviseChangeResultstatusAppliedTransport checks decoded JSON before it becomes a service value.
@@ -21303,6 +21336,9 @@ func ValidateReviseChangeResultstatusAppliedTransport(value *ReviseChangeResults
 	}
 	if value.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if value.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -40402,6 +40438,7 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 func encodeStatusAppliedToApproveMergeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ApproveMergeResultstatusAppliedTransport {
 	res := &ApproveMergeResultstatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*ApproveMergeResultStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -40418,6 +40455,7 @@ func encodeStatusAppliedToApproveMergeResultstatusAppliedTransport(v *highbay.St
 func encodeStatusAppliedToConfirmIntentResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ConfirmIntentResultstatusAppliedTransport {
 	res := &ConfirmIntentResultstatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*ConfirmIntentResultStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -40434,6 +40472,7 @@ func encodeStatusAppliedToConfirmIntentResultstatusAppliedTransport(v *highbay.S
 func encodeStatusAppliedToDeclineRevisionResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *DeclineRevisionResultstatusAppliedTransport {
 	res := &DeclineRevisionResultstatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*DeclineRevisionResultStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -40450,6 +40489,7 @@ func encodeStatusAppliedToDeclineRevisionResultstatusAppliedTransport(v *highbay
 func encodeStatusAppliedToGetChangeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *GetChangeResultstatusAppliedTransport {
 	res := &GetChangeResultstatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*GetChangeResultStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -40466,6 +40506,7 @@ func encodeStatusAppliedToGetChangeResultstatusAppliedTransport(v *highbay.Statu
 func encodeStatusAppliedToProposeChangeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ProposeChangeResultstatusAppliedTransport {
 	res := &ProposeChangeResultstatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*ProposeChangeResultStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -40482,6 +40523,7 @@ func encodeStatusAppliedToProposeChangeResultstatusAppliedTransport(v *highbay.S
 func encodeStatusAppliedToReviseChangeResultstatusAppliedTransport(v *highbay.StatusBranchApplied) *ReviseChangeResultstatusAppliedTransport {
 	res := &ReviseChangeResultstatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*ReviseChangeResultStudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {

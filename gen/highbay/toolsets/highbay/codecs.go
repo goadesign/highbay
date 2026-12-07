@@ -3637,6 +3637,17 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
+		JSONType:    "boolean",
+		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
 		Description: "The person kept the Architect's version and ended the update.",
@@ -5598,6 +5609,17 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
+		JSONType:    "boolean",
+		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
 		Description: "The person kept the Architect's version and ended the update.",
@@ -7377,6 +7399,17 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
 		JSONType:    "string",
 		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
+		JSONType:    "boolean",
+		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -10992,6 +11025,17 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
 		JSONType:    "string",
 		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
+		JSONType:    "boolean",
+		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -20396,6 +20440,17 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
+		JSONType:    "boolean",
+		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
 		Description: "The person kept the Architect's version and ended the update.",
@@ -25101,6 +25156,17 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("after")},
 		JSONType:    "string",
 		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
+		JSONType:    "boolean",
+		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -39171,10 +39237,18 @@ func validateProposeChangeResultStatusAppliedTransportJSONValue(path string, val
 			); err != nil {
 				return err
 			}
+		case "reworded":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"changes",
 				"request_revision",
+				"reworded",
 			})
 		}
 	}
@@ -39285,6 +39359,22 @@ func validateProposeChangeResultStudioChangeItemTransportJSONValue(path string, 
 				"title",
 			})
 		}
+	}
+	return nil
+}
+
+// validateBooleanJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBooleanJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "boolean", "null", description)
+	}
+	_, ok := value.(bool)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -39589,22 +39679,6 @@ func validateProposeChangeResultSkepticRecheckItemTransportJSONValue(path string
 				"reviewed_revision",
 			})
 		}
-	}
-	return nil
-}
-
-// validateBooleanJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBooleanJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "boolean", "null", description)
-	}
-	_, ok := value.(bool)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -53128,6 +53202,7 @@ func decodeAttentionCannotApplyTransportToAttentionCannotApply(v *toolhttp.Atten
 func decodeStatusAppliedTransportToStatusApplied(v *toolhttp.StatusAppliedTransport) *StatusApplied {
 	res := &StatusApplied{
 		RequestRevision: *v.RequestRevision,
+		Reworded:        *v.Reworded,
 	}
 	res.Changes = make([]*StudioChangeItem, len(v.Changes))
 	for i, val := range v.Changes {
@@ -53743,6 +53818,7 @@ func encodeAttentionCannotApplyToAttentionCannotApplyTransport(v *AttentionCanno
 func encodeStatusAppliedToStatusAppliedTransport(v *StatusApplied) *toolhttp.StatusAppliedTransport {
 	res := &toolhttp.StatusAppliedTransport{
 		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
 	}
 	res.Changes = make([]*toolhttp.StudioChangeItemTransport, len(v.Changes))
 	for i, val := range v.Changes {

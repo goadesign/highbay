@@ -10463,6 +10463,7 @@ paths:
                                           parent_key: s
                                           title: 6tj
                                     request_revision: Facere praesentium quo vel consequuntur est.
+                                    reworded: false
                                     state: applied
                                 update_id: Fuga dolores.
                 "403":
@@ -42135,6 +42136,10 @@ components:
                                 type: string
                                 description: New proposal produced by this update.
                                 example: Enim voluptatibus incidunt tempore illo.
+                            reworded:
+                                type: boolean
+                                description: Whether the resulting authored document differs from the prepared merge of the person's edit.
+                                example: true
                             state:
                                 type: string
                                 enum:
@@ -42171,9 +42176,11 @@ components:
                                   parent_key: s
                                   title: 6tj
                             request_revision: Enim voluptatibus incidunt tempore illo.
+                            reworded: true
                           required:
                             - request_revision
                             - changes
+                            - reworded
                             - state
                         - type: object
                           properties:

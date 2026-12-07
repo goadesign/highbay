@@ -133,6 +133,16 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	result, err := os.ReadFile(filepath.Join(working.InputDirectory, document))
 	require.NoError(t, err)
 	assert.Equal(t, strings.Replace(outside, "Retry once", "Retry twice", 1), string(result))
+	appliedThird := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	updated, err := reopened.GetChange(user, readChange)
+	require.NoError(t, err)
+	applied, ok := updated.DesignUpdates.Items[2].Status.AsApplied()
+	require.True(t, ok)
+	assert.Equal(t, appliedThird.RequestRevision, applied.RequestRevision)
+	assert.False(t, applied.Reworded)
+	assert.False(t, slices.ContainsFunc(applied.Changes, func(change *genhighbay.StudioChangeItem) bool {
+		return change.Kind == "doc" && change.Key == document
+	}))
 	editable, err := os.ReadFile(opener.EditablePath)
 	require.NoError(t, err)
 	assert.Equal(t, outside, string(editable))

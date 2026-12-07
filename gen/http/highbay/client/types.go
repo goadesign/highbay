@@ -8547,6 +8547,9 @@ type StatusAppliedResponseBody struct {
 	// Changed design targets beyond the person's edited words. Empty for
 	// wording-only changes.
 	Changes []*StudioChangeItemResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
+	// Whether the resulting authored document differs from the prepared merge of
+	// the person's edit.
+	Reworded *bool `form:"reworded,omitempty" json:"reworded,omitempty" xml:"reworded,omitempty"`
 }
 
 // StudioChangeItemResponseBody is used to define fields on response body types.
@@ -37969,6 +37972,9 @@ func ValidateStatusAppliedResponseBody(body *StatusAppliedResponseBody) (err err
 	if body.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
 	}
+	if body.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
+	}
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := validateStudioChangeItemResponseBody(e, "body.changes[*]"); err2 != nil {
@@ -37987,6 +37993,9 @@ func validateStatusAppliedResponseBody(body *StatusAppliedResponseBody, path str
 	}
 	if body.Changes == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("changes", path))
+	}
+	if body.Reworded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", path))
 	}
 	for _, e := range body.Changes {
 		if e != nil {
