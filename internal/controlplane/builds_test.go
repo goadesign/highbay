@@ -331,6 +331,7 @@ func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
 	assert.Equal(t, storySummaryItems(agreed), assignment.Stories, "the Story as agreed at the built revision")
 	assert.Equal(t, []*genhighbay.RequiredTest{{
 		Story: "Refunds", FlowKey: "refund-over-limit", Scenario: "refund_over_limit", Hook: "RefundOverLimit",
+		TouchingAgreements: []*genhighbay.BuildAgreement{},
 	}}, assignment.RequiredTests, "one test per finished flow, named by the generator's rule")
 	assert.NotEmpty(t, assignment.WorkingFolder, "the build has its own test-writer project folder")
 	assert.True(t, assignment.Progress.Read)

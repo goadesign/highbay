@@ -825,7 +825,7 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 	workspace := t.TempDir()
 	cp := newBuildControlPlane(t, Options{WorkspaceDir: workspace})
 	card := buildableChange(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, card)
+	buildRecord := saveAssignedBuildFixture(t, cp, card)
 	srv := httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{
 		"user": {ID: "alice@example.com", CallerID: "user", Kind: CallerUser},
 	})))
@@ -858,10 +858,14 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		called = append(called, operation)
 		before := savedProjectFiles(t, cp.cards.dir, workspace)
 		path := param.ReplaceAllStringFunc(route.Pattern, func(name string) string {
-			if name == "{submission_key}" {
+			switch name {
+			case "{submission_key}":
 				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
+			case "{target_id}":
+				return buildRecord.newestAcceptedTarget().ID
+			default:
+				return card.ChangeID
 			}
-			return "chg"
 		})
 		status, body := httpCall(t, srv.URL, "user", http.MethodGet, path+"?since=unread", "")
 		assert.NotEqual(t, http.StatusBadRequest, status, "%s did not run: %s", operation, body)

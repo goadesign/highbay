@@ -150,9 +150,9 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	assert.Contains(t, cause, "invalid_build")
 }
 
-// TestChangeVersionUsesRenderedBuild checks missing and unusable builds have
-// the same not_started rendering and that unexposed saved fields do not affect
-// the version. No test verdict is manufactured here.
+// TestChangeVersionUsesRenderedBuild checks that the version notices when the
+// ready agreement enters a target, then notices when that build becomes usable.
+// A change to a field no view reads leaves the version the same.
 func TestChangeVersionUsesRenderedBuild(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -160,11 +160,18 @@ func TestChangeVersionUsesRenderedBuild(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	missing, err := cp.ListChanges(user)
 	require.NoError(t, err)
+	ready, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, ready.ReadyAgreements, 1)
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
 	require.NoError(t, cp.cards.saveOpenBuild(saved))
 	unusable, err := cp.ListChanges(user)
 	require.NoError(t, err)
-	assert.Equal(t, missing, unusable)
+	recorded, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, recorded.ReadyAgreements, "the agreement already belongs to the saved target")
+	assert.Nil(t, unusable.OpenBuild, "the build cannot run without its evaluator")
+	assert.NotEqual(t, missing.Version, unusable.Version, "the agreement placement changed")
 	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, read.Build.Kind())

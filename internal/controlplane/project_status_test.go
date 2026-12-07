@@ -10,6 +10,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -105,7 +106,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	productionBuildGit(t, workspace, "commit", "--quiet", "--allow-empty", "-m", "Verified change")
 	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
 	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("3", 32), startedAt, true, candidate)
+	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("3", 32), startedAt, true, candidate, verifyrun.StoryContext{})
 	check("approve", "Review the passing check for approval.", confirmed)
 
 	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidate)

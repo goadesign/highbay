@@ -175,9 +175,9 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	// Revising a confirmed card with a recorded approval proposes a revision
 	// without one, and the approval stays on the confirmed revision.
 	approved := saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
-		ApprovedBy: "alice@example.com", ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
+		ApprovedBy: "alice@example.com", CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	kept := approved.Examples[0].ID
 	revised, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{

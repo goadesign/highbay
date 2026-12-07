@@ -142,9 +142,9 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
-		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
+		ApprovedBy: agreedOwner, CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	agreed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
 	require.NoError(t, err)
@@ -182,9 +182,9 @@ func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	saveStoredCardBuildFixture(t, cp, &genhighbay.PromotionApproval{
-		ApprovedBy: agreedOwner, ReportDigest: strings.Repeat("d", 64), CandidateCommit: strings.Repeat("c", 40),
+		ApprovedBy: agreedOwner, CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)}, ScenarioCount: 1,
+		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	before := savedSections(t, cp, "chg")
 	agreed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
