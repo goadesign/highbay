@@ -220,19 +220,19 @@ func (c *ControlPlane) chooseModel(choice genhighbay.ModelEndpoint) error {
 // starts with: the environment of the model choice in force, built from
 // Options.Live.Env, and the held request settings of its provider when the
 // choice is a direct provider. A gateway or no model gives no settings.
-func (c *ControlPlane) liveLaunch(requireModel bool) ([]string, []modelsettings.Settings, error) {
+func (c *ControlPlane) liveLaunch(requireModel bool) ([]string, []modelsettings.Settings, genhighbay.ModelEndpoint, error) {
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
 	if requireModel && c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
-		return nil, nil, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
+		return nil, nil, genhighbay.ModelEndpoint{}, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
 	}
 	env := liveTargetEnv(c.liveBaseEnv, c.liveModel)
 	if direct, ok := c.liveModel.AsDirect(); ok {
 		if settings, held := c.heldSettings[direct.Provider]; held {
-			return env, []modelsettings.Settings{settings}, nil
+			return env, []modelsettings.Settings{settings}, c.liveModel, nil
 		}
 	}
-	return env, nil, nil
+	return env, nil, c.liveModel, nil
 }
 
 // hasLiveModel checks the early refusal without capturing a launch. The

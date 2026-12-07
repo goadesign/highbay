@@ -293,6 +293,16 @@ func messageContext(context genhighbay.TeamMessageSubject, answers []controlplan
 			text.WriteString(", change `" + *flow.ChangeID + "`")
 		}
 	}
+	if trial, ok := context.AsLiveTarget(); ok {
+		text.WriteString("\n\n**Try candidate `" + trial.CandidateCommit + "`**")
+		if trial.TargetID != nil {
+			text.WriteString(" from build target `" + string(*trial.TargetID) + "`")
+		}
+		if trial.ServiceKey != nil {
+			text.WriteString(", service `" + *trial.ServiceKey + "`")
+		}
+		text.WriteString(". Read get_live_target to see whether this candidate is running before exercising it.")
+	}
 	return text.String()
 }
 

@@ -64,10 +64,22 @@ type (
 		StartTimeout time.Duration
 	}
 
+	// livePlanKey binds the accepted revision and base used by the trial's
+	// candidate contract checks to the exact target that supplied them.
+	livePlanKey struct {
+		revision   string
+		baseCommit string
+		targetID   string
+	}
+
 	// liveTarget is a started live target and the client(s) bound to it.
 	liveTarget struct {
 		// commit is the candidate commit it was built from.
 		commit string
+		// targetID is the accepted build target used for this live start, when present.
+		targetID *genhighbay.BuildTargetID
+		// model is the connection snapshotted for this launch, without credentials.
+		model genhighbay.ModelEndpoint
 		// launchedAt is when its start began.
 		launchedAt time.Time
 		// readyAt is when it became ready and was bound; zero while it
@@ -259,12 +271,12 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		return nil, err
 	}
 	if nextGateKey != gateKey {
-		verCfg, _, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
+		verCfg, nextGateKey, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
 		if err != nil {
 			return nil, err
 		}
 	}
-	env, settings, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
+	env, settings, model, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +308,13 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	}
 	// The control plane owns the target from launch, so a target whose
 	// cleanup fails is never forgotten.
-	lt := &liveTarget{commit: p.CandidateCommit, launchedAt: launchedAt, proc: proc, key: key, drafts: map[liveDraftKey]liveDraft{}}
+	lt := &liveTarget{
+		commit: p.CandidateCommit, model: model, launchedAt: launchedAt, proc: proc, key: key,
+		drafts: map[liveDraftKey]liveDraft{},
+	}
+	if nextGateKey.targetID != "" {
+		lt.targetID = new(genhighbay.BuildTargetID(nextGateKey.targetID))
+	}
 	c.owned = lt
 	c.show(lt, livePhaseStarting)
 	startCtx, cancel := context.WithTimeout(c.serverCtx, timeout)
@@ -368,16 +386,16 @@ func (c *ControlPlane) livePlan(
 	principal Principal,
 	changeID, candidateCommit string,
 	runContractGate bool,
-) (VerificationConfig, string, error) {
+) (VerificationConfig, livePlanKey, error) {
 	c.mu.RLock()
 	if c.serverCtx.Err() != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, "", genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
+		return VerificationConfig{}, livePlanKey{}, genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
 	}
 	record, err := c.confirmedCard(principal, changeID)
 	if err != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, "", err
+		return VerificationConfig{}, livePlanKey{}, err
 	}
 	revision := record.card.RequestRevision
 	selection, err := c.testsChoice(principal, changeID, revision)
@@ -389,13 +407,13 @@ func (c *ControlPlane) livePlan(
 		open, found, loadErr := c.cards.loadOpenBuild()
 		if loadErr != nil {
 			c.mu.RUnlock()
-			return VerificationConfig{}, "", loadErr
+			return VerificationConfig{}, livePlanKey{}, loadErr
 		}
 		if found && open.StudioBuild && open.ChangeID == changeID && open.RequestRevision == revision {
 			active, actErr := c.activeBuildFound(open, found)
 			if actErr != nil {
 				c.mu.RUnlock()
-				return VerificationConfig{}, "", actErr
+				return VerificationConfig{}, livePlanKey{}, actErr
 			}
 			if active {
 				studioBuild = open
@@ -404,9 +422,10 @@ func (c *ControlPlane) livePlan(
 		}
 	}
 	c.mu.RUnlock()
-	gateKey := revision
+	gateKey := livePlanKey{revision: revision}
 	if hasStudioBuild {
-		gateKey = revision + ":" + studioBuild.CurrentBaseCommit()
+		gateKey.baseCommit = studioBuild.CurrentBaseCommit()
+		gateKey.targetID = studioBuild.AttemptID
 	}
 	if err == nil && hasStudioBuild && runContractGate {
 		c.workspaceMu.RLock()
@@ -417,9 +436,9 @@ func (c *ControlPlane) livePlan(
 			// map an outside-design gate refusal onto conflict so HTTP/MCP return 409.
 			var svcErr *goa.ServiceError
 			if errors.As(gateErr, &svcErr) && svcErr.Name == "design_changed_outside" {
-				return VerificationConfig{}, "", genhighbay.MakeConflict(errors.New(svcErr.Message))
+				return VerificationConfig{}, livePlanKey{}, genhighbay.MakeConflict(errors.New(svcErr.Message))
 			}
-			return VerificationConfig{}, "", gateErr
+			return VerificationConfig{}, livePlanKey{}, gateErr
 		}
 	}
 	cfg, planErr := c.verificationPlanForTests(
@@ -712,8 +731,15 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTargetLifecycle {
 				})
 			}
 		}
+		var environment *string
+		if lt.proc.Environment != "" {
+			environment = &lt.proc.Environment
+		}
 		return genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 			CandidateCommit: lt.commit,
+			TargetID:        lt.targetID,
+			Environment:     environment,
+			ActiveModel:     &genhighbay.ModelConnection{Connection: lt.model},
 			URL:             lt.proc.URL,
 			StartedAt:       liveTime(lt.readyAt),
 			Prompts:         prompts,
