@@ -631,6 +631,19 @@ words so a reload after a lost reply can recover the saved brief. The
 server owns all saved briefs, read times, accepted proposals, and
 revision state. See [the workspace contract](REFERENCE.md#views-page).
 
+When the person opens Walk or Inspect, the browser reads the evaluated
+snapshot for the addressed revision. The evaluator supplies the changed flow
+keys, authored view keys, and the steps that fire together. The browser uses
+these keys to show the corresponding Story and Model diagram. Contract
+addresses also name the service and its exposure, such as a method's gRPC
+interface. The merged design reads the evaluated repository commit.
+
+The workspace build checks the vendored Model viewer against the version
+in `go.mod` and includes it in the page's hashed script. An arrangement on
+the merged project reaches `diagram/layout.json` only when the person saves
+it. The control plane refuses the write while the worktree is dirty and
+retains the staged arrangement. See [diagram layout operations](REFERENCE.md#save_diagram_layout).
+
 <a id="the-test-writers-working-copy-and-the-report-checker"></a>
 
 ### The Tester's working copy and the report checker

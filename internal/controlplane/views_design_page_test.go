@@ -1,0 +1,276 @@
+// These tests open evaluated designs through the same browser routes a developer uses.
+package controlplane
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
+// alternate branch through the real proposal and snapshot handlers.
+func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+	guide := asCaller(pageOwner, CallerGuide)
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions, evaluation.ModelJSON = nil, ""
+	flow := evaluation.Flows[0]
+	first, finished := flow.Steps[0], flow.Steps[1]
+	inspectLogs, inspectDeploy, refused := *finished, *finished, *finished
+	inspectLogs.Key, inspectLogs.Summary, inspectLogs.IsOutcome = "read_logs", "Read recent errors", false
+	inspectDeploy.Key, inspectDeploy.Summary, inspectDeploy.IsOutcome = "read_deploy", "Check the latest deployment", false
+	finished.After = []string{inspectLogs.Key, inspectDeploy.Key}
+	refused.Key, refused.Summary, refused.BranchLabel = "approval_expired", "Ask for another approval", new("Approval expired")
+	flow.Steps = []*genhighbay.StudioFlowStepItem{first, &inspectLogs, &inspectDeploy, finished, &refused}
+	flow.Branches = []*genhighbay.StudioFlowBranchItem{{Label: *refused.BranchLabel, StepKeys: []string{refused.Key}}}
+	flow.Examples = []*genhighbay.StudioFlowExampleItem{{
+		Key: "roll_back", Title: "Responder approves the rollback", Input: "Errors rose after the deploy.",
+		Expect: "The team sees the rollback complete.", VerificationKind: "deterministic",
+		StepValues: map[string]string{inspectLogs.Key: "The error rate doubled."},
+	}}
+	// The saved evaluation groups steps that can run together. The page reads
+	// those groups and the alternate path without constructing another graph.
+	tick := func(index int, branch, example *string, steps ...*genhighbay.StudioFlowStepItem) *genhighbay.TraceTickItem {
+		value := &genhighbay.TraceTickItem{FlowKey: flow.Key, TickIndex: index, BranchLabel: branch, ExampleKey: example}
+		for _, step := range steps {
+			value.Steps = append(value.Steps, &genhighbay.TraceStepCueItem{StepKey: step.Key, C4EdgeKeys: []string{}})
+		}
+		return value
+	}
+	caseKey := &flow.Examples[0].Key
+	evaluation.TraceTicks = []*genhighbay.TraceTickItem{
+		tick(0, nil, caseKey, first), tick(1, nil, caseKey, &inspectLogs, &inspectDeploy), tick(2, nil, caseKey, finished),
+		tick(0, refused.BranchLabel, nil, first), tick(1, refused.BranchLabel, nil, &refused),
+	}
+	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "walk", evaluation)
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID: "walk-rollback", Prompt: "Check two signals before rolling back.",
+		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
+const button = (text) => page.$$("main button").find((entry) => entry.textContent.trim().startsWith(text));
+const walk = await until(() => button("Walk the design"), "the proposal did not offer the walk");
+walk.click();
+await until(() => page.text(".walk-case").includes("The team sees the rollback complete."), "the walk omitted the selected case outcome");
+const parallel = await until(() => page.$('ul[aria-label="Steps that run in parallel"]'), "the walk serialized simultaneous steps");
+expect(parallel.children.length === 2 && parallel.textContent.includes("Read recent errors") &&
+  parallel.textContent.includes("Check the latest deployment"), "the parallel group displayed the wrong steps");
+expect(page.text("main").includes("After both preceding steps"), "the join omitted its dependencies");
+button("Approval expired").click();
+await until(() => page.text("main").includes("Ask for another approval"), "the branch without an example did not open");
+expect(!page.text("main").includes("Read recent errors"), "the branch displayed steps from the example path");
+const search = page.win.location.search;
+const query = new page.win.URLSearchParams(search);
+expect(query.get("revision") === input.revision && query.get("branch") === "Approval expired", "the walk lost its exact address");
+expect(page.sent("POST", "/changes/confirm").length === 0, "reading the walk agreed to a proposal");
+const reopened = await openPage(origin, { search, storage: page.win.localStorage });
+await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
+reopened.close();
+page.close();
+`)
+}
+
+// TestViewsPageReadsExactContracts keeps the agreed operation address usable
+// while the next proposal is stale and a separate brief has no evaluation.
+func TestViewsPageReadsExactContracts(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	pending := mustPropose(t, cp, guide, "draft", "Draft a follow-up", refundAnalysis("Draft a follow-up"))
+
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = nil
+	service := evaluation.ServiceContracts[0]
+	service.Title, service.DocFile = "Intake", new("docs/design/intake.md")
+	service.Methods = []*genhighbay.StudioMethodItem{
+		{
+			Name: "Ingest", Kind: "http", ExposureKey: "http/Ingest", DocSymbol: "intake.Ingest",
+			Access: []*genhighbay.StudioContractAccess{}, Callers: []*genhighbay.StudioMethodCaller{}, Errors: []*genhighbay.StudioContractError{},
+			Wire: &genhighbay.StudioMethodWire{Routes: []*genhighbay.StudioMethodRoute{{Verb: "POST", Path: "/incidents"}},
+				RequestFields: []*genhighbay.StudioWireField{}, Responses: []*genhighbay.StudioWireResponse{}},
+		},
+		{
+			Name: "Ingest", Kind: "grpc", ExposureKey: "grpc/Ingest", DocSymbol: "intake.Ingest",
+			Access: []*genhighbay.StudioContractAccess{}, Callers: []*genhighbay.StudioMethodCaller{}, Errors: []*genhighbay.StudioContractError{},
+			Wire: &genhighbay.StudioMethodWire{ProtocolMethod: new("IncidentIntake/Ingest"),
+				RequestFields: []*genhighbay.StudioWireField{}, Responses: []*genhighbay.StudioWireResponse{{
+					Code: new(0), Fields: []*genhighbay.StudioWireField{},
+				}}},
+		},
+	}
+	authored := map[string]string{
+		"design/stories/incidents.go": "package stories // agreed\n",
+		"docs/design/intake.md":       "## Purpose\n\nCollect incident reports.\n\n## Failed reports\n\nReject a report without an incident ID.",
+	}
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "agreed", evaluation, authored)
+	first, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID: "incident", Prompt: "Record incidents.", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
+		Answers: map[string]string{}, Examples: first.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	updated := baseStudioSystemEval()
+	updated.Decisions = nil
+	updatedService, grpcMethod := *service, *service.Methods[1]
+	wire := *grpcMethod.Wire
+	wire.ProtocolMethod = new("IncidentIntake/IngestPriority")
+	grpcMethod.Wire = &wire
+	updatedService.Methods = []*genhighbay.StudioMethodItem{service.Methods[0], &grpcMethod}
+	updated.ServiceContracts[0] = &updatedService
+	authored["design/stories/incidents.go"] = "package stories // pending\n"
+	newOp := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "pending", updated, authored)
+	revision := studioCP1RevisionAnalysis(agreed.Examples)
+	revision.Summary = "Record severe incidents"
+	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+		RevisionNote: revision.Summary, Analysis: revision, StoryRefreshOpID: &newOp,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, newer.ProposedRevision)
+	seedFailedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c", 32), "The updated design could not compile.")
+	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &agreed.ChangeID, RequestRevision: &agreed.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "confirmed", snapshot.SubjectKind)
+	require.Len(t, snapshot.ServiceContracts[0].Methods, 2)
+	ps := startPageServer(t, runningDesignPageFixture{ControlPlane: cp, change: agreed})
+	runPageScript(t, ps, map[string]any{
+		"change": agreed.ChangeID, "agreed": agreed.RequestRevision, "newer": newer.ProposedRevision.RequestRevision,
+		"draft": pending.ChangeID, "draftRevision": pending.RequestRevision,
+	}, `
+const base = "?change=" + input.change + "&revision=";
+const page = await openPage(origin, { link: input.link });
+const build = await until(() => page.$('section[aria-label="In the build"] a'), "the project did not link to the active build");
+expect(build.search === base + input.agreed, "the active build opened the later proposal");
+build.click();
+await until(() => page.text("main").includes("Open current proposal"), "the agreed design did not link to the waiting proposal");
+page.$$("main button").find((entry) => entry.textContent === "Open current proposal").click();
+await until(() => page.text("main").includes("Read agreed design"), "the waiting proposal did not link back to its agreement");
+const agreedContracts = await openPage(origin, { search: base + input.agreed + "&view=contracts&service=intake", storage: page.win.localStorage });
+await until(() => agreedContracts.$('main[data-section="contracts"]') || agreedContracts.$('main [role="alert"]'), "the page did not resolve the agreement");
+expect(agreedContracts.$('main[data-section="contracts"]'), "the agreement did not open: " + agreedContracts.text("main"));
+const grpc = await until(() => agreedContracts.$$("main a").find((entry) => entry.textContent.trim() === "Ingest · gRPC"),
+  "the earlier agreement lost its gRPC exposure while a proposal waited");
+grpc.click();
+await until(() => agreedContracts.text("main").includes("IncidentIntake/Ingest"), "the gRPC operation did not open");
+expect(agreedContracts.text("main").includes("OK (0)"), "the gRPC result did not label its status");
+expect(!agreedContracts.text("main").includes("POST /incidents") && !agreedContracts.text("main").includes("IngestPriority"),
+  "gRPC displayed the HTTP wire mapping or the newer revision");
+const search = agreedContracts.win.location.search;
+const query = new agreedContracts.win.URLSearchParams(search);
+expect(query.get("revision") === input.agreed && query.get("exposure") === "grpc/Ingest", "the contract link lost its agreement or transport");
+const reopened = await openPage(origin, { search, storage: page.win.localStorage });
+await until(() => reopened.text("main").includes("IncidentIntake/Ingest"), "the exact contract did not reopen");
+const doc = reopened.$$("main a").find((entry) => entry.textContent.trim() === "Read in Design doc");
+doc.click();
+const section = await until(() => reopened.$$("main a").find((entry) => entry.textContent.trim() === "Failed reports"),
+  "the addressed design document did not expose its sections");
+section.click();
+await until(() => reopened.win.document.activeElement.id === "design-section-failed-reports", "the section link did not focus its heading");
+expect(reopened.win.location.search.includes("revision=" + input.agreed), "the document section lost its agreement");
+reopened.close();
+agreedContracts.close();
+const stale = await openPage(origin, { search: base + input.newer + "&view=contracts&service=intake&exposure=grpc%2FIngest", storage: page.win.localStorage });
+await until(() => stale.text("main").includes("Showing the last evaluated design") &&
+  stale.text("main").includes("IncidentIntake/IngestPriority"), "the stale draft hid its last evaluated contract");
+stale.close();
+const draft = await openPage(origin, { search: "?change=" + input.draft + "&revision=" + input.draftRevision + "&view=contracts", storage: page.win.localStorage });
+await until(() => draft.text("main").includes("no evaluated service contracts"), "a never-evaluated proposal implied a contract was available");
+draft.close();
+page.close();
+`)
+}
+
+// runningDesignPageFixture supplies the active build's saved revision. The
+// project rows and every design read still use the actual Change Card.
+type runningDesignPageFixture struct {
+	*ControlPlane
+	change *genhighbay.ChangeCardResult
+}
+
+func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	overview.OpenBuild = &genhighbay.WorkspaceOpenBuild{
+		ChangeID: fixture.change.ChangeID, RequestRevision: fixture.change.RequestRevision,
+		StartedAt: time.Unix(0, 0).UTC().Format(time.RFC3339),
+	}
+	overview.Building = []*genhighbay.WorkspaceChange{{
+		ChangeID: fixture.change.ChangeID, Summary: fixture.change.Summary, State: "building",
+	}}
+	return overview, nil
+}
+
+// layoutPageFixture supplies a Model view without running the design compiler.
+// The real control plane still owns Git, layout staging, and the clean-tree check.
+type layoutPageFixture struct{ *ControlPlane }
+
+func (fixture layoutPageFixture) GetStudioSnapshot(
+	ctx context.Context, payload *genhighbay.GetStudioSnapshotPayload,
+) (*genhighbay.StudioSnapshotResult, error) {
+	snapshot, err := fixture.ControlPlane.GetStudioSnapshot(ctx, payload)
+	if err != nil {
+		return nil, err
+	}
+	snapshot.ServicesViews = []*genhighbay.StudioModelViewItem{{ViewKey: "containers"}}
+	return snapshot, nil
+}
+
+// TestViewsPageRetriesLayoutWrite reopens a staged layout after the real Git
+// dirty-worktree refusal and writes it once the tracked file is restored.
+func TestViewsPageRetriesLayoutWrite(t *testing.T) {
+	t.Parallel()
+	workspace := t.TempDir()
+	readme := filepath.Join(workspace, "README.md")
+	require.NoError(t, os.WriteFile(readme, []byte("# Layout fixture\n"), 0o600))
+	ensureBuildFixtureRepository(t, workspace)
+	head := strings.TrimSpace(productionBuildGit(t, workspace, "rev-parse", "HEAD"))
+	require.NoError(t, os.WriteFile(readme, []byte("# Unsaved README edit\n"), 0o600))
+	cp := pageControlPlane(t, Options{WorkspaceDir: workspace, Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	ps := startPageServer(t, layoutPageFixture{cp})
+	ps.act("restore-readme", func() {
+		assert.NoError(t, os.WriteFile(readme, []byte("# Layout fixture\n"), 0o600))
+	})
+	runPageScript(t, ps, map[string]any{"head": head}, `
+const search = "?view=architecture";
+const key = "highbay.diagram-layout:" + JSON.stringify([input.head, "containers"]);
+const page = await openPage(origin, { link: input.link, search, storage: {
+  length: 1, key: () => key, getItem: () => '{"intake":{"x":140,"y":280}}',
+} });
+const save = async (tab) => await until(() => tab.$$("main button").find((entry) => entry.textContent.trim() === "Save layout"),
+  "the diagram's pending arrangement was unavailable");
+expect(page.sent("POST", "/studio/layout").length === 0, "opening architecture wrote the layout");
+(await save(page)).click();
+await until(() => page.text('[role="alert"]').includes("before writing diagram/layout.json"), "the dirty worktree refusal was not shown");
+expect(page.sent("POST", "/studio/layout").length === 1, "the first save did not stage the view");
+const reopened = await openPage(origin, { search, storage: page.win.localStorage });
+await control(origin, "act", { key: "restore-readme" });
+(await save(reopened)).click();
+await until(() => reopened.text("#highbay-workspace-status").includes("Saved diagram/layout.json."), "the retry did not finish");
+expect(reopened.sent("POST", "/studio/layout/write").length === 1, "retry did not write the staged arrangement");
+expect(reopened.sent("POST", "/studio/layout").length === 0, "retry staged the same arrangement again");
+reopened.close();
+page.close();
+`)
+	value, err := os.ReadFile(filepath.Join(workspace, "diagram", "layout.json"))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"containers":{"intake":{"x":140,"y":280}}}`, string(value))
+}

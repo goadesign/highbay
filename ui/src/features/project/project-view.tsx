@@ -2,7 +2,7 @@
 import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink } from "../../ui";
 import { ROLE_TITLES } from "../../domain/roles";
-import type { WorkspaceAddress } from "../../domain/journey";
+import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceWaitingItem } from "../../types";
 
 // WorkspaceReference explains the design stages and when the team needs the user.
@@ -72,6 +72,13 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
   merged: "Merged",
 };
 
+const mergedDesign: { label: string; view: DesignPosition }[] = [
+  { label: "All flows", view: { kind: "overview" } },
+  { label: "Architecture", view: { kind: "architecture" } },
+  { label: "Contracts", view: { kind: "contracts" } },
+  { label: "Design doc", view: { kind: "document" } },
+];
+
 // ProjectHome shows bands only when they contain real work.
 export function ProjectHome({ workspace, composer, onNavigate, onRetry }: ProjectHomeProps) {
   const verdict = workspace.waiting.find(({ request }) => request.type === "verdict")?.request;
@@ -88,6 +95,10 @@ export function ProjectHome({ workspace, composer, onNavigate, onRetry }: Projec
   }
   return (
     <main className="workspace-main workspace-project">
+      {workspace.merged.length === 0 ? null : <nav className="workspace-actions" aria-label="Merged design">
+        {mergedDesign.map(({ label, view }) => <WorkspaceLink key={view.kind} address={{ kind: "project-design", design: view }}
+          onNavigate={onNavigate}>{label}</WorkspaceLink>)}
+      </nav>}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {bands.map(({ label, rows }) => (
         <section key={label} aria-label={label}>
@@ -95,6 +106,8 @@ export function ProjectHome({ workspace, composer, onNavigate, onRetry }: Projec
           <ul className="workspace-rows">
             {rows.map((change) => (
               <ProjectChangeRow key={change.change_id} change={change} state={changeStates[change.state]}
+                agreedRevision={label === "In the build" && workspace.open_build?.change_id === change.change_id
+                  ? workspace.open_build.request_revision : undefined}
                 verdictRunID={verdict?.type === "verdict" && verdict.value.change_id === change.change_id
                   ? verdict.value.run_id : undefined}
                 onNavigate={onNavigate} />
@@ -107,16 +120,17 @@ export function ProjectHome({ workspace, composer, onNavigate, onRetry }: Projec
   );
 }
 
-function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
+function ProjectChangeRow({ change, state, agreedRevision, verdictRunID, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
   state: string;
+  agreedRevision?: string;
   verdictRunID?: string;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return (
     <li>
       <WorkspaceLink address={verdictRunID === undefined
-        ? { kind: "change", id: change.change_id }
+        ? { kind: "change", id: change.change_id, proposal: agreedRevision === undefined ? undefined : { revision: agreedRevision } }
         : { kind: "verdict", id: change.change_id, runID: verdictRunID }} onNavigate={onNavigate}>
         <strong>{change.summary}</strong>
         <span>{state}</span>

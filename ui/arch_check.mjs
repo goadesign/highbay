@@ -33,7 +33,7 @@ export function checkWorkspaceArchitecture(directory, shell) {
     const relative = path.relative(sourceDirectory, file).split(path.sep).join("/");
     if (relative.endsWith(".css")) {
       checkCSS(relative, fs.readFileSync(file, "utf8"), classesDefined, errors);
-    } else if (/\.tsx?$/.test(relative) && relative !== "types.ts") {
+    } else if (/\.tsx?$/.test(relative) && relative !== "types.ts" && !relative.startsWith("model-viewer/")) {
       checkTypeScript(relative, fs.readFileSync(file, "utf8"), classesUsed, docs, errors);
     }
   }
@@ -88,7 +88,8 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (!importerIsUI && target.startsWith("ui/")) {
       report(node, "import shared controls through src/ui");
     }
-    if (!importerIsUI && /^(?:radix-ui(?:\/|$)|@radix-ui\/|@xterm\/|@goadesign\/model(?:[/-]|$))/.test(specifier)) {
+    const importsViewer = target === "model-viewer" || target.startsWith("model-viewer/");
+    if (!importerIsUI && (importsViewer || /^(?:radix-ui(?:\/|$)|@radix-ui\/|@xterm\/|@goadesign\/model(?:[/-]|$))/.test(specifier))) {
       report(node, "access headless controls, terminals, and diagrams through src/ui");
     }
   };

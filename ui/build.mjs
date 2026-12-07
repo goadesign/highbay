@@ -40,6 +40,8 @@ const PAGE_OPERATIONS = [
   "highbay#confirm_intent",
   "highbay#get_change",
   "highbay#get_studio_snapshot",
+  "highbay#save_diagram_layout",
+  "highbay#write_baseline_layout",
   "highbay#answer_decision",
   "highbay#decline_revision",
   "highbay#get_team_conversation",
@@ -744,8 +746,30 @@ const pageShell = `  <div id="highbay-workspace-root" data-session="starting">
     <div id="highbay-workspace-view" data-stage="starting" tabindex="-1"></div>
   </div>`;
 
+// Read the Model viewer shipped with the browser and check it against the Go module pin.
+function verifyVendoredModelViewer() {
+  const directory = path.join(__dirname, "src", "model-viewer");
+  const manifest = JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8"));
+  const goMod = fs.readFileSync(path.join(repoRoot, "go.mod"), "utf8");
+  const version = goMod.match(/^\s*goa\.design\/model\s+(\S+)/m)?.[1];
+  if (version === undefined || manifest.modelVersion !== version) {
+    throw new Error(`ui/src/model-viewer targets ${manifest.modelVersion}; go.mod selects ${version ?? "no Model version"}.`);
+  }
+  const module = fs.readFileSync(path.join(directory, "model-viewer.js"));
+  const digest = crypto.createHash("sha256").update(module).digest("hex");
+  if (digest !== manifest.sha256) {
+    throw new Error("ui/src/model-viewer/model-viewer.js does not match its manifest checksum.");
+  }
+  const license = fs.readFileSync(path.join(directory, "LICENSE.elk.txt"), "utf8");
+  if (!license.includes("Eclipse Public License - v 2.0") || license.includes("-->")) {
+    throw new Error("ui/src/model-viewer/LICENSE.elk.txt must contain the Eclipse Public License 2.0 as embeddable text.");
+  }
+  return { version, digest, license };
+}
+
 async function buildArtifacts() {
   checkWorkspaceArchitecture(__dirname, pageShell);
+  const viewer = verifyVendoredModelViewer();
   const generatedTypesTs = generateTypesModule(JSON.parse(fs.readFileSync(openApiPath, "utf8")));
   if (!checkOnly) {
     fs.writeFileSync(typesTsPath, generatedTypesTs, "utf8");
@@ -814,6 +838,9 @@ const viewsPageScriptSource = "'sha256-${scriptDigest}'"
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="${lightCanvas}" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${darkCanvas}" />
+  <meta name="highbay-model-viewer" content="${viewer.version} ${viewer.digest}" />
+  <!-- ELK license from the pinned Model viewer
+${viewer.license}  -->
   <title>Highbay</title>
   <style>
 ${stylesCss}

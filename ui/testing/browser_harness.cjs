@@ -787,12 +787,48 @@ async function main() {
         user_agent: version.userAgent || "",
       },
     };
-    if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
+    if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);
     process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
   }
+}
+
+// runDiagramExportScenario fits the actual SVG, refuses one export, then retries it.
+async function runDiagramExportScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 960, 800);
+  await navigate(tab, input.origin + "/views?view=architecture#link=" + input.link);
+  const download = "Array.from(document.querySelectorAll('figure button')).find(button => button.textContent.trim() === 'Download SVG')";
+  const ready = await until(tab, "Boolean(document.querySelector('figure svg') && (" + download + ")?.matches(':enabled'))");
+  if (ready.timed_out) throw new Error("the diagram did not render: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  const width = await evaluate(tab, "document.querySelector('.ui-design-diagram-stage').getBoundingClientRect().width");
+  await evaluate(tab, `(() => {
+    window.originalDiagramURL = URL.createObjectURL;
+    URL.createObjectURL = () => { throw new Error("Download refused by fixture"); };
+    (${download}).click();
+  })()`);
+  const retained = await until(tab, `Boolean(document.querySelector('figure [role=alert]')?.textContent.includes('could not be downloaded') &&
+    document.querySelector('figure svg') && document.querySelector('figure button[aria-label="Zoom in"]'))`);
+  if (retained.timed_out) throw new Error("the failed export did not keep the viewer: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+  await evaluate(tab, `(() => {
+    const click = HTMLAnchorElement.prototype.click;
+    // Read the browser's download intent without leaving an active download.
+    HTMLAnchorElement.prototype.click = function() {
+      if (this.download && this.protocol === "blob:") window.exportedDiagramName = this.download;
+      else click.call(this);
+    };
+    URL.createObjectURL = blob => {
+      blob.text().then(text => { window.exportedDiagram = text; });
+      return window.originalDiagramURL(blob);
+    };
+    (${download}).click();
+  })()`);
+  const exported = await until(tab, "Boolean(window.exportedDiagramName === 'highbay-diagram.svg' && window.exportedDiagram?.includes('<svg') && !document.querySelector('figure [role=alert]'))");
+  facts.diagram = { width, retained: retained.value === true, exported: exported.value === true };
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
 // runFirstBriefScenario opens a new project and uses the actual browser form

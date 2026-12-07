@@ -3,6 +3,9 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "paths": {
+      "@goadesign/model-viewer": ["./src/model-viewer/model-viewer"]
+    },
     "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,

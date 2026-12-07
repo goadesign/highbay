@@ -582,3 +582,26 @@ summary:focus-visible {
   color: var(--fg-default);
   font: inherit;
 }
+
+.ui-design-diagram {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.ui-design-diagram-stage {
+  --mdl-accent: var(--accent);
+  --mdl-success: var(--success);
+  --mdl-warning: var(--warning);
+  --mdl-neutral: var(--fg-muted);
+  --mdl-danger: var(--danger);
+  --mdl-surface: var(--bg-surface);
+  --mdl-text: var(--fg-default);
+  min-inline-size: 0;
+  block-size: clamp(260px, 46dvh, 560px);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}

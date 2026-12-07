@@ -14,6 +14,7 @@ export interface WorkspaceBarProps {
   stage?: "Brief" | "Proposal" | "Build" | "Verdict";
   building: boolean;
   showAgents: boolean;
+  inspectAddress?: WorkspaceAddress;
   agentsOpen: boolean;
   onAgents: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -24,7 +25,7 @@ export interface WorkspaceBarProps {
 
 export function WorkspaceBar({
   project, subject, reviewCount, statusUnknown, disconnected, address, stage, building,
-  showAgents, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
+  showAgents, inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   return (
     <header className="workspace-bar">
@@ -61,6 +62,10 @@ export function WorkspaceBar({
             Agents
           </button>
         ) : null}
+        {inspectAddress === undefined ? null : <WorkspaceLink address={inspectAddress} onNavigate={onNavigate}
+          current={address.kind === "project-design" || (address.kind === "change" && address.proposal?.design !== undefined)}>
+          {inspectAddress.kind === "project-design" ? "Design" : "Inspect"}
+        </WorkspaceLink>}
         <button className="workspace-link workspace-help" type="button" aria-label="Reference"
           title="Reference" onClick={onReference}>?</button>
         <DropdownMenu label="Project options" trigger={<Icon name="more" />}>

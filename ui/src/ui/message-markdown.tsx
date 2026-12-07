@@ -1,6 +1,11 @@
 // Channel Markdown renders text without injecting author-controlled HTML.
 import React, { useEffect, useRef, useState } from "react";
 
+interface MarkdownOptions {
+  heading?: (text: string, level: number, key: string, content: React.ReactNode) => React.ReactNode;
+  link?: (text: string, destination: string, key: string) => React.ReactNode;
+}
+
 function isGfmTableDelimiter(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed.includes("|") && !trimmed.includes("-")) {
@@ -118,10 +123,11 @@ function MarkdownCodeBlock({ language, code }: { language: string; code: string 
 // renderMessageMarkdown renders safe React elements for CommonMark / GFM blocks
 // (headings, lists, blockquotes, tables, horizontal rules, and fenced code blocks)
 // without injecting raw HTML.
-export function renderMessageMarkdown(text: string): React.ReactNode {
+export function renderMessageMarkdown(text: string, options?: MarkdownOptions): React.ReactNode {
   const normalized = text.replace(/\r\n/g, "\n");
   const blocks: React.ReactNode[] = [];
   const lines = normalized.split("\n");
+  const inline = (line: string) => renderInline(line, options?.link);
   let index = 0;
 
   while (index < lines.length) {
@@ -165,9 +171,11 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
 
     const headingMatch = /^(#{1,4})\s+(\S.*)$/.exec(line);
     if (headingMatch !== null) {
-      blocks.push(<p key={"h-" + index} className="message-heading">
-        <strong>{renderInline(headingMatch[2])}</strong>
-      </p>);
+      const key = "h-" + index;
+      const content = inline(headingMatch[2]);
+      blocks.push(options?.heading === undefined ? <p key={key} className="message-heading">
+        <strong>{content}</strong>
+      </p> : options.heading(headingMatch[2], headingMatch[1].length, key, content));
       index++;
       continue;
     }
@@ -208,7 +216,7 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
                 <tr>
                   {headers.map((hdr, hIdx) => (
                     <th key={String(hIdx)} scope="col">
-                      {renderInline(hdr)}
+                      {inline(hdr)}
                     </th>
                   ))}
                 </tr>
@@ -218,7 +226,7 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
                   {rows.map((row, rIdx) => (
                     <tr key={String(rIdx)}>
                       {row.map((cell, cIdx) => (
-                        <td key={String(cIdx)}>{renderInline(cell)}</td>
+                        <td key={String(cIdx)}>{inline(cell)}</td>
                       ))}
                     </tr>
                   ))}
@@ -242,7 +250,7 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
           {quoteLines.map((qLine, qIdx) => (
             <React.Fragment key={String(qIdx)}>
               {qIdx > 0 ? <br /> : null}
-              {renderInline(qLine)}
+              {inline(qLine)}
             </React.Fragment>
           ))}
         </blockquote>
@@ -259,7 +267,7 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
       blocks.push(
         <ul key={"ul-" + index} >
           {items.map((item, itemIdx) => (
-            <li key={String(itemIdx)}>{renderInline(item)}</li>
+            <li key={String(itemIdx)}>{inline(item)}</li>
           ))}
         </ul>
       );
@@ -275,7 +283,7 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
       blocks.push(
         <ol key={"ol-" + index} >
           {items.map((item, itemIdx) => (
-            <li key={String(itemIdx)}>{renderInline(item)}</li>
+            <li key={String(itemIdx)}>{inline(item)}</li>
           ))}
         </ol>
       );
@@ -295,7 +303,7 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
         {paragraphLines.map((pLine, pIdx) => (
           <React.Fragment key={String(pIdx)}>
             {pIdx > 0 ? <br /> : null}
-            {renderInline(pLine)}
+            {inline(pLine)}
           </React.Fragment>
         ))}
       </p>
@@ -306,10 +314,10 @@ export function renderMessageMarkdown(text: string): React.ReactNode {
 }
 
 // renderInline keeps literal text as React text and links only to HTTP(S).
-function renderInline(line: string): React.ReactNode[] {
+function renderInline(line: string, link: MarkdownOptions["link"]): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  const tokenPattern =
-    /(`[^`]+`|\*\*[^*]+\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+  const tokenPattern = link === undefined ? /(`[^`]+`|\*\*[^*]+\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g :
+    /(`[^`]+`|\*\*[^*]+\*\*|\[([^\]]+)\]\(([^\s)]+)\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -327,9 +335,10 @@ function renderInline(line: string): React.ReactNode[] {
     } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(<strong key={"b-" + match.index}>{token.slice(2, -2)}</strong>);
     } else if (match[2] !== undefined && match[3] !== undefined) {
-      nodes.push(
+      const key = "a-" + match.index;
+      nodes.push(link?.(match[2], match[3], key) ?? (/^https?:\/\//.test(match[3]) ? (
         <a
-          key={"a-" + match.index}
+          key={key}
           href={match[3]}
           target="_blank"
           rel="noopener noreferrer"
@@ -337,7 +346,7 @@ function renderInline(line: string): React.ReactNode[] {
         >
           {match[2]}
         </a>
-      );
+      ) : token));
     } else {
       nodes.push(token);
     }

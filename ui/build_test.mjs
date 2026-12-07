@@ -194,6 +194,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'import { Other } from "../project/view";', /compose features in app/],
     [feature, 'import { Button } from "../../ui/primitives";', /import shared controls through src\/ui/],
     [feature, 'import { ModelViewer } from "@goadesign/model-viewer";', /through src\/ui/],
+    [feature, 'import { ModelViewer } from "../../model-viewer/model-viewer.js";', /through src\/ui/],
     [feature, 'const view = <div className="missing" />;', /No stylesheet declares \.missing/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
