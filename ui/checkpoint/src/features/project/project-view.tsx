@@ -159,7 +159,14 @@ export function NeedsYou({ workspace, disconnected, onNavigate, onOpenAgent, onO
             </li>
           ) : (
             <li key={waitingKey(request)}>
-              <WorkspaceLink address={{ kind: "change", id: request.value.change_id }} onNavigate={onNavigate}>
+              <WorkspaceLink address={{
+                kind: "change",
+                id: request.value.change_id,
+                proposal: request.type === "verdict" ? undefined : {
+                  revision: request.value.request_revision,
+                  decision: request.type === "question" ? request.value.decision_key : undefined,
+                },
+              }} onNavigate={onNavigate}>
                 <Badge variant={request.type === "question" ? "accent" : "success"}>
                   {request.type === "question" ? "Question" : request.type === "verdict" ? "Verdict" : "Proposal"}
                 </Badge>

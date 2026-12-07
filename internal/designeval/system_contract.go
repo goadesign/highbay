@@ -326,6 +326,10 @@ func (e *Evaluator) EvaluateSystem(
 	if err := ValidateUTF8Snapshot(authored); err != nil {
 		return nil, err
 	}
+	parsedDocs := designdoc.Parse(authored)
+	if err := parsedDocs.ValidatePortableLinks(); err != nil {
+		return nil, err
+	}
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
@@ -334,7 +338,6 @@ func (e *Evaluator) EvaluateSystem(
 	}); err != nil {
 		return nil, err
 	}
-	parsedDocs := designdoc.Parse(authored)
 	out := &SystemEvaluation{
 		Result:       res.Result,
 		Outcome:      OutcomeSucceeded,

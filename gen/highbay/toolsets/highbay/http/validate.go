@@ -520,6 +520,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 			}
 		}
 	}
+	if body.Outcomes != nil {
+		if err2 := ValidateBriefOutcomesTransport(body.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1584,6 +1589,56 @@ func ValidateReadCheckOutputResultTransport(body *ReadCheckOutputResultTransport
 	return
 }
 
+// ValidateRecordBriefOutcomesPayloadTransport runs the validations defined on RecordBriefOutcomesPayloadTransport.
+func ValidateRecordBriefOutcomesPayloadTransport(body *RecordBriefOutcomesPayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.PreviousRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_revision", "body"))
+	}
+	if body.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.PreviousRevision != nil {
+		if *body.PreviousRevision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_revision", *body.PreviousRevision, 0, true))
+		}
+	}
+	if body.Direction != nil {
+		if err2 := ValidateBriefDesignDirectionTransport(body.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRecordBriefOutcomesResultTransport runs the validations defined on RecordBriefOutcomesResultTransport.
+func ValidateRecordBriefOutcomesResultTransport(body *RecordBriefOutcomesResultTransport) (err error) {
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if body.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.Revision != nil {
+		if *body.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 1, true))
+		}
+	}
+	if body.Direction != nil {
+		if err2 := ValidateBriefDesignDirectionTransport(body.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateRecordDissentResponsePayloadTransport runs the validations defined on RecordDissentResponsePayloadTransport.
 func ValidateRecordDissentResponsePayloadTransport(body *RecordDissentResponsePayloadTransport) (err error) {
 	if body.ChangeID == nil {
@@ -2426,6 +2481,95 @@ func ValidateArchitectBriefFileTransport(body *ArchitectBriefFileTransport) (err
 	}
 	if body.Path == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return
+}
+
+// ValidateBriefDesignDirectionTransport runs the validations defined on BriefDesignDirectionTransport.
+func ValidateBriefDesignDirectionTransport(body *BriefDesignDirectionTransport) (err error) {
+	if body.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if body.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if body.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *body.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *body.SystemScope, utf8.RuneCountInString(*body.SystemScope), 400, false))
+		}
+	}
+	if len(body.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", body.Outcomes, len(body.Outcomes), 1, true))
+	}
+	for _, e := range body.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range body.SourceReads {
+		if e != nil {
+			if err2 := ValidateBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateBriefOutcomesTransport runs the validations defined on BriefOutcomesTransport.
+func ValidateBriefOutcomesTransport(body *BriefOutcomesTransport) (err error) {
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if body.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.Revision != nil {
+		if *body.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 1, true))
+		}
+	}
+	if body.Direction != nil {
+		if err2 := ValidateBriefDesignDirectionTransport(body.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBriefSourceReadTransport runs the validations defined on BriefSourceReadTransport.
+func ValidateBriefSourceReadTransport(body *BriefSourceReadTransport) (err error) {
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if body.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if body.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if body.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *body.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 200, false))
+		}
+	}
+	if body.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *body.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *body.Locator, utf8.RuneCountInString(*body.Locator), 2048, false))
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	if body.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *body.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *body.Observed, utf8.RuneCountInString(*body.Observed), 1000, false))
+		}
 	}
 	return
 }

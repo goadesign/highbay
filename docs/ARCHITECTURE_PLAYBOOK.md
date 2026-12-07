@@ -221,6 +221,14 @@ in browser storage scoped to the project's origin, including its port.
 The project server keeps the session for its lifetime. Each agent
 authenticates with its role's credential file.
 
+The control plane stores the person's brief and attachments before a Change
+Card exists. The Architect can save the intended outcomes and private source
+reads on that brief while drafting. The browser reads this report with the same
+brief ID. The evaluated proposal carries the authored boundary document in
+`docs/design/boundary/report.md` when the draft includes one. Its scope and
+claims travel with the design revision. The private brief record owns local
+source locators and recorded read times.
+
 For an accepted in-place release update, the project server verifies the
 selected release through `internal/selfupdate`. It refreshes setup and
 passes the browser session and runtime settings to the replacement process

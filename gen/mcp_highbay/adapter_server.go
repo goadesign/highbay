@@ -669,9 +669,27 @@ func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod29 sends validated input to the configured GetBuild endpoint
+// invokeMCPMethod29 sends validated input to the configured RecordBriefOutcomes endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.GetBuildPayload) (*highbay.ChangeBuild, error) {
+func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.RecordBriefOutcomesPayload) (*highbay.BriefOutcomes, error) {
+	// The original endpoint middleware observes its authored service and method.
+	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+	ctx = context.WithValue(ctx, goa.MethodKey, "record_brief_outcomes")
+	raw, err := a.endpoints.RecordBriefOutcomes(ctx, payload)
+	var zero *highbay.BriefOutcomes
+	if err != nil {
+		return zero, err
+	}
+	result, ok := raw.(*highbay.BriefOutcomes)
+	if !ok {
+		return zero, &endpointResultError{method: "RecordBriefOutcomes"}
+	}
+	return result, nil
+}
+
+// invokeMCPMethod30 sends validated input to the configured GetBuild endpoint
+// and returns its declared result. An unexpected Go type is an internal error.
+func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.GetBuildPayload) (*highbay.ChangeBuild, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_build")
@@ -687,9 +705,9 @@ func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod30 sends validated input to the configured ListBuilderAssignments endpoint
+// invokeMCPMethod31 sends validated input to the configured ListBuilderAssignments endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context) (*highbay.BuilderAssignmentList, error) {
+func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context) (*highbay.BuilderAssignmentList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_builder_assignments")
@@ -705,9 +723,9 @@ func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context) (*highbay.BuilderAss
 	return result, nil
 }
 
-// invokeMCPMethod31 sends validated input to the configured WaitForBuilderAssignment endpoint
+// invokeMCPMethod32 sends validated input to the configured WaitForBuilderAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context, payload *highbay.WaitForBuilderAssignmentPayload) (*highbay.BuilderAssignmentWait, error) {
+func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context, payload *highbay.WaitForBuilderAssignmentPayload) (*highbay.BuilderAssignmentWait, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_builder_assignment")
@@ -723,9 +741,9 @@ func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context, payload *highbay.Wai
 	return result, nil
 }
 
-// invokeMCPMethod32 sends validated input to the configured GetBuilderAssignment endpoint
+// invokeMCPMethod33 sends validated input to the configured GetBuilderAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context, payload *highbay.GetBuilderAssignmentPayload) (*highbay.BuilderAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context, payload *highbay.GetBuilderAssignmentPayload) (*highbay.BuilderAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_builder_assignment")
@@ -741,9 +759,9 @@ func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod33 sends validated input to the configured ListTestWriterAssignments endpoint
+// invokeMCPMethod34 sends validated input to the configured ListTestWriterAssignments endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.TestWriterAssignmentList, error) {
+func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.TestWriterAssignmentList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_test_writer_assignments")
@@ -759,9 +777,9 @@ func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.TestWriter
 	return result, nil
 }
 
-// invokeMCPMethod34 sends validated input to the configured WaitForTestWriterAssignment endpoint
+// invokeMCPMethod35 sends validated input to the configured WaitForTestWriterAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context, payload *highbay.WaitForTestWriterAssignmentPayload) (*highbay.TestWriterAssignmentWait, error) {
+func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context, payload *highbay.WaitForTestWriterAssignmentPayload) (*highbay.TestWriterAssignmentWait, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_test_writer_assignment")
@@ -777,9 +795,9 @@ func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context, payload *highbay.Wai
 	return result, nil
 }
 
-// invokeMCPMethod35 sends validated input to the configured GetTestWriterAssignment endpoint
+// invokeMCPMethod36 sends validated input to the configured GetTestWriterAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context, payload *highbay.GetTestWriterAssignmentPayload) (*highbay.TestWriterAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context, payload *highbay.GetTestWriterAssignmentPayload) (*highbay.TestWriterAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_test_writer_assignment")
@@ -795,9 +813,9 @@ func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod36 sends validated input to the configured ReportTestsFinished endpoint
+// invokeMCPMethod37 sends validated input to the configured ReportTestsFinished endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context, payload *highbay.ReportTestsFinishedPayload) (*highbay.TestWriterAssignmentItem, error) {
+func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context, payload *highbay.ReportTestsFinishedPayload) (*highbay.TestWriterAssignmentItem, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "report_tests_finished")
@@ -813,9 +831,9 @@ func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context, payload *highbay.Rep
 	return result, nil
 }
 
-// invokeMCPMethod37 sends validated input to the configured ReviewVerification endpoint
+// invokeMCPMethod38 sends validated input to the configured ReviewVerification endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context, payload *highbay.GetVerificationPayload) (*highbay.VerificationReviewResult, error) {
+func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.GetVerificationPayload) (*highbay.VerificationReviewResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "review_verification")
@@ -831,9 +849,9 @@ func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod38 sends validated input to the configured GetStudioSnapshot endpoint
+// invokeMCPMethod39 sends validated input to the configured GetStudioSnapshot endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.GetStudioSnapshotPayload) (*highbay.StudioSnapshotResult, error) {
+func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context, payload *highbay.GetStudioSnapshotPayload) (*highbay.StudioSnapshotResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_studio_snapshot")
@@ -849,9 +867,9 @@ func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod39 sends validated input to the configured SubmitDesignReview endpoint
+// invokeMCPMethod40 sends validated input to the configured SubmitDesignReview endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context, payload *highbay.SubmitDesignReviewPayload) (*highbay.SubmitDesignReviewResult, error) {
+func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context, payload *highbay.SubmitDesignReviewPayload) (*highbay.SubmitDesignReviewResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_review")
@@ -867,9 +885,9 @@ func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context, payload *highbay.Sub
 	return result, nil
 }
 
-// invokeMCPMethod40 sends validated input to the configured RecordDissentResponse endpoint
+// invokeMCPMethod41 sends validated input to the configured RecordDissentResponse endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context, payload *highbay.RecordDissentResponsePayload) (*highbay.SkepticFindingItem, error) {
+func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.RecordDissentResponsePayload) (*highbay.SkepticFindingItem, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "record_dissent_response")
@@ -885,9 +903,9 @@ func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context, payload *highbay.Rec
 	return result, nil
 }
 
-// invokeMCPMethod41 sends validated input to the configured GoldenPath endpoint
+// invokeMCPMethod42 sends validated input to the configured GoldenPath endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context) (string, error) {
+func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context) (string, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "golden_path")
@@ -984,7 +1002,7 @@ func (a *MCPAdapter) ToolsList(ctx context.Context, p *ToolsListPayload) (*Tools
 			Name:         "get_brief",
 			Description:  stringPtr("Open the person's saved words and attachments for a change. Read the attachments through their returned paths when they are relevant. Save the first proposal with the returned change_id."),
 			InputSchema:  json.RawMessage("{\"$defs\":{\"GetBriefPayload\":{\"properties\":{\"change_id\":{\"description\":\"Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\"],\"title\":\"GetBriefPayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\"],\"title\":\"GetBriefPayload\",\"type\":\"object\"}"),
-			OutputSchema: json.RawMessage("{\"$defs\":{\"ArchitectBrief\":{\"description\":\"The submitted words and files for one change, available only to its Architect.\",\"properties\":{\"attachments\":{\"description\":\"The local files submitted with the brief, in attachment order.\",\"items\":{\"$ref\":\"#/$defs/ArchitectBriefFile\"},\"type\":\"array\"},\"brief\":{\"description\":\"The person's submitted words.\",\"type\":\"string\"},\"change_id\":{\"description\":\"Server-issued identity to name in propose_change.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"brief\",\"attachments\"],\"title\":\"ArchitectBrief\",\"type\":\"object\"},\"ArchitectBriefFile\":{\"additionalProperties\":false,\"description\":\"A brief attachment the Architect can read on this computer.\",\"properties\":{\"name\":{\"description\":\"Original file name supplied by the person.\",\"type\":\"string\"},\"path\":{\"description\":\"Absolute path to the saved file.\",\"type\":\"string\"}},\"required\":[\"name\",\"path\"],\"title\":\"ArchitectBriefFile\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The submitted words and files for one change, available only to its Architect.\",\"properties\":{\"attachments\":{\"description\":\"The local files submitted with the brief, in attachment order.\",\"items\":{\"$ref\":\"#/$defs/ArchitectBriefFile\"},\"type\":\"array\"},\"brief\":{\"description\":\"The person's submitted words.\",\"type\":\"string\"},\"change_id\":{\"description\":\"Server-issued identity to name in propose_change.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"brief\",\"attachments\"],\"title\":\"ArchitectBrief\",\"type\":\"object\"}"),
+			OutputSchema: json.RawMessage("{\"$defs\":{\"ArchitectBrief\":{\"description\":\"The submitted words and files for one change, available only to its Architect.\",\"properties\":{\"attachments\":{\"description\":\"The local files submitted with the brief, in attachment order.\",\"items\":{\"$ref\":\"#/$defs/ArchitectBriefFile\"},\"type\":\"array\"},\"brief\":{\"description\":\"The person's submitted words.\",\"type\":\"string\"},\"change_id\":{\"description\":\"Server-issued identity to name in propose_change.\",\"type\":\"string\"},\"outcomes\":{\"$ref\":\"#/$defs/BriefOutcomes\",\"description\":\"The current saved direction, when the Architect has already reported outcomes for this brief.\"}},\"required\":[\"change_id\",\"brief\",\"attachments\"],\"title\":\"ArchitectBrief\",\"type\":\"object\"},\"ArchitectBriefFile\":{\"additionalProperties\":false,\"description\":\"A brief attachment the Architect can read on this computer.\",\"properties\":{\"name\":{\"description\":\"Original file name supplied by the person.\",\"type\":\"string\"},\"path\":{\"description\":\"Absolute path to the saved file.\",\"type\":\"string\"}},\"required\":[\"name\",\"path\"],\"title\":\"ArchitectBriefFile\",\"type\":\"object\"},\"BriefDesignDirection\":{\"additionalProperties\":false,\"description\":\"The Architect's initial scope and outcomes for a submitted brief. The person can correct either while the Architect continues drafting.\",\"properties\":{\"outcomes\":{\"description\":\"What the proposed design should let people or other systems do.\",\"items\":{\"maxLength\":400,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":1,\"type\":\"array\"},\"source_reads\":{\"description\":\"Private evidence of the sources consulted so far. Leave it out until there is a source read to report.\",\"items\":{\"$ref\":\"#/$defs/BriefSourceRead\"},\"type\":\"array\"},\"system_scope\":{\"description\":\"One sentence about what the system in this project is responsible for.\",\"maxLength\":400,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"system_scope\",\"outcomes\"],\"title\":\"BriefDesignDirection\",\"type\":\"object\"},\"BriefOutcomes\":{\"additionalProperties\":false,\"description\":\"The saved design direction shown on the brief before its first proposal.\",\"properties\":{\"direction\":{\"$ref\":\"#/$defs/BriefDesignDirection\",\"description\":\"The system's scope and the outcomes the Architect plans to cover.\"},\"revision\":{\"description\":\"Version to use when replacing this direction.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"revision\",\"direction\"],\"title\":\"BriefOutcomes\",\"type\":\"object\"},\"BriefSourceRead\":{\"additionalProperties\":false,\"description\":\"A source the Architect consulted before proposing the design. It stays in the project's private brief record.\",\"properties\":{\"label\":{\"description\":\"Short name the person can recognize.\",\"maxLength\":200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"locator\":{\"description\":\"Private path or reference that identifies what the Architect read.\",\"maxLength\":2048,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"observed\":{\"description\":\"The information from this source that matters to this change.\",\"maxLength\":1000,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"read_at\":{\"description\":\"When the Architect read it, if the source read recorded a time.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"label\",\"locator\",\"observed\"],\"title\":\"BriefSourceRead\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The submitted words and files for one change, available only to its Architect.\",\"properties\":{\"attachments\":{\"description\":\"The local files submitted with the brief, in attachment order.\",\"items\":{\"$ref\":\"#/$defs/ArchitectBriefFile\"},\"type\":\"array\"},\"brief\":{\"description\":\"The person's submitted words.\",\"type\":\"string\"},\"change_id\":{\"description\":\"Server-issued identity to name in propose_change.\",\"type\":\"string\"},\"outcomes\":{\"$ref\":\"#/$defs/BriefOutcomes\",\"description\":\"The current saved direction, when the Architect has already reported outcomes for this brief.\"}},\"required\":[\"change_id\",\"brief\",\"attachments\"],\"title\":\"ArchitectBrief\",\"type\":\"object\"}"),
 		},
 		{
 			Name:         "get_build",
@@ -1093,6 +1111,12 @@ func (a *MCPAdapter) ToolsList(ctx context.Context, p *ToolsListPayload) (*Tools
 			Description:  stringPtr("Read the next page of a check_project or update_dependencies output. Pass op_id from that result and next_cursor from the previous page; omit cursor for the first page. dropped_bytes > 0 means part of the output was not captured."),
 			InputSchema:  json.RawMessage("{\"$defs\":{\"ReadCheckOutputPayload\":{\"description\":\"Selects a page of the full output that check_project or update_dependencies captured.\",\"properties\":{\"cursor\":{\"description\":\"Opaque next_cursor from the previous page; omit for the first page.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier returned by check_project or update_dependencies.\",\"type\":\"string\"}},\"required\":[\"op_id\"],\"title\":\"ReadCheckOutputPayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Selects a page of the full output that check_project or update_dependencies captured.\",\"properties\":{\"cursor\":{\"description\":\"Opaque next_cursor from the previous page; omit for the first page.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier returned by check_project or update_dependencies.\",\"type\":\"string\"}},\"required\":[\"op_id\"],\"title\":\"ReadCheckOutputPayload\",\"type\":\"object\"}"),
 			OutputSchema: json.RawMessage("{\"$defs\":{\"CheckOutputPage\":{\"description\":\"One page of at most 16 KiB of a check operation's captured output.\",\"properties\":{\"captured_bytes\":{\"description\":\"Total bytes captured for the operation.\",\"format\":\"int64\",\"type\":\"integer\"},\"dropped_bytes\":{\"description\":\"Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.\",\"format\":\"int64\",\"type\":\"integer\"},\"next_cursor\":{\"description\":\"Cursor for the following page; absent when this page reaches the end.\",\"type\":\"string\"},\"text\":{\"description\":\"The page text.\",\"type\":\"string\"}},\"required\":[\"text\",\"captured_bytes\",\"dropped_bytes\"],\"title\":\"CheckOutputPage\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One page of at most 16 KiB of a check operation's captured output.\",\"properties\":{\"captured_bytes\":{\"description\":\"Total bytes captured for the operation.\",\"format\":\"int64\",\"type\":\"integer\"},\"dropped_bytes\":{\"description\":\"Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.\",\"format\":\"int64\",\"type\":\"integer\"},\"next_cursor\":{\"description\":\"Cursor for the following page; absent when this page reaches the end.\",\"type\":\"string\"},\"text\":{\"description\":\"The page text.\",\"type\":\"string\"}},\"required\":[\"text\",\"captured_bytes\",\"dropped_bytes\"],\"title\":\"CheckOutputPage\",\"type\":\"object\"}"),
+		},
+		{
+			Name:         "record_brief_outcomes",
+			Description:  stringPtr("Save the scope and outcomes to show on the brief. Pass the current outcomes revision from get_brief, or zero for the first report. Read the brief again after a conflict if a first proposal has not been saved."),
+			InputSchema:  json.RawMessage("{\"$defs\":{\"BriefDesignDirection\":{\"additionalProperties\":false,\"description\":\"The Architect's initial scope and outcomes for a submitted brief. The person can correct either while the Architect continues drafting.\",\"properties\":{\"outcomes\":{\"description\":\"What the proposed design should let people or other systems do.\",\"items\":{\"maxLength\":400,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":1,\"type\":\"array\"},\"source_reads\":{\"description\":\"Private evidence of the sources consulted so far. Leave it out until there is a source read to report.\",\"items\":{\"$ref\":\"#/$defs/BriefSourceRead\"},\"type\":\"array\"},\"system_scope\":{\"description\":\"One sentence about what the system in this project is responsible for.\",\"maxLength\":400,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"system_scope\",\"outcomes\"],\"title\":\"BriefDesignDirection\",\"type\":\"object\"},\"BriefSourceRead\":{\"additionalProperties\":false,\"description\":\"A source the Architect consulted before proposing the design. It stays in the project's private brief record.\",\"properties\":{\"label\":{\"description\":\"Short name the person can recognize.\",\"maxLength\":200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"locator\":{\"description\":\"Private path or reference that identifies what the Architect read.\",\"maxLength\":2048,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"observed\":{\"description\":\"The information from this source that matters to this change.\",\"maxLength\":1000,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"read_at\":{\"description\":\"When the Architect read it, if the source read recorded a time.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"label\",\"locator\",\"observed\"],\"title\":\"BriefSourceRead\",\"type\":\"object\"},\"RecordBriefOutcomesPayload\":{\"properties\":{\"change_id\":{\"description\":\"The brief from get_brief.\",\"minLength\":1,\"type\":\"string\"},\"direction\":{\"$ref\":\"#/$defs/BriefDesignDirection\",\"description\":\"The complete replacement scope and outcomes.\"},\"previous_revision\":{\"description\":\"The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"change_id\",\"previous_revision\",\"direction\"],\"title\":\"RecordBriefOutcomesPayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"The brief from get_brief.\",\"minLength\":1,\"type\":\"string\"},\"direction\":{\"$ref\":\"#/$defs/BriefDesignDirection\",\"description\":\"The complete replacement scope and outcomes.\"},\"previous_revision\":{\"description\":\"The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"change_id\",\"previous_revision\",\"direction\"],\"title\":\"RecordBriefOutcomesPayload\",\"type\":\"object\"}"),
+			OutputSchema: json.RawMessage("{\"$defs\":{\"BriefDesignDirection\":{\"additionalProperties\":false,\"description\":\"The Architect's initial scope and outcomes for a submitted brief. The person can correct either while the Architect continues drafting.\",\"properties\":{\"outcomes\":{\"description\":\"What the proposed design should let people or other systems do.\",\"items\":{\"maxLength\":400,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":1,\"type\":\"array\"},\"source_reads\":{\"description\":\"Private evidence of the sources consulted so far. Leave it out until there is a source read to report.\",\"items\":{\"$ref\":\"#/$defs/BriefSourceRead\"},\"type\":\"array\"},\"system_scope\":{\"description\":\"One sentence about what the system in this project is responsible for.\",\"maxLength\":400,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"system_scope\",\"outcomes\"],\"title\":\"BriefDesignDirection\",\"type\":\"object\"},\"BriefOutcomes\":{\"description\":\"The saved design direction shown on the brief before its first proposal.\",\"properties\":{\"direction\":{\"$ref\":\"#/$defs/BriefDesignDirection\",\"description\":\"The system's scope and the outcomes the Architect plans to cover.\"},\"revision\":{\"description\":\"Version to use when replacing this direction.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"revision\",\"direction\"],\"title\":\"BriefOutcomes\",\"type\":\"object\"},\"BriefSourceRead\":{\"additionalProperties\":false,\"description\":\"A source the Architect consulted before proposing the design. It stays in the project's private brief record.\",\"properties\":{\"label\":{\"description\":\"Short name the person can recognize.\",\"maxLength\":200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"locator\":{\"description\":\"Private path or reference that identifies what the Architect read.\",\"maxLength\":2048,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"observed\":{\"description\":\"The information from this source that matters to this change.\",\"maxLength\":1000,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"read_at\":{\"description\":\"When the Architect read it, if the source read recorded a time.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"label\",\"locator\",\"observed\"],\"title\":\"BriefSourceRead\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The saved design direction shown on the brief before its first proposal.\",\"properties\":{\"direction\":{\"$ref\":\"#/$defs/BriefDesignDirection\",\"description\":\"The system's scope and the outcomes the Architect plans to cover.\"},\"revision\":{\"description\":\"Version to use when replacing this direction.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"revision\",\"direction\"],\"title\":\"BriefOutcomes\",\"type\":\"object\"}"),
 		},
 		{
 			Name:         "record_dissent_response",
@@ -1500,7 +1524,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod29(ctx, payload)
+		result, err := a.invokeMCPMethod30(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1530,7 +1554,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod32(ctx, payload)
+		result, err := a.invokeMCPMethod33(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1640,7 +1664,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod38(ctx, payload)
+		result, err := a.invokeMCPMethod39(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1670,7 +1694,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod35(ctx, payload)
+		result, err := a.invokeMCPMethod36(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1755,7 +1779,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod30(ctx)
+		result, err := a.invokeMCPMethod31(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1805,7 +1829,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod33(ctx)
+		result, err := a.invokeMCPMethod34(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2001,6 +2025,36 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 			Content:           []*ContentItem{},
 			StructuredContent: json.RawMessage(encoded),
 		})}, nil
+	case "record_brief_outcomes":
+		arguments := p.Arguments
+		if len(arguments) == 0 {
+			arguments = json.RawMessage("{}")
+		}
+		payload, err := mcpcodec.DecodeRecordBriefOutcomesPayload(arguments)
+		if err != nil {
+			return toolCallError("invalid arguments: " + err.Error()), nil
+		}
+		result, err := a.invokeMCPMethod29(ctx, payload)
+		if err != nil {
+			failure := a.mapError(err, isEndpointFault(err))
+			span.RecordError(failure.err)
+			span.SetStatus(codes.Error, failure.err.Error())
+			if failure.internal {
+				return nil, failure.err
+			}
+			return toolCallError(failure.err.Error()), nil
+		}
+		encoded, err := mcpcodec.EncodeRecordBriefOutcomesResult(result)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			return nil, goa.PermanentError("internal_error", "%s", err.Error())
+		}
+		return &ToolsCallResult{Outcome: NewToolsCallOutcomeComplete(&ToolsCallCompleteResult{
+			Meta:              resultMeta(),
+			Content:           []*ContentItem{},
+			StructuredContent: json.RawMessage(encoded),
+		})}, nil
 	case "record_dissent_response":
 		arguments := p.Arguments
 		if len(arguments) == 0 {
@@ -2010,7 +2064,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod40(ctx, payload)
+		result, err := a.invokeMCPMethod41(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2065,7 +2119,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod36(ctx, payload)
+		result, err := a.invokeMCPMethod37(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2095,7 +2149,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod37(ctx, payload)
+		result, err := a.invokeMCPMethod38(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2210,7 +2264,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod39(ctx, payload)
+		result, err := a.invokeMCPMethod40(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2320,7 +2374,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod31(ctx, payload)
+		result, err := a.invokeMCPMethod32(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2350,7 +2404,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod34(ctx, payload)
+		result, err := a.invokeMCPMethod35(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2402,7 +2456,7 @@ func (a *MCPAdapter) ResourcesRead(ctx context.Context, p *ResourcesReadPayload)
 
 	switch p.URI {
 	case "highbay://golden-path":
-		result, err := a.invokeMCPMethod41(ctx)
+		result, err := a.invokeMCPMethod42(ctx)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())

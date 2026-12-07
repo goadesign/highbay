@@ -1470,6 +1470,58 @@ func BuildGetBriefPayload(highbayGetBriefChangeID *string) (*highbay.GetBriefPay
 	return v, nil
 }
 
+// BuildRecordBriefOutcomesPayload builds the payload for the highbay
+// record_brief_outcomes endpoint from CLI flags.
+func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, highbayRecordBriefOutcomesChangeID *string) (*highbay.RecordBriefOutcomesPayload, error) {
+	var err error
+	var body RecordBriefOutcomesRequestBody
+	{
+		if highbayRecordBriefOutcomesBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRecordBriefOutcomesBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }'")
+		}
+		if body.Direction == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+		}
+		if body.PreviousRevision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_revision", body.PreviousRevision, 0, true))
+		}
+		if body.Direction != nil {
+			if err2 := validateBriefDesignDirectionRequestBody(body.Direction, "body.direction"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayRecordBriefOutcomesChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRecordBriefOutcomesChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RecordBriefOutcomesPayload{
+		PreviousRevision: body.PreviousRevision,
+	}
+	if body.Direction != nil {
+		v.Direction = marshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(body.Direction)
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
 // BuildStartBuildPayload builds the payload for the highbay start_build
 // endpoint from CLI flags.
 func BuildStartBuildPayload(highbayStartBuildBody *string, highbayStartBuildChangeID *string) (*highbay.StartBuildPayload, error) {

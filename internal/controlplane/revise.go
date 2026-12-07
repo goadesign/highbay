@@ -331,6 +331,8 @@ func (c *ControlPlane) saveRevision(
 		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
 		next.baselineCommit, next.baselineDesignSource, next.baselineEval = latest.baselineCommit, latest.baselineDesignSource, latest.baselineEval
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
+	} else if err := c.checkProposalSourcePrivacy(p.ChangeID, next.systemEval); err != nil {
+		return storedChangeCard{}, err
 	}
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{

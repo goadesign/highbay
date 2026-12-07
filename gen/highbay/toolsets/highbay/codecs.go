@@ -470,6 +470,22 @@ func ReadCheckOutputResultCodec() tools.JSONCodec[*ReadCheckOutputResult] {
 	}
 }
 
+// RecordBriefOutcomesPayloadCodec returns a fresh codec for *RecordBriefOutcomesPayload.
+func RecordBriefOutcomesPayloadCodec() tools.JSONCodec[*RecordBriefOutcomesPayload] {
+	return tools.JSONCodec[*RecordBriefOutcomesPayload]{
+		ToJSON:   MarshalRecordBriefOutcomesPayload,
+		FromJSON: UnmarshalRecordBriefOutcomesPayload,
+	}
+}
+
+// RecordBriefOutcomesResultCodec returns a fresh codec for *RecordBriefOutcomesResult.
+func RecordBriefOutcomesResultCodec() tools.JSONCodec[*RecordBriefOutcomesResult] {
+	return tools.JSONCodec[*RecordBriefOutcomesResult]{
+		ToJSON:   MarshalRecordBriefOutcomesResult,
+		FromJSON: UnmarshalRecordBriefOutcomesResult,
+	}
+}
+
 // RecordDissentResponsePayloadCodec returns a fresh codec for *RecordDissentResponsePayload.
 func RecordDissentResponsePayloadCodec() tools.JSONCodec[*RecordDissentResponsePayload] {
 	return tools.JSONCodec[*RecordDissentResponsePayload]{
@@ -1405,6 +1421,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalReadCheckOutputResult(data)
+		},
+	}
+	// recordBriefOutcomesPayloadCodec provides an untyped codec for *RecordBriefOutcomesPayload.
+	recordBriefOutcomesPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RecordBriefOutcomesPayload); ok {
+				return MarshalRecordBriefOutcomesPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RecordBriefOutcomesPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRecordBriefOutcomesPayload(data)
+		},
+	}
+	// recordBriefOutcomesResultCodec provides an untyped codec for *RecordBriefOutcomesResult.
+	recordBriefOutcomesResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RecordBriefOutcomesResult); ok {
+				return MarshalRecordBriefOutcomesResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RecordBriefOutcomesResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRecordBriefOutcomesResult(data)
 		},
 	}
 	// recordDissentResponsePayloadCodec provides an untyped codec for *RecordDissentResponsePayload.
@@ -5408,6 +5450,66 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("attachments"), tools.DynamicField{}, tools.FixedField("path")},
 		JSONType:    "string",
 		Description: "Absolute path to the saved file.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes")},
+		JSONType:    "object",
+		Description: "The current saved direction, when the Architect has already reported outcomes for this brief.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("revision")},
+		JSONType:    "integer",
+		Description: "Version to use when replacing this direction.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction")},
+		JSONType:    "object",
+		Description: "The system's scope and the outcomes the Architect plans to cover.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("system_scope")},
+		JSONType:    "string",
+		Description: "One sentence about what the system in this project is responsible for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("outcomes")},
+		JSONType:    "array",
+		Description: "What the proposed design should let people or other systems do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("outcomes"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "What the proposed design should let people or other systems do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads")},
+		JSONType:    "array",
+		Description: "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Short name the person can recognize.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("locator")},
+		JSONType:    "string",
+		Description: "Private path or reference that identifies what the Architect read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("read_at")},
+		JSONType:    "string",
+		Description: "When the Architect read it, if the source read recorded a time.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
+		JSONType:    "string",
+		Description: "The information from this source that matters to this change.",
 	},
 }
 var getBuildPayloadFields = []tools.FieldMetadata{
@@ -13658,6 +13760,132 @@ var readCheckOutputResultFields = []tools.FieldMetadata{
 		Description: "Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.",
 	},
 }
+var recordBriefOutcomesPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "The brief from get_brief.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("previous_revision")},
+		JSONType:    "integer",
+		Description: "The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction")},
+		JSONType:    "object",
+		Description: "The complete replacement scope and outcomes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("system_scope")},
+		JSONType:    "string",
+		Description: "One sentence about what the system in this project is responsible for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("outcomes")},
+		JSONType:    "array",
+		Description: "What the proposed design should let people or other systems do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("outcomes"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "What the proposed design should let people or other systems do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads")},
+		JSONType:    "array",
+		Description: "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Short name the person can recognize.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("locator")},
+		JSONType:    "string",
+		Description: "Private path or reference that identifies what the Architect read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("read_at")},
+		JSONType:    "string",
+		Description: "When the Architect read it, if the source read recorded a time.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
+		JSONType:    "string",
+		Description: "The information from this source that matters to this change.",
+	},
+}
+var recordBriefOutcomesResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The saved design direction shown on the brief before its first proposal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("revision")},
+		JSONType:    "integer",
+		Description: "Version to use when replacing this direction.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction")},
+		JSONType:    "object",
+		Description: "The system's scope and the outcomes the Architect plans to cover.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("system_scope")},
+		JSONType:    "string",
+		Description: "One sentence about what the system in this project is responsible for.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("outcomes")},
+		JSONType:    "array",
+		Description: "What the proposed design should let people or other systems do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("outcomes"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "What the proposed design should let people or other systems do.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads")},
+		JSONType:    "array",
+		Description: "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Short name the person can recognize.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("locator")},
+		JSONType:    "string",
+		Description: "Private path or reference that identifies what the Architect read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("read_at")},
+		JSONType:    "string",
+		Description: "When the Architect read it, if the source read recorded a time.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
+		JSONType:    "string",
+		Description: "The information from this source that matters to this change.",
+	},
+}
 var recordDissentResponsePayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
@@ -19427,6 +19655,40 @@ func enrichReadCheckOutputResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichRecordBriefOutcomesPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(recordBriefOutcomesPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichRecordBriefOutcomesResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(recordBriefOutcomesResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichRecordDissentResponsePayloadValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -21517,6 +21779,68 @@ func invalidReadCheckOutputResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(readCheckOutputResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRecordBriefOutcomesPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RecordBriefOutcomesPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(recordBriefOutcomesPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRecordBriefOutcomesResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RecordBriefOutcomesResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(recordBriefOutcomesResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -23737,6 +24061,9 @@ func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
 		}
 		out.Attachments[i] = encodeArchitectBriefFileToArchitectBriefFileTransport(val)
 	}
+	if in.Outcomes != nil {
+		out.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport(in.Outcomes)
+	}
 	return json.Marshal(out)
 }
 
@@ -23771,6 +24098,9 @@ func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
 			continue
 		}
 		out.Attachments[i] = decodeArchitectBriefFileTransportToArchitectBriefFile(val)
+	}
+	if in.Outcomes != nil {
+		out.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(in.Outcomes)
 	}
 	return out, nil
 }
@@ -26445,6 +26775,92 @@ func UnmarshalReadCheckOutputResult(data []byte) (*ReadCheckOutputResult, error)
 	return out, nil
 }
 
+// MarshalRecordBriefOutcomesPayload serializes *RecordBriefOutcomesPayload into JSON.
+func MarshalRecordBriefOutcomesPayload(v *RecordBriefOutcomesPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("recordBriefOutcomesPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RecordBriefOutcomesPayloadTransport
+	out = &toolhttp.RecordBriefOutcomesPayloadTransport{
+		ChangeID:         &in.ChangeID,
+		PreviousRevision: &in.PreviousRevision,
+	}
+	out.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
+	return json.Marshal(out)
+}
+
+// UnmarshalRecordBriefOutcomesPayload deserializes JSON into *RecordBriefOutcomesPayload.
+func UnmarshalRecordBriefOutcomesPayload(data []byte) (*RecordBriefOutcomesPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("recordBriefOutcomesPayload JSON is empty")
+	}
+	var tv toolhttp.RecordBriefOutcomesPayloadTransport
+	if err := validateRecordBriefOutcomesPayloadJSON(data); err != nil {
+		return nil, invalidRecordBriefOutcomesPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRecordBriefOutcomesPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRecordBriefOutcomesPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRecordBriefOutcomesPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RecordBriefOutcomesPayload
+	out = &RecordBriefOutcomesPayload{
+		ChangeID:         *in.ChangeID,
+		PreviousRevision: *in.PreviousRevision,
+	}
+	out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(in.Direction)
+	return out, nil
+}
+
+// MarshalRecordBriefOutcomesResult serializes *RecordBriefOutcomesResult into JSON.
+func MarshalRecordBriefOutcomesResult(v *RecordBriefOutcomesResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("recordBriefOutcomesResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RecordBriefOutcomesResultTransport
+	out = &toolhttp.RecordBriefOutcomesResultTransport{
+		Revision: &in.Revision,
+	}
+	out.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(in.Direction)
+	return json.Marshal(out)
+}
+
+// UnmarshalRecordBriefOutcomesResult deserializes JSON into *RecordBriefOutcomesResult.
+func UnmarshalRecordBriefOutcomesResult(data []byte) (*RecordBriefOutcomesResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("recordBriefOutcomesResult JSON is empty")
+	}
+	var tv toolhttp.RecordBriefOutcomesResultTransport
+	if err := validateRecordBriefOutcomesResultJSON(data); err != nil {
+		return nil, invalidRecordBriefOutcomesResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRecordBriefOutcomesResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRecordBriefOutcomesResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRecordBriefOutcomesResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RecordBriefOutcomesResult
+	out = &RecordBriefOutcomesResult{
+		Revision: *in.Revision,
+	}
+	out.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(in.Direction)
+	return out, nil
+}
+
 // MarshalRecordDissentResponsePayload serializes *RecordDissentResponsePayload into JSON.
 func MarshalRecordDissentResponsePayload(v *RecordDissentResponsePayload) ([]byte, error) {
 	if v == nil {
@@ -28530,6 +28946,26 @@ func validateGetBriefResultJSON(data []byte) error {
 		return err
 	}
 	return validateGetBriefResultJSONValue("", root, "")
+}
+
+// validateRecordBriefOutcomesPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRecordBriefOutcomesPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateRecordBriefOutcomesPayloadJSONValue("", root, "")
+}
+
+// validateRecordBriefOutcomesResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRecordBriefOutcomesResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetBriefResultBriefOutcomesTransportJSONValue("", root, "")
 }
 
 // validateGetBuildResultJSON parses one JSON document and checks the exact value
@@ -35279,11 +35715,19 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "outcomes":
+			if err := validateGetBriefResultBriefOutcomesTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current saved direction, when the Architect has already reported outcomes for this brief.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"attachments",
 				"brief",
 				"change_id",
+				"outcomes",
 			})
 		}
 	}
@@ -35352,6 +35796,238 @@ func validateGetBriefResultArchitectBriefFileTransportJSONValue(path string, val
 			return unknownJSONFieldError(path, key, []string{
 				"name",
 				"path",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultBriefOutcomesTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultBriefOutcomesTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "direction":
+			if err := validateGetBriefResultBriefDesignDirectionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The system's scope and the outcomes the Architect plans to cover.",
+			); err != nil {
+				return err
+			}
+		case "revision":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version to use when replacing this direction.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"direction",
+				"revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultBriefDesignDirectionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultBriefDesignDirectionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "outcomes":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the proposed design should let people or other systems do.",
+			); err != nil {
+				return err
+			}
+		case "source_reads":
+			if err := validateGetBriefResultBriefDesignDirectionTransportSourceReadsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Private evidence of the sources consulted so far. Leave it out until there is a source read to report.",
+			); err != nil {
+				return err
+			}
+		case "system_scope":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One sentence about what the system in this project is responsible for.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"outcomes",
+				"source_reads",
+				"system_scope",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultBriefDesignDirectionTransportSourceReadsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultBriefDesignDirectionTransportSourceReadsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBriefResultBriefSourceReadTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultBriefSourceReadTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultBriefSourceReadTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short name the person can recognize.",
+			); err != nil {
+				return err
+			}
+		case "locator":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Private path or reference that identifies what the Architect read.",
+			); err != nil {
+				return err
+			}
+		case "observed":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The information from this source that matters to this change.",
+			); err != nil {
+				return err
+			}
+		case "read_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the Architect read it, if the source read recorded a time.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"label",
+				"locator",
+				"observed",
+				"read_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefOutcomesPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefOutcomesPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The brief from get_brief.",
+			); err != nil {
+				return err
+			}
+		case "direction":
+			if err := validateGetBriefResultBriefDesignDirectionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The complete replacement scope and outcomes.",
+			); err != nil {
+				return err
+			}
+		case "previous_revision":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"direction",
+				"previous_revision",
 			})
 		}
 	}
@@ -41505,10 +42181,88 @@ func decodeArchitectBriefFileTransportToArchitectBriefFile(v *toolhttp.Architect
 
 	return res
 }
+func decodeBriefOutcomesTransportToBriefOutcomes(v *toolhttp.BriefOutcomesTransport) *BriefOutcomes {
+	res := &BriefOutcomes{
+		Revision: *v.Revision,
+	}
+	res.Direction = decodeBriefDesignDirectionTransportToBriefDesignDirection(v.Direction)
+
+	return res
+}
+func decodeBriefDesignDirectionTransportToBriefDesignDirection(v *toolhttp.BriefDesignDirectionTransport) *BriefDesignDirection {
+	res := &BriefDesignDirection{
+		SystemScope: *v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*BriefSourceRead, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = decodeBriefSourceReadTransportToBriefSourceRead(val)
+		}
+	}
+
+	return res
+}
+func decodeBriefSourceReadTransportToBriefSourceRead(v *toolhttp.BriefSourceReadTransport) *BriefSourceRead {
+	res := &BriefSourceRead{
+		Label:    *v.Label,
+		Locator:  *v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: *v.Observed,
+	}
+
+	return res
+}
 func encodeArchitectBriefFileToArchitectBriefFileTransport(v *ArchitectBriefFile) *toolhttp.ArchitectBriefFileTransport {
 	res := &toolhttp.ArchitectBriefFileTransport{
 		Name: &v.Name,
 		Path: &v.Path,
+	}
+
+	return res
+}
+func encodeBriefOutcomesToBriefOutcomesTransport(v *BriefOutcomes) *toolhttp.BriefOutcomesTransport {
+	res := &toolhttp.BriefOutcomesTransport{
+		Revision: &v.Revision,
+	}
+	res.Direction = encodeBriefDesignDirectionToBriefDesignDirectionTransport(v.Direction)
+
+	return res
+}
+func encodeBriefDesignDirectionToBriefDesignDirectionTransport(v *BriefDesignDirection) *toolhttp.BriefDesignDirectionTransport {
+	res := &toolhttp.BriefDesignDirectionTransport{
+		SystemScope: &v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*toolhttp.BriefSourceReadTransport, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = encodeBriefSourceReadToBriefSourceReadTransport(val)
+		}
+	}
+
+	return res
+}
+func encodeBriefSourceReadToBriefSourceReadTransport(v *BriefSourceRead) *toolhttp.BriefSourceReadTransport {
+	res := &toolhttp.BriefSourceReadTransport{
+		Label:    &v.Label,
+		Locator:  &v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: &v.Observed,
 	}
 
 	return res

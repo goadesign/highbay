@@ -5,13 +5,17 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { type BriefDraft, briefSubmission, clearBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
-import { BriefView } from "./features/brief/brief-view";
+import { BriefSources, BriefView, OriginalBrief } from "./features/brief/brief-view";
 import { NeedsYou, ProjectHome, WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./features/project/session-view";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { ModelsView } from "./features/agents/models-view";
-import { Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, WorkspaceBar } from "./ui";
+import { ProposalView } from "./features/proposal/proposal-view";
+import {
+  Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, Textarea, WorkspaceBar, renderMessageMarkdown,
+  type QuestionDraft,
+} from "./ui";
 import { ROLE_TITLES, type AgentRole } from "./domain/roles";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -19,7 +23,8 @@ import { encodeAttachments } from "./domain/attachments";
 import { send } from "./transport";
 import type {
   BrowserSessionResult, ChangeCardResult, ListTeamAgentOptionsResponseBody, OperationName, Operations,
-  RoleAgentChoice, SubmittedBrief, TeamConversation, TeamRoleState, TraceSpan, UpdateStatusResult, WorkspaceOverview,
+  ProposedRevisionItem, RoleAgentChoice, StudioSnapshotResult, SubmittedBrief, TeamConversation, TeamRoleState,
+  TraceSpan, UpdateStatusResult, WorkspaceOverview,
 } from "./types";
 const sessionKey = "highbay.session";
 const channelDraftKey = "highbay.channel-draft";
@@ -51,6 +56,29 @@ function saveStoredValue(key: string, value: string | null) {
   }
 }
 
+// proposalAnswerKey ties unfinished answers to the exact question the person saw.
+function proposalAnswerKey(address: WorkspaceAddress): string | null {
+  if (address.kind !== "change" || address.proposal?.decision === undefined) return null;
+  return "highbay.proposal-answer:" + JSON.stringify([address.id, address.proposal.revision, address.proposal.decision]);
+}
+
+// readProposalAnswer validates the browser's saved draft before using it in the question.
+function readProposalAnswer(key: string | null): QuestionDraft {
+  const stored = key === null ? null : storedValue(key);
+  if (stored !== null) {
+    try {
+      const draft: unknown = JSON.parse(stored);
+      if (draft !== null && typeof draft === "object" && "choice" in draft && "words" in draft &&
+        typeof draft.choice === "string" && typeof draft.words === "string") {
+        return { choice: draft.choice, words: draft.words };
+      }
+    } catch {
+      // An incomplete browser draft cannot supply an answer.
+    }
+  }
+  return { choice: "", words: "" };
+}
+
 // bootstrapViewsPage owns session, navigation, and the saved state behind /views.
 export function bootstrapViewsPage() {
   const rootElement = document.getElementById("highbay-checkpoint-root");
@@ -71,9 +99,15 @@ export function bootstrapViewsPage() {
   let address = addressFromURL(window.location.search);
   let workspace: WorkspaceOverview | null = null;
   let conversation: TeamConversation | null = null;
-  let selected: { brief: SubmittedBrief; proposal?: ChangeCardResult } | null = null;
+  let selected: {
+    brief: SubmittedBrief;
+    design?: { revision: ChangeCardResult | ProposedRevisionItem; snapshot: StudioSnapshotResult };
+  } | null = null;
   let readError: string | null = null;
   let subjectError: string | null = null;
+  let proposalError: string | null = null;
+  let proposalPending = false;
+  let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
   let refreshRequest: AbortController | null = null;
   let followRequest: AbortController | null = null;
@@ -91,6 +125,7 @@ export function bootstrapViewsPage() {
   let refreshingOptions = false;
   let optionsError: string | null = null;
   let modelDraft: AgentChoices = {};
+  let buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null = null;
   let teamActionPending = false;
   let teamActionError: string | null = null;
   let channelWords = storedValue(channelDraftKey) ?? "";
@@ -101,6 +136,8 @@ export function bootstrapViewsPage() {
   let sendingMessage = false;
   let channelError: string | null = null;
   let channelReadError: string | null = null;
+  let designNote: { key: string; changeID: string; subject: string; words: string; error: string | null } | null = null;
+  let sendingDesignNote = false;
   let terminal: TeamRoleState | null = null;
   let terminalAutoFocus = false;
   let restartRole = false;
@@ -115,8 +152,11 @@ export function bootstrapViewsPage() {
   let buildChanged = false;
 
   function unsaved(): boolean {
+    const key = proposalAnswerKey(address);
+    const answer = answerDraft?.key === key ? answerDraft.value : readProposalAnswer(key);
     return draft.words.length > 0 || draft.fileNames.length > 0 ||
-      channelWords.length > 0 || channelFiles.length > 0;
+      channelWords.length > 0 || channelFiles.length > 0 || (designNote?.words.length ?? 0) > 0 ||
+      answer.choice !== "" || answer.words !== "";
   }
 
   function saveDraft(next: BriefDraft) {
@@ -131,7 +171,7 @@ export function bootstrapViewsPage() {
     files = [];
     draftMessage = null;
     status.textContent = "Added to Designing.";
-    navigate({ kind: "change", id: brief.change_id }, { brief, proposal: undefined });
+    navigate({ kind: "change", id: brief.change_id }, { brief });
   }
 
   async function request<K extends OperationName>(op: K, payload: Operations[K]["request"], signal?: AbortSignal) {
@@ -153,6 +193,7 @@ export function bootstrapViewsPage() {
     address = next;
     selected = content;
     subjectError = null;
+    proposalError = null;
     wakeMessage = null;
     render();
     view.focus();
@@ -208,9 +249,29 @@ export function bootstrapViewsPage() {
           subjectError = brief.message;
         } else if (proposal !== null && !proposal.ok) {
           subjectError = proposal.message;
-        } else {
-          selected = { brief: brief.result, proposal: proposal?.result };
+        } else if (proposal === null) {
+          selected = { brief: brief.result };
           subjectError = null;
+        } else {
+          const card = proposal.result;
+          const revision = current.proposal === undefined
+            ? card.proposed_revision ?? card
+            : card.proposed_revision?.request_revision === current.proposal.revision ? card.proposed_revision : card;
+          if (current.proposal !== undefined && revision.request_revision !== current.proposal.revision) {
+            subjectError = "This proposal has changed.";
+          } else {
+            const snapshot = await request("get_studio_snapshot", {
+              change_id: current.id, request_revision: revision.request_revision,
+            }, controller.signal);
+            if (controller.signal.aborted) return false;
+            if (snapshot.ok && snapshot.result.request_revision === revision.request_revision) {
+              selected = { brief: brief.result, design: { revision, snapshot: snapshot.result } };
+              subjectError = null;
+            } else if (!snapshot.ok && snapshot.kind === "session") return false;
+            else {
+              subjectError = !snapshot.ok ? snapshot.message : "The design changed while you were opening it.";
+            }
+          }
         }
       }
     }
@@ -218,7 +279,10 @@ export function bootstrapViewsPage() {
     reconnecting = false;
     readError = null;
     render();
-    if (current.kind === "project" && !agentOptionsChecked) void refreshAgentOptions();
+    const agreement = selected?.design?.snapshot.agreement?.state;
+    if (!agentOptionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
+      void refreshAgentOptions();
+    }
     return true;
   }
 
@@ -381,6 +445,60 @@ export function bootstrapViewsPage() {
     else teamActionError = result.message;
     render();
     return result.ok;
+  }
+
+  function openDesignNote(changeID: string, subject: string) {
+    const key = "highbay.design-note:" + changeID + ":" + subject;
+    designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null };
+    render();
+  }
+
+  async function updateProposal<K extends "answer_decision" | "confirm_intent" | "decline_revision" | "send_team_message">(
+    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress,
+  ) {
+    if (proposalPending || reconnecting || sessionStatus !== "active") return;
+    const before = address;
+    proposalPending = true;
+    proposalError = null;
+    render();
+    const result = await request(operation, payload);
+    proposalPending = false;
+    const answer = proposalAnswerKey(before);
+    if (result.ok && (operation === "answer_decision" || operation === "send_team_message") && answer !== null) {
+      saveStoredValue(answer, null);
+      if (answerDraft?.key === answer) answerDraft = null;
+    }
+    if (address !== before) {
+      render();
+      return;
+    }
+    if (result.ok) navigate(next);
+    else {
+      proposalError = result.message;
+      render();
+      if (result.status === 409) void refresh();
+    }
+  }
+
+  async function sendDesignNote() {
+    const note = designNote;
+    if (note === null || note.words.trim() === "" || sendingDesignNote || reconnecting || sessionStatus !== "active") return;
+    sendingDesignNote = true;
+    note.error = null;
+    render();
+    const result = await request("send_team_message", {
+      to: "guide",
+      text: "Correction for change " + note.changeID + "\n\n> " + note.subject.replaceAll("\n", "\n> ") + "\n\n" + note.words,
+      attachments: [],
+    });
+    sendingDesignNote = false;
+    if (result.ok) {
+      saveStoredValue(note.key, null);
+      designNote = null;
+      status.textContent = "Correction sent to the Architect.";
+      openAgents();
+    } else note.error = result.message;
+    render();
   }
 
   async function follow() {
@@ -551,9 +669,13 @@ export function bootstrapViewsPage() {
     root.dataset.session = sessionStatus;
     const isUpdating = updateProgress?.kind === "installing" || updateProgress?.kind === "restarting";
     const disabled = sessionStatus !== "active" || reconnecting || isUpdating;
+    const answerKey = proposalAnswerKey(address);
+    const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
+    const unsentAnswer = questionDraft.choice.startsWith("option:")
+      ? questionDraft.choice.slice("option:".length) : questionDraft.words;
     notices.render(<>
       {sessionStatus === "ended" ? (
-        <SessionEndedNotice unsavedLines={[draft.words, channelWords].filter(Boolean)}
+        <SessionEndedNotice unsavedLines={[draft.words, channelWords, designNote?.words ?? "", unsentAnswer].filter(Boolean)}
           fileNames={[...draft.fileNames, ...channelFiles.map((file) => file.name)]} />
       ) : null}
       {readError !== null && workspace !== null && sessionStatus === "active" ? (
@@ -577,6 +699,10 @@ export function bootstrapViewsPage() {
               channelReply = undefined;
               saveStoredValue(channelDraftKey, null);
               saveStoredValue(channelReplyKey, null);
+              if (designNote !== null) saveStoredValue(designNote.key, null);
+              designNote = null;
+              if (answerKey !== null) saveStoredValue(answerKey, null);
+              answerDraft = null;
               void signIn(link);
             }}>Open link and discard unsent text</Button>
             <Button variant="ghost" onClick={() => { pendingLink = null; render(); }}>Stay on this page</Button>
@@ -656,15 +782,86 @@ export function bootstrapViewsPage() {
     } else if (address.kind === "project") {
       body = <ProjectHome workspace={workspace} composer={composer} onNavigate={navigate}
         onRetry={() => void refresh()} />;
+    } else if (address.kind === "change" && selected?.design !== undefined) {
+      const { brief, design } = selected;
+      const changeID = brief.change_id;
+      const requestRevision = design.revision.request_revision;
+      const next: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: requestRevision } };
+      const launchDraft = buildLaunchDraft?.revision === requestRevision
+        ? buildLaunchDraft : { revision: requestRevision, choices: {}, skipPermissions: true };
+      const buildRoles = agentOptions?.build_roles ?? [];
+      const agents = agentOptions?.agents ?? [];
+      const buildChoices: AgentChoices = {};
+      for (const role of buildRoles) {
+        buildChoices[role] = launchDraft.choices[role] ?? team.saved_choices[role] ?? agentOptions?.suggested_choices[role];
+      }
+      const launchUnavailable = agentOptions === null || buildRoles.some((role) =>
+        installedClient(agents, buildChoices[role]) === undefined);
+      const boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
+      const questionsToAnswer = new Set(waiting.flatMap(({ request }) =>
+        request.type === "question" && request.value.change_id === changeID &&
+          request.value.request_revision === requestRevision ? [request.value.decision_key] : [],
+      ));
+      body = <ProposalView key={requestRevision} revision={design.revision} snapshot={design.snapshot}
+        decisionKey={address.proposal?.decision} questionsToAnswer={questionsToAnswer} original={<OriginalBrief brief={brief} />}
+        boundary={boundary === undefined ? undefined : renderMessageMarkdown(boundary)}
+        privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
+        launchUnavailable={launchUnavailable}
+        launchChoices={agents.length > 0 ? (
+          <LaunchChoicesBox roles={buildRoles} choices={buildChoices} agents={agents}
+            skipPermissions={launchDraft.skipPermissions}
+            onChoice={(role, choice) => {
+              buildLaunchDraft = { ...launchDraft, choices: { ...launchDraft.choices, [role]: choice } };
+              render();
+            }}
+            onPermissions={(skipPermissions) => {
+              buildLaunchDraft = { ...launchDraft, skipPermissions };
+              render();
+            }}
+            onRefresh={() => void refreshAgentOptions()} refreshing={refreshingOptions} refreshError={optionsError} />
+        ) : (
+          <div className="model-install" role="status">
+            <p>{refreshingOptions || !agentOptionsChecked ? "Checking installed coding agents…" : optionsError ??
+              "Install a supported coding agent, then refresh."}</p>
+            {!refreshingOptions && agentOptionsChecked ? <Button variant="ghost"
+              onClick={() => void refreshAgentOptions()}>Refresh installed</Button> : null}
+          </div>
+        )}
+        disabled={disabled || proposalPending || subjectError !== null}
+        error={subjectError ?? proposalError}
+        draft={questionDraft} onDraft={(draft) => {
+          if (answerKey === null) return;
+          answerDraft = { key: answerKey, value: draft };
+          saveStoredValue(answerKey, JSON.stringify(draft));
+          render();
+        }}
+        onOpenCurrent={subjectError !== null && !disabled
+          ? () => navigate({ kind: "change", id: changeID }) : undefined}
+        onDecision={(decision) => navigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
+        onAnswer={(key, answer, fromFlow) => {
+          if (fromFlow) void updateProposal("answer_decision", {
+            change_id: changeID, request_revision: requestRevision, decision_key: key, answer,
+          }, next);
+          else void updateProposal("send_team_message", {
+            to: "guide", text: answer.value, context: { type: "revise_answers", value: {
+              change_id: changeID, request_revision: requestRevision, answers: { [key]: answer.value },
+            } },
+          }, next);
+        }}
+        onAgree={(early) => void updateProposal("confirm_intent", {
+          change_id: changeID, request_revision: requestRevision, answers: design.revision.draft_answers ?? {},
+          examples: design.revision.examples, waive_skeptic: early,
+          build_choices: choicesForLaunch(buildRoles, buildChoices, agents, launchDraft.skipPermissions),
+        }, { kind: "change", id: changeID })}
+        onDecline={() => void updateProposal("decline_revision", { change_id: changeID, request_revision: requestRevision },
+          { kind: "change", id: changeID })}
+        onCorrect={(subject) => openDesignNote(changeID, subject)} />;
     } else if (selected?.brief && (subjectError === null || reconnecting)) {
       const changeID = selected.brief.change_id;
-      const revision = selected.proposal?.proposed_revision?.request_revision ?? selected.proposal?.request_revision;
-      const proposalReady = waiting.some(({ request }) => request.type === "proposal" &&
-        request.value.change_id === changeID && request.value.request_revision === revision);
-      body = <BriefView key={changeID} brief={selected.brief} proposal={selected.proposal}
-        proposalReady={proposalReady}
+      body = <BriefView key={changeID} brief={selected.brief}
         team={team} disabled={disabled || subjectError !== null} sending={waking} message={wakeMessage}
         onSend={() => void sendBrief(changeID)}
+        onCorrect={(subject) => openDesignNote(changeID, subject)}
         onOpenChannel={openAgents} />;
     } else {
       body = <main className="workspace-main">
@@ -672,8 +869,16 @@ export function bootstrapViewsPage() {
           <>
             <h1>This change’s design could not be read.</h1>
             <p role="alert">{subjectError}</p>
+            {unsentAnswer === "" ? null : (
+              <label>Unsent answer<Textarea value={unsentAnswer} readOnly rows={3} /></label>
+            )}
             <div className="workspace-actions">
               <Button variant="primary" onClick={() => void refresh()} disabled={disabled}>Retry</Button>
+              {current !== null && address.kind === "change" && address.proposal !== undefined ? (
+                <Button variant="secondary" onClick={() => navigate({ kind: "change", id: current })}>
+                  Open current proposal
+                </Button>
+              ) : null}
               <Button variant="ghost" onClick={() => {
                 if (channelWords.trim() === "") {
                   channelWords = "Please check why Highbay could not read change " + current + ". " + subjectError;
@@ -694,8 +899,9 @@ export function bootstrapViewsPage() {
     viewRoot.render(<>
       <WorkspaceBar project={projectHasChanges ? session.project_name : "Highbay"} subject={subject} address={address}
         stage={address.kind === "change"
-          ? selected?.proposal === undefined ? "Brief"
-            : openBuild?.change_id === address.id ? "Build" : "Proposal"
+          ? address.proposal !== undefined || selected?.design?.snapshot.subject_kind === "proposal" ? "Proposal"
+            : selected?.design === undefined ? "Brief"
+              : openBuild?.change_id === address.id ? "Build" : "Proposal"
           : address.kind === "project" && !projectHasChanges ? "Brief" : undefined}
         showAgents={projectHasChanges || hasActiveAgent || agentsOpen}
         building={building} statusUnknown={unreadable.length > 0}
@@ -715,6 +921,29 @@ export function bootstrapViewsPage() {
           else openAgents();
         }} />
       {body}
+      <ModalDialog id="workspace-design-note" open={designNote !== null} title="Tell the Architect what should change"
+        dismissible={!sendingDesignNote} onClose={() => { designNote = null; render(); }}
+        footer={<Button variant="primary" type="submit" form="workspace-design-note-form"
+          disabled={disabled || sendingDesignNote || (designNote?.words.trim() ?? "") === ""}>
+          {sendingDesignNote ? "Sending…" : "Send correction"}
+        </Button>}>
+        {designNote === null ? null : (
+          <>
+            <blockquote>{designNote.subject}</blockquote>
+            <form id="workspace-design-note-form" onSubmit={(event) => { event.preventDefault(); void sendDesignNote(); }}>
+              <Textarea aria-label="Correction" value={designNote.words}
+                rows={4} maxLength={3000} readOnly={sendingDesignNote}
+                onChange={(event) => {
+                  if (designNote === null) return;
+                  designNote.words = event.currentTarget.value;
+                  saveStoredValue(designNote.key, designNote.words === "" ? null : designNote.words);
+                  render();
+                }} />
+            </form>
+            {designNote.error === null ? null : <p role="alert" className="workspace-error">{designNote.error}</p>}
+          </>
+        )}
+      </ModalDialog>
       <ModalDialog id="workspace-reference" open={referenceOpen} title="How Highbay designs your system"
         onClose={() => { referenceOpen = false; render(); }}
         footer={<Button variant="ghost" onClick={() => {

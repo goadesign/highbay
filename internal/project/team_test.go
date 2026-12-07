@@ -4,6 +4,7 @@ package project
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -507,17 +508,28 @@ func (c *fakeChorus) posted() []*genchorus.PostMessagePayload {
 // virtual clock.
 func (c *fakeChorus) View(ctx context.Context, p *genchorus.ViewPayload) (*genchorus.SwarmView, error) {
 	c.mu.Lock()
-	err, view := c.err, *c.view
-	c.mu.Unlock()
-	if err != nil {
+	if err := c.err; err != nil {
+		c.mu.Unlock()
 		return nil, err
 	}
-	if p.IfNoneMatch != nil && *p.IfNoneMatch == view.Etag {
+	if p.IfNoneMatch != nil && *p.IfNoneMatch == c.view.Etag {
+		c.mu.Unlock()
 		select {
 		case <-time.After(250 * time.Millisecond):
 		case <-ctx.Done():
 		}
 		return nil, genchorus.MakeNotModified(errors.New("not modified"))
+	}
+	// Match the real HTTP client, which returns a snapshot with no shared
+	// channel or message storage when the caller reads or posts again.
+	data, err := json.Marshal(c.view)
+	c.mu.Unlock()
+	if err != nil {
+		return nil, fmt.Errorf("encode fake Chorus view: %w", err)
+	}
+	var view genchorus.SwarmView
+	if err := json.Unmarshal(data, &view); err != nil {
+		return nil, fmt.Errorf("decode fake Chorus view: %w", err)
 	}
 	view.Swarm = p.Swarm
 	return &view, nil

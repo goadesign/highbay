@@ -51,8 +51,11 @@ Highbay finds no installed client, install one and select **Refresh installed**.
 
 Open the project name to return to the project list and start another change.
 The change page keeps the original words and files available while you
-follow the design. Open **Project channel** to read the agents' messages or
-send a note. The browser remembers unsent words on that project's address.
+follow the design. When the Architect posts its first outcomes, use the edit
+action beside an outcome to send a correction. The Architect continues
+drafting while the outcomes are visible. Open **Project channel** to read the
+agents' messages or send a note. The browser remembers unsent words on that
+project's address.
 
 You can also give the Architect a new request directly in a coding session
 with `/highbay` or `$highbay`. The Architect saves your words through Highbay
@@ -77,6 +80,12 @@ evaluation checks that the declared services and call can implement it.
 The project keeps a **Change Card** once the Architect saves a proposal.
 That card records one request and the design revisions associated with it.
 
+When the proposal includes a **System boundary**, it describes what the
+project takes responsibility for and what it relies on from other systems.
+Select **Where the Architect looked** to read any source notes the Architect
+saved privately with the change. A source may document a contract for a
+specific version. Deployment requires its own evidence.
+
 ### Decisions
 
 A **Decision** is a choice that changes behavior you can review. For example,
@@ -100,6 +109,12 @@ revision. You can adopt the proposal or decline it. An answer applies to
 the commitment you chose on the proposal you read. It carries forward when
 the same commitment is available and the new design passes its checks. If
 the commitment changes, you choose again.
+
+Open a question from **Needs you** to see the proposal it came from. If the
+proposal changes while you are answering, Highbay keeps your draft so you can
+read the latest proposal before submitting. **Skip for now** leaves the
+question open so you can come back to it. On a ready proposal, **Change** beside
+**Agree and build** shows who will start and their launch choices.
 
 The [change operations](REFERENCE.md#changes) describe how the user and
 agents read or act on each revision.

@@ -67,6 +67,7 @@ type Client struct {
 	SendBriefToArchitectEndpoint        goa.Endpoint
 	BeginChangeEndpoint                 goa.Endpoint
 	GetBriefEndpoint                    goa.Endpoint
+	RecordBriefOutcomesEndpoint         goa.Endpoint
 	StartBuildEndpoint                  goa.Endpoint
 	DropBuildEndpoint                   goa.Endpoint
 	GetBuildEndpoint                    goa.Endpoint
@@ -90,7 +91,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
+func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ProposeChangeEndpoint:               proposeChange,
@@ -144,6 +145,7 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		SendBriefToArchitectEndpoint:        sendBriefToArchitect,
 		BeginChangeEndpoint:                 beginChange,
 		GetBriefEndpoint:                    getBrief,
+		RecordBriefOutcomesEndpoint:         recordBriefOutcomes,
 		StartBuildEndpoint:                  startBuild,
 		DropBuildEndpoint:                   dropBuild,
 		GetBuildEndpoint:                    getBuild,
@@ -984,6 +986,22 @@ func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *Archite
 		return
 	}
 	return ires.(*ArchitectBrief), nil
+}
+
+// RecordBriefOutcomes calls the "record_brief_outcomes" endpoint of the
+// "highbay" service.
+// RecordBriefOutcomes may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Architect has no saved brief with this change ID.
+//   - "conflict" (type *goa.ServiceError): Another outcome report replaced the one named by the request, or the brief already has a proposal.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomesPayload) (res *BriefOutcomes, err error) {
+	var ires any
+	ires, err = c.RecordBriefOutcomesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BriefOutcomes), nil
 }
 
 // StartBuild calls the "start_build" endpoint of the "highbay" service.

@@ -349,11 +349,15 @@ func (c *ControlPlane) readProjectChanges(
 		return nil, errors.New("list changes: saved diagram layout could not be read")
 	}
 	designing := make([]*genhighbay.DesigningChange, 0, len(briefs.pending))
+	briefOutcomes := make(map[string]int64)
 	for _, brief := range briefs.pending {
 		designing = append(designing, &genhighbay.DesigningChange{
 			ChangeID: brief.ChangeID, Summary: briefSummary(brief.Brief),
 			SubmittedAt: brief.SubmittedAt.Format(time.RFC3339Nano), ArchitectReadAt: formatBriefRead(brief),
 		})
+		if brief.Outcomes != nil {
+			briefOutcomes[brief.ChangeID] = brief.Outcomes.Revision
+		}
 	}
 	unknown := make([]*genhighbay.UnreadableWorkspaceChange, 0, len(unreadable)+len(briefs.unreadable))
 	var unreadableNames []string
@@ -370,6 +374,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	raw, err := json.Marshal(struct {
 		Designing         []*genhighbay.DesigningChange           `json:"designing"`
+		BriefOutcomes     map[string]int64                        `json:"brief_outcomes,omitempty"`
 		Changes           []*genhighbay.ChangeListItem            `json:"changes"`
 		Builds            []string                                `json:"builds"`
 		Studio            []string                                `json:"studio,omitempty"`
@@ -387,7 +392,7 @@ func (c *ControlPlane) readProjectChanges(
 		OpenBuild         *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
 		UnreadableFiles   []string                                `json:"unreadable_files,omitempty"`
 		Unreadable        []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{designing, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
+	}{designing, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, conversation, story, c.liveTargetVersion(), initializing, draftState, targetBranch,
 		buildQueue, queue.Paused, openBuild, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

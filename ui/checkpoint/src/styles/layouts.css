@@ -250,7 +250,7 @@
 }
 
 .workspace-journey,
-.brief-stages {
+.ui-design-stages {
   list-style: none;
   color: var(--fg-muted);
   font-size: 13px;
@@ -263,7 +263,7 @@
 }
 
 .workspace-journey li,
-.brief-stages li {
+.ui-design-stages li {
   padding: 4px 10px;
 }
 
@@ -282,7 +282,7 @@
 }
 
 .workspace-journey [aria-current],
-.brief-stages [aria-current] {
+.ui-design-stages [aria-current] {
   color: var(--fg-default);
   background: var(--bg-subtle);
   border-radius: 999px;
@@ -321,6 +321,16 @@
 
 .workspace-first {
   padding-top: clamp(64px, 14vh, 150px);
+}
+
+.proposal-agreement {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+}
+
+.proposal-section {
+  margin-block: var(--s7);
 }
 
 .brief-field textarea {
@@ -432,7 +442,7 @@
   color: var(--fg-muted);
 }
 
-.brief-stages {
+.ui-design-stages {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -563,16 +573,6 @@
   list-style: none;
   padding: 0;
   margin: 0;
-}
-
-.workspace-channel-note button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .workspace-transcript {

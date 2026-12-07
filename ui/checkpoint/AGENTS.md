@@ -5,6 +5,11 @@ shared code. A person should discover the next available action from the work
 on screen. Remove a label that only repeats its button, placeholder, or stage.
 Name the action that restores an unavailable capability.
 
+Give a first-use screen one instruction for what to enter and use wording
+that works before Highbay knows the system's name. Let the next action
+identify whose turn it is. Report a quiet result only where the person
+opened a view expecting that result.
+
 ## Source ownership
 
 - `src/types.ts` is generated from the Goa HTTP contract. Use `src/transport.ts`
@@ -34,6 +39,9 @@ Name the action that restores an unavailable capability.
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a dialog using the browser's modal behavior. |
+| `Stage` | Show where the Architect is in the design. |
+| `Ledger`, `LedgerRow` | List design items and give each correction its own subject. |
+| `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `TerminalPane` | Attach to a role's existing terminal using a fresh ticket and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |
 

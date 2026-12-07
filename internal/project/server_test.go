@@ -528,6 +528,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"send_brief_to_architect", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/send", ""},
 		{"begin_change", http.MethodPost, "/changes/begin", `{"brief":"Keep refunds bounded"}`},
 		{"get_brief", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/open", ""},
+		{"record_brief_outcomes", http.MethodPut, "/changes/briefs/" + card.ChangeID + "/outcomes", `{"previous_revision":0,"direction":{"system_scope":"Track refunds","outcomes":["Reconcile completed refunds"]}}`},
 		{"revise_change", "POST", "/changes/revise", revise},
 		{"confirm_intent", "POST", "/changes/confirm", confirm},
 		{"get_change", "GET", "/changes/change", ""},

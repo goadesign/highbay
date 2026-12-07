@@ -362,6 +362,16 @@ type BeginChangeRequestBody struct {
 	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
 }
 
+// RecordBriefOutcomesRequestBody is the type of the "highbay" service
+// "record_brief_outcomes" endpoint HTTP request body.
+type RecordBriefOutcomesRequestBody struct {
+	// The outcomes revision returned by get_brief, or zero if the brief has no
+	// outcomes yet.
+	PreviousRevision *int64 `form:"previous_revision,omitempty" json:"previous_revision,omitempty" xml:"previous_revision,omitempty"`
+	// The complete replacement scope and outcomes.
+	Direction *BriefDesignDirectionRequestBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
+}
+
 // StartBuildRequestBody is the type of the "highbay" service "start_build"
 // endpoint HTTP request body.
 type StartBuildRequestBody struct {
@@ -1419,8 +1429,8 @@ type AttachRoleTerminalResponseBody struct {
 type ListTeamAgentOptionsResponseBody struct {
 	// Installed coding agents.
 	Agents []*InstalledAgentOptionResponseBody `form:"agents" json:"agents" xml:"agents"`
-	// Worker roles a new review or build uses with the project's current
-	// verification settings.
+	// Worker roles a new build uses with the project's current verification
+	// settings.
 	BuildRoles []string `form:"build_roles" json:"build_roles" xml:"build_roles"`
 	// Choices Highbay would use for newly started roles with this installed
 	// inventory. Empty when no suitable client is installed.
@@ -1567,6 +1577,9 @@ type SubmitBriefResponseBody struct {
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// The Architect's saved direction, once it has reported what the proposed
+	// design should deliver.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
 
 // RecoverBriefSubmissionResponseBody is the type of the "highbay" service
@@ -1589,6 +1602,9 @@ type ReadSubmittedBriefResponseBody struct {
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// The Architect's saved direction, once it has reported what the proposed
+	// design should deliver.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
 
 // BeginChangeResponseBody is the type of the "highbay" service "begin_change"
@@ -1607,6 +1623,18 @@ type GetBriefResponseBody struct {
 	Brief string `form:"brief" json:"brief" xml:"brief"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*ArchitectBriefFileResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
+	// The current saved direction, when the Architect has already reported
+	// outcomes for this brief.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+}
+
+// RecordBriefOutcomesResponseBody is the type of the "highbay" service
+// "record_brief_outcomes" endpoint HTTP response body.
+type RecordBriefOutcomesResponseBody struct {
+	// Version to use when replacing this direction.
+	Revision int64 `form:"revision" json:"revision" xml:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
 }
 
 // StartBuildResponseBody is the type of the "highbay" service "start_build"
@@ -5752,6 +5780,62 @@ type GetBriefForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RecordBriefOutcomesNotFoundResponseBody is the type of the "highbay" service
+// "record_brief_outcomes" endpoint HTTP response body for the "not_found"
+// error.
+type RecordBriefOutcomesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecordBriefOutcomesConflictResponseBody is the type of the "highbay" service
+// "record_brief_outcomes" endpoint HTTP response body for the "conflict" error.
+type RecordBriefOutcomesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RecordBriefOutcomesForbiddenResponseBody is the type of the "highbay"
+// service "record_brief_outcomes" endpoint HTTP response body for the
+// "forbidden" error.
+type RecordBriefOutcomesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // StartBuildNotFoundResponseBody is the type of the "highbay" service
 // "start_build" endpoint HTTP response body for the "not_found" error.
 type StartBuildNotFoundResponseBody struct {
@@ -8238,6 +8322,38 @@ type BriefAttachmentInfoResponseBody struct {
 	SizeBytes int64 `form:"size_bytes" json:"size_bytes" xml:"size_bytes"`
 }
 
+// BriefOutcomesResponseBody is used to define fields on response body types.
+type BriefOutcomesResponseBody struct {
+	// Version to use when replacing this direction.
+	Revision int64 `form:"revision" json:"revision" xml:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *BriefDesignDirectionResponseBody `form:"direction" json:"direction" xml:"direction"`
+}
+
+// BriefDesignDirectionResponseBody is used to define fields on response body
+// types.
+type BriefDesignDirectionResponseBody struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope string `form:"system_scope" json:"system_scope" xml:"system_scope"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `form:"outcomes" json:"outcomes" xml:"outcomes"`
+	// Private evidence of the sources consulted so far. Leave it out until there
+	// is a source read to report.
+	SourceReads []*BriefSourceReadResponseBody `form:"source_reads,omitempty" json:"source_reads,omitempty" xml:"source_reads,omitempty"`
+}
+
+// BriefSourceReadResponseBody is used to define fields on response body types.
+type BriefSourceReadResponseBody struct {
+	// Short name the person can recognize.
+	Label string `form:"label" json:"label" xml:"label"`
+	// Private path or reference that identifies what the Architect read.
+	Locator string `form:"locator" json:"locator" xml:"locator"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed string `form:"observed" json:"observed" xml:"observed"`
+}
+
 // SubmittedBriefResponseBody is used to define fields on response body types.
 type SubmittedBriefResponseBody struct {
 	// Stable identifier the server assigned when it accepted the brief.
@@ -8250,6 +8366,9 @@ type SubmittedBriefResponseBody struct {
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
 	// When the Architect first opened the brief. Absent until that read succeeds.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
+	// The Architect's saved direction, once it has reported what the proposed
+	// design should deliver.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
@@ -9350,6 +9469,30 @@ type TerminalFocusFrameStreamingBody struct {
 type TerminalCreditFrameStreamingBody struct {
 	// Number of output bytes consumed by xterm.js.
 	Bytes *int `form:"bytes,omitempty" json:"bytes,omitempty" xml:"bytes,omitempty"`
+}
+
+// BriefDesignDirectionRequestBody is used to define fields on request body
+// types.
+type BriefDesignDirectionRequestBody struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope *string `form:"system_scope,omitempty" json:"system_scope,omitempty" xml:"system_scope,omitempty"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Private evidence of the sources consulted so far. Leave it out until there
+	// is a source read to report.
+	SourceReads []*BriefSourceReadRequestBody `form:"source_reads,omitempty" json:"source_reads,omitempty" xml:"source_reads,omitempty"`
+}
+
+// BriefSourceReadRequestBody is used to define fields on request body types.
+type BriefSourceReadRequestBody struct {
+	// Short name the person can recognize.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Private path or reference that identifies what the Architect read.
+	Locator *string `form:"locator,omitempty" json:"locator,omitempty" xml:"locator,omitempty"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed *string `form:"observed,omitempty" json:"observed,omitempty" xml:"observed,omitempty"`
 }
 
 // ReplacedBuildRequestBody is used to define fields on request body types.
@@ -15609,6 +15752,9 @@ func NewSubmitBriefResponseBody(res *highbay.SubmittedBrief) *SubmitBriefRespons
 	} else {
 		body.Attachments = []*BriefAttachmentInfoResponseBody{}
 	}
+	if res.Outcomes != nil {
+		body.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(res.Outcomes)
+	}
 	return body
 }
 
@@ -15662,6 +15808,9 @@ func NewReadSubmittedBriefResponseBody(res *highbay.SubmittedBrief) *ReadSubmitt
 	} else {
 		body.Attachments = []*BriefAttachmentInfoResponseBody{}
 	}
+	if res.Outcomes != nil {
+		body.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(res.Outcomes)
+	}
 	return body
 }
 
@@ -15692,6 +15841,21 @@ func NewGetBriefResponseBody(res *highbay.ArchitectBrief) *GetBriefResponseBody 
 		}
 	} else {
 		body.Attachments = []*ArchitectBriefFileResponseBody{}
+	}
+	if res.Outcomes != nil {
+		body.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(res.Outcomes)
+	}
+	return body
+}
+
+// NewRecordBriefOutcomesResponseBody builds the HTTP response body from the
+// result of the "record_brief_outcomes" endpoint of the "highbay" service.
+func NewRecordBriefOutcomesResponseBody(res *highbay.BriefOutcomes) *RecordBriefOutcomesResponseBody {
+	body := &RecordBriefOutcomesResponseBody{
+		Revision: res.Revision,
+	}
+	if res.Direction != nil {
+		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionResponseBody(res.Direction)
 	}
 	return body
 }
@@ -19421,6 +19585,51 @@ func NewGetBriefForbiddenResponseBody(res *goa.ServiceError) *GetBriefForbiddenR
 	return body
 }
 
+// NewRecordBriefOutcomesNotFoundResponseBody builds the HTTP response body
+// from the result of the "record_brief_outcomes" endpoint of the "highbay"
+// service.
+func NewRecordBriefOutcomesNotFoundResponseBody(res *goa.ServiceError) *RecordBriefOutcomesNotFoundResponseBody {
+	body := &RecordBriefOutcomesNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecordBriefOutcomesConflictResponseBody builds the HTTP response body
+// from the result of the "record_brief_outcomes" endpoint of the "highbay"
+// service.
+func NewRecordBriefOutcomesConflictResponseBody(res *goa.ServiceError) *RecordBriefOutcomesConflictResponseBody {
+	body := &RecordBriefOutcomesConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRecordBriefOutcomesForbiddenResponseBody builds the HTTP response body
+// from the result of the "record_brief_outcomes" endpoint of the "highbay"
+// service.
+func NewRecordBriefOutcomesForbiddenResponseBody(res *goa.ServiceError) *RecordBriefOutcomesForbiddenResponseBody {
+	body := &RecordBriefOutcomesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStartBuildNotFoundResponseBody builds the HTTP response body from the
 // result of the "start_build" endpoint of the "highbay" service.
 func NewStartBuildNotFoundResponseBody(res *goa.ServiceError) *StartBuildNotFoundResponseBody {
@@ -21158,6 +21367,18 @@ func NewGetBriefPayload(changeID string) *highbay.GetBriefPayload {
 	return v
 }
 
+// NewRecordBriefOutcomesPayload builds a highbay service record_brief_outcomes
+// endpoint payload.
+func NewRecordBriefOutcomesPayload(body *RecordBriefOutcomesRequestBody, changeID string) *highbay.RecordBriefOutcomesPayload {
+	v := &highbay.RecordBriefOutcomesPayload{
+		PreviousRevision: *body.PreviousRevision,
+	}
+	v.Direction = unmarshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(body.Direction)
+	v.ChangeID = changeID
+
+	return v
+}
+
 // NewStartBuildPayload builds a highbay service start_build endpoint payload.
 func NewStartBuildPayload(body *StartBuildRequestBody, changeID string) *highbay.StartBuildPayload {
 	v := &highbay.StartBuildPayload{
@@ -22005,6 +22226,28 @@ func ValidateBeginChangeRequestBody(body *BeginChangeRequestBody) (err error) {
 	}
 	if body.Brief != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *body.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateRecordBriefOutcomesRequestBody runs the validations defined on
+// RecordBriefOutcomesRequestBody
+func ValidateRecordBriefOutcomesRequestBody(body *RecordBriefOutcomesRequestBody) (err error) {
+	if body.PreviousRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_revision", "body"))
+	}
+	if body.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.PreviousRevision != nil {
+		if *body.PreviousRevision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_revision", *body.PreviousRevision, 0, true))
+		}
+	}
+	if body.Direction != nil {
+		if err2 := validateBriefDesignDirectionRequestBody(body.Direction, "body.direction"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -23251,6 +23494,146 @@ func validateTerminalCreditFrameStreamingBody(body *TerminalCreditFrameStreaming
 		}
 		if *body.Bytes > 1.6777216e+07 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bytes", *body.Bytes, 1.6777216e+07, false))
+		}
+	}
+	return
+}
+
+// ValidateBriefDesignDirectionRequestBody runs the validations defined on
+// BriefDesignDirection
+func ValidateBriefDesignDirectionRequestBody(body *BriefDesignDirectionRequestBody) (err error) {
+	if body.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if body.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if body.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *body.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *body.SystemScope, utf8.RuneCountInString(*body.SystemScope), 400, false))
+		}
+	}
+	if len(body.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", body.Outcomes, len(body.Outcomes), 1, true))
+	}
+	for _, e := range body.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range body.SourceReads {
+		if e != nil {
+			if err2 := validateBriefSourceReadRequestBody(e, "body.source_reads[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateBriefDesignDirectionRequestBody checks BriefDesignDirection and
+// reports errors using the path supplied by its caller
+func validateBriefDesignDirectionRequestBody(body *BriefDesignDirectionRequestBody, path string) (err error) {
+	if body.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", path))
+	}
+	if body.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", path))
+	}
+	if body.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".system_scope", *body.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".system_scope", *body.SystemScope, utf8.RuneCountInString(*body.SystemScope), 400, false))
+		}
+	}
+	if len(body.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".outcomes", body.Outcomes, len(body.Outcomes), 1, true))
+	}
+	for _, e := range body.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range body.SourceReads {
+		if e != nil {
+			if err2 := validateBriefSourceReadRequestBody(e, path+".source_reads[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateBriefSourceReadRequestBody runs the validations defined on
+// BriefSourceRead
+func ValidateBriefSourceReadRequestBody(body *BriefSourceReadRequestBody) (err error) {
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if body.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if body.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if body.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *body.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 200, false))
+		}
+	}
+	if body.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *body.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *body.Locator, utf8.RuneCountInString(*body.Locator), 2048, false))
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	if body.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *body.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *body.Observed, utf8.RuneCountInString(*body.Observed), 1000, false))
+		}
+	}
+	return
+}
+
+// validateBriefSourceReadRequestBody checks BriefSourceRead and reports errors
+// using the path supplied by its caller
+func validateBriefSourceReadRequestBody(body *BriefSourceReadRequestBody, path string) (err error) {
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", path))
+	}
+	if body.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", path))
+	}
+	if body.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", path))
+	}
+	if body.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".label", *body.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".label", *body.Label, utf8.RuneCountInString(*body.Label), 200, false))
+		}
+	}
+	if body.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".locator", *body.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".locator", *body.Locator, utf8.RuneCountInString(*body.Locator), 2048, false))
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	if body.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".observed", *body.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".observed", *body.Observed, utf8.RuneCountInString(*body.Observed), 1000, false))
 		}
 	}
 	return

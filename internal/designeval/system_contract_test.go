@@ -109,6 +109,18 @@ func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
 	require.ErrorContains(t, err, "module manifests cannot supply")
 }
 
+// TestEvaluateSystemRefusesLocalDesignLinks checks the evaluator's diagnostic
+// before it attempts to compile the project's code.
+func TestEvaluateSystemRefusesLocalDesignLinks(t *testing.T) {
+	t.Parallel()
+	const document = "docs/design/boundary/report.md"
+	_, err := testEvaluator.EvaluateSystem(t.Context(), map[string]string{
+		document: "[Contract](/local/contracts/arrivals.yaml)",
+	}, nil)
+	require.ErrorContains(t, err, document+" links to a local file")
+	assert.NotContains(t, err.Error(), "/local/contracts/arrivals.yaml")
+}
+
 func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 	t.Parallel()
 

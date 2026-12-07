@@ -67,6 +67,7 @@ type Endpoints struct {
 	SendBriefToArchitect        goa.Endpoint
 	BeginChange                 goa.Endpoint
 	GetBrief                    goa.Endpoint
+	RecordBriefOutcomes         goa.Endpoint
 	StartBuild                  goa.Endpoint
 	DropBuild                   goa.Endpoint
 	GetBuild                    goa.Endpoint
@@ -154,6 +155,7 @@ func NewEndpoints(s Service) *Endpoints {
 		SendBriefToArchitect:        NewSendBriefToArchitectEndpoint(s),
 		BeginChange:                 NewBeginChangeEndpoint(s),
 		GetBrief:                    NewGetBriefEndpoint(s),
+		RecordBriefOutcomes:         NewRecordBriefOutcomesEndpoint(s),
 		StartBuild:                  NewStartBuildEndpoint(s),
 		DropBuild:                   NewDropBuildEndpoint(s),
 		GetBuild:                    NewGetBuildEndpoint(s),
@@ -231,6 +233,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SendBriefToArchitect = m(e.SendBriefToArchitect)
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
+	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
 	e.StartBuild = m(e.StartBuild)
 	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
@@ -703,6 +706,15 @@ func NewGetBriefEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetBriefPayload)
 		return s.GetBrief(ctx, p)
+	}
+}
+
+// NewRecordBriefOutcomesEndpoint returns an endpoint function that calls the
+// method "record_brief_outcomes" of service "highbay".
+func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RecordBriefOutcomesPayload)
+		return s.RecordBriefOutcomes(ctx, p)
 	}
 }
 

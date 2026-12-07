@@ -418,6 +418,9 @@ type (
 		Brief string
 		// The local files submitted with the brief, in attachment order.
 		Attachments []*ArchitectBriefFile
+		// The current saved direction, when the Architect has already reported
+		// outcomes for this brief.
+		Outcomes *BriefOutcomes
 	}
 	// GetBuildPayload defines the JSON payload for the highbay.get_build tool.
 	GetBuildPayload = struct {
@@ -1094,6 +1097,23 @@ type (
 		// nonzero means the output has a stated gap.
 		DroppedBytes int64
 	}
+	// RecordBriefOutcomesPayload defines the JSON payload for the highbay.record_brief_outcomes tool.
+	RecordBriefOutcomesPayload = struct {
+		// The brief from get_brief.
+		ChangeID string
+		// The outcomes revision returned by get_brief, or zero if the brief has no
+		// outcomes yet.
+		PreviousRevision int64
+		// The complete replacement scope and outcomes.
+		Direction *BriefDesignDirection
+	}
+	// RecordBriefOutcomesResult defines the JSON result for the highbay.record_brief_outcomes tool.
+	RecordBriefOutcomesResult = struct {
+		// Version to use when replacing this direction.
+		Revision int64
+		// The system's scope and the outcomes the Architect plans to cover.
+		Direction *BriefDesignDirection
+	}
 	// RecordDissentResponsePayload defines the JSON payload for the highbay.record_dissent_response tool.
 	RecordDissentResponsePayload = struct {
 		// Change Card whose proposal was reviewed.
@@ -1580,6 +1600,34 @@ type (
 		Name string
 		// Absolute path to the saved file.
 		Path string
+	}
+	// BriefDesignDirection is a nested type used by the generated JSON contract.
+	BriefDesignDirection = struct {
+		// One sentence about what the system in this project is responsible for.
+		SystemScope string
+		// What the proposed design should let people or other systems do.
+		Outcomes []string
+		// Private evidence of the sources consulted so far. Leave it out until there
+		// is a source read to report.
+		SourceReads []*BriefSourceRead
+	}
+	// BriefOutcomes is a nested type used by the generated JSON contract.
+	BriefOutcomes = struct {
+		// Version to use when replacing this direction.
+		Revision int64
+		// The system's scope and the outcomes the Architect plans to cover.
+		Direction *BriefDesignDirection
+	}
+	// BriefSourceRead is a nested type used by the generated JSON contract.
+	BriefSourceRead = struct {
+		// Short name the person can recognize.
+		Label string
+		// Private path or reference that identifies what the Architect read.
+		Locator string
+		// When the Architect read it, if the source read recorded a time.
+		ReadAt *string
+		// The information from this source that matters to this change.
+		Observed string
 	}
 	// BuildBuilding is a nested type used by the generated JSON contract.
 	BuildBuilding = struct {

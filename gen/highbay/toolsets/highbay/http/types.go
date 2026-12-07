@@ -478,6 +478,9 @@ type (
 		Brief *string `json:"brief"`
 		// The local files submitted with the brief, in attachment order.
 		Attachments []*ArchitectBriefFileTransport `json:"attachments"`
+		// The current saved direction, when the Architect has already reported
+		// outcomes for this brief.
+		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
 	}
 	// GetBuildPayloadTransport is the internal JSON transport type for GetBuildPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1262,6 +1265,29 @@ type (
 		// nonzero means the output has a stated gap.
 		DroppedBytes *int64 `json:"dropped_bytes"`
 	}
+	// RecordBriefOutcomesPayloadTransport is the internal JSON transport type for RecordBriefOutcomesPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordBriefOutcomesPayloadTransport struct {
+		// The brief from get_brief.
+		ChangeID *string `json:"change_id"`
+		// The outcomes revision returned by get_brief, or zero if the brief has no
+		// outcomes yet.
+		PreviousRevision *int64 `json:"previous_revision"`
+		// The complete replacement scope and outcomes.
+		Direction *BriefDesignDirectionTransport `json:"direction"`
+	}
+	// RecordBriefOutcomesResultTransport is the internal JSON transport type for RecordBriefOutcomesResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordBriefOutcomesResultTransport struct {
+		// Version to use when replacing this direction.
+		Revision *int64 `json:"revision"`
+		// The system's scope and the outcomes the Architect plans to cover.
+		Direction *BriefDesignDirectionTransport `json:"direction"`
+	}
 	// RecordDissentResponsePayloadTransport is the internal JSON transport type for RecordDissentResponsePayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1841,6 +1867,43 @@ type (
 		Name *string `json:"name"`
 		// Absolute path to the saved file.
 		Path *string `json:"path"`
+	}
+	// BriefDesignDirectionTransport is the internal JSON transport type for BriefDesignDirectionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefDesignDirectionTransport struct {
+		// One sentence about what the system in this project is responsible for.
+		SystemScope *string `json:"system_scope"`
+		// What the proposed design should let people or other systems do.
+		Outcomes []string `json:"outcomes"`
+		// Private evidence of the sources consulted so far. Leave it out until there
+		// is a source read to report.
+		SourceReads []*BriefSourceReadTransport `json:"source_reads,omitempty"`
+	}
+	// BriefOutcomesTransport is the internal JSON transport type for BriefOutcomesTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefOutcomesTransport struct {
+		// Version to use when replacing this direction.
+		Revision *int64 `json:"revision"`
+		// The system's scope and the outcomes the Architect plans to cover.
+		Direction *BriefDesignDirectionTransport `json:"direction"`
+	}
+	// BriefSourceReadTransport is the internal JSON transport type for BriefSourceReadTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefSourceReadTransport struct {
+		// Short name the person can recognize.
+		Label *string `json:"label"`
+		// Private path or reference that identifies what the Architect read.
+		Locator *string `json:"locator"`
+		// When the Architect read it, if the source read recorded a time.
+		ReadAt *string `json:"read_at,omitempty"`
+		// The information from this source that matters to this change.
+		Observed *string `json:"observed"`
 	}
 	// BuildBuildingTransport is the internal JSON transport type for BuildBuildingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
