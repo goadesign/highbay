@@ -173,7 +173,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	resourcesRes := s1.call("3", "resources/list", map[string]any{})
 	rawResources, ok := resourcesRes["resources"].([]any)
 	require.True(t, ok)
-	assert.Len(t, rawResources, 1)
+	assert.Len(t, rawResources, 2)
 	// User decisions and management hand-over stay HTTP-only, including the
 	// new installed-client discovery, notice preference and merge operations.
 	httpOnly := []string{"get_workspace", "wait_for_changes", "start_build", "drop_build", "get_model_connection",
