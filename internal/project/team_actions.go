@@ -37,6 +37,10 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		DismissedNotices: append([]string{}, record.DismissedNotices...),
 		ChorusStatus:     s.team.observed.chorusStatus(),
 	}
+	result.MaxParallelBuilders = record.MaxParallelBuilders
+	if result.MaxParallelBuilders == 0 {
+		result.MaxParallelBuilders = testwriter.MaxParallelBuilders
+	}
 	for role, saved := range record.SavedChoices {
 		choice := genhighbay.RoleAgentChoice(saved)
 		choice.Model = cloneChoiceOption(choice.Model)
@@ -54,6 +58,28 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		result.Roles = append(result.Roles, state)
 	}
 	return result, nil
+}
+
+// SaveParallelBuilderLimit records the owner's future build limit. The
+// caller validates its bound before this operation. On a write failure the
+// previous limit continues to apply.
+func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	record := &s.state.Record
+	previous := record.MaxParallelBuilders
+	if limit == previous {
+		return nil
+	}
+	record.MaxParallelBuilders = limit
+	if err := s.state.save(); err != nil {
+		record.MaxParallelBuilders = previous
+		return userTeamError(stateUnavailable(ctx, "save_builder_limit", s.recordWriteFailure(err)))
+	}
+	return nil
 }
 
 // RecordRoleActivity publishes the in-flight Highbay work step. The returned

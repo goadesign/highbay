@@ -411,6 +411,16 @@ type Service interface {
 	// saved choices and installed cross-family defaults. Never replaces a running
 	// guide. Only the user's browser session may call it.
 	StartTeamAgents(context.Context, *StartTeamAgentsPayload) (res *ProjectTeam, err error)
+	// Start one eligible project role in a managed terminal. A Builder must name
+	// the service it is currently assigned. A running or attached role keeps its
+	// terminal and a stale request returns conflict.
+	StartTeamRole(context.Context, *StartTeamRolePayload) (err error)
+	// Save the maximum number of Builders for the next build. Already assigned
+	// workers continue on their current build.
+	SetParallelBuilderLimit(context.Context, *SetParallelBuilderLimitPayload) (err error)
+	// Save the coding client, model, and effort for a role's next launch. A
+	// currently running role keeps its terminal and settings.
+	SetTeamAgentChoice(context.Context, *SetTeamAgentChoicePayload) (err error)
 	// Atomically stop and remove a role's existing managed herdr-core terminal
 	// (when present) and launch a fresh managed herdr-core terminal for that role
 	// using the supplied choice, saved choice, or installed default. External
@@ -474,10 +484,11 @@ type Service interface {
 	// browser reads get_workspace again after a version change. These waits are
 	// traced without displacing other operations in the diagnostics history.
 	WaitForChanges(context.Context, *WaitForChangesPayload) (res *ChangeListVersion, err error)
-	// Accept a new change from the browser. Highbay saves the person's brief and
-	// files before attempting to wake the Architect. Replaying the same submission
-	// key with the same words and files returns the original brief. A wake failure
-	// does not undo the save.
+	// Accept a new change from the browser. On a new submission Highbay saves any
+	// supplied design role preferences, then saves the person's brief and files
+	// before attempting to wake the Architect. Replaying the same submission key
+	// with the same words and files returns the original brief without writing
+	// role preferences again. A wake failure does not undo the save.
 	SubmitBrief(context.Context, *SubmitBriefPayload) (res *SubmittedBrief, err error)
 	// Find the brief the browser saved with this draft key. After a lost reply the
 	// browser can reopen the accepted change without uploading its files again.
@@ -486,9 +497,9 @@ type Service interface {
 	// way does not mark it as opened by the Architect.
 	ReadSubmittedBrief(context.Context, *ReadSubmittedBriefPayload) (res *SubmittedBrief, err error)
 	// Wake the Architect for a change the user already saved. Highbay starts a
-	// missing managed Architect or notifies the existing Architect. Repeating this
-	// action can send another notice for the same change without changing its
-	// brief.
+	// missing managed Architect with the current project preference or notifies
+	// the existing Architect. Repeating this action can send another notice for
+	// the same change without changing its brief or its project preferences.
 	SendBriefToArchitect(context.Context, *SendBriefToArchitectPayload) (err error)
 	// Save the user's request for a new change when they give it to the Architect
 	// directly in their coding session. Reusing the same words in the same session
@@ -677,7 +688,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [68]string{"golden_path", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "save_diagram_layout", "write_baseline_layout"}
+var MethodNames = [71]string{"golden_path", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "save_diagram_layout", "write_baseline_layout"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1610,6 +1621,10 @@ type ConfirmIntentPayload struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic bool
+	// Project preferences for Builder and Tester launches. A new agreement saves
+	// the supplied choices before it is published. The next launch reads the
+	// current preference.
+	BuildChoices map[string]*RoleAgentChoice
 }
 
 // One question of the change as agreed at the built revision, with the option
@@ -2035,6 +2050,9 @@ type ListTeamAgentOptionsResult struct {
 	// Worker roles a new review or build uses with the project's current
 	// verification settings.
 	BuildRoles []string
+	// Choices Highbay would use for newly started roles with this installed
+	// inventory. Empty when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoice
 }
 
 // ListTracesPayload is the payload type of the highbay service list_traces
@@ -2144,6 +2162,19 @@ type LiveTargetStatus struct {
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
 	// is confirmed.
 	LiveTarget LiveTarget
+}
+
+// The coding client and launch options of one managed terminal. Omitted model
+// or effort means the client chose its own default.
+type ManagedAgentLaunch struct {
+	// Family of the coding client that Highbay started.
+	Client string
+	// Model or alias passed when starting this client.
+	Model *string
+	// Reasoning effort passed when starting this client.
+	Thinking *string
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions bool
 }
 
 // MergeChangePayload is the payload type of the highbay service merge_change
@@ -2699,6 +2730,22 @@ type SetBuildQueuePayload struct {
 	ChangeIds []string
 }
 
+// SetParallelBuilderLimitPayload is the payload type of the highbay service
+// set_parallel_builder_limit method.
+type SetParallelBuilderLimitPayload struct {
+	// Parallel Builder maximum for future builds.
+	Limit int
+}
+
+// SetTeamAgentChoicePayload is the payload type of the highbay service
+// set_team_agent_choice method.
+type SetTeamAgentChoicePayload struct {
+	// Project role to configure for its next launch.
+	Role string
+	// New launch preference for the selected role.
+	Choice *RoleAgentChoice
+}
+
 // One adversarial domain, failure-mode, or trust-boundary finding submitted by
 // the Skeptic for a reviewed revision.
 type SkepticFindingInput struct {
@@ -2752,8 +2799,9 @@ type StartBuildPayload struct {
 	// building it again. Required while no verification of the open build has
 	// passed, and validated against the current open build whenever supplied.
 	Replaces *ReplacedBuild
-	// Choices for missing workers. Omitted and empty both use saved choices then
-	// installed cross-family defaults. Never launches or changes the guide.
+	// Builder and Tester preferences saved before the build is published. Missing
+	// workers launch with the current preferences or installed cross-family
+	// defaults. This input never changes or starts a design role.
 	Choices map[string]*RoleAgentChoice
 }
 
@@ -2782,6 +2830,19 @@ type StartTeamAgentsPayload struct {
 	// Choices for missing roles; guide is accepted only when not running. Omitted
 	// and empty choices both use saved choices and installed defaults.
 	Choices map[string]*RoleAgentChoice
+}
+
+// StartTeamRolePayload is the payload type of the highbay service
+// start_team_role method.
+type StartTeamRolePayload struct {
+	// Role the user selected.
+	Role string
+	// Service assigned to the Builder. Required for Builder starts and omitted for
+	// other roles.
+	ServiceKey *string
+	// New preference for this role. Otherwise use the project's current preference
+	// or installed default.
+	Choice *RoleAgentChoice
 }
 
 // The usable build the user started for a change, with the builder's
@@ -3433,6 +3494,12 @@ type SubmitBriefPayload struct {
 	Brief string
 	// Files supplied with the brief, or an empty list when there are none.
 	Attachments []*TeamMessageAttachment
+	// Launch settings for a missing managed Architect. Omit to use the project's
+	// current choice. An already running Architect keeps its settings.
+	ArchitectChoice *RoleAgentChoice
+	// Settings for Highbay to use on the Skeptic's next launch when there is a
+	// proposal to review. Omit to keep the project's current choice.
+	SkepticChoice *RoleAgentChoice
 }
 
 // SubmitDesignReviewPayload is the payload type of the highbay service
@@ -3557,6 +3624,9 @@ type TeamRoleState struct {
 	Assignment string
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoice
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *ManagedAgentLaunch
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -3574,6 +3644,8 @@ type TeamSnapshot struct {
 	Roles []*TeamRoleState
 	// Saved client choices by role.
 	SavedChoices map[string]*RoleAgentChoice
+	// Maximum number of Builder terminals a new build may use.
+	MaxParallelBuilders int
 	// Dismissed project notices.
 	DismissedNotices []string
 	// Whether Highbay's local Chorus connection is healthy.
@@ -4386,6 +4458,11 @@ func MakeDraftedBeforeDrop(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "drafted_before_drop", false, false, false)
 }
 
+// MakeTeamUnavailable builds a goa.ServiceError from an error.
+func MakeTeamUnavailable(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "team_unavailable", false, false, false)
+}
+
 // MakeNoLiveTarget builds a goa.ServiceError from an error.
 func MakeNoLiveTarget(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "no_live_target", false, false, false)
@@ -4479,11 +4556,6 @@ func MakeWorkingCopyBusy(err error) *goa.ServiceError {
 // MakeUnavailable builds a goa.ServiceError from an error.
 func MakeUnavailable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "unavailable", false, false, false)
-}
-
-// MakeTeamUnavailable builds a goa.ServiceError from an error.
-func MakeTeamUnavailable(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "team_unavailable", false, false, false)
 }
 
 // MakeRoleNotRunning builds a goa.ServiceError from an error.
@@ -6804,6 +6876,10 @@ type jsonConfirmIntentPayloadTransport struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
+	// Project preferences for Builder and Tester launches. A new agreement saves
+	// the supplied choices before it is published. The next launch reads the
+	// current preference.
+	BuildChoices map[string]*jsonRoleAgentChoiceTransport `json:"build_choices,omitempty"`
 }
 
 // validatejsonConfirmIntentPayloadTransport checks decoded JSON before it becomes a service value.
@@ -6826,6 +6902,16 @@ func validatejsonConfirmIntentPayloadTransport(value *jsonConfirmIntentPayloadTr
 	for _, e := range value.Examples {
 		if e != nil {
 			if err2 := validatejsonExampleItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for k, v := range value.BuildChoices {
+		if !(k == "builder" || k == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
+		}
+		if v != nil {
+			if err2 := validatejsonRoleAgentChoiceTransport(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -8011,6 +8097,47 @@ func validatejsonLiveTargetStatusTransport(value *jsonLiveTargetStatusTransport)
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonManagedAgentLaunchTransport stores JSON fields until they have been validated.
+type jsonManagedAgentLaunchTransport struct {
+	// Family of the coding client that Highbay started.
+	Client *string `json:"client"`
+	// Model or alias passed when starting this client.
+	Model *string `json:"model,omitempty"`
+	// Reasoning effort passed when starting this client.
+	Thinking *string `json:"thinking,omitempty"`
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions *bool `json:"skip_permissions"`
+}
+
+// validatejsonManagedAgentLaunchTransport checks decoded JSON before it becomes a service value.
+func validatejsonManagedAgentLaunchTransport(value *jsonManagedAgentLaunchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.SkipPermissions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skip_permissions", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Model != nil {
+		if utf8.RuneCountInString(*value.Model) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.model", *value.Model, utf8.RuneCountInString(*value.Model), 1, true))
+		}
+	}
+	if value.Thinking != nil {
+		if utf8.RuneCountInString(*value.Thinking) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.thinking", *value.Thinking, utf8.RuneCountInString(*value.Thinking), 1, true))
+		}
 	}
 	return err
 }
@@ -12053,6 +12180,9 @@ type jsonTeamRoleStateTransport struct {
 	Assignment *string `json:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *jsonManagedAgentLaunchTransport `json:"launched,omitempty"`
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string `json:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -12115,6 +12245,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.Launched != nil {
+		if err2 := validatejsonManagedAgentLaunchTransport(value.Launched); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -12129,6 +12264,8 @@ type jsonTeamSnapshotTransport struct {
 	Roles []*jsonTeamRoleStateTransport `json:"roles"`
 	// Saved client choices by role.
 	SavedChoices map[string]*jsonRoleAgentChoiceTransport `json:"saved_choices"`
+	// Maximum number of Builder terminals a new build may use.
+	MaxParallelBuilders *teamSnapshotIntTransport `json:"max_parallel_builders"`
 	// Dismissed project notices.
 	DismissedNotices []string `json:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
@@ -12152,6 +12289,9 @@ func validatejsonTeamSnapshotTransport(value *jsonTeamSnapshotTransport) (err er
 	if value.SavedChoices == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_choices", "body"))
 	}
+	if value.MaxParallelBuilders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("max_parallel_builders", "body"))
+	}
 	if value.DismissedNotices == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed_notices", "body"))
 	}
@@ -12173,6 +12313,14 @@ func validatejsonTeamSnapshotTransport(value *jsonTeamSnapshotTransport) (err er
 			if err2 := validatejsonRoleAgentChoiceTransport(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.MaxParallelBuilders != nil {
+		if int(*value.MaxParallelBuilders) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_parallel_builders", int(*value.MaxParallelBuilders), 1, true))
+		}
+		if int(*value.MaxParallelBuilders) > 4 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_parallel_builders", int(*value.MaxParallelBuilders), 4, false))
 		}
 	}
 	for _, e := range value.DismissedNotices {
@@ -14670,6 +14818,26 @@ func ValidateteamConversationIntTransport(value teamConversationIntTransport) (e
 	return err
 }
 
+// teamSnapshotIntTransport stores JSON fields until they have been validated.
+type teamSnapshotIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *teamSnapshotIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode teamSnapshotIntTransport integer: %w", err)
+	}
+	*value = teamSnapshotIntTransport(number)
+	return nil
+}
+
+// ValidateteamSnapshotIntTransport checks decoded JSON before it becomes a service value.
+func ValidateteamSnapshotIntTransport(value teamSnapshotIntTransport) (err error) {
+
+	return err
+}
+
 // terminalClientFrameIntTransport stores JSON fields until they have been validated.
 type terminalClientFrameIntTransport int
 
@@ -15869,6 +16037,27 @@ func validateConfirmIntentPayloadOriginal(value *ConfirmIntentPayload) (err erro
 			}
 		}
 	}
+	for k, v := range value.BuildChoices {
+		if !(k == "builder" || k == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.build_choices.key", k, []any{"builder", "test_writer"}))
+		}
+		if v != nil {
+			if err2 := validateRoleAgentChoiceOriginal(v); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateRoleAgentChoiceOriginal checks the original typed value before JSON conversion.
+func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if utf8.RuneCountInString(value.Program) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
+	}
 	return err
 }
 
@@ -16230,6 +16419,24 @@ func validateRunningLiveTargetOriginal(value *RunningLiveTarget) (err error) {
 	return err
 }
 
+// validateManagedAgentLaunchOriginal checks the original typed value before JSON conversion.
+func validateManagedAgentLaunchOriginal(value *ManagedAgentLaunch) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if value.Model != nil {
+		if utf8.RuneCountInString(*value.Model) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.model", *value.Model, utf8.RuneCountInString(*value.Model), 1, true))
+		}
+	}
+	if value.Thinking != nil {
+		if utf8.RuneCountInString(*value.Thinking) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.thinking", *value.Thinking, utf8.RuneCountInString(*value.Thinking), 1, true))
+		}
+	}
+	return err
+}
+
 // validateMergeChangePayloadOriginal checks the original typed value before JSON conversion.
 func validateMergeChangePayloadOriginal(value *MergeChangePayload) (err error) {
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
@@ -16568,17 +16775,6 @@ func validateReviseChangePayloadOriginal(value *ReviseChangePayload) (err error)
 		if err2 := validateCP1RevisionAnalysisOriginal(value.Analysis); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
-	}
-	return err
-}
-
-// validateRoleAgentChoiceOriginal checks the original typed value before JSON conversion.
-func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
-	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
-	}
-	if utf8.RuneCountInString(value.Program) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.program", value.Program, utf8.RuneCountInString(value.Program), 1, true))
 	}
 	return err
 }
@@ -17644,6 +17840,11 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.Launched != nil {
+		if err2 := validateManagedAgentLaunchOriginal(value.Launched); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -17674,6 +17875,12 @@ func validateTeamSnapshotOriginal(value *TeamSnapshot) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if value.MaxParallelBuilders < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.max_parallel_builders", value.MaxParallelBuilders, 1, true))
+	}
+	if value.MaxParallelBuilders > 4 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.max_parallel_builders", value.MaxParallelBuilders, 4, false))
 	}
 	for _, e := range value.DismissedNotices {
 		if !(e == "single_agent_family") {
@@ -27446,6 +27653,17 @@ func EncodeConfirmIntentPayload(in *ConfirmIntentPayload) ([]byte, error) {
 			}
 			body.Examples[i] = encodeExampleItemToExampleItemTransport(val)
 		}
+		if in.BuildChoices != nil {
+			body.BuildChoices = make(map[string]*jsonRoleAgentChoiceTransport, len(in.BuildChoices))
+			for key, val := range in.BuildChoices {
+				tk := key
+				if val == nil {
+					body.BuildChoices[tk] = nil
+					continue
+				}
+				body.BuildChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
+			}
+		}
 	}
 	if err := validatejsonConfirmIntentPayloadTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ConfirmIntentPayload JSON: %w", err)
@@ -27492,6 +27710,17 @@ func ValidateConfirmIntentPayloadValue(in *ConfirmIntentPayload) error {
 				continue
 			}
 			body.Examples[i] = encodeExampleItemToExampleItemTransport(val)
+		}
+		if in.BuildChoices != nil {
+			body.BuildChoices = make(map[string]*jsonRoleAgentChoiceTransport, len(in.BuildChoices))
+			for key, val := range in.BuildChoices {
+				tk := key
+				if val == nil {
+					body.BuildChoices[tk] = nil
+					continue
+				}
+				body.BuildChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
+			}
 		}
 	}
 	if err := validatejsonConfirmIntentPayloadTransport(body); err != nil {
@@ -27548,6 +27777,17 @@ func DecodeConfirmIntentPayload(data []byte) (out *ConfirmIntentPayload, err err
 		}
 		if body.WaiveSkeptic == nil {
 			out.WaiveSkeptic = false
+		}
+		if body.BuildChoices != nil {
+			out.BuildChoices = make(map[string]*RoleAgentChoice, len(body.BuildChoices))
+			for key, val := range body.BuildChoices {
+				tk := key
+				if val == nil {
+					out.BuildChoices[tk] = nil
+					continue
+				}
+				out.BuildChoices[tk] = decodeRoleAgentChoiceTransportToRoleAgentChoice(val)
+			}
 		}
 	}
 	return out, nil
@@ -30816,6 +31056,98 @@ func DecodeLiveTargetStatus(data []byte) (out *LiveTargetStatus, err error) {
 	return out, nil
 }
 
+// EncodeManagedAgentLaunch turns a service value into JSON using the field names in the Goa design.
+func EncodeManagedAgentLaunch(in *ManagedAgentLaunch) ([]byte, error) {
+	if err := checkManagedAgentLaunchValue(in); err != nil {
+		return nil, fmt.Errorf("encode ManagedAgentLaunch JSON: %w", err)
+	}
+	if err := validateManagedAgentLaunchOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+	var body *jsonManagedAgentLaunchTransport
+	{
+		body = &jsonManagedAgentLaunchTransport{
+			Client:          &in.Client,
+			Model:           in.Model,
+			Thinking:        in.Thinking,
+			SkipPermissions: &in.SkipPermissions,
+		}
+	}
+	if err := validatejsonManagedAgentLaunchTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ManagedAgentLaunch JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ManagedAgentLaunch JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateManagedAgentLaunchValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateManagedAgentLaunchValue(in *ManagedAgentLaunch) error {
+	if err := checkManagedAgentLaunchValue(in); err != nil {
+		return fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+	if err := validateManagedAgentLaunchOriginal(in); err != nil {
+		return fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ManagedAgentLaunch")
+	}
+
+	var body *jsonManagedAgentLaunchTransport
+	{
+		body = &jsonManagedAgentLaunchTransport{
+			Client:          &in.Client,
+			Model:           in.Model,
+			Thinking:        in.Thinking,
+			SkipPermissions: &in.SkipPermissions,
+		}
+	}
+	if err := validatejsonManagedAgentLaunchTransport(body); err != nil {
+		return fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+	return nil
+}
+
+// DecodeManagedAgentLaunch checks JSON field names from the Goa design and returns a service value.
+func DecodeManagedAgentLaunch(data []byte) (out *ManagedAgentLaunch, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON: %w", err)
+	}
+	if err := validateManagedAgentLaunchJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON: %w", err)
+	}
+	var body *jsonManagedAgentLaunchTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ManagedAgentLaunch JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON after first value: %w", err)
+	}
+	if err := validatejsonManagedAgentLaunchTransport(body); err != nil {
+		return out, fmt.Errorf("validate ManagedAgentLaunch JSON: %w", err)
+	}
+	{
+		out = &ManagedAgentLaunch{
+			Client:          *body.Client,
+			Model:           body.Model,
+			Thinking:        body.Thinking,
+			SkipPermissions: *body.SkipPermissions,
+		}
+	}
+	return out, nil
+}
+
 // EncodeMergeChangePayload turns a service value into JSON using the field names in the Goa design.
 func EncodeMergeChangePayload(in *MergeChangePayload) ([]byte, error) {
 	if err := checkMergeChangePayloadValue(in); err != nil {
@@ -33805,7 +34137,7 @@ func DecodeRoleAgentChoice(data []byte) (out *RoleAgentChoice, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode RoleAgentChoice JSON: %w", err)
 	}
-	if err := validateRoleAgentChoiceJSONValue("", root, ""); err != nil {
+	if err := validateConfirmIntentPayloadJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RoleAgentChoice JSON: %w", err)
 	}
 	var body *jsonRoleAgentChoiceTransport
@@ -34564,7 +34896,7 @@ func EncodeSendTeamMessagePayload(in *SendTeamMessagePayload) ([]byte, error) {
 			body.ReplyTo = &replyTo
 		}
 		if in.GuideChoice != nil {
-			body.GuideChoice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(in.GuideChoice)
+			body.GuideChoice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.GuideChoice)
 		}
 		if in.Attachments != nil {
 			body.Attachments = make([]*jsonTeamMessageAttachmentTransport, len(in.Attachments))
@@ -34656,7 +34988,7 @@ func ValidateSendTeamMessagePayloadValue(in *SendTeamMessagePayload) error {
 			body.ReplyTo = &replyTo
 		}
 		if in.GuideChoice != nil {
-			body.GuideChoice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(in.GuideChoice)
+			body.GuideChoice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.GuideChoice)
 		}
 		if in.Attachments != nil {
 			body.Attachments = make([]*jsonTeamMessageAttachmentTransport, len(in.Attachments))
@@ -40531,7 +40863,10 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			Activity:        in.Activity,
 		}
 		if in.Choice != nil {
-			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
+			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(in.Choice)
+		}
+		if in.Launched != nil {
+			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
 		}
 	}
 	if err := validatejsonTeamRoleStateTransport(body); err != nil {
@@ -40574,7 +40909,10 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			Activity:        in.Activity,
 		}
 		if in.Choice != nil {
-			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
+			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(in.Choice)
+		}
+		if in.Launched != nil {
+			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
 		}
 	}
 	if err := validatejsonTeamRoleStateTransport(body); err != nil {
@@ -40623,6 +40961,9 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 		if body.Choice != nil {
 			out.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(body.Choice)
 		}
+		if body.Launched != nil {
+			out.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(body.Launched)
+		}
 	}
 	return out, nil
 }
@@ -40642,6 +40983,8 @@ func EncodeTeamSnapshot(in *TeamSnapshot) ([]byte, error) {
 			Channel:      &in.Channel,
 			ChorusStatus: &in.ChorusStatus,
 		}
+		maxParallelBuilders := teamSnapshotIntTransport(in.MaxParallelBuilders)
+		body.MaxParallelBuilders = &maxParallelBuilders
 		body.Roles = make([]*jsonTeamRoleStateTransport, len(in.Roles))
 		for i, val := range in.Roles {
 			if val == nil {
@@ -40657,7 +41000,7 @@ func EncodeTeamSnapshot(in *TeamSnapshot) ([]byte, error) {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(val)
+			body.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -40696,6 +41039,8 @@ func ValidateTeamSnapshotValue(in *TeamSnapshot) error {
 			Channel:      &in.Channel,
 			ChorusStatus: &in.ChorusStatus,
 		}
+		maxParallelBuilders := teamSnapshotIntTransport(in.MaxParallelBuilders)
+		body.MaxParallelBuilders = &maxParallelBuilders
 		body.Roles = make([]*jsonTeamRoleStateTransport, len(in.Roles))
 		for i, val := range in.Roles {
 			if val == nil {
@@ -40711,7 +41056,7 @@ func ValidateTeamSnapshotValue(in *TeamSnapshot) error {
 				body.SavedChoices[tk] = nil
 				continue
 			}
-			body.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(val)
+			body.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
 		}
 		body.DismissedNotices = make([]string, len(in.DismissedNotices))
 		for i, val := range in.DismissedNotices {
@@ -40750,9 +41095,10 @@ func DecodeTeamSnapshot(data []byte) (out *TeamSnapshot, err error) {
 	}
 	{
 		out = &TeamSnapshot{
-			Team:         *body.Team,
-			Channel:      *body.Channel,
-			ChorusStatus: *body.ChorusStatus,
+			Team:                *body.Team,
+			Channel:             *body.Channel,
+			MaxParallelBuilders: int(*body.MaxParallelBuilders),
+			ChorusStatus:        *body.ChorusStatus,
 		}
 		out.Roles = make([]*TeamRoleState, len(body.Roles))
 		for i, val := range body.Roles {
@@ -47683,6 +48029,17 @@ func decodeLiveTargetStartingTransportToLiveTargetStarting(v *jsonLiveTargetStar
 	return res
 }
 
+func decodeManagedAgentLaunchTransportToManagedAgentLaunch(v *jsonManagedAgentLaunchTransport) *ManagedAgentLaunch {
+	res := &ManagedAgentLaunch{
+		Client:          *v.Client,
+		Model:           v.Model,
+		Thinking:        v.Thinking,
+		SkipPermissions: *v.SkipPermissions,
+	}
+
+	return res
+}
+
 func decodeModelDirectTransportToModelDirect(v *jsonModelDirectTransport) *ModelDirect {
 	res := &ModelDirect{
 		Provider:  *v.Provider,
@@ -48834,15 +49191,19 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 	if v.Choice != nil {
 		res.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(v.Choice)
 	}
+	if v.Launched != nil {
+		res.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(v.Launched)
+	}
 
 	return res
 }
 
 func decodeTeamSnapshotTransportToTeamSnapshot(v *jsonTeamSnapshotTransport) *TeamSnapshot {
 	res := &TeamSnapshot{
-		Team:         *v.Team,
-		Channel:      *v.Channel,
-		ChorusStatus: *v.ChorusStatus,
+		Team:                *v.Team,
+		Channel:             *v.Channel,
+		MaxParallelBuilders: int(*v.MaxParallelBuilders),
+		ChorusStatus:        *v.ChorusStatus,
 	}
 	res.Roles = make([]*TeamRoleState, len(v.Roles))
 	for i, val := range v.Roles {
@@ -50204,6 +50565,17 @@ func encodeLiveTargetStartingToLiveTargetStartingTransport(v *LiveTargetStarting
 	res := &jsonLiveTargetStartingTransport{
 		CandidateCommit: &v.CandidateCommit,
 		Since:           &v.Since,
+	}
+
+	return res
+}
+
+func encodeManagedAgentLaunchToManagedAgentLaunchTransport(v *ManagedAgentLaunch) *jsonManagedAgentLaunchTransport {
+	res := &jsonManagedAgentLaunchTransport{
+		Client:          &v.Client,
+		Model:           v.Model,
+		Thinking:        v.Thinking,
+		SkipPermissions: &v.SkipPermissions,
 	}
 
 	return res
@@ -51618,7 +51990,10 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		Activity:        v.Activity,
 	}
 	if v.Choice != nil {
-		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v.Choice)
+		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(v.Choice)
+	}
+	if v.Launched != nil {
+		res.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(v.Launched)
 	}
 
 	return res
@@ -51630,6 +52005,8 @@ func encodeTeamSnapshotToTeamSnapshotTransport(v *TeamSnapshot) *jsonTeamSnapsho
 		Channel:      &v.Channel,
 		ChorusStatus: &v.ChorusStatus,
 	}
+	maxParallelBuilders := teamSnapshotIntTransport(v.MaxParallelBuilders)
+	res.MaxParallelBuilders = &maxParallelBuilders
 	res.Roles = make([]*jsonTeamRoleStateTransport, len(v.Roles))
 	for i, val := range v.Roles {
 		if val == nil {
@@ -51645,7 +52022,7 @@ func encodeTeamSnapshotToTeamSnapshotTransport(v *TeamSnapshot) *jsonTeamSnapsho
 			res.SavedChoices[tk] = nil
 			continue
 		}
-		res.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport3(val)
+		res.SavedChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
 	}
 	res.DismissedNotices = make([]string, len(v.DismissedNotices))
 	for i, val := range v.DismissedNotices {
@@ -58865,6 +59242,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "build_choices":
+			if err := validateConfirmIntentPayloadJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
+			); err != nil {
+				return err
+			}
 		case "change_id":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -58873,7 +59257,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				return err
 			}
 		case "examples":
-			if err := validateConfirmIntentPayloadJSONValue3(
+			if err := validateConfirmIntentPayloadJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The complete confirmed example table, including examples you edited or added; may be empty [] on Studio changes whose concrete examples live on evaluated Story flows. Keep an existing example's id when you edit it, and give an example you add a new, unique, non-blank id; ids are saved as sent.",
 			); err != nil {
@@ -58896,6 +59280,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
+				"build_choices",
 				"change_id",
 				"examples",
 				"request_revision",
@@ -58937,6 +59322,106 @@ func validateConfirmIntentPayloadJSONValue2(path string, value any, description 
 
 // validateConfirmIntentPayloadJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateConfirmIntentPayloadJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if typed[key] == nil {
+			continue
+		}
+		if err := validateConfirmIntentPayloadJSONValue4(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "model":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported model.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed executable selected from list_team_agent_options.",
+			); err != nil {
+				return err
+			}
+		case "thinking":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported reasoning effort.",
+			); err != nil {
+				return err
+			}
+		case "yolo":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether to enable this client's advertised unattended permission mode.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"model",
+				"program",
+				"thinking",
+				"yolo",
+			})
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -61106,6 +61591,66 @@ func validateLiveTargetStatusJSONValue5(path string, value any, description stri
 	return nil
 }
 
+// validateManagedAgentLaunchJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateManagedAgentLaunchJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Family of the coding client that Highbay started.",
+			); err != nil {
+				return err
+			}
+		case "model":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model or alias passed when starting this client.",
+			); err != nil {
+				return err
+			}
+		case "skip_permissions":
+			if err := validateAgentPolicyItemJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether this launch enabled the client's unattended permission setting.",
+			); err != nil {
+				return err
+			}
+		case "thinking":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reasoning effort passed when starting this client.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"model",
+				"skip_permissions",
+				"thinking",
+			})
+		}
+	}
+	return nil
+}
+
 // validateMergeChangePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateMergeChangePayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -62626,74 +63171,6 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 	return nil
 }
 
-// validateRoleAgentChoiceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateRoleAgentChoiceJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "client":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Installed coding-agent client family.",
-			); err != nil {
-				return err
-			}
-		case "model":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional client-supported model.",
-			); err != nil {
-				return err
-			}
-		case "program":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Installed executable selected from list_team_agent_options.",
-			); err != nil {
-				return err
-			}
-		case "thinking":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional client-supported reasoning effort.",
-			); err != nil {
-				return err
-			}
-		case "yolo":
-			if err := validateAgentPolicyItemJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether to enable this client's advertised unattended permission mode.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"client",
-				"model",
-				"program",
-				"thinking",
-				"yolo",
-			})
-		}
-	}
-	return nil
-}
-
 // validateRunApprovalAvailableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateRunApprovalAvailableJSONValue(path string, value any, description string) error {
 	field := path
@@ -62915,7 +63392,7 @@ func validateSendTeamMessagePayloadJSONValue(path string, value any, description
 				return err
 			}
 		case "guide_choice":
-			if err := validateRoleAgentChoiceJSONValue(
+			if err := validateConfirmIntentPayloadJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Optional coding-agent CLI selection used if Highbay starts a missing guide for this message.",
 			); err != nil {
@@ -67440,7 +67917,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				return err
 			}
 		case "choice":
-			if err := validateRoleAgentChoiceJSONValue(
+			if err := validateConfirmIntentPayloadJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Configured coding-agent CLI selection for this role when saved.",
 			); err != nil {
@@ -67457,6 +67934,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			if err := validateAgentPolicyItemJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.",
+			); err != nil {
+				return err
+			}
+		case "launched":
+			if err := validateManagedAgentLaunchJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Options used to start this live managed terminal, when observed. Absent for a user-attached session.",
 			); err != nil {
 				return err
 			}
@@ -67497,6 +67981,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"choice",
 				"handle",
 				"has_terminal",
+				"launched",
 				"role",
 				"service_key",
 				"state",
@@ -67548,6 +68033,13 @@ func validateTeamSnapshotJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "max_parallel_builders":
+			if err := validateAgentPolicyItemJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Maximum number of Builder terminals a new build may use.",
+			); err != nil {
+				return err
+			}
 		case "roles":
 			if err := validateTeamSnapshotJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -67574,6 +68066,7 @@ func validateTeamSnapshotJSONValue(path string, value any, description string) e
 				"channel",
 				"chorus_status",
 				"dismissed_notices",
+				"max_parallel_builders",
 				"roles",
 				"saved_choices",
 				"team",
@@ -67656,7 +68149,7 @@ func validateTeamSnapshotJSONValue4(path string, value any, description string) 
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateRoleAgentChoiceJSONValue(
+		if err := validateConfirmIntentPayloadJSONValue4(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -73625,6 +74118,46 @@ func checkConfirmIntentPayloadConfirmIntentPayloadValue(in *ConfirmIntentPayload
 				return err
 			}
 		}
+		for key1, item1 := range in.BuildChoices {
+			_ = item1
+			if !utf8.ValidString(string(key1)) {
+				return fmt.Errorf("%s: invalid UTF-8 map key", generatedJSONChildPath(field, "build_choices", false))
+			}
+			if err := checkConfirmIntentPayloadRoleAgentChoiceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "build_choices", false), string(key1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkConfirmIntentPayloadRoleAgentChoiceValue checks one generated value on the active path.
+func checkConfirmIntentPayloadRoleAgentChoiceValue(in *RoleAgentChoice, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "client", false))
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "program", false))
+		}
+		if in.Model != nil {
+			if !utf8.ValidString(string(*in.Model)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model", false))
+			}
+		}
+		if in.Thinking != nil {
+			if !utf8.ValidString(string(*in.Thinking)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "thinking", false))
+			}
+		}
 	}
 	return nil
 }
@@ -74893,6 +75426,46 @@ func checkLiveTargetStatusRunningLiveTargetValue(in *RunningLiveTarget, field st
 	return nil
 }
 
+// checkManagedAgentLaunchValue checks text and cycles before conversion.
+func checkManagedAgentLaunchValue(in *ManagedAgentLaunch) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkManagedAgentLaunchManagedAgentLaunchValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkManagedAgentLaunchManagedAgentLaunchValue checks one generated value on the active path.
+func checkManagedAgentLaunchManagedAgentLaunchValue(in *ManagedAgentLaunch, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "client", false))
+		}
+		if in.Model != nil {
+			if !utf8.ValidString(string(*in.Model)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model", false))
+			}
+		}
+		if in.Thinking != nil {
+			if !utf8.ValidString(string(*in.Thinking)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "thinking", false))
+			}
+		}
+	}
+	return nil
+}
+
 // checkMergeChangePayloadValue checks text and cycles before conversion.
 func checkMergeChangePayloadValue(in *MergeChangePayload) error {
 	if in == nil {
@@ -75870,39 +76443,8 @@ func checkRoleAgentChoiceValue(in *RoleAgentChoice) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkRoleAgentChoiceRoleAgentChoiceValue(in, "$", active); err != nil {
+	if err := checkConfirmIntentPayloadRoleAgentChoiceValue(in, "$", active); err != nil {
 		return err
-	}
-	return nil
-}
-
-// checkRoleAgentChoiceRoleAgentChoiceValue checks one generated value on the active path.
-func checkRoleAgentChoiceRoleAgentChoiceValue(in *RoleAgentChoice, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Client)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "client", false))
-		}
-		if !utf8.ValidString(string(in.Program)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "program", false))
-		}
-		if in.Model != nil {
-			if !utf8.ValidString(string(*in.Model)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model", false))
-			}
-		}
-		if in.Thinking != nil {
-			if !utf8.ValidString(string(*in.Thinking)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "thinking", false))
-			}
-		}
 	}
 	return nil
 }
@@ -76129,7 +76671,7 @@ func checkSendTeamMessagePayloadSendTeamMessagePayloadValue(in *SendTeamMessageP
 		if !utf8.ValidString(string(in.Text)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "text", false))
 		}
-		if err := checkRoleAgentChoiceRoleAgentChoiceValue(in.GuideChoice, generatedJSONChildPath(field, "guide_choice", false), active); err != nil {
+		if err := checkConfirmIntentPayloadRoleAgentChoiceValue(in.GuideChoice, generatedJSONChildPath(field, "guide_choice", false), active); err != nil {
 			return err
 		}
 		for index1, item1 := range in.Attachments {
@@ -78261,7 +78803,10 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 		if !utf8.ValidString(string(in.Assignment)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "assignment", false))
 		}
-		if err := checkRoleAgentChoiceRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
+		if err := checkConfirmIntentPayloadRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
+			return err
+		}
+		if err := checkManagedAgentLaunchManagedAgentLaunchValue(in.Launched, generatedJSONChildPath(field, "launched", false), active); err != nil {
 			return err
 		}
 		if in.ActiveChangeID != nil {
@@ -78319,7 +78864,7 @@ func checkTeamSnapshotTeamSnapshotValue(in *TeamSnapshot, field string, active m
 			if !utf8.ValidString(string(key1)) {
 				return fmt.Errorf("%s: invalid UTF-8 map key", generatedJSONChildPath(field, "saved_choices", false))
 			}
-			if err := checkRoleAgentChoiceRoleAgentChoiceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "saved_choices", false), string(key1), true), active); err != nil {
+			if err := checkConfirmIntentPayloadRoleAgentChoiceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "saved_choices", false), string(key1), true), active); err != nil {
 				return err
 			}
 		}

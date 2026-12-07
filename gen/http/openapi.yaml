@@ -882,7 +882,10 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: The server is stopping or the start''s time limit ended before saving; call again on a running server. Nothing was saved.'
+                    description: |-
+                        unavailable: The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.
+
+                        team_unavailable: The requested worker preferences could not be saved before accepting the build.
                     schema:
                         $ref: '#/definitions/HighbayStartBuildUnavailableResponseBody'
                     examples:
@@ -1616,7 +1619,7 @@ paths:
             tags:
                 - highbay
             summary: submit_brief highbay
-            description: Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.
+            description: Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.
             operationId: highbay#submit_brief
             parameters:
                 - name: submit_brief_request_body
@@ -1660,6 +1663,30 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: A supplied design agent choice does not match a supported installed client and its options.'
+                    schema:
+                        $ref: '#/definitions/HighbaySubmitBriefUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not save the supplied design agent preferences before accepting the brief.'
+                    schema:
+                        $ref: '#/definitions/HighbaySubmitBriefTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -1768,7 +1795,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.
+            description: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -1907,6 +1934,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: The requested worker preferences could not be saved before accepting the agreement.'
+                    schema:
+                        $ref: '#/definitions/HighbayConfirmIntentTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -3378,6 +3417,7 @@ paths:
                             - channel
                             - roles
                             - saved_choices
+                            - max_parallel_builders
                             - dismissed_notices
                             - chorus_status
                 "403":
@@ -3409,6 +3449,7 @@ paths:
                         required:
                             - agents
                             - build_roles
+                            - suggested_choices
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -3661,6 +3702,116 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /team/parallel-builders:
+        put:
+            tags:
+                - highbay
+            summary: set_parallel_builder_limit highbay
+            description: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.
+            operationId: highbay#set_parallel_builder_limit
+            parameters:
+                - name: set_parallel_builder_limit_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbaySetParallelBuilderLimitRequestBody'
+                    required:
+                        - limit
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbaySetParallelBuilderLimitForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: The project could not save the new Builder limit.'
+                    schema:
+                        $ref: '#/definitions/HighbaySetParallelBuilderLimitTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /team/roles/{role}/choice:
+        put:
+            tags:
+                - highbay
+            summary: set_team_agent_choice highbay
+            description: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.
+            operationId: highbay#set_team_agent_choice
+            parameters:
+                - name: role
+                  in: path
+                  description: Project role to configure for its next launch.
+                  required: true
+                  type: string
+                  enum:
+                    - guide
+                    - skeptic
+                    - builder
+                    - test_writer
+                - name: set_team_agent_choice_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbaySetTeamAgentChoiceRequestBody'
+                    required:
+                        - choice
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbaySetTeamAgentChoiceForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The choice names an unavailable client or an unsupported option.'
+                    schema:
+                        $ref: '#/definitions/HighbaySetTeamAgentChoiceUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: The project could not save the new launch preference.'
+                    schema:
+                        $ref: '#/definitions/HighbaySetTeamAgentChoiceTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /team/roles/{role}/restart:
         post:
             tags:
@@ -3733,6 +3884,88 @@ paths:
                     description: 'team_unavailable: herdr-core or Chorus could not stop or start the role''s terminal.'
                     schema:
                         $ref: '#/definitions/HighbayRestartTeamRoleTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /team/roles/{role}/start:
+        post:
+            tags:
+                - highbay
+            summary: start_team_role highbay
+            description: Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.
+            operationId: highbay#start_team_role
+            parameters:
+                - name: service_key
+                  in: query
+                  description: Service assigned to the Builder. Required for Builder starts and omitted for other roles.
+                  required: false
+                  type: string
+                  minLength: 1
+                - name: role
+                  in: path
+                  description: Role the user selected.
+                  required: true
+                  type: string
+                  enum:
+                    - guide
+                    - skeptic
+                    - builder
+                    - test_writer
+                - name: start_team_role_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayStartTeamRoleRequestBody'
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartTeamRoleForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The role is already running, attached, or the worker no longer has this assignment. Read the team again.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartTeamRoleConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The role and service selection or the chosen client options are invalid.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartTeamRoleUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the assignments or start the terminal.'
+                    schema:
+                        $ref: '#/definitions/HighbayStartTeamRoleTeamUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -10642,6 +10875,18 @@ definitions:
                 additionalProperties:
                     type: string
                     example: Nostrum repellendus suscipit inventore reprehenderit explicabo.
+            build_choices:
+                type: object
+                description: Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.
+                example:
+                    test_writer:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                additionalProperties:
+                    $ref: '#/definitions/RoleAgentChoice'
             change_id:
                 type: string
                 description: Change identifier.
@@ -10680,6 +10925,13 @@ definitions:
             answers:
                 Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                 Itaque aut.: Quo ipsum ipsum odit.
+            build_choices:
+                test_writer:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
             change_id: Non et dicta.
             examples:
                 - expected_outcome: Excepturi at deleniti quia.
@@ -13185,6 +13437,49 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayConfirmIntentTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
         required:
             - name
             - id
@@ -16190,6 +16485,30 @@ definitions:
                     - test_writer
                 minItems: 1
                 maxItems: 3
+            suggested_choices:
+                type: object
+                description: Choices Highbay would use for newly started roles with this installed inventory. Empty when no suitable client is installed.
+                example:
+                    builder:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                    skeptic:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                    test_writer:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                additionalProperties:
+                    $ref: '#/definitions/RoleAgentChoice'
         example:
             agents:
                 - catalog_status: unavailable
@@ -16260,9 +16579,29 @@ definitions:
                   yolo_supported: false
             build_roles:
                 - test_writer
+            suggested_choices:
+                builder:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+                skeptic:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+                test_writer:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
         required:
             - agents
             - build_roles
+            - suggested_choices
     HighbayListTeamAgentOptionsTeamUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -19404,6 +19743,251 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbaySetParallelBuilderLimitForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySetParallelBuilderLimitRequestBody:
+        title: HighbaySetParallelBuilderLimitRequestBody
+        type: object
+        properties:
+            limit:
+                type: integer
+                description: Parallel Builder maximum for future builds.
+                example: 1
+                format: int64
+                minimum: 1
+                maximum: 4
+        example:
+            limit: 1
+        required:
+            - limit
+    HighbaySetParallelBuilderLimitTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySetTeamAgentChoiceForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySetTeamAgentChoiceRequestBody:
+        title: HighbaySetTeamAgentChoiceRequestBody
+        type: object
+        properties:
+            choice:
+                $ref: '#/definitions/RoleAgentChoice'
+        example:
+            choice:
+                client: antigravity
+                model: Et voluptates occaecati consequatur eos.
+                program: f
+                thinking: Sapiente vero ut impedit.
+                yolo: true
+        required:
+            - choice
+    HighbaySetTeamAgentChoiceTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySetTeamAgentChoiceUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayStartBuildConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -19840,7 +20424,7 @@ definitions:
         properties:
             choices:
                 type: object
-                description: Choices for missing workers. Omitted and empty both use saved choices then installed cross-family defaults. Never launches or changes the guide.
+                description: Builder and Tester preferences saved before the build is published. Missing workers launch with the current preferences or installed cross-family defaults. This input never changes or starts a design role.
                 example:
                     builder:
                         client: antigravity
@@ -19883,6 +20467,49 @@ definitions:
             request_revision: "5"
         required:
             - request_revision
+    HighbayStartBuildTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayStartBuildTestsBranchInUseResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -20552,6 +21179,191 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayStartTeamRoleConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartTeamRoleForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartTeamRoleRequestBody:
+        title: HighbayStartTeamRoleRequestBody
+        type: object
+        properties:
+            choice:
+                $ref: '#/definitions/RoleAgentChoice'
+        example:
+            choice:
+                client: antigravity
+                model: Et voluptates occaecati consequatur eos.
+                program: f
+                thinking: Sapiente vero ut impedit.
+                yolo: true
+    HighbayStartTeamRoleTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartTeamRoleUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayStopLiveTargetForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -20728,6 +21540,8 @@ definitions:
         title: HighbaySubmitBriefRequestBody
         type: object
         properties:
+            architect_choice:
+                $ref: '#/definitions/RoleAgentChoice'
             attachments:
                 type: array
                 items:
@@ -20749,12 +21563,20 @@ definitions:
                 description: The person's words describing the change.
                 example: "\U000201A1"
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+            skeptic_choice:
+                $ref: '#/definitions/RoleAgentChoice'
             submission_key:
                 type: string
                 description: Browser-generated UUID kept with this draft until the save is confirmed.
                 example: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
                 format: uuid
         example:
+            architect_choice:
+                client: antigravity
+                model: Et voluptates occaecati consequatur eos.
+                program: f
+                thinking: Sapiente vero ut impedit.
+                yolo: true
             attachments:
                 - data: djZ4
                   media_type: xj9
@@ -20766,11 +21588,103 @@ definitions:
                   media_type: xj9
                   name: i76
             brief: "\U000201A1"
+            skeptic_choice:
+                client: antigravity
+                model: Et voluptates occaecati consequatur eos.
+                program: f
+                thinking: Sapiente vero ut impedit.
+                yolo: true
             submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
         required:
             - submission_key
             - brief
             - attachments
+    HighbaySubmitBriefTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbaySubmitBriefUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbaySubmitDesignReviewForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -22797,6 +23711,43 @@ definitions:
                 url: Sit rerum commodi esse.
         required:
             - live_target
+    ManagedAgentLaunch:
+        title: ManagedAgentLaunch
+        type: object
+        properties:
+            client:
+                type: string
+                description: Family of the coding client that Highbay started.
+                example: opencode
+                enum:
+                    - claude
+                    - codex
+                    - antigravity
+                    - cursor
+                    - opencode
+            model:
+                type: string
+                description: Model or alias passed when starting this client.
+                example: "9"
+                minLength: 1
+            skip_permissions:
+                type: boolean
+                description: Whether this launch enabled the client's unattended permission setting.
+                example: true
+            thinking:
+                type: string
+                description: Reasoning effort passed when starting this client.
+                example: 7yt
+                minLength: 1
+        description: The coding client and launch options of one managed terminal. Omitted model or effort means the client chose its own default.
+        example:
+            client: opencode
+            model: "9"
+            skip_permissions: true
+            thinking: 7yt
+        required:
+            - client
+            - skip_permissions
     MergeChangePayload:
         title: MergeChangePayload
         type: object
@@ -24333,6 +25284,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -24349,6 +25305,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -24365,6 +25326,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -24381,6 +25347,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -24420,6 +25391,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -24436,6 +25412,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -24452,6 +25433,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -24468,6 +25454,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -38361,6 +39352,8 @@ definitions:
                 type: boolean
                 description: True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.
                 example: false
+            launched:
+                $ref: '#/definitions/ManagedAgentLaunch'
             role:
                 type: string
                 description: Registered role.
@@ -38406,6 +39399,11 @@ definitions:
                 yolo: true
             handle: Libero at velit sunt quae.
             has_terminal: false
+            launched:
+                client: opencode
+                model: "9"
+                skip_permissions: true
+                thinking: 7yt
             role: skeptic
             service_key: cd
             state: ended
@@ -38444,6 +39442,13 @@ definitions:
                 example:
                     - single_agent_family
                     - single_agent_family
+            max_parallel_builders:
+                type: integer
+                description: Maximum number of Builder terminals a new build may use.
+                example: 3
+                format: int64
+                minimum: 1
+                maximum: 4
             roles:
                 type: array
                 items:
@@ -38462,6 +39467,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -38478,6 +39488,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -38494,6 +39509,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -38510,6 +39530,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -38543,6 +39568,7 @@ definitions:
             dismissed_notices:
                 - single_agent_family
                 - single_agent_family
+            max_parallel_builders: 3
             roles:
                 - active_change_id: Doloribus numquam aliquam.
                   activity: Error placeat amet atque et.
@@ -38556,6 +39582,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -38572,6 +39603,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -38588,6 +39624,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -38604,6 +39645,11 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                   role: skeptic
                   service_key: cd
                   state: ended
@@ -38627,6 +39673,7 @@ definitions:
             - channel
             - roles
             - saved_choices
+            - max_parallel_builders
             - dismissed_notices
             - chorus_status
     TeamUnavailable:
@@ -44841,6 +45888,7 @@ definitions:
                     - single_agent_family
                     - single_agent_family
                     - single_agent_family
+                max_parallel_builders: 3
                 roles:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
@@ -44854,6 +45902,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -44870,6 +45923,11 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended

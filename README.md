@@ -33,7 +33,7 @@
 
 **Highbay guides multi-service Go, MCP, and AI changes from browser design review to verified merge, using the coding agents you already run.**
 
-- **For you:** Write a brief in the browser, attach material the Architect should read, and reopen the saved change from the project workspace. Follow the agents in Project channel.
+- **For you:** Write a brief in the browser, attach material the Architect should read, and reopen the saved change from the project workspace. Open Agents to follow Project channel, inspect a terminal, or choose a coding model for the next start.
 - **For your coding agents:** Shared Go rules wire up auth, OpenTelemetry tracing, Redis streams, and durable AI workflows while Goa and Highbay generate **92%** of the system module's non-blank, non-test Go lines ([Incidents example](examples/incidents/README.md)). **Builders** cannot edit the agreed contract or tests, a separate **Tester** writes scenario tests in its own Git worktree, and Highbay runs them against all services together.
 
 Highbay is an open-source (MIT) local workspace and MCP server for Claude Code, Codex, Cursor, Antigravity, Windsurf, GitHub Copilot, and VS Code.

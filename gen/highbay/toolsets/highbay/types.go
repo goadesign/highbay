@@ -170,6 +170,10 @@ type (
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic bool
+		// Project preferences for Builder and Tester launches. A new agreement saves
+		// the supplied choices before it is published. The next launch reads the
+		// current preference.
+		BuildChoices map[string]*RoleAgentChoice
 	}
 	// ConfirmIntentResult defines the JSON result for the highbay.confirm_intent tool.
 	ConfirmIntentResult = struct {
@@ -2101,6 +2105,19 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []string
+	}
+	// RoleAgentChoice is a nested type used by the generated JSON contract.
+	RoleAgentChoice = struct {
+		// Installed coding-agent client family.
+		Client string
+		// Installed executable selected from list_team_agent_options.
+		Program string
+		// Optional client-supported model.
+		Model *string
+		// Optional client-supported reasoning effort.
+		Thinking *string
+		// Whether to enable this client's advertised unattended permission mode.
+		Yolo bool
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {

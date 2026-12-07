@@ -141,8 +141,11 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
 		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
-		"restart_team_role":      {CallerUser},
-		"create_terminal_ticket": {CallerUser}, "attach_role_terminal": {CallerUser},
+		"restart_team_role":          {CallerUser},
+		"start_team_role":            {CallerUser},
+		"set_parallel_builder_limit": {CallerUser},
+		"set_team_agent_choice":      {CallerUser},
+		"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 		"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
 		"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},

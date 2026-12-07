@@ -127,7 +127,7 @@ test("dismissed notices are an array of enum values in types and results", () =>
 
   const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
   const overview = { version: "version", designing: [], building: [], merged: [], waiting: [], unreadable: [], build_paused: false };
-  const snapshot = { team: "team", channel: "#team", roles: [], saved_choices: {}, chorus_status: "connected" };
+  const snapshot = { team: "team", channel: "#team", roles: [], saved_choices: {}, max_parallel_builders: 4, chorus_status: "connected" };
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: [] } }), true);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices } }), true);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices[0] } }), false);

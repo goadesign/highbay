@@ -144,6 +144,18 @@ type Client struct {
 	// start_team_agents endpoint.
 	StartTeamAgentsDoer goahttp.Doer
 
+	// StartTeamRole Doer is the HTTP client used to make requests to the
+	// start_team_role endpoint.
+	StartTeamRoleDoer goahttp.Doer
+
+	// SetParallelBuilderLimit Doer is the HTTP client used to make requests to the
+	// set_parallel_builder_limit endpoint.
+	SetParallelBuilderLimitDoer goahttp.Doer
+
+	// SetTeamAgentChoice Doer is the HTTP client used to make requests to the
+	// set_team_agent_choice endpoint.
+	SetTeamAgentChoiceDoer goahttp.Doer
+
 	// RestartTeamRole Doer is the HTTP client used to make requests to the
 	// restart_team_role endpoint.
 	RestartTeamRoleDoer goahttp.Doer
@@ -347,6 +359,9 @@ func NewClient(
 		GetTeamConversationDoer:         doer,
 		SendTeamMessageDoer:             doer,
 		StartTeamAgentsDoer:             doer,
+		StartTeamRoleDoer:               doer,
+		SetParallelBuilderLimitDoer:     doer,
+		SetTeamAgentChoiceDoer:          doer,
 		RestartTeamRoleDoer:             doer,
 		CreateTerminalTicketDoer:        doer,
 		AttachRoleTerminalDoer:          doer,
@@ -1086,6 +1101,78 @@ func (c *Client) StartTeamAgents() goa.Endpoint {
 		resp, err := c.StartTeamAgentsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "start_team_agents", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartTeamRole returns an endpoint that makes HTTP requests to the highbay
+// service start_team_role server.
+func (c *Client) StartTeamRole() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartTeamRoleRequest(c.encoder)
+		decodeResponse = DecodeStartTeamRoleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartTeamRoleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartTeamRoleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_team_role", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetParallelBuilderLimit returns an endpoint that makes HTTP requests to the
+// highbay service set_parallel_builder_limit server.
+func (c *Client) SetParallelBuilderLimit() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetParallelBuilderLimitRequest(c.encoder)
+		decodeResponse = DecodeSetParallelBuilderLimitResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetParallelBuilderLimitRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetParallelBuilderLimitDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "set_parallel_builder_limit", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetTeamAgentChoice returns an endpoint that makes HTTP requests to the
+// highbay service set_team_agent_choice server.
+func (c *Client) SetTeamAgentChoice() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetTeamAgentChoiceRequest(c.encoder)
+		decodeResponse = DecodeSetTeamAgentChoiceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetTeamAgentChoiceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetTeamAgentChoiceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "set_team_agent_choice", err)
 		}
 		return decodeResponse(resp)
 	}

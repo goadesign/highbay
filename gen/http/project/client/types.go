@@ -671,6 +671,9 @@ type TeamRoleStateResponseBody struct {
 	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *ManagedAgentLaunchResponseBody `form:"launched,omitempty" json:"launched,omitempty" xml:"launched,omitempty"`
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -689,6 +692,19 @@ type RoleAgentChoiceResponseBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether to enable this client's advertised unattended permission mode.
 	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
+}
+
+// ManagedAgentLaunchResponseBody is used to define fields on response body
+// types.
+type ManagedAgentLaunchResponseBody struct {
+	// Family of the coding client that Highbay started.
+	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
+	// Model or alias passed when starting this client.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Reasoning effort passed when starting this client.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions *bool `form:"skip_permissions,omitempty" json:"skip_permissions,omitempty" xml:"skip_permissions,omitempty"`
 }
 
 // NewAttachGuideRequestBody builds the HTTP request body from the payload of
@@ -2185,6 +2201,11 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Launched != nil {
+		if err2 := validateManagedAgentLaunchResponseBody(body.Launched, "body.launched"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -2242,6 +2263,11 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Launched != nil {
+		if err2 := validateManagedAgentLaunchResponseBody(body.Launched, path+".launched"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -2290,6 +2316,60 @@ func validateRoleAgentChoiceResponseBody(body *RoleAgentChoiceResponseBody, path
 	if body.Program != nil {
 		if utf8.RuneCountInString(*body.Program) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateManagedAgentLaunchResponseBody runs the validations defined on
+// ManagedAgentLaunch
+func ValidateManagedAgentLaunchResponseBody(body *ManagedAgentLaunchResponseBody) (err error) {
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if body.SkipPermissions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skip_permissions", "body"))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Model != nil {
+		if utf8.RuneCountInString(*body.Model) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.model", *body.Model, utf8.RuneCountInString(*body.Model), 1, true))
+		}
+	}
+	if body.Thinking != nil {
+		if utf8.RuneCountInString(*body.Thinking) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.thinking", *body.Thinking, utf8.RuneCountInString(*body.Thinking), 1, true))
+		}
+	}
+	return
+}
+
+// validateManagedAgentLaunchResponseBody checks ManagedAgentLaunch and reports
+// errors using the path supplied by its caller
+func validateManagedAgentLaunchResponseBody(body *ManagedAgentLaunchResponseBody, path string) (err error) {
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
+	}
+	if body.SkipPermissions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skip_permissions", path))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if body.Model != nil {
+		if utf8.RuneCountInString(*body.Model) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".model", *body.Model, utf8.RuneCountInString(*body.Model), 1, true))
+		}
+	}
+	if body.Thinking != nil {
+		if utf8.RuneCountInString(*body.Thinking) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".thinking", *body.Thinking, utf8.RuneCountInString(*body.Thinking), 1, true))
 		}
 	}
 	return

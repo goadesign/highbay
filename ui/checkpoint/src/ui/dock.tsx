@@ -1,0 +1,80 @@
+// The dock keeps a companion view below the workspace bar, with accessible
+// tabs, keyboard resizing, and an expanded view.
+import React, { useRef, useState } from "react";
+import { Tabs } from "radix-ui";
+import { Icon } from "./icon";
+
+interface DockTab<T extends string> {
+  id: T;
+  label: string;
+  content: React.ReactNode;
+}
+
+interface DockProps<T extends string> {
+  label: string;
+  value: T;
+  tabs: readonly DockTab<T>[];
+  onChange: (tab: T) => void;
+  onClose: () => void;
+}
+
+// Dock shows one tab at a time and lets the person resize or expand its panel.
+export function Dock<T extends string>({ label, value, tabs, onChange, onClose }: DockProps<T>) {
+  const pane = useRef<HTMLElement>(null);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [height, setHeight] = useState<number>();
+  const maxHeight = () => Math.max(180, Math.floor(window.innerHeight * 0.75));
+  const resize = (pixels: number) => setHeight(Math.min(maxHeight(), Math.max(180, pixels)));
+
+  return (
+    <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
+      data-expanded={expanded} style={expanded ? undefined : { height }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.target instanceof Element && event.target.closest("[data-terminal-input]") !== null) return;
+        onClose();
+      }}>
+      {!expanded ? (
+        <div className="ui-dock-grip" tabIndex={0} role="separator" aria-label={`Resize ${label}`}
+          aria-orientation="horizontal" aria-valuemin={180} aria-valuemax={maxHeight()}
+          aria-valuenow={height ?? Math.min(maxHeight(), 348)}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || pane.current === null) return;
+            drag.current = { y: event.clientY, height: pane.current.clientHeight };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onLostPointerCapture={() => { drag.current = null; }}
+          onPointerMove={(event) => {
+            if (drag.current !== null) resize(drag.current.height + drag.current.y - event.clientY);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            resize((pane.current?.clientHeight ?? 348) + (event.key === "ArrowUp" ? 24 : -24));
+          }} />
+      ) : null}
+      <Tabs.Root value={value} className="ui-dock-tabs" onValueChange={(next) => {
+        const selected = tabs.find((tab) => tab.id === next);
+        if (selected !== undefined) onChange(selected.id);
+      }}>
+        <header className="ui-dock-header">
+          <Tabs.List aria-label={label} className="ui-dock-tab-list">
+            {tabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} className="ui-dock-tab">{tab.label}</Tabs.Trigger>)}
+          </Tabs.List>
+          <button type="button" className="ui-dock-window" onClick={() => setExpanded(!expanded)}
+            aria-label={(expanded ? "Restore " : "Maximize ") + label}>
+            <Icon name={expanded ? "restore" : "maximize"} />
+          </button>
+          <button type="button" className="ui-dock-window" onClick={onClose} aria-label={"Close " + label}>
+            <Icon name="close" />
+          </button>
+        </header>
+        {tabs.map((tab) => (
+          <Tabs.Content className="ui-dock-content" key={tab.id} value={tab.id}
+            forceMount hidden={tab.id !== value}>{tab.content}</Tabs.Content>
+        ))}
+      </Tabs.Root>
+    </aside>
+  );
+}

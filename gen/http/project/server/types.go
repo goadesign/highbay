@@ -671,6 +671,9 @@ type TeamRoleStateResponseBody struct {
 	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *ManagedAgentLaunchResponseBody `form:"launched,omitempty" json:"launched,omitempty" xml:"launched,omitempty"`
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -689,6 +692,19 @@ type RoleAgentChoiceResponseBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether to enable this client's advertised unattended permission mode.
 	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
+}
+
+// ManagedAgentLaunchResponseBody is used to define fields on response body
+// types.
+type ManagedAgentLaunchResponseBody struct {
+	// Family of the coding client that Highbay started.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Model or alias passed when starting this client.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Reasoning effort passed when starting this client.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions bool `form:"skip_permissions" json:"skip_permissions" xml:"skip_permissions"`
 }
 
 // NewIdentityResponseBody builds the HTTP response body from the result of the

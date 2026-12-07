@@ -26,7 +26,12 @@ Name the action that restores an unavailable capability.
 | `Button`, `LinkButton` | Advance a task or open a view from a text action. |
 | `Badge`, `Alert` | Display an observed status or group a message with a recovery step. |
 | `FileInput`, `Textarea` | Keep native file selection and multiline editing. |
+| `Checkbox`, `Select`, `TextInput` | Choose a labeled setting with native browser controls. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
+| `Dock` | Open a tabbed companion view below the workspace bar. |
+| `Popover` | Open a small set of choices beside their action. |
+| `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
+| `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a dialog using the browser's modal behavior. |
 | `TerminalPane` | Attach to a role's existing terminal using a fresh ticket and an explicit keyboard exit. |

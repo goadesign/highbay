@@ -535,9 +535,10 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 		return nil, err
 	}
 	overview.Team = &genhighbay.TeamSnapshot{
-		Team:         "refunds-team",
-		Channel:      "#refunds-team",
-		ChorusStatus: "connected",
+		Team:                "refunds-team",
+		Channel:             "#refunds-team",
+		ChorusStatus:        "connected",
+		MaxParallelBuilders: 4,
 		Roles: []*genhighbay.TeamRoleState{
 			{
 				Role:            "guide",

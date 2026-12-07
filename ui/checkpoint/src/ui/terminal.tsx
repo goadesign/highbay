@@ -577,6 +577,7 @@ export function TerminalPane({
           ref={hostRef}
           id={"highbay-terminal-host-" + role}
           className="highbay-terminal-host"
+          data-terminal-input=""
         />
         {scrolledUp ? (
           <Button

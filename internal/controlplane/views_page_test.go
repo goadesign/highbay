@@ -7,6 +7,7 @@ import (
 	"os"
 	"testing"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -83,7 +84,10 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 	ps.act("new-message", func() {
 		team.mu.Lock()
 		defer team.mu.Unlock()
-		message := fixtureTeamMessage("The refund rule is ready for review.")
+		message := fixtureTeamMessage("**The refund rule is ready for review.**\n\n" +
+			"```text\nrefund limit\n```\n\n" +
+			"**Attached files** (read from disk if needed):\n" +
+			"- `policy.txt` (text/plain, 12 B) — saved at `/fixture/files/policy.txt`")
 		message.ID, message.Seq = fixtureTeamChannel+":241", 241
 		team.conversation.Messages = append(team.conversation.Messages, message)
 	})
@@ -93,7 +97,7 @@ const agents = await until(() => page.$$(".workspace-nav button").find((button) 
   "the project channel was unavailable");
 expect(page.sent("GET", "/team/conversation").length === 0, "the closed channel loaded its transcript");
 agents.click();
-const messages = () => page.$$(".workspace-messages li");
+const messages = () => page.$$(".workspace-messages > li");
 await until(() => messages().length === 20, "opening a long channel did not start with the latest messages");
 expect(messages()[0].textContent.includes("221") && messages().at(-1).textContent.includes("240"), "the latest message window is wrong");
 const transcript = page.$(".workspace-transcript");
@@ -111,6 +115,13 @@ expect(transcript.scrollTop === 160 && messages()[0].textContent.includes("201")
 page.$$(".workspace-channel button").find((button) => button.textContent === "1 new message").click();
 await until(() => messages().length === 20 && messages().at(-1).textContent.includes("ready for review"),
   "jumping to the latest message did not restore the short message window");
+const latest = messages().at(-1);
+expect(latest.querySelector("p strong") && latest.querySelector("pre code").textContent === "refund limit",
+  "the message did not render Markdown and code");
+expect(latest.querySelector(".channel-attachments").textContent.includes("policy.txt") &&
+  !latest.textContent.includes("/fixture/files"), "the channel did not show cleaned attachment metadata");
+latest.querySelector("button[aria-label^='Reply']").click();
+await until(() => page.text(".workspace-channel-compose").includes("Replying to"), "reply context was not added to the composer");
 const picker = page.$(".workspace-channel input[type=file]");
 Object.defineProperty(picker, "files", { value: [new page.win.File(["limit"], "rule.txt", { type: "text/plain" })] });
 picker.dispatchEvent(new page.win.Event("change", { bubbles: true }));
@@ -126,6 +137,8 @@ page.close();
 	defer team.mu.Unlock()
 	require.NotNil(t, team.sent)
 	assert.Empty(t, team.sent.Text)
+	require.NotNil(t, team.sent.ReplyTo)
+	assert.Equal(t, 241, *team.sent.ReplyTo)
 	require.Len(t, team.sent.Attachments, 1)
 	assert.Equal(t, "rule.txt", team.sent.Attachments[0].Name)
 	assert.Equal(t, []byte("limit"), team.sent.Attachments[0].Data)
@@ -212,10 +225,14 @@ await until(() => first.text(".brief-files").includes("notes.txt"), "the selecte
 expect(first.beforeUnload(), "the unsent draft can be discarded without a browser warning");
 
 await control(origin, "answer-later", { key: "POST /changes/briefs" });
+await until(() => !first.$("[data-brief-form] button[type=submit]").disabled, "installed agent discovery did not enable Start designing");
 first.$("[data-brief-form] button[type=submit]").click();
 await control(origin, "wait-held", { key: "POST /changes/briefs" });
 const writes = first.sent("POST", "/changes/briefs");
 expect(writes.length === 1 && writes[0].body.attachments.length === 1, "the browser did not submit the file with the brief");
+expect(writes[0].body.architect_choice.client === "codex" && writes[0].body.architect_choice.yolo &&
+  writes[0].body.skeptic_choice.client === "claude" && writes[0].body.skeptic_choice.yolo,
+  "Start designing did not bind both role choices and the supported permission setting");
 const savedStorage = {};
 const keys = [];
 for (let i = 0; i < first.win.localStorage.length; i++) {
@@ -251,6 +268,49 @@ await until(() => !second.$("[data-brief-form] button[type=submit]").disabled, "
 second.$("[data-brief-form] button[type=submit]").click();
 await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Brief saved.", "the later request did not open a different brief");
 second.close();
+`)
+}
+
+// TestViewsPageKeepsLaunchChoicesDuringDiscovery illustrates the empty host,
+// an installation, and a failed refresh while editing the brief's choices.
+func TestViewsPageKeepsLaunchChoicesDuringDiscovery(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{options: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		return []*genhighbay.InstalledAgentOption{}, nil
+	}}
+	ps := startPageServer(t, pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}}))
+	ps.act("install-client", func() {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		team.options = nil
+	})
+	runPageScript(t, ps, nil, `
+const page = await openPage(origin, { link: input.link });
+const brief = await until(() => page.$("textarea[name=brief]"), "the brief did not open");
+page.type(brief, "Track parcels.");
+const submit = () => page.$("[data-brief-form] button[type=submit]");
+const button = (text) => page.$$("button").find((control) => control.textContent === text);
+await until(() => page.text(".model-install").includes("No supported coding agent"), "empty discovery was not shown");
+expect(submit().disabled, "a missing Architect could start without an installed client");
+await control(origin, "act", { key: "install-client" });
+button("Refresh installed").click();
+await until(() => !submit().disabled, "refresh did not discover the installed agents");
+button("Change").click();
+const skip = await until(() => page.$(".model-permissions input"), "permission settings did not open");
+expect(skip.checked && page.text(".model-permissions").includes("without Codex sandboxing"),
+  "the launch did not disclose the default permission choice");
+skip.click();
+await control(origin, "reply", {
+  key: "GET /team/agent-options", status: 503,
+  body: { name: "team_unavailable", id: "options-503", message: "Discovery failed.", fault: false, temporary: true, timeout: false },
+});
+button("Refresh installed").click();
+await until(() => page.sent("GET", "/team/agent-options").length === 3, "the picker did not retry discovery");
+await until(() => !button("Refresh installed").disabled, "the failed refresh never completed");
+expect(page.$(".model-permissions input").checked === false && brief.value === "Track parcels.",
+  "refresh overwrote the user's draft or permission choice");
+expect(!submit().disabled, "failed refresh removed the last known installed choices");
+page.close();
 `)
 }
 
