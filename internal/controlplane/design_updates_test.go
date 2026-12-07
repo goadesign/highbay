@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -756,6 +757,55 @@ var _ = Story("starter", func() {
 		RequestRevision: twoMergeCard.RequestRevision,
 	}}, twoMergePlacements.Ready)
 
+	// Verify out-of-order BasedOn (reversed relative to merge order) stays in Preparing.
+	outOfOrderRec := heldRec
+	outOfOrderCard := *heldRec.card
+	outOfOrderCard.ChangeID = "out-of-order-basis"
+	outOfOrderCard.BasedOn = []*genhighbay.ChangeRevision{
+		{ChangeID: agreedHeld.ChangeID, RequestRevision: agreedHeld.RequestRevision},
+		{ChangeID: agreed1.ChangeID, RequestRevision: agreed1.RequestRevision},
+	}
+	outOfOrderRec.card = &outOfOrderCard
+	outOfOrderRec.draftSeq = heldRec.draftSeq + 3
+
+	// Verify draft-sequence ordering: an agreement whose draftSeq does not follow
+	// the merged agreement's draftSeq stays in Preparing even if Entries share files.
+	earlierSeqRec := heldRec
+	earlierSeqCard := *heldRec.card
+	earlierSeqCard.ChangeID = "earlier-draft-seq"
+	earlierSeqCard.BasedOn = nil
+	earlierSeqRec.card = &earlierSeqCard
+	earlierSeqRec.draftSeq = agreed1Rec.draftSeq
+
+	cp.mu.RLock()
+	outOfOrderPlacements, outOfOrderErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, heldRec, outOfOrderRec},
+		twoMergesBuilds,
+		nil,
+		provSnap,
+	)
+	earlierSeqPlacements, earlierSeqErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, earlierSeqRec},
+		buildsSnap,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, outOfOrderErr)
+	assert.Empty(t, outOfOrderPlacements.Ready)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        outOfOrderCard.ChangeID,
+		RequestRevision: outOfOrderCard.RequestRevision,
+	}}, outOfOrderPlacements.Preparing)
+	require.NoError(t, earlierSeqErr)
+	assert.Empty(t, earlierSeqPlacements.Ready)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        earlierSeqCard.ChangeID,
+		RequestRevision: earlierSeqCard.RequestRevision,
+	}}, earlierSeqPlacements.Preparing)
+
 	// Case B: When both main (c1) and .highbay-draft appended to the end of
 	// docs/design/index.md, the first update_draft surfaces a conflict in ToCorrect
 	// and withholds advancing ProjectCommit until the Architect resolves it and calls
@@ -764,6 +814,11 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 	require.Len(t, updConflict.ToCorrect, 1)
 	assert.Equal(t, "docs/design/index.md", updConflict.ToCorrect[0].Path)
+	cp.draftMu.Lock()
+	provAfterConflict, _, provConflictErr := cp.cards.loadMadeFrom()
+	cp.draftMu.Unlock()
+	require.NoError(t, provConflictErr)
+	assert.Empty(t, provAfterConflict.ProjectCommit, "conflicting update_draft must not advance ProjectCommit")
 
 	followFiles := maps.Clone(mergedFiles)
 	followFiles["docs/design/index.md"] += "\nHeld post-merge follow-up note.\nDay-2 follow-up timestamp note.\n"
@@ -777,6 +832,11 @@ var _ = Story("starter", func() {
 	updClean, err := cp.UpdateDraft(guide)
 	require.NoError(t, err)
 	assert.Empty(t, updClean.ToCorrect)
+	cp.draftMu.Lock()
+	provAfterClean, _, provCleanErr := cp.cards.loadMadeFrom()
+	cp.draftMu.Unlock()
+	require.NoError(t, provCleanErr)
+	assert.Equal(t, c1, provAfterClean.ProjectCommit, "clean update_draft advances ProjectCommit to c1")
 
 	op3, err := cp.RefreshStory(guide)
 	require.NoError(t, err)
@@ -852,6 +912,140 @@ var _ = Story("starter", func() {
 
 	followRec := loadMetadataRecord(t, cp, agreed2.ChangeID)
 	assert.NoError(t, checkDesignBase(t.Context(), repo, c1, followRec.madeFrom))
+}
+
+// TestOwnWordsDecisionTransitionGuards exercises the two applyRevisionStudioTransitions
+// guards on queued own-words answers: (1) a revision whose options are all still
+// exploratory DraftOptions keeps the answer in pending_architect, and (2) an applied
+// DesignUpdate whose finalized options were already present transitions the answer
+// to options_updated even when the option list itself did not change.
+func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
+	t.Parallel()
+	initStudioBuildSeed(t)
+	const decisionKey = "delivery_channel"
+
+	seedGuardOp := func(t *testing.T, cp *ControlPlane, opID, tag string, sysEval *designeval.SystemEvaluation) string {
+		t.Helper()
+		files := maps.Clone(studioBuildSeed.twoSvcFiles)
+		files["go.mod"] = studioBuildSeed.goMod
+		files["go.sum"] = studioBuildSeed.goSum
+		files["docs/design/index.md"] += "\nNote: " + tag + "\n"
+		return seedStudioAuthoredRefreshOp(t, cp, studioOwner, opID, tag, sysEval, files)
+	}
+
+	t.Run("draft_only_options_keep_pending_architect", func(t *testing.T) {
+		t.Parallel()
+		cp := pageControlPlane(t, Options{
+			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		})
+		user := asCaller(studioOwner, CallerUser)
+		guide := asCaller(studioOwner, CallerGuide)
+
+		initial := baseStudioSystemEval()
+		initial.Decisions = []*genhighbay.StudioDecision{{
+			Key:    decisionKey,
+			Prompt: "How should alerts arrive?",
+			Options: []*genhighbay.StudioDecisionOption{{
+				Label: "Explore push notification",
+				Draft: true,
+			}},
+		}}
+		op1 := seedGuardOp(t, cp, strings.Repeat("1", 32), "draft-only-1", initial)
+		card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+			ChangeID: "guard-draft-only", Prompt: "Send alerts.", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
+		})
+		require.NoError(t, err)
+
+		_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Send alerts to team inbox."),
+		})
+		require.NoError(t, err)
+
+		taken, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		applying, ok := taken.Work.AsApplying()
+		require.True(t, ok)
+
+		nextEval := baseStudioSystemEval()
+		nextEval.Decisions = []*genhighbay.StudioDecision{{
+			Key:    decisionKey,
+			Prompt: "How should alerts arrive?",
+			Options: []*genhighbay.StudioDecisionOption{
+				{Label: "Explore push notification", Draft: true},
+				{Label: "Explore team inbox", Draft: true},
+			},
+		}}
+		op2 := seedGuardOp(t, cp, strings.Repeat("2", 32), "draft-only-2", nextEval)
+		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Added exploratory inbox option without finalized commitment yet.",
+			StoryRefreshOpID: &op2, DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		require.NoError(t, err)
+
+		snap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
+		require.NoError(t, err)
+		ans := findAnswerByKey(snap.DecisionAnswers, decisionKey)
+		require.NotNil(t, ans)
+		assert.Equal(t, decisionStatusPendingArchitect, ans.Status, "exploratory-only options must not reopen as options_updated")
+	})
+
+	t.Run("applied_answer_with_unchanged_finalized_options_reopens", func(t *testing.T) {
+		t.Parallel()
+		cp := pageControlPlane(t, Options{
+			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		})
+		user := asCaller(studioOwner, CallerUser)
+		guide := asCaller(studioOwner, CallerGuide)
+
+		makeEval := func() *designeval.SystemEvaluation {
+			ev := baseStudioSystemEval()
+			ev.Decisions = []*genhighbay.StudioDecision{{
+				Key:    decisionKey,
+				Prompt: "How should alerts arrive?",
+				Options: []*genhighbay.StudioDecisionOption{{
+					Label:              "Dashboard banner",
+					NoStructuralChange: true,
+					Draft:              false,
+					Commitment:         new("Show alerts as a dashboard banner."),
+				}},
+			}}
+			return ev
+		}
+		op1 := seedGuardOp(t, cp, strings.Repeat("3", 32), "unchanged-opts-1", makeEval())
+		card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+			ChangeID: "guard-unchanged-opts", Prompt: "Send alerts.", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
+		})
+		require.NoError(t, err)
+
+		_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Keep the dashboard banner with clear wording."),
+		})
+		require.NoError(t, err)
+
+		taken, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		applying, ok := taken.Work.AsApplying()
+		require.True(t, ok)
+
+		op2 := seedGuardOp(t, cp, strings.Repeat("4", 32), "unchanged-opts-2", makeEval())
+		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Updated design prose while keeping finalized option unchanged.",
+			StoryRefreshOpID: &op2, DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		require.NoError(t, err)
+
+		snap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
+		require.NoError(t, err)
+		ans := findAnswerByKey(snap.DecisionAnswers, decisionKey)
+		require.NotNil(t, ans)
+		assert.Equal(t, decisionStatusOptionsUpdated, ans.Status, "applied DesignUpdate with unchanged finalized options must reopen for confirmation")
+	})
 }
 
 // applyAssignedDesignFixture uses the Architect's normal draft, refresh, and
