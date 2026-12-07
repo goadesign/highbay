@@ -1,0 +1,72 @@
+/* One palette keeps the workspace controls readable in both theme settings. */
+:root {
+  color-scheme: light dark;
+  --bg-canvas: light-dark(#f8fafc, #090d16);
+  --bg-surface: light-dark(#ffffff, #111827);
+  --bg-subtle: light-dark(#f1f5f9, #162032);
+  --bg-muted: light-dark(#e2e8f0, #1e293b);
+  --bg-hover: var(--bg-muted);
+  --fg-default: light-dark(#0f172a, #f8fafc);
+  --fg-muted: light-dark(#475569, #94a3b8);
+  --fg-faint: var(--fg-muted);
+  --fg-on-accent: light-dark(#ffffff, #090d16);
+  --border-subtle: light-dark(#e2e8f0, #232f43);
+  --border-control: #64748b;
+  --accent: light-dark(#1d4ed8, #60a5fa);
+  --accent-soft: light-dark(#e9effd, #15243f);
+  --success: light-dark(#166534, #4ade80);
+  --success-soft: light-dark(#e4f2e9, #11291d);
+  --danger: light-dark(#991b1b, #fca5a5);
+  --danger-soft: light-dark(#f8e6e6, #331a1c);
+  --warning: light-dark(#92400e, #fbbf24);
+  --warning-soft: light-dark(#f8eedf, #2e2410);
+  --role-architect: var(--accent);
+  --role-skeptic: var(--warning);
+  --role-builder: var(--success);
+  --role-tester: var(--fg-muted);
+  --terminal-bg: #0b1120;
+  --terminal-fg: #f1f5f9;
+  --terminal-cursor: #38bdf8;
+  --terminal-selection: rgba(56, 189, 248, 0.28);
+  --terminal-heading-fg: #f8fafc;
+  --terminal-heading-bg: #0d1526;
+  --terminal-border: #1e293b;
+  --terminal-muted: #94a3b8;
+  --terminal-notice: #cbd5e1;
+  --terminal-notice-bg: #111c33;
+  --terminal-attention: #fef3c7;
+  --terminal-attention-bg: rgba(180, 83, 9, 0.26);
+  --terminal-attention-border: rgba(245, 158, 11, 0.35);
+  --terminal-warning: #fde68a;
+  --terminal-warning-bg: rgba(146, 64, 14, 0.24);
+  --terminal-error: #fecaca;
+  --terminal-error-bg: rgba(153, 27, 27, 0.28);
+  --dialog-backdrop: rgba(9, 13, 22, 0.55);
+  --menu-shadow: 0 8px 24px #0002;
+  --radius: 0.6rem;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --topbar-h: 56px;
+
+  font: 400 15px/1.55 var(--font);
+  letter-spacing: -0.005em;
+  background-color: var(--bg-canvas);
+  color: var(--fg-default);
+  accent-color: var(--accent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--fg-muted) transparent;
+}
+
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

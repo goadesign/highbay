@@ -558,7 +558,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     : await evaluate(
         views,
         `(() => {
-          const panes = document.querySelector(".workspace-brief");
+          const panes = document.querySelector("[data-view=brief]");
           const stage = document.getElementById("highbay-checkpoint-view");
           return {
             found: true,
@@ -802,7 +802,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await navigate(tab, input.origin + "/views#link=" + input.link);
   const empty = await until(tab,
-    "document.querySelector('main h1')?.textContent === 'What do you want to build?' && document.querySelector('.brief-form button[type=submit]').disabled");
+    "document.querySelector('main h1')?.textContent === 'What do you want to build?' && document.querySelector('[data-brief-form] button[type=submit]').disabled");
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
     const contrast = await evaluate(tab, `(() => {
@@ -832,7 +832,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   })()`);
   const files = await until(tab, "document.querySelector('.brief-files')?.textContent.includes('parcel-notes.txt')");
   await captureBriefScreens(tab, input.capture_directory, "brief-with-file");
-  await evaluate(tab, "document.querySelector('.brief-form button[type=submit]').click(), true");
+  await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
   const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Brief saved.' && location.search.startsWith('?change=')");
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");

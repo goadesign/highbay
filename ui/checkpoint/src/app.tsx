@@ -3,27 +3,22 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import {
-  type BriefDraft, BriefComposer, briefSubmission, clearBriefDraft, encodeAttachments,
-  restoreBriefDraft, storeBriefDraft,
-} from "./brief-composer";
-import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./components/session";
-import { ModalDialog } from "./components/modal-dialog";
-import { Button } from "./components/shadcn";
-import { Icon } from "./components/icon";
-import { TerminalPane } from "./components/terminal-drawer";
-import { ROLE_TITLES } from "./components/role-labels";
-import { UpdateBanner, type UpdateProgress } from "./components/update-banner";
+import { type BriefDraft, briefSubmission, clearBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
+import { BriefComposer } from "./features/brief/brief-composer";
+import { BriefView } from "./features/brief/brief-view";
+import { NeedsYou, ProjectHome, WorkspaceReference } from "./features/project/project-view";
+import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./features/project/session-view";
+import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
+import { ProjectChannel } from "./features/agents/project-channel";
+import { Button, Icon, ModalDialog, TerminalPane, WorkspaceBar } from "./ui";
+import { ROLE_TITLES } from "./domain/roles";
+import { addressFromURL, type WorkspaceAddress, workspaceURL } from "./domain/journey";
+import { encodeAttachments } from "./domain/attachments";
 import { send } from "./transport";
 import type {
   BrowserSessionResult, ChangeCardResult, OperationName, Operations,
   SubmittedBrief, TeamConversation, TeamRoleState, TraceSpan, UpdateStatusResult, WorkspaceOverview,
 } from "./types";
-import {
-  addressFromURL, BriefView, NeedsYou, ProjectChannel, ProjectHome,
-  WorkspaceBar, WorkspaceReference, type WorkspaceAddress, workspaceURL,
-} from "./workspace";
-
 const sessionKey = "highbay.session";
 const channelDraftKey = "highbay.channel-draft";
 const waitRetryMS = 4000;

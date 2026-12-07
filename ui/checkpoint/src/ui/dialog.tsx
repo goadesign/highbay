@@ -4,7 +4,7 @@
 // modal semantics without manual focus-trap scripts or body scroll hacks.
 
 import React, { useEffect, useRef } from "react";
-import { Button } from "./shadcn";
+import { Button } from "./primitives";
 
 // ModalDialogProps configures a native modal <dialog>.
 export interface ModalDialogProps {
@@ -124,7 +124,7 @@ export function ModalDialog({
     >
       <div className="highbay-modal-surface">
         <div className="highbay-modal-header">
-          <div className="highbay-modal-heading">
+          <div>
             <h1 id={titleId} className="highbay-modal-title">
               {title}
             </h1>

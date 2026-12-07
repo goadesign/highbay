@@ -1,0 +1,342 @@
+.highbay-muted {
+  color: var(--fg-muted);
+  font-size: 0.82rem;
+}
+
+.highbay-visually-hidden,
+#highbay-checkpoint-status:not([data-connection-warning]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+#highbay-checkpoint-status[data-connection-warning] {
+  margin: 0;
+  padding: 0.35rem 1rem;
+  font-size: 0.81rem;
+  background: var(--warning-soft);
+  border-block-end: 1px solid var(--warning);
+}
+
+.highbay-skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 12px;
+  transform: translateY(-200%);
+  z-index: 60;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.highbay-skip-link:focus {
+  transform: translateY(0);
+}
+
+/* Global notices sit above the workspace. */
+#highbay-checkpoint-root {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+#highbay-checkpoint-view[hidden] {
+  display: none !important;
+}
+
+#highbay-checkpoint-notices:empty {
+  display: none;
+}
+#highbay-checkpoint-notices {
+  flex: 0 0 auto;
+  padding: 0.35rem 1rem 0;
+}
+
+#highbay-checkpoint-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* Status & Role Dots */
+.highbay-role-dot {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  flex: 0 0 0.5rem;
+}
+
+.highbay-role-dot[data-tone="idle"] { background: var(--fg-muted); opacity: 0.6; }
+.highbay-role-dot[data-tone="working"] { background: var(--success); }
+.highbay-role-dot[data-tone="attention"] { background: var(--warning); }
+.highbay-role-dot[data-tone="error"] { background: var(--danger); }
+
+/* Shared Primitives (shadcn.tsx) */
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  padding: 0.12rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.73rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-muted);
+  color: var(--fg-default);
+  white-space: normal;
+}
+.ui-badge[data-variant="accent"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ui-badge[data-variant="success"] { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+.ui-badge[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
+.ui-badge[data-variant="destructive"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.ui-badge[data-variant="outline"] { border-color: var(--border-control); background: transparent; color: var(--fg-default); }
+
+.ui-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  min-block-size: 32px;
+  padding: 0.28rem 0.68rem;
+  margin: 0;
+  border-radius: calc(var(--radius) - 3px);
+  border: 1px solid var(--border-control);
+  background-color: var(--bg-surface);
+  color: var(--fg-default);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.ui-button:hover:not(:disabled) {
+  background-color: var(--bg-muted);
+}
+.ui-button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ui-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ui-button[data-variant="primary"] {
+  background-color: var(--accent);
+  color: var(--fg-on-accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.ui-button[data-variant="primary"]:hover:not(:disabled) {
+  opacity: 0.92;
+  background-color: var(--accent);
+}
+/* A disabled primary button drops its fill rather than fading it: faded,
+   the fill still reads as a button to press, and in the dark scheme its
+   label loses contrast. */
+.ui-button[data-variant="primary"]:disabled {
+  opacity: 1;
+  background-color: var(--bg-subtle);
+  border-color: var(--border-control);
+  color: var(--fg-muted);
+}
+.ui-button[data-variant="secondary"] {
+  background: var(--bg-subtle);
+  border-color: var(--border-control);
+}
+.ui-button[data-variant="ghost"] {
+  background: transparent;
+  border-color: transparent;
+}
+
+@keyframes highbay-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ui-alert {
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 0.65rem 0.85rem;
+  margin: 0.45rem 0;
+  background: var(--bg-subtle);
+  font-size: 0.84rem;
+}
+.ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); }
+.ui-alert[data-variant="destructive"] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.highbay-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.highbay-terminal-pane {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.highbay-terminal-pane-label {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.24rem 0.65rem;
+  font-size: 0.75rem;
+  color: var(--terminal-heading-fg);
+  background: var(--terminal-heading-bg);
+  border-block-end: 1px solid var(--terminal-border);
+}
+.highbay-terminal-pane-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+.highbay-terminal-pane-status {
+  color: var(--terminal-muted);
+  font-size: 0.72rem;
+}
+.highbay-terminal-notice {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.77rem;
+  color: var(--terminal-notice);
+  background: var(--terminal-notice-bg);
+  border-block-end: 1px solid var(--terminal-border);
+}
+.highbay-terminal-notice[data-tone="attention"] {
+  color: var(--terminal-attention);
+  background: var(--terminal-attention-bg);
+  border-block-end-color: var(--terminal-attention-border);
+}
+.highbay-terminal-notice[data-tone="warning"] {
+  color: var(--terminal-warning);
+  background: var(--terminal-warning-bg);
+}
+.highbay-terminal-notice[data-tone="error"] {
+  color: var(--terminal-error);
+  background: var(--terminal-error-bg);
+}
+.highbay-terminal-viewport-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 0.25rem 0.45rem;
+  overflow: hidden;
+}
+.highbay-terminal-host {
+  inline-size: 100%;
+  block-size: 100%;
+}
+[data-jump-to-live] {
+  position: absolute;
+  inset-inline-end: 1rem;
+  inset-block-end: 0.65rem;
+  z-index: 10;
+}
+.highbay-terminal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+}
+
+/* Native Modal <dialog> (modern-web-guidance: dialog) */
+.highbay-modal {
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  inline-size: min(40rem, calc(100vw - 2rem));
+  max-block-size: min(85dvh, 46rem);
+}
+.highbay-modal:modal {
+  overscroll-behavior: contain;
+}
+.highbay-modal::backdrop {
+  background: var(--dialog-backdrop);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.highbay-modal[open] .highbay-modal-surface {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(85dvh, 46rem);
+}
+.highbay-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.highbay-modal-title {
+  font-size: 1rem;
+}
+.highbay-modal-body {
+  padding: 0.9rem 1.1rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+.highbay-modal-footer {
+  padding: 0.75rem 1.1rem;
+  border-block-start: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Update Banner */
+#highbay-update-banner {
+  margin: 0 0 0.4rem;
+}
+.highbay-update-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.highbay-update-banner-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Touch Targets >= 44px on Coarse / Narrow Screens */
+@media (pointer: coarse), (max-width: 767px) {
+  .ui-button {
+    min-block-size: 44px;
+  }
+}
