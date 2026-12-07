@@ -1032,7 +1032,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decision highbay
-            description: Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.
+            description: Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.
             operationId: highbay#answer_decision
             parameters:
                 - name: change_id
@@ -1049,7 +1049,6 @@ paths:
                     required:
                         - request_revision
                         - decision_key
-                        - seen_revision
                         - answer
             responses:
                 "200":
@@ -1115,7 +1114,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The answer is blank or invalid.'
+                    description: 'unprocessable: The selected option is not on the decision or has no commitment to authorize.'
                     schema:
                         $ref: '#/definitions/HighbayAnswerDecisionUnprocessableResponseBody'
                     examples:
@@ -4825,10 +4824,36 @@ definitions:
         type: object
         properties:
             answer:
-                type: string
-                description: Selected option label or custom user text.
-                example: "\U000B49B8"
-                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                type: object
+                description: Select an option by its label or give the Architect an answer in the person's own words.
+                example:
+                    type: selected_option
+                    value: "\U000432FD"
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - selected_option
+                        value:
+                            type: string
+                            pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - custom_answer
+                        value:
+                            type: string
+                            pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                      required:
+                        - type
+                        - value
             decision_key:
                 type: string
                 description: Answered Decision key.
@@ -4836,23 +4861,18 @@ definitions:
                 minLength: 1
             request_revision:
                 type: string
-                description: Target Change Card or proposed revision digest.
+                description: Exact proposal revision the person saw when answering.
                 example: ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87
                 pattern: ^[0-9a-f]{64}$
-            seen_revision:
-                type: string
-                description: Revision visible to the user when choosing the answer.
-                example: 6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51
-                pattern: ^[0-9a-f]{64}$
         example:
-            answer: "\U000B49B8"
+            answer:
+                type: selected_option
+                value: "\U000432FD"
             decision_key: 2dr
             request_revision: ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87
-            seen_revision: 6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51
         required:
             - request_revision
             - decision_key
-            - seen_revision
             - answer
     ApplyUpdateResult:
         title: ApplyUpdateResult
@@ -10784,6 +10804,10 @@ definitions:
                 description: Chosen option label or custom user text.
                 example: r5
                 minLength: 1
+            commitment:
+                type: string
+                description: Exact promise the person authorized by selecting a declared option. Free text and exploratory choices do not authorize a declared promise.
+                example: Qui illum perspiciatis dicta soluta.
             decision_key:
                 type: string
                 description: Decision key.
@@ -10815,6 +10839,7 @@ definitions:
         description: Revision-bound resolution state of one Studio Decision.
         example:
             answer: r5
+            commitment: Qui illum perspiciatis dicta soluta.
             decision_key: g
             seen_revision: d
             status: options_updated
@@ -32395,7 +32420,8 @@ definitions:
                     $ref: '#/definitions/StudioDecisionOptionItem'
                 description: Declared options.
                 example:
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -32414,7 +32440,8 @@ definitions:
                       label: o
                       no_structural_change: false
                       summary: Est et ipsa blanditiis debitis.
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -32448,7 +32475,8 @@ definitions:
             flow_key: l
             key: aw
             options:
-                - deltas:
+                - commitment: Eum est id voluptas delectus.
+                  deltas:
                     - container_kind: agent
                       detail: Placeat accusantium.
                       op: changes_call
@@ -32467,7 +32495,8 @@ definitions:
                   label: o
                   no_structural_change: false
                   summary: Est et ipsa blanditiis debitis.
-                - deltas:
+                - commitment: Eum est id voluptas delectus.
+                  deltas:
                     - container_kind: agent
                       detail: Placeat accusantium.
                       op: changes_call
@@ -32497,6 +32526,10 @@ definitions:
         title: StudioDecisionOptionItem
         type: object
         properties:
+            commitment:
+                type: string
+                description: Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.
+                example: Eum est id voluptas delectus.
             deltas:
                 type: array
                 items:
@@ -32536,6 +32569,7 @@ definitions:
                 example: Est et ipsa blanditiis debitis.
         description: One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.
         example:
+            commitment: Eum est id voluptas delectus.
             deltas:
                 - container_kind: agent
                   detail: Placeat accusantium.
@@ -32919,7 +32953,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -32938,7 +32973,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -32964,7 +33000,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -32983,7 +33020,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -33063,6 +33101,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -33102,6 +33145,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -33141,6 +33189,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -33180,6 +33233,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -33247,7 +33305,8 @@ definitions:
                   flow_key: l
                   key: aw
                   options:
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -33266,7 +33325,8 @@ definitions:
                       label: o
                       no_structural_change: false
                       summary: Est et ipsa blanditiis debitis.
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -33292,7 +33352,8 @@ definitions:
                   flow_key: l
                   key: aw
                   options:
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -33311,7 +33372,8 @@ definitions:
                       label: o
                       no_structural_change: false
                       summary: Est et ipsa blanditiis debitis.
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -33374,6 +33436,11 @@ definitions:
                     - Aut dolor.
                     - Et quasi.
                   area_key: Et et suscipit nihil.
+                  assumptions:
+                    - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                    - Alias animi.
+                    - Ratione at quia aut.
+                    - Excepturi quod sit perspiciatis.
                   branch_label: Nulla itaque suscipit temporibus eveniet.
                   by_agent: Ipsa quisquam et quis quisquam distinctio.
                   calls:
@@ -33413,6 +33480,11 @@ definitions:
                     - Aut dolor.
                     - Et quasi.
                   area_key: Et et suscipit nihil.
+                  assumptions:
+                    - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                    - Alias animi.
+                    - Ratione at quia aut.
+                    - Excepturi quod sit perspiciatis.
                   branch_label: Nulla itaque suscipit temporibus eveniet.
                   by_agent: Ipsa quisquam et quis quisquam distinctio.
                   calls:
@@ -33452,6 +33524,11 @@ definitions:
                     - Aut dolor.
                     - Et quasi.
                   area_key: Et et suscipit nihil.
+                  assumptions:
+                    - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                    - Alias animi.
+                    - Ratione at quia aut.
+                    - Excepturi quod sit perspiciatis.
                   branch_label: Nulla itaque suscipit temporibus eveniet.
                   by_agent: Ipsa quisquam et quis quisquam distinctio.
                   calls:
@@ -33491,6 +33568,11 @@ definitions:
                     - Aut dolor.
                     - Et quasi.
                   area_key: Et et suscipit nihil.
+                  assumptions:
+                    - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                    - Alias animi.
+                    - Ratione at quia aut.
+                    - Excepturi quod sit perspiciatis.
                   branch_label: Nulla itaque suscipit temporibus eveniet.
                   by_agent: Ipsa quisquam et quis quisquam distinctio.
                   calls:
@@ -33576,6 +33658,17 @@ definitions:
                 type: string
                 description: Area key hosting this step when assigned.
                 example: Et et suscipit nihil.
+            assumptions:
+                type: array
+                items:
+                    type: string
+                    example: Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                description: Assumptions declared on this step in source order. Empty when the step declares none.
+                example:
+                    - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                    - Alias animi.
+                    - Ratione at quia aut.
+                    - Excepturi quod sit perspiciatis.
             branch_label:
                 type: string
                 description: Authored Branch label when declared inside a Branch; omitted for trunk steps.
@@ -33675,6 +33768,11 @@ definitions:
                 - Aut dolor.
                 - Et quasi.
             area_key: Et et suscipit nihil.
+            assumptions:
+                - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                - Alias animi.
+                - Ratione at quia aut.
+                - Excepturi quod sit perspiciatis.
             branch_label: Nulla itaque suscipit temporibus eveniet.
             by_agent: Ipsa quisquam et quis quisquam distinctio.
             calls:
@@ -33712,6 +33810,7 @@ definitions:
             - key
             - kind
             - summary
+            - assumptions
             - requires_confirmation
             - is_outcome
             - after
@@ -34456,18 +34555,21 @@ definitions:
                 description: Revision-bound Decision answer records.
                 example:
                     - answer: r5
+                      commitment: Qui illum perspiciatis dicta soluta.
                       decision_key: g
                       seen_revision: d
                       status: options_updated
                       superseded_by: Velit libero.
                       verified_at_revision: Quae animi voluptas.
                     - answer: r5
+                      commitment: Qui illum perspiciatis dicta soluta.
                       decision_key: g
                       seen_revision: d
                       status: options_updated
                       superseded_by: Velit libero.
                       verified_at_revision: Quae animi voluptas.
                     - answer: r5
+                      commitment: Qui illum perspiciatis dicta soluta.
                       decision_key: g
                       seen_revision: d
                       status: options_updated
@@ -34484,7 +34586,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -34503,7 +34606,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -34529,7 +34633,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -34548,7 +34653,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -34635,7 +34741,8 @@ definitions:
                           flow_key: l
                           key: aw
                           options:
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -34654,7 +34761,8 @@ definitions:
                               label: o
                               no_structural_change: false
                               summary: Est et ipsa blanditiis debitis.
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -34680,7 +34788,8 @@ definitions:
                           flow_key: l
                           key: aw
                           options:
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -34699,7 +34808,8 @@ definitions:
                               label: o
                               no_structural_change: false
                               summary: Est et ipsa blanditiis debitis.
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -34762,6 +34872,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -34801,6 +34916,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -34840,6 +34960,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -34879,6 +35004,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -34941,7 +35071,8 @@ definitions:
                           flow_key: l
                           key: aw
                           options:
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -34960,7 +35091,8 @@ definitions:
                               label: o
                               no_structural_change: false
                               summary: Est et ipsa blanditiis debitis.
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -34986,7 +35118,8 @@ definitions:
                           flow_key: l
                           key: aw
                           options:
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -35005,7 +35138,8 @@ definitions:
                               label: o
                               no_structural_change: false
                               summary: Est et ipsa blanditiis debitis.
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -35068,6 +35202,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35107,6 +35246,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35146,6 +35290,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35185,6 +35334,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35247,7 +35401,8 @@ definitions:
                           flow_key: l
                           key: aw
                           options:
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -35266,7 +35421,8 @@ definitions:
                               label: o
                               no_structural_change: false
                               summary: Est et ipsa blanditiis debitis.
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -35292,7 +35448,8 @@ definitions:
                           flow_key: l
                           key: aw
                           options:
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -35311,7 +35468,8 @@ definitions:
                               label: o
                               no_structural_change: false
                               summary: Est et ipsa blanditiis debitis.
-                            - deltas:
+                            - commitment: Eum est id voluptas delectus.
+                              deltas:
                                 - container_kind: agent
                                   detail: Placeat accusantium.
                                   op: changes_call
@@ -35374,6 +35532,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35413,6 +35576,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35452,6 +35620,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -35491,6 +35664,11 @@ definitions:
                             - Aut dolor.
                             - Et quasi.
                           area_key: Et et suscipit nihil.
+                          assumptions:
+                            - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                            - Alias animi.
+                            - Ratione at quia aut.
+                            - Excepturi quod sit perspiciatis.
                           branch_label: Nulla itaque suscipit temporibus eveniet.
                           by_agent: Ipsa quisquam et quis quisquam distinctio.
                           calls:
@@ -36124,18 +36302,21 @@ definitions:
             compared_with: confirmed_revision
             decision_answers:
                 - answer: r5
+                  commitment: Qui illum perspiciatis dicta soluta.
                   decision_key: g
                   seen_revision: d
                   status: options_updated
                   superseded_by: Velit libero.
                   verified_at_revision: Quae animi voluptas.
                 - answer: r5
+                  commitment: Qui illum perspiciatis dicta soluta.
                   decision_key: g
                   seen_revision: d
                   status: options_updated
                   superseded_by: Velit libero.
                   verified_at_revision: Quae animi voluptas.
                 - answer: r5
+                  commitment: Qui illum perspiciatis dicta soluta.
                   decision_key: g
                   seen_revision: d
                   status: options_updated
@@ -36147,7 +36328,8 @@ definitions:
                   flow_key: l
                   key: aw
                   options:
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -36166,7 +36348,8 @@ definitions:
                       label: o
                       no_structural_change: false
                       summary: Est et ipsa blanditiis debitis.
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -36192,7 +36375,8 @@ definitions:
                   flow_key: l
                   key: aw
                   options:
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -36211,7 +36395,8 @@ definitions:
                       label: o
                       no_structural_change: false
                       summary: Est et ipsa blanditiis debitis.
-                    - deltas:
+                    - commitment: Eum est id voluptas delectus.
+                      deltas:
                         - container_kind: agent
                           detail: Placeat accusantium.
                           op: changes_call
@@ -36320,7 +36505,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36339,7 +36525,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36365,7 +36552,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36384,7 +36572,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36447,6 +36636,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36486,6 +36680,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36525,6 +36724,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36564,6 +36768,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36626,7 +36835,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36645,7 +36855,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36671,7 +36882,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36690,7 +36902,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36753,6 +36966,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36792,6 +37010,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36831,6 +37054,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36870,6 +37098,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -36932,7 +37165,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36951,7 +37185,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36977,7 +37212,8 @@ definitions:
                       flow_key: l
                       key: aw
                       options:
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -36996,7 +37232,8 @@ definitions:
                           label: o
                           no_structural_change: false
                           summary: Est et ipsa blanditiis debitis.
-                        - deltas:
+                        - commitment: Eum est id voluptas delectus.
+                          deltas:
                             - container_kind: agent
                               detail: Placeat accusantium.
                               op: changes_call
@@ -37059,6 +37296,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -37098,6 +37340,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -37137,6 +37384,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:
@@ -37176,6 +37428,11 @@ definitions:
                         - Aut dolor.
                         - Et quasi.
                       area_key: Et et suscipit nihil.
+                      assumptions:
+                        - Omnis eligendi qui delectus repudiandae nostrum consequuntur.
+                        - Alias animi.
+                        - Ratione at quia aut.
+                        - Excepturi quod sit perspiciatis.
                       branch_label: Nulla itaque suscipit temporibus eveniet.
                       by_agent: Ipsa quisquam et quis quisquam distinctio.
                       calls:

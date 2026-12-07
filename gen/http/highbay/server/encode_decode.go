@@ -9337,6 +9337,14 @@ func marshalHighbayStudioFlowStepItemToStudioFlowStepItemResponseBody(v *highbay
 		IsOutcome:            v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
 	}
+	if v.Assumptions != nil {
+		res.Assumptions = make([]string, len(v.Assumptions))
+		for i, val := range v.Assumptions {
+			res.Assumptions[i] = val
+		}
+	} else {
+		res.Assumptions = []string{}
+	}
 	if v.After != nil {
 		res.After = make([]string, len(v.After))
 		for i, val := range v.After {
@@ -9509,6 +9517,7 @@ func marshalHighbayStudioDecisionItemToStudioDecisionItemResponseBody(v *highbay
 func marshalHighbayStudioDecisionOptionItemToStudioDecisionOptionItemResponseBody(v *highbay.StudioDecisionOptionItem) *StudioDecisionOptionItemResponseBody {
 	res := &StudioDecisionOptionItemResponseBody{
 		Label:              v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              v.Draft,
 		NoStructuralChange: v.NoStructuralChange,
@@ -9553,6 +9562,7 @@ func marshalHighbayDecisionAnswerStateItemToDecisionAnswerStateItemResponseBody(
 	res := &DecisionAnswerStateItemResponseBody{
 		DecisionKey:        v.DecisionKey,
 		Answer:             v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             v.Status,

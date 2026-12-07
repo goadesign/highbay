@@ -159,9 +159,9 @@ func computeStudioAgreementReadiness(
 		var msg string
 		switch ans.Status {
 		case decisionStatusSuperseded:
-			msg = fmt.Sprintf("decision %q was superseded (%s) and must be reconfirmed before confirming Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
+			msg = fmt.Sprintf("decision %q has an implementation change (%s) that needs verification before Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
 		case decisionStatusOptionsUpdated:
-			msg = fmt.Sprintf("decision %q options changed since your answer was recorded; reconfirm your choice before confirming Agreement", dec.Key)
+			msg = fmt.Sprintf("decision %q no longer offers the commitment you accepted; choose again before Agreement", dec.Key)
 		case decisionStatusDraft:
 			msg = fmt.Sprintf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
 		default:
@@ -345,7 +345,7 @@ func isDecisionResolvedForAgreement(
 		seen[cur.DecisionKey] = true
 		switch cur.Status {
 		case decisionStatusConfirmed:
-			return true
+			return cur.Commitment != nil
 		case decisionStatusSuperseded:
 			if cur.SupersededBy == nil || *cur.SupersededBy == "" || *cur.SupersededBy == "intervening_edit" {
 				return false

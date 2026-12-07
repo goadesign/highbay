@@ -1718,14 +1718,29 @@ func BuildAnswerDecisionPayload(highbayAnswerDecisionBody *string, highbayAnswer
 		}
 		err = json.Unmarshal([]byte(*highbayAnswerDecisionBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answer\": \"\U000b49b8\",\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\",\n      \"seen_revision\": \"6a7576893d52c4d96bd3638030820a8ab324ad1164a84f888676e069e3bd3f51\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answer\": {\n         \"type\": \"selected_option\",\n         \"value\": \"\U000432fd\"\n      },\n      \"decision_key\": \"2dr\",\n      \"request_revision\": \"ee6056cae025eee97d87715c2fad747ba179a58d483a9982df42f7b3c1a56c87\"\n   }'")
+		}
+		if body.Answer.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
 		if utf8.RuneCountInString(body.DecisionKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", body.DecisionKey, utf8.RuneCountInString(body.DecisionKey), 1, true))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", body.SeenRevision, "^[0-9a-f]{64}$"))
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", body.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+
+		if err2 := body.Answer.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Answer.Kind()) {
+			case "selected_option":
+				actual, _ := body.Answer.AsSelectedOption()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "custom_answer":
+				actual, _ := body.Answer.AsCustomAnswer()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			}
+		}
+
 		if err != nil {
 			return nil, err
 		}
@@ -1746,8 +1761,24 @@ func BuildAnswerDecisionPayload(highbayAnswerDecisionBody *string, highbayAnswer
 	v := &highbay.AnswerDecisionPayload{
 		RequestRevision: body.RequestRevision,
 		DecisionKey:     body.DecisionKey,
-		SeenRevision:    body.SeenRevision,
-		Answer:          body.Answer,
+	}
+	if body.Answer.Kind() != "" {
+		switch string(body.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := body.Answer.AsSelectedOption()
+			obj := highbay.AnswerBranchSelectedOption(actual)
+
+			u := v.Answer
+			u.SetSelectedOption((highbay.AnswerBranchSelectedOption)(obj))
+			v.Answer = u
+		case "custom_answer":
+			actual, _ := body.Answer.AsCustomAnswer()
+			obj := highbay.AnswerBranchCustomAnswer(actual)
+
+			u := v.Answer
+			u.SetCustomAnswer((highbay.AnswerBranchCustomAnswer)(obj))
+			v.Answer = u
+		}
 	}
 	v.ChangeID = changeID
 

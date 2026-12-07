@@ -1849,6 +1849,9 @@ type (
 		DecisionKey string
 		// Chosen option label or custom user text.
 		Answer string
+		// Exact promise the person authorized by selecting a declared option. Free
+		// text and exploratory choices do not authorize a declared promise.
+		Commitment *string
 		// request_revision visible to the user when the answer was submitted.
 		SeenRevision string
 		// request_revision where the chosen Option's structural deltas were verified.
@@ -2371,6 +2374,9 @@ type (
 	StudioDecisionOptionItem = struct {
 		// Short label that says what happens under this choice.
 		Label string
+		// Exact promise authorized by choosing this option. An option without a
+		// declared promise cannot record authorization.
+		Commitment *string
 		// Optional explanation of this choice's tradeoff in one or two plain sentences.
 		Summary *string
 		// True when DraftOption marked this choice in the Story DSL.
@@ -2499,6 +2505,9 @@ type (
 		Description *string
 		// Context visible to the actor before a Trigger fires.
 		Sees *string
+		// Assumptions declared on this step in source order. Empty when the step
+		// declares none.
+		Assumptions []string
 		// Predecessor step keys that precede this step.
 		After []string
 		// Preceding step key that triggers a Reaction.

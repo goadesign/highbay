@@ -76,6 +76,8 @@ var _ = Story("Live Incident Response", func() {
 		Reaction("execute_rollback", "Deploy controller rolls back suspect canary after responder confirmation", func() {
 			When("agent_triages")
 			InArea("autonomous_mitigation")
+			Assumption("The rollback status uses the release tag.")
+			Assumption("The completion notice shows timestamps in UTC.")
 			ByAgent("incident-commander")
 			RequiresConfirmation()
 			Calls("commander", "confirm_mitigation")
@@ -86,6 +88,7 @@ var _ = Story("Live Incident Response", func() {
 				ArchitectView("Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.")
 				AddressesFinding("finding_01")
 				Option("Always require on-call confirmation before rollback", func() {
+					Commitment("Only the on-call responder can confirm a rollback before it runs.")
 					NoStructuralChange()
 				})
 				DraftOption("Auto-rollback Sev-1 canaries under 5 minutes old")
@@ -97,6 +100,7 @@ var _ = Story("Live Incident Response", func() {
 			Happens("rollback_rejected", "On-call engineer rejects rollback and keeps current release pinned", func() {
 				After("agent_triages")
 				InArea("autonomous_mitigation")
+				Assumption("The rejection notice shows the current release first.")
 				Calls("commander", "confirm_mitigation")
 				Publishes("incident_events", "mitigation.completed")
 				AsOutcome()

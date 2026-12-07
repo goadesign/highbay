@@ -8246,6 +8246,16 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Context visible to the actor before a Trigger fires.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("assumptions")},
+		JSONType:    "array",
+		Description: "Assumptions declared on this step in source order. Empty when the step declares none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("assumptions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Assumptions declared on this step in source order. Empty when the step declares none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("after")},
 		JSONType:    "array",
 		Description: "Predecessor step keys that precede this step.",
@@ -8486,6 +8496,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Short label that says what happens under this choice.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Optional explanation of this choice's tradeoff in one or two plain sentences.",
@@ -8601,6 +8616,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Short label that says what happens under this choice.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("summary")},
 		JSONType:    "string",
 		Description: "Optional explanation of this choice's tradeoff in one or two plain sentences.",
@@ -8679,6 +8699,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "Chosen option label or custom user text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized by selecting a declared option. Free text and exploratory choices do not authorize a declared promise.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers"), tools.DynamicField{}, tools.FixedField("seen_revision")},
@@ -37046,6 +37071,13 @@ func validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue(pa
 			); err != nil {
 				return err
 			}
+		case "commitment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise the person authorized by selecting a declared option. Free text and exploratory choices do not authorize a declared promise.",
+			); err != nil {
+				return err
+			}
 		case "decision_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -37084,6 +37116,7 @@ func validateGetStudioSnapshotResultDecisionAnswerStateItemTransportJSONValue(pa
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
+				"commitment",
 				"decision_key",
 				"seen_revision",
 				"status",
@@ -37247,6 +37280,13 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(p
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "commitment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
+			); err != nil {
+				return err
+			}
 		case "deltas":
 			if err := validateGetStudioSnapshotResultStudioDecisionOptionItemTransportDeltasJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -37284,6 +37324,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionItemTransportJSONValue(p
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"commitment",
 				"deltas",
 				"draft",
 				"label",
@@ -37920,6 +37961,13 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path st
 			); err != nil {
 				return err
 			}
+		case "assumptions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assumptions declared on this step in source order. Empty when the step declares none.",
+			); err != nil {
+				return err
+			}
 		case "branch_label":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -38030,6 +38078,7 @@ func validateGetStudioSnapshotResultStudioFlowStepItemTransportJSONValue(path st
 				"actor_key",
 				"after",
 				"area_key",
+				"assumptions",
 				"branch_label",
 				"by_agent",
 				"calls",
@@ -40855,6 +40904,10 @@ func decodeStudioFlowStepItemTransportToStudioFlowStepItem(v *toolhttp.StudioFlo
 		IsOutcome:            *v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
 	}
+	res.Assumptions = make([]string, len(v.Assumptions))
+	for i, val := range v.Assumptions {
+		res.Assumptions[i] = val
+	}
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
@@ -40969,6 +41022,7 @@ func decodeStudioDecisionItemTransportToStudioDecisionItem(v *toolhttp.StudioDec
 func decodeStudioDecisionOptionItemTransportToStudioDecisionOptionItem(v *toolhttp.StudioDecisionOptionItemTransport) *StudioDecisionOptionItem {
 	res := &StudioDecisionOptionItem{
 		Label:              *v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              *v.Draft,
 		NoStructuralChange: *v.NoStructuralChange,
@@ -41001,6 +41055,7 @@ func decodeDecisionAnswerStateItemTransportToDecisionAnswerStateItem(v *toolhttp
 	res := &DecisionAnswerStateItem{
 		DecisionKey:        *v.DecisionKey,
 		Answer:             *v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       *v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             *v.Status,
@@ -41406,6 +41461,10 @@ func encodeStudioFlowStepItemToStudioFlowStepItemTransport(v *StudioFlowStepItem
 		IsOutcome:            &v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
 	}
+	res.Assumptions = make([]string, len(v.Assumptions))
+	for i, val := range v.Assumptions {
+		res.Assumptions[i] = val
+	}
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
@@ -41520,6 +41579,7 @@ func encodeStudioDecisionItemToStudioDecisionItemTransport(v *StudioDecisionItem
 func encodeStudioDecisionOptionItemToStudioDecisionOptionItemTransport(v *StudioDecisionOptionItem) *toolhttp.StudioDecisionOptionItemTransport {
 	res := &toolhttp.StudioDecisionOptionItemTransport{
 		Label:              &v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              &v.Draft,
 		NoStructuralChange: &v.NoStructuralChange,
@@ -41552,6 +41612,7 @@ func encodeDecisionAnswerStateItemToDecisionAnswerStateItemTransport(v *Decision
 	res := &toolhttp.DecisionAnswerStateItemTransport{
 		DecisionKey:        &v.DecisionKey,
 		Answer:             &v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       &v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             &v.Status,

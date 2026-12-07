@@ -152,9 +152,6 @@ type (
 		// RevisionTargets maps each 4-layer request_revision saved on this card to
 		// its target_key -> fingerprint map for Skeptic carry-forward.
 		RevisionTargets map[string]map[string]string `json:"revision_targets,omitempty"`
-		// RevisionDecisionOptions maps each 4-layer request_revision saved on this
-		// card to decision_key -> Prompt+Options digest for seen_revision checks.
-		RevisionDecisionOptions map[string]map[string]string `json:"revision_decision_options,omitempty"`
 		// RevisionOrder records saved request_revisions in chronological order.
 		RevisionOrder []string `json:"revision_order,omitempty"`
 		// DraftSeq is the monotonic Architect draft sequence assigned when this
@@ -381,7 +378,6 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		pendingOptionChecks:     maps.Clone(f.PendingOptionChecks),
 		verifiedTransitions:     slices.Clone(f.VerifiedTransitions),
 		revisionTargets:         cloneRevisionTargets(f.RevisionTargets),
-		revisionDecisionOptions: cloneRevisionTargets(f.RevisionDecisionOptions),
 		revisionOrder:           slices.Clone(f.RevisionOrder),
 		draftSeq:                f.DraftSeq,
 		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
@@ -580,7 +576,6 @@ func (s *cardStore) save(record storedChangeCard) error {
 		PendingOptionChecks:     maps.Clone(record.pendingOptionChecks),
 		VerifiedTransitions:     slices.Clone(record.verifiedTransitions),
 		RevisionTargets:         cloneRevisionTargets(record.revisionTargets),
-		RevisionDecisionOptions: cloneRevisionTargets(record.revisionDecisionOptions),
 		RevisionOrder:           slices.Clone(record.revisionOrder),
 		DraftSeq:                record.draftSeq,
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),

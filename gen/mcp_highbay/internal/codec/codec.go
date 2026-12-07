@@ -5576,6 +5576,9 @@ type GetStudioSnapshotResultDecisionAnswerStateItemTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// Chosen option label or custom user text.
 	Answer *string `json:"answer"`
+	// Exact promise the person authorized by selecting a declared option. Free
+	// text and exploratory choices do not authorize a declared promise.
+	Commitment *string `json:"commitment,omitempty"`
 	// request_revision visible to the user when the answer was submitted.
 	SeenRevision *string `json:"seen_revision"`
 	// request_revision where the chosen Option's structural deltas were verified.
@@ -6035,6 +6038,9 @@ func ValidateGetStudioSnapshotResultStudioDecisionItemTransport(value *GetStudio
 type GetStudioSnapshotResultStudioDecisionOptionItemTransport struct {
 	// Short label that says what happens under this choice.
 	Label *string `json:"label"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `json:"commitment,omitempty"`
 	// Optional explanation of this choice's tradeoff in one or two plain sentences.
 	Summary *string `json:"summary,omitempty"`
 	// True when DraftOption marked this choice in the Story DSL.
@@ -6479,6 +6485,9 @@ type GetStudioSnapshotResultStudioFlowStepItemTransport struct {
 	Description *string `json:"description,omitempty"`
 	// Context visible to the actor before a Trigger fires.
 	Sees *string `json:"sees,omitempty"`
+	// Assumptions declared on this step in source order. Empty when the step
+	// declares none.
+	Assumptions []string `json:"assumptions"`
 	// Predecessor step keys that precede this step.
 	After []string `json:"after"`
 	// Preceding step key that triggers a Reaction.
@@ -6514,6 +6523,9 @@ func ValidateGetStudioSnapshotResultStudioFlowStepItemTransport(value *GetStudio
 	}
 	if value.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Assumptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "body"))
 	}
 	if value.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", "body"))
@@ -24560,6 +24572,7 @@ func encodeDecisionAnswerStateItemToGetStudioSnapshotResultDecisionAnswerStateIt
 	res := &GetStudioSnapshotResultDecisionAnswerStateItemTransport{
 		DecisionKey:        &v.DecisionKey,
 		Answer:             &v.Answer,
+		Commitment:         v.Commitment,
 		SeenRevision:       &v.SeenRevision,
 		VerifiedAtRevision: v.VerifiedAtRevision,
 		Status:             &v.Status,
@@ -27817,6 +27830,7 @@ func encodeStudioDecisionItemToGetStudioSnapshotResultStudioDecisionItemTranspor
 func encodeStudioDecisionOptionItemToGetStudioSnapshotResultStudioDecisionOptionItemTransport(v *highbay.StudioDecisionOptionItem) *GetStudioSnapshotResultStudioDecisionOptionItemTransport {
 	res := &GetStudioSnapshotResultStudioDecisionOptionItemTransport{
 		Label:              &v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              &v.Draft,
 		NoStructuralChange: &v.NoStructuralChange,
@@ -27836,6 +27850,7 @@ func encodeStudioDecisionOptionItemToGetStudioSnapshotResultStudioDecisionOption
 func encodeStudioDecisionOptionItemToGetStudioSnapshotResultStudioDecisionOptionItemTransport2(v *highbay.StudioDecisionOptionItem) *GetStudioSnapshotResultStudioDecisionOptionItemTransport {
 	res := &GetStudioSnapshotResultStudioDecisionOptionItemTransport{
 		Label:              &v.Label,
+		Commitment:         v.Commitment,
 		Summary:            v.Summary,
 		Draft:              &v.Draft,
 		NoStructuralChange: &v.NoStructuralChange,
@@ -28079,6 +28094,10 @@ func encodeStudioFlowStepItemToGetStudioSnapshotResultStudioFlowStepItemTranspor
 		RequiresConfirmation: &v.RequiresConfirmation,
 		IsOutcome:            &v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
+	}
+	res.Assumptions = make([]string, len(v.Assumptions))
+	for i, val := range v.Assumptions {
+		res.Assumptions[i] = val
 	}
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {

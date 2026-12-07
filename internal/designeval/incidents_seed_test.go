@@ -104,6 +104,21 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.True(t, sysEval.Structural.Confirmations[ConfirmationSnapKey("auto_triage_and_rollback", "execute_rollback")])
 	require.Len(t, sysEval.Flows, 1)
 	assert.True(t, sysEval.Flows[0].Complete)
+	assumptions := make(map[string][]string)
+	for _, step := range sysEval.Flows[0].Steps {
+		if step.Key == "execute_rollback" || step.Key == "rollback_rejected" {
+			assumptions[step.Key] = step.Assumptions
+		} else {
+			assert.Equal(t, []string{}, step.Assumptions, "%s", step.Key)
+		}
+	}
+	assert.Equal(t, map[string][]string{
+		"execute_rollback": {
+			"The rollback status uses the release tag.",
+			"The completion notice shows timestamps in UTC.",
+		},
+		"rollback_rejected": {"The rejection notice shows the current release first."},
+	}, assumptions)
 	require.Len(t, sysEval.Stories, 1)
 	require.Len(t, sysEval.Stories[0].Flows, 1)
 	var kinds []string
@@ -116,7 +131,10 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	require.Len(t, sysEval.Decisions, 1)
 	assert.Equal(t, "rollback_gate", sysEval.Decisions[0].Key)
 	require.Len(t, sysEval.Decisions[0].Options, 2)
+	assert.Equal(t, new("Only the on-call responder can confirm a rollback before it runs."),
+		sysEval.Decisions[0].Options[0].Commitment)
 	assert.True(t, sysEval.Decisions[0].Options[1].Draft)
+	assert.Nil(t, sysEval.Decisions[0].Options[1].Commitment)
 	require.Len(t, sysEval.PulseStreams, 1)
 	assert.NotEmpty(t, sysEval.PulseStreams[0].Topics["mitigation.completed"])
 	require.Len(t, sysEval.PulsePools, 1)

@@ -27,8 +27,8 @@ const (
 // TestStudioDecisionStateMachineAndStaleRefreshBanner verifies NoStructuralChange
 // immediate confirmation, DraftOption blocking, multi-revision Option delta
 // verification (rejecting partial edits and NoStructuralChange rewrite bypasses
-// on R2 while confirming once R3 completes R1 -> R3), seen_revision checks
-// across revision chains, FindSupersededDecisions, and stale snapshot retention.
+// on R2 while confirming once R3 completes R1 -> R3), commitment retention,
+// stale answer refusal, structural supersession, and stale snapshot retention.
 func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	t.Parallel()
 
@@ -58,8 +58,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		SeenRevision:    card1.RequestRevision,
-		Answer:          "Stream timeline over HTTP SSE",
+		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 	ansSSE := findAnswerByKey(snap1.DecisionAnswers, "keep_sse_timeline")
@@ -72,8 +71,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "rollback_gate",
-		SeenRevision:    card1.RequestRevision,
-		Answer:          "Two-person hardware key quorum",
+		Answer:          genhighbay.NewAnswerSelectedOption("Two-person hardware key quorum"),
 	})
 	require.NoError(t, err)
 	ansDraft := findAnswerByKey(snapDraft.DecisionAnswers, "rollback_gate")
@@ -97,8 +95,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "rollback_gate",
-		SeenRevision:    card1.RequestRevision,
-		Answer:          "Record confirmed rollbacks in audit_sink",
+		Answer:          genhighbay.NewAnswerSelectedOption("Record confirmed rollbacks in audit_sink"),
 	})
 	require.NoError(t, err)
 	ansPending := findAnswerByKey(snapPending.DecisionAnswers, "rollback_gate")
@@ -162,33 +159,54 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.NotNil(t, ansConfirmed.VerifiedAtRevision)
 	assert.Equal(t, card3.RequestRevision, *ansConfirmed.VerifiedAtRevision)
 
-	// Answering keep_sse_timeline on card3 with seen_revision=card1 (unchanged options across 2 revisions) confirms!
-	snapSeenOld, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
-		ChangeID:        card3.ChangeID,
-		RequestRevision: card3.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		SeenRevision:    card1.RequestRevision,
-		Answer:          "Stream timeline over HTTP SSE",
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "confirmed", findAnswerByKey(snapSeenOld.DecisionAnswers, "keep_sse_timeline").Status)
-
-	// Unknown seen_revision is rejected with unprocessable.
+	// The previous proposal is stale even though its question still looks the same.
 	var svcErr *goa.ServiceError
 	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
 		ChangeID:        card3.ChangeID,
-		RequestRevision: card3.RequestRevision,
+		RequestRevision: card1.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		SeenRevision:    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-		Answer:          "Stream timeline over HTTP SSE",
+		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Equal(t, "conflict", svcErr.GoaErrorName())
+
+	// The team moves the audit call from one service to another and changes the
+	// label. The same promise stays accepted once the replacement call is proved.
+	evalMoved := baseStudioSystemEval()
+	evalMoved.Structural.Containers["audit_sink"] = evalVerified.Structural.Containers["audit_sink"]
+	evalMoved.Structural.Calls[designeval.CallSnapKey("intake", "audit_sink", "record_rollback")] =
+		designeval.CallSnap{GRPC: "fp-record-rollback"}
+	movedOption := evalMoved.Decisions[1].Options[0]
+	movedOption.Label = "Keep a rollback audit entry"
+	movedOption.Deltas = []*genhighbay.StudioProposedDeltaItem{
+		{Op: "adds_call", Target: "intake", Detail: new("audit_sink"), Operation: new("record_rollback"), Transport: new("grpc")},
+		{Op: "removes_call", Target: "commander", Detail: new("audit_sink"), Operation: new("record_rollback"), Transport: new("grpc")},
+	}
+	opMoved := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666666", "design-v4-moved", evalMoved)
+	moved, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         card3.ChangeID,
+		RequestRevision:  card3.RequestRevision,
+		Prompt:           card3.Prompt,
+		RevisionNote:     "Move the audit call to intake",
+		StoryRefreshOpID: &opMoved,
+		Analysis:         studioCP1RevisionAnalysis(card3.Examples),
+	})
+	require.NoError(t, err)
+	changeID := moved.ChangeID
+	snapMoved, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
+	require.NoError(t, err)
+	require.Empty(t, snapMoved.Diagnostics)
+	retained := findAnswerByKey(snapMoved.DecisionAnswers, "rollback_gate")
+	require.NotNil(t, retained)
+	assert.Equal(t, decisionStatusConfirmed, retained.Status)
+	assert.Equal(t, ansConfirmed.Commitment, retained.Commitment)
+	assert.Equal(t, card1.RequestRevision, retained.SeenRevision)
+	assert.Equal(t, &moved.RequestRevision, retained.VerifiedAtRevision)
 
 	// 6. When a subsequent Story refresh fails to compile, GetStudioSnapshot
 	// retains the last valid twin marked stale=true with structured compile_error diagnostics and blocked Agreement.
 	seedFailedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444444", "services/commander/design/design.go:18: undefined: InvalidType")
-	snapStale, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card3.ChangeID})
+	snapStale, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
 	require.NoError(t, err)
 	assert.True(t, snapStale.Stale)
 	assert.Equal(t, "failed", snapStale.RefreshState)
@@ -200,21 +218,19 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, "evaluation_failed", snapStale.Agreement.Blockers[0].Kind)
 	assert.NotEmpty(t, snapStale.Flows, "last valid 4-layer twin must remain visible while stale")
 
-	// 7. A manual intervening edit that removes audit_sink marks rollback_gate superseded,
-	// and changing Decision options causes a stale seen_revision answer to become options_updated.
+	// 7. A manual edit removes the verified audit call. The timeline option
+	// still has its old label but now sends updates to more people.
 	evalSuperseded := baseStudioSystemEval()
-	altLabel := "Stream timeline over WebSocket"
-	evalSuperseded.Decisions[0].Options = append(evalSuperseded.Decisions[0].Options, &genhighbay.StudioDecisionOptionItem{
-		Label: altLabel,
-	})
+	evalSuperseded.Decisions[1].Options[0] = movedOption
+	evalSuperseded.Decisions[0].Options[0].Commitment = new("Send live timeline updates to everyone on the project.")
 	op5 := seedStudioRefreshOp(t, cp, studioOwner, "55555555555555555555555555555555", "design-v5-superseded", evalSuperseded)
 	card4, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
-		ChangeID:         card3.ChangeID,
-		RequestRevision:  card3.RequestRevision,
-		Prompt:           card3.Prompt,
-		RevisionNote:     "Removed audit_sink manually and added WebSocket option",
+		ChangeID:         changeID,
+		RequestRevision:  moved.RequestRevision,
+		Prompt:           moved.Prompt,
+		RevisionNote:     "Removed the audit call and widened timeline access",
 		StoryRefreshOpID: &op5,
-		Analysis:         studioCP1RevisionAnalysis(card3.Examples),
+		Analysis:         studioCP1RevisionAnalysis(moved.Examples),
 	})
 	require.NoError(t, err)
 
@@ -226,15 +242,58 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.NotNil(t, ansSup.SupersededBy)
 	assert.Equal(t, "intervening_edit", *ansSup.SupersededBy)
 
-	snapOptsUpdated, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
-		ChangeID:        card4.ChangeID,
-		RequestRevision: card4.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		SeenRevision:    card3.RequestRevision,
-		Answer:          "Stream timeline over HTTP SSE",
+	reopened := findAnswerByKey(snapSup.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, reopened)
+	assert.Equal(t, decisionStatusOptionsUpdated, reopened.Status)
+	assert.Equal(t, ansSSE.Commitment, reopened.Commitment)
+	assert.Nil(t, reopened.VerifiedAtRevision)
+	assert.Contains(t, snapSup.Agreement.Blockers[0].Message, "commitment")
+
+	// Restoring the old words does not silently settle a reopened question.
+	// Explicitly choosing the restored option records a fresh confirmation.
+	evalRestored := baseStudioSystemEval()
+	evalRestored.Decisions[1].Options[0] = movedOption
+	opRestored := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777777", "design-v6-restored", evalRestored)
+	restored, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         changeID,
+		RequestRevision:  card4.RequestRevision,
+		Prompt:           card4.Prompt,
+		RevisionNote:     "Send timeline updates only to responders again",
+		StoryRefreshOpID: &opRestored,
+		Analysis:         studioCP1RevisionAnalysis(card4.Examples),
 	})
 	require.NoError(t, err)
-	assert.Equal(t, "options_updated", findAnswerByKey(snapOptsUpdated.DecisionAnswers, "keep_sse_timeline").Status)
+	snapRestored, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
+	require.NoError(t, err)
+	open := findAnswerByKey(snapRestored.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, open)
+	assert.Equal(t, decisionStatusOptionsUpdated, open.Status)
+	snapReselected, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        changeID,
+		RequestRevision: restored.RequestRevision,
+		DecisionKey:     "keep_sse_timeline",
+		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
+	})
+	require.NoError(t, err)
+	reselected := findAnswerByKey(snapReselected.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, reselected)
+	assert.Equal(t, decisionStatusConfirmed, reselected.Status)
+	assert.Equal(t, restored.RequestRevision, reselected.SeenRevision)
+	assert.Equal(t, &restored.RequestRevision, reselected.VerifiedAtRevision)
+	assert.Equal(t, ansSSE.Commitment, reselected.Commitment)
+
+	// Own words that happen to match the option label are still own words.
+	snapWords, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        changeID,
+		RequestRevision: restored.RequestRevision,
+		DecisionKey:     "keep_sse_timeline",
+		Answer:          genhighbay.NewAnswerCustomAnswer("Stream timeline over HTTP SSE"),
+	})
+	require.NoError(t, err)
+	words := findAnswerByKey(snapWords.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, words)
+	assert.Equal(t, decisionStatusPendingArchitect, words.Status)
+	assert.Nil(t, words.Commitment)
 }
 
 // TestStudioSkepticCarryForwardAgreementGateAndDidNotRun exercises Skeptic
@@ -274,8 +333,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		ChangeID:        cardA.ChangeID,
 		RequestRevision: cardA.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		SeenRevision:    cardA.RequestRevision,
-		Answer:          "Stream timeline over HTTP SSE",
+		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.NoError(t, err)
 
@@ -347,7 +405,11 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalB.Decisions = append(evalB.Decisions, &genhighbay.StudioDecisionItem{
 		Key: "alert_retry_window", FlowKey: "auto_triage_and_rollback",
 		Prompt: "How long should repeated alerts be ignored?", AddressesFindingID: &findingID,
-		Options: []*genhighbay.StudioDecisionOptionItem{{Label: "15 minutes", NoStructuralChange: true}},
+		Options: []*genhighbay.StudioDecisionOptionItem{{
+			Label:              "15 minutes",
+			Commitment:         new("Ignore repeated paging alerts for fifteen minutes."),
+			NoStructuralChange: true,
+		}},
 	})
 	opLinked := seedStudioRefreshOp(t, cp, studioOwner, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc", "design-linked", evalB)
 	cardB, err = cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
@@ -358,8 +420,10 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	})
 	require.NoError(t, err)
 	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
-		ChangeID: cardB.ChangeID, RequestRevision: cardB.RequestRevision, SeenRevision: cardB.RequestRevision,
-		DecisionKey: "alert_retry_window", Answer: "15 minutes",
+		ChangeID:        cardB.ChangeID,
+		RequestRevision: cardB.RequestRevision,
+		DecisionKey:     "alert_retry_window",
+		Answer:          genhighbay.NewAnswerSelectedOption("15 minutes"),
 	})
 	require.NoError(t, err)
 
@@ -380,8 +444,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		ChangeID:        agreed.ChangeID,
 		RequestRevision: agreed.RequestRevision,
 		DecisionKey:     "keep_sse_timeline",
-		SeenRevision:    agreed.RequestRevision,
-		Answer:          "Stream timeline over HTTP SSE",
+		Answer:          genhighbay.NewAnswerSelectedOption("Stream timeline over HTTP SSE"),
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())

@@ -15,6 +15,158 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// Answer holds exactly one of its branch values.
+type Answer struct {
+	kind           AnswerKind
+	selectedOption AnswerBranchSelectedOption
+	customAnswer   AnswerBranchCustomAnswer
+}
+
+// AnswerKind records which Answer branch is selected.
+type AnswerKind string
+
+const (
+	// AnswerKindSelectedOption identifies the selected_option branch.
+	AnswerKindSelectedOption AnswerKind = "selected_option"
+	// AnswerKindCustomAnswer identifies the custom_answer branch.
+	AnswerKindCustomAnswer AnswerKind = "custom_answer"
+)
+
+// Kind returns the selected branch.
+func (u Answer) Kind() AnswerKind {
+	return u.kind
+}
+
+// NewAnswerSelectedOption constructs Answer with the selected_option branch set.
+func NewAnswerSelectedOption(v AnswerBranchSelectedOption) Answer {
+	return Answer{
+		kind:           AnswerKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// AsSelectedOption returns the value when the selected_option branch is selected.
+func (u Answer) AsSelectedOption() (_ AnswerBranchSelectedOption, ok bool) {
+	if u.kind != AnswerKindSelectedOption {
+		return
+	}
+	return u.selectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch and stores v.
+func (u *Answer) SetSelectedOption(v AnswerBranchSelectedOption) {
+	*u = Answer{
+		kind:           AnswerKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// NewAnswerCustomAnswer constructs Answer with the custom_answer branch set.
+func NewAnswerCustomAnswer(v AnswerBranchCustomAnswer) Answer {
+	return Answer{
+		kind:         AnswerKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// AsCustomAnswer returns the value when the custom_answer branch is selected.
+func (u Answer) AsCustomAnswer() (_ AnswerBranchCustomAnswer, ok bool) {
+	if u.kind != AnswerKindCustomAnswer {
+		return
+	}
+	return u.customAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch and stores v.
+func (u *Answer) SetCustomAnswer(v AnswerBranchCustomAnswer) {
+	*u = Answer{
+		kind:         AnswerKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u Answer) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u Answer) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AnswerKindSelectedOption),
+			string(AnswerKindCustomAnswer),
+		})
+	case AnswerKindSelectedOption:
+		return u.selectedOption, nil
+	case AnswerKindCustomAnswer:
+		return u.customAnswer, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AnswerKindSelectedOption),
+			string(AnswerKindCustomAnswer),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u Answer) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *Answer) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "Answer")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AnswerKindSelectedOption):
+		var v AnswerBranchSelectedOption
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSelectedOption(v)
+	case string(AnswerKindCustomAnswer):
+		var v AnswerBranchCustomAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCustomAnswer(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "Answer")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AnswerKindSelectedOption),
+			string(AnswerKindCustomAnswer),
+		})
+	}
+	return nil
+}
+
 // Approval holds exactly one of its branch values.
 type Approval struct {
 	kind       ApprovalKind

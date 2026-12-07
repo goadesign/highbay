@@ -56,6 +56,7 @@ var StudioFlowStepItem = Type("StudioFlowStepItem", func() {
 	Attribute("summary", String, "Plain-English step sentence (may be empty in an incomplete early draft).")
 	Attribute("description", String, "Optional detailed step explanation.")
 	Attribute("sees", String, "Context visible to the actor before a Trigger fires.")
+	Attribute("assumptions", ArrayOf(String), "Assumptions declared on this step in source order. Empty when the step declares none.")
 	Attribute("after", ArrayOf(String), "Predecessor step keys that precede this step.")
 	Attribute("when", String, "Preceding step key that triggers a Reaction.")
 	Attribute("by_agent", String, "Goa-AI durable Agent key executing this Reaction when agent-driven.")
@@ -70,6 +71,7 @@ var StudioFlowStepItem = Type("StudioFlowStepItem", func() {
 		"key",
 		"kind",
 		"summary",
+		"assumptions",
 		"requires_confirmation",
 		"is_outcome",
 		"after",
@@ -137,6 +139,7 @@ var StudioProposedDeltaItem = Type("StudioProposedDeltaItem", func() {
 var StudioDecisionOptionItem = Type("StudioDecisionOptionItem", func() {
 	Description("One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.")
 	Attribute("label", String, "Short label that says what happens under this choice.", func() { MinLength(1) })
+	Attribute("commitment", String, "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.")
 	Attribute("summary", String, "Optional explanation of this choice's tradeoff in one or two plain sentences.")
 	Attribute("draft", Boolean, "True when DraftOption marked this choice in the Story DSL.")
 	Attribute("deltas", ArrayOf(StudioProposedDeltaItem), "Structural deltas previewed on Flows and C4 when focusing or hovering this option.")
@@ -370,6 +373,7 @@ var DecisionAnswerStateItem = Type("DecisionAnswerStateItem", func() {
 	Description("Revision-bound resolution state of one Studio Decision.")
 	Attribute("decision_key", String, "Decision key.", func() { MinLength(1) })
 	Attribute("answer", String, "Chosen option label or custom user text.", func() { MinLength(1) })
+	Attribute("commitment", String, "Exact promise the person authorized by selecting a declared option. Free text and exploratory choices do not authorize a declared promise.")
 	Attribute("seen_revision", String, "request_revision visible to the user when the answer was submitted.", func() { MinLength(1) })
 	Attribute("verified_at_revision", String, "request_revision where the chosen Option's structural deltas were verified.")
 	Attribute("status", String, "Resolution state: confirmed, draft, pending_architect, options_updated, or superseded.", func() {
@@ -543,21 +547,19 @@ var SubmitDesignReviewResult = Type("SubmitDesignReviewResult", func() {
 	Required("change_id", "request_revision", "skeptic_status", "findings")
 })
 
-// AnswerDecisionPayload binds a user's Decision answer to seen_revision.
+// AnswerDecisionPayload binds the person's selection or words to the proposal they saw.
 var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
-	Description("Browser request recording the user's answer to one Studio Decision at seen_revision.")
+	Description("Record the person's answer to a Decision on the proposal they are reading.")
 	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Target Change Card or proposed revision digest.", func() {
+	Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
 	Attribute("decision_key", String, "Answered Decision key.", func() { MinLength(1) })
-	Attribute("seen_revision", String, "Revision visible to the user when choosing the answer.", func() {
-		Pattern("^[0-9a-f]{64}$")
+	OneOf("answer", "Select an option by its label or give the Architect an answer in the person's own words.", func() {
+		Attribute("selected_option", String, "Exact label of the option on this proposal.", func() { Pattern(nonBlank) })
+		Attribute("custom_answer", String, "The person's answer in their own words.", func() { Pattern(nonBlank) })
 	})
-	Attribute("answer", String, "Selected option label or custom user text.", func() {
-		Pattern(nonBlank)
-	})
-	Required("change_id", "request_revision", "decision_key", "seen_revision", "answer")
+	Required("change_id", "request_revision", "decision_key", "answer")
 })
 
 // SaveDiagramLayoutPayload saves the C4 view layout object for a Change Card or repository HEAD baseline.
@@ -611,12 +613,12 @@ func studioMethods() {
 	})
 
 	Method("answer_decision", func() {
-		Description("Record the user's answer to one Studio Decision bound to seen_revision. If a concurrent Architect revision changed that Decision's options since seen_revision, the answer is recorded as options_updated requiring reconfirmation; an option marked NoStructuralChange confirms immediately (confirmed); a DraftOption choice records draft until modeled; and an option declaring structural Option deltas or custom user text records pending_architect, notifies the Architect to revise the draft, and verifies the structural deltas on revise_change.")
+		Description("Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.")
 		Payload(AnswerDecisionPayload)
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
 		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
-		Error("unprocessable", ErrorResult, "The answer is blank or invalid.")
+		Error("unprocessable", ErrorResult, "The selected option is not on the decision or has no commitment to authorize.")
 		HTTP(func() {
 			POST("/changes/{change_id}/decisions/answer")
 			Response(StatusOK)

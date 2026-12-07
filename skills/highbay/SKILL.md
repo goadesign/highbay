@@ -147,6 +147,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   in `.highbay-draft`:
   1. **Flows and choices** in `design/stories/`. Model domain flows
      and open product/boundary choices with `Decision(key, prompt, func() { ... })`.
+     Declare reversible defaults with `Assumption(...)` on the step that uses
+     them, including branch steps. Give each finalized option a `Commitment(...)`
+     that states what the person authorizes. Keep that wording exact when only
+     the implementation changes.
      Mark the option your current draft implements with `NoStructuralChange()`,
      declare explicit structural `Option` deltas (`AddsContainer`, `AddsCall`,
      `AddsStream`, `AddsConfirmation`, `MovesArea`, etc.) on alternative options
@@ -164,12 +168,11 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
      with the Story and C4 model.
   4. **Modular System Design Doc (`docs/design/`):** Anchor narrative guarantees
      and invariants with `@symbol` references verified by `refresh_story`.
-- When a user answer requires a draft change, Highbay sends you the Decision
-  key, answer, change, and revision. For an
-  option with structural changes, revise the draft to apply the option's
-  promised changes; for a `DraftOption` or the user's own words, revise the
-  draft to implement the answer and declare it as an `Option` with
-  `NoStructuralChange()`. Then run `refresh_story` and submit `revise_change`. Highbay also runs an independent
+- When a user answer requires a draft change, Highbay sends the Decision
+  key, answer, change, and revision. Apply an option's declared structural
+  changes. For a `DraftOption` or the person's own words, prepare a finalized
+  option with its commitment for the person to confirm. Run `refresh_story`
+  and submit `revise_change`. Highbay also runs an independent
   read-only `skeptic` review on complete Studio drafts (`list_changes`,
   `get_change`, `get_studio_snapshot`, `submit_design_review`).
 - If the builder reports that a hook reformatted a design file, run the same

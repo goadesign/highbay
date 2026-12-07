@@ -384,14 +384,13 @@ type SetBuildPausedRequestBody struct {
 // AnswerDecisionRequestBody is the type of the "highbay" service
 // "answer_decision" endpoint HTTP request body.
 type AnswerDecisionRequestBody struct {
-	// Target Change Card or proposed revision digest.
+	// Exact proposal revision the person saw when answering.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Answered Decision key.
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
-	// Revision visible to the user when choosing the answer.
-	SeenRevision string `form:"seen_revision" json:"seen_revision" xml:"seen_revision"`
-	// Selected option label or custom user text.
-	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// Select an option by its label or give the Architect an answer in the
+	// person's own words.
+	Answer AnswerRequestBody `form:"answer" json:"answer" xml:"answer"`
 }
 
 // SubmitDesignReviewRequestBody is the type of the "highbay" service
@@ -8250,6 +8249,9 @@ type StudioFlowStepItemResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Context visible to the actor before a Trigger fires.
 	Sees *string `form:"sees,omitempty" json:"sees,omitempty" xml:"sees,omitempty"`
+	// Assumptions declared on this step in source order. Empty when the step
+	// declares none.
+	Assumptions []string `form:"assumptions,omitempty" json:"assumptions,omitempty" xml:"assumptions,omitempty"`
 	// Predecessor step keys that precede this step.
 	After []string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 	// Preceding step key that triggers a Reaction.
@@ -8349,6 +8351,9 @@ type StudioDecisionItemResponseBody struct {
 type StudioDecisionOptionItemResponseBody struct {
 	// Short label that says what happens under this choice.
 	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
 	// Optional explanation of this choice's tradeoff in one or two plain sentences.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// True when DraftOption marked this choice in the Story DSL.
@@ -8388,6 +8393,9 @@ type DecisionAnswerStateItemResponseBody struct {
 	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
 	// Chosen option label or custom user text.
 	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
+	// Exact promise the person authorized by selecting a declared option. Free
+	// text and exploratory choices do not authorize a declared promise.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
 	// request_revision visible to the user when the answer was submitted.
 	SeenRevision *string `form:"seen_revision,omitempty" json:"seen_revision,omitempty" xml:"seen_revision,omitempty"`
 	// request_revision where the chosen Option's structural deltas were verified.
@@ -8916,6 +8924,158 @@ type SkepticFindingInputRequestBody struct {
 	// two plain sentences. For a check that passed, say what you verified. The
 	// note appears with any linked Decision.
 	SkepticView string `form:"skeptic_view" json:"skeptic_view" xml:"skeptic_view"`
+}
+
+// AnswerRequestBody holds exactly one of its branch values.
+type AnswerRequestBody struct {
+	kind           AnswerRequestBodyKind
+	selectedOption string
+	customAnswer   string
+}
+
+// AnswerRequestBodyKind records which AnswerRequestBody branch is selected.
+type AnswerRequestBodyKind string
+
+const (
+	// AnswerRequestBodyKindSelectedOption identifies the selected_option branch.
+	AnswerRequestBodyKindSelectedOption AnswerRequestBodyKind = "selected_option"
+	// AnswerRequestBodyKindCustomAnswer identifies the custom_answer branch.
+	AnswerRequestBodyKindCustomAnswer AnswerRequestBodyKind = "custom_answer"
+)
+
+// Kind returns the selected branch.
+func (u AnswerRequestBody) Kind() AnswerRequestBodyKind {
+	return u.kind
+}
+
+// NewAnswerRequestBodySelectedOption constructs AnswerRequestBody with the selected_option branch set.
+func NewAnswerRequestBodySelectedOption(v string) AnswerRequestBody {
+	return AnswerRequestBody{
+		kind:           AnswerRequestBodyKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// AsSelectedOption returns the value when the selected_option branch is selected.
+func (u AnswerRequestBody) AsSelectedOption() (_ string, ok bool) {
+	if u.kind != AnswerRequestBodyKindSelectedOption {
+		return
+	}
+	return u.selectedOption, true
+}
+
+// SetSelectedOption selects the selected_option branch and stores v.
+func (u *AnswerRequestBody) SetSelectedOption(v string) {
+	*u = AnswerRequestBody{
+		kind:           AnswerRequestBodyKindSelectedOption,
+		selectedOption: v,
+	}
+}
+
+// NewAnswerRequestBodyCustomAnswer constructs AnswerRequestBody with the custom_answer branch set.
+func NewAnswerRequestBodyCustomAnswer(v string) AnswerRequestBody {
+	return AnswerRequestBody{
+		kind:         AnswerRequestBodyKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// AsCustomAnswer returns the value when the custom_answer branch is selected.
+func (u AnswerRequestBody) AsCustomAnswer() (_ string, ok bool) {
+	if u.kind != AnswerRequestBodyKindCustomAnswer {
+		return
+	}
+	return u.customAnswer, true
+}
+
+// SetCustomAnswer selects the custom_answer branch and stores v.
+func (u *AnswerRequestBody) SetCustomAnswer(v string) {
+	*u = AnswerRequestBody{
+		kind:         AnswerRequestBodyKindCustomAnswer,
+		customAnswer: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AnswerRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AnswerRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AnswerRequestBodyKindSelectedOption),
+			string(AnswerRequestBodyKindCustomAnswer),
+		})
+	case AnswerRequestBodyKindSelectedOption:
+		return u.selectedOption, nil
+	case AnswerRequestBodyKindCustomAnswer:
+		return u.customAnswer, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AnswerRequestBodyKindSelectedOption),
+			string(AnswerRequestBodyKindCustomAnswer),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AnswerRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AnswerRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AnswerRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AnswerRequestBodyKindSelectedOption):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSelectedOption(v)
+	case string(AnswerRequestBodyKindCustomAnswer):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCustomAnswer(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AnswerRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AnswerRequestBodyKindSelectedOption),
+			string(AnswerRequestBodyKindCustomAnswer),
+		})
+	}
+	return nil
 }
 
 // ApprovalResponseBody holds exactly one of its branch values.
@@ -13824,8 +13984,24 @@ func NewAnswerDecisionRequestBody(p *highbay.AnswerDecisionPayload) *AnswerDecis
 	body := &AnswerDecisionRequestBody{
 		RequestRevision: p.RequestRevision,
 		DecisionKey:     p.DecisionKey,
-		SeenRevision:    p.SeenRevision,
-		Answer:          p.Answer,
+	}
+	if p.Answer.Kind() != "" {
+		switch string(p.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := p.Answer.AsSelectedOption()
+			obj := string(actual)
+
+			u := body.Answer
+			u.SetSelectedOption((string)(obj))
+			body.Answer = u
+		case "custom_answer":
+			actual, _ := p.Answer.AsCustomAnswer()
+			obj := string(actual)
+
+			u := body.Answer
+			u.SetCustomAnswer((string)(obj))
+			body.Answer = u
+		}
 	}
 	return body
 }
@@ -34027,6 +34203,9 @@ func ValidateStudioFlowStepItemResponseBody(body *StudioFlowStepItemResponseBody
 	if body.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
 	}
+	if body.Assumptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "body"))
+	}
 	if body.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", "body"))
 	}
@@ -34100,6 +34279,9 @@ func validateStudioFlowStepItemResponseBody(body *StudioFlowStepItemResponseBody
 	}
 	if body.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.Assumptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", path))
 	}
 	if body.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", path))

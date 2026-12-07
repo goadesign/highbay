@@ -57,6 +57,7 @@ import (
 	}
 	evalDir := filepath.Join(staged, "eval")
 	suiteMod := strings.Replace(mod["go.mod"], "module "+studioJourneyModule+"\n", "module "+studioJourneyModule+"/eval\n", 1) +
+		"\nrequire goa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
 		"\nrequire " + studioJourneyModule + " v0.0.0\nreplace " + studioJourneyModule + " => ..\n"
 	systemImport := "package design\n\nimport _ \"" + studioJourneyModule + "/design\"\n"
 	writeJourneyFile(t, filepath.Join(evalDir, "go.mod"), suiteMod)
@@ -228,7 +229,10 @@ var _ = Story("Routing", func() {
 			AsOutcome()
 		})
 		Decision("receipt", "What should the receipt say?", func() {
-			Option("Tracked", func() { NoStructuralChange() })
+			Option("Tracked", func() {
+				Commitment("The receipt says the request was tracked.")
+				NoStructuralChange()
+			})
 			DraftOption("Routed")
 		})
 		Example("ticket_receipt", "Receive a routing receipt", func() {

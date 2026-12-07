@@ -672,29 +672,6 @@ func isCompleteStudioDraft(sysEval *designeval.SystemEvaluation) bool {
 	return false
 }
 
-// decisionOptionsFingerprints maps each declared Decision key in sysEval to a
-// deterministic digest of its Prompt and Options so seen_revision checks stay
-// exact across arbitrary revision chains.
-func decisionOptionsFingerprints(sysEval *designeval.SystemEvaluation) map[string]string {
-	if sysEval == nil || len(sysEval.Decisions) == 0 {
-		return nil
-	}
-	out := make(map[string]string, len(sysEval.Decisions))
-	for _, dec := range sysEval.Decisions {
-		if dec == nil || dec.Key == "" {
-			continue
-		}
-		out[dec.Key] = jsonFingerprint(struct {
-			Prompt  string                                 `json:"prompt"`
-			Options []*genhighbay.StudioDecisionOptionItem `json:"options"`
-		}{
-			Prompt:  dec.Prompt,
-			Options: dec.Options,
-		})
-	}
-	return out
-}
-
 // skepticReviewedStatus returns "same_model_family" when guide and skeptic use
 // the same coding-agent client family (or only one client family is installed),
 // and "reviewed" otherwise.

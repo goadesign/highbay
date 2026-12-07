@@ -4156,6 +4156,9 @@ func ValidateStudioFlowStepItemTransport(body *StudioFlowStepItemTransport) (err
 	if body.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
 	}
+	if body.Assumptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "body"))
+	}
 	if body.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", "body"))
 	}

@@ -70,8 +70,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 		DecisionKey:     "d1",
-		SeenRevision:    card.RequestRevision,
-		Answer:          "opt1",
+		Answer:          genhighbay.NewAnswerSelectedOption("opt1"),
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())

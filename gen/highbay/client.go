@@ -1195,7 +1195,7 @@ func (c *Client) GetStudioSnapshot(ctx context.Context, p *GetStudioSnapshotPayl
 // AnswerDecision may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card or Decision exists with the given identifiers.
 //   - "conflict" (type *goa.ServiceError): request_revision is not the change's latest revision.
-//   - "unprocessable" (type *goa.ServiceError): The answer is blank or invalid.
+//   - "unprocessable" (type *goa.ServiceError): The selected option is not on the decision or has no commitment to authorize.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) AnswerDecision(ctx context.Context, p *AnswerDecisionPayload) (res *StudioSnapshotResult, err error) {

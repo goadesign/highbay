@@ -270,9 +270,6 @@ type (
 		// revisionTargets maps each 4-layer request_revision saved on this card to
 		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
 		revisionTargets map[string]map[string]string
-		// revisionDecisionOptions maps each 4-layer request_revision saved on this
-		// card to decision_key -> Prompt+Options digest for seen_revision checks.
-		revisionDecisionOptions map[string]map[string]string
 		// revisionOrder records saved request_revisions in chronological order so
 		// delayed Skeptic replays never overwrite newer revision findings.
 		revisionOrder []string
@@ -338,8 +335,6 @@ type (
 	// pre-answer StructuralSnapshot captured when the user answered a Decision
 	// so multi-revision Architect updates verify R_answered -> R_next accurately.
 	pendingDecisionOptionCheck struct {
-		// FlowKey is the Flow hosting the answered Decision.
-		FlowKey string `json:"flow_key"`
 		// Expectation holds the structural deltas declared on the chosen Option.
 		Expectation designeval.OptionExpectation `json:"expectation"`
 		// Before is the StructuralSnapshot at the revision where the answer was recorded.
@@ -1082,7 +1077,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		}
 	}
 	var revTargets map[string]map[string]string
-	var revDecOpts map[string]map[string]string
 	var revOrder []string
 	var draftSeq uint64
 	if snapshot.systemEval != nil {
@@ -1092,29 +1086,25 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 				rev: allTargetFingerprints(snapshot.systemEval),
 			}
 		}
-		if opts := decisionOptionsFingerprints(snapshot.systemEval); len(opts) > 0 {
-			revDecOpts = map[string]map[string]string{rev: opts}
-		}
 		revOrder = []string{rev}
 	}
 	if err := c.cards.save(storedChangeCard{
-		card:                    card,
-		owner:                   principal.ID,
-		designSource:            snapshot.designSource,
-		designDeps:              snapshot.designDeps,
-		stories:                 snapshot.stories,
-		architecture:            snapshot.architecture,
-		systemEval:              snapshot.systemEval,
-		goMod:                   snapshot.goMod,
-		madeFrom:                snapshot.madeFrom,
-		baselineCommit:          baselineCommit,
-		baselineDesignSource:    baselineDesignSource,
-		baselineEval:            baselineEval,
-		skepticStatus:           skepticStatus,
-		revisionTargets:         revTargets,
-		revisionDecisionOptions: revDecOpts,
-		revisionOrder:           revOrder,
-		draftSeq:                draftSeq,
+		card:                 card,
+		owner:                principal.ID,
+		designSource:         snapshot.designSource,
+		designDeps:           snapshot.designDeps,
+		stories:              snapshot.stories,
+		architecture:         snapshot.architecture,
+		systemEval:           snapshot.systemEval,
+		goMod:                snapshot.goMod,
+		madeFrom:             snapshot.madeFrom,
+		baselineCommit:       baselineCommit,
+		baselineDesignSource: baselineDesignSource,
+		baselineEval:         baselineEval,
+		skepticStatus:        skepticStatus,
+		revisionTargets:      revTargets,
+		revisionOrder:        revOrder,
+		draftSeq:             draftSeq,
 	}); err != nil {
 		unlockLocks()
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultStorageSave)))
