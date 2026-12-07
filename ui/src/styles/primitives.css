@@ -4,7 +4,7 @@
 }
 
 .highbay-visually-hidden,
-#highbay-checkpoint-status:not([data-connection-warning]) {
+#highbay-workspace-status:not([data-connection-warning]) {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -16,7 +16,7 @@
   border: 0;
 }
 
-#highbay-checkpoint-status[data-connection-warning] {
+#highbay-workspace-status[data-connection-warning] {
   margin: 0;
   padding: 0.35rem 1rem;
   font-size: 0.81rem;
@@ -43,25 +43,25 @@
 }
 
 /* Global notices sit above the workspace. */
-#highbay-checkpoint-root {
+#highbay-workspace-root {
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
 }
 
-#highbay-checkpoint-view[hidden] {
+#highbay-workspace-view[hidden] {
   display: none !important;
 }
 
-#highbay-checkpoint-notices:empty {
+#highbay-workspace-notices:empty {
   display: none;
 }
-#highbay-checkpoint-notices {
+#highbay-workspace-notices {
   flex: 0 0 auto;
   padding: 0.35rem 1rem 0;
 }
 
-#highbay-checkpoint-view {
+#highbay-workspace-view {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;

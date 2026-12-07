@@ -375,7 +375,7 @@ async function frameView(tab, frameId, sessionId) {
     );
     return await evaluate(
       tab,
-      "({ href: location.href, origin: location.origin, has_views_root: document.getElementById('highbay-checkpoint-root') !== null, text: (document.body ? document.body.innerText : '').slice(0, 300) })",
+      "({ href: location.href, origin: location.origin, has_views_root: document.getElementById('highbay-workspace-root') !== null, text: (document.body ? document.body.innerText : '').slice(0, 300) })",
       sessionId,
       executionContextId
     );
@@ -559,7 +559,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         views,
         `(() => {
           const panes = document.querySelector("main[data-view]");
-          const stage = document.getElementById("highbay-checkpoint-view");
+          const stage = document.getElementById("highbay-workspace-view");
           return {
             found: true,
             document_scroll_width: document.documentElement.scrollWidth,
@@ -916,7 +916,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     await until(tab, `!document.querySelector('#workspace-design-note button[type="submit"]').disabled`);
     await evaluate(tab, `document.querySelector('#workspace-design-note button[type="submit"]').click(), true`);
-    const sent = await until(tab, `document.querySelector('#highbay-checkpoint-status')?.textContent === "Correction sent to the Architect."`);
+    const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
     if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
     const posted = await until(tab, `document.querySelector('.workspace-messages')?.textContent.includes('Include only missed arrival scans.') &&
       document.querySelector('.workspace-messages')?.textContent.includes('Find parcels with a missing scan.')`);

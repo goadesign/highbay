@@ -730,8 +730,8 @@ func requireViewsPageTools(t *testing.T) string {
 	if err != nil {
 		missingPageTool(t, "node is required to exercise the views page")
 	}
-	if _, err := os.Stat("../../ui/checkpoint/node_modules/jsdom"); err != nil {
-		missingPageTool(t, "ui/checkpoint/node_modules is missing; run npm ci --prefix ui/checkpoint")
+	if _, err := os.Stat("../../ui/node_modules/jsdom"); err != nil {
+		missingPageTool(t, "ui/node_modules is missing; run npm ci --prefix ui")
 	}
 	return node
 }
@@ -751,7 +751,7 @@ func runViewsPageScriptWithTimeout(
 	require.NoError(t, err)
 	inputPath := filepath.Join(t.TempDir(), "input.json")
 	require.NoError(t, os.WriteFile(inputPath, raw, 0o600))
-	harness, err := filepath.Abs("../../ui/checkpoint/testing/page_harness.cjs")
+	harness, err := filepath.Abs("../../ui/testing/page_harness.cjs")
 	require.NoError(t, err)
 	harnessLiteral, err := json.Marshal(harness)
 	require.NoError(t, err)

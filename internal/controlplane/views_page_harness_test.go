@@ -95,8 +95,8 @@ const (
 )
 
 // requirePageTools returns the node binary the views page tests run. They
-// also need ui/checkpoint's installed packages (npm ci --prefix
-// ui/checkpoint), which tests never install themselves: installing writes
+// also need ui's installed packages (npm ci --prefix
+// ui), which tests never install themselves: installing writes
 // the source tree and races other test binaries reading it. Under CI=true a
 // missing tool fails the test, because CI installs both before running the
 // pages-* root groups; name every test that calls requirePageTools
@@ -109,8 +109,8 @@ func requirePageTools(t *testing.T) string {
 	if err != nil {
 		missingPageTool(t, "node is required to exercise the views page")
 	}
-	if _, err := os.Stat("../../ui/checkpoint/node_modules/jsdom"); err != nil {
-		missingPageTool(t, "ui/checkpoint/node_modules is missing; run npm ci --prefix ui/checkpoint")
+	if _, err := os.Stat("../../ui/node_modules/jsdom"); err != nil {
+		missingPageTool(t, "ui/node_modules is missing; run npm ci --prefix ui")
 	}
 	return node
 }
@@ -191,7 +191,7 @@ func pageControlPlane(t *testing.T, opts Options) *ControlPlane {
 }
 
 // runPageScript runs body, an async JavaScript function body, in node with
-// harness (ui/checkpoint/testing/page_harness.cjs), origin, and input in
+// harness (ui/testing/page_harness.cjs), origin, and input in
 // scope. It fails the test with the script's output when the script throws.
 func runPageScript(t *testing.T, ps *pageServer, input map[string]any, body string) {
 	t.Helper()
@@ -206,7 +206,7 @@ func runPageScriptWithTimeout(
 ) {
 	t.Helper()
 	node := requirePageTools(t)
-	harness, err := filepath.Abs("../../ui/checkpoint/testing/page_harness.cjs")
+	harness, err := filepath.Abs("../../ui/testing/page_harness.cjs")
 	require.NoError(t, err)
 	if input == nil {
 		input = map[string]any{}

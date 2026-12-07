@@ -12,7 +12,7 @@ import { generateTypesModule } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-const openApiPath = path.resolve(dirname, "../../gen/http/openapi3.json");
+const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const refusal = {
   name: "replay_conflict",
   message: "The submission key already saved different input.",
@@ -180,6 +180,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
   write("src/ui/index.ts", 'export { Button } from "./primitives";');
   write("src/styles/index.css", ".panel {}");
   write("src/features/brief/view.tsx", 'export const View = () => <section className="panel" />;');
+  write("src/features/project/view.tsx", "export const Other = () => null;");
   const check = () => checkWorkspaceArchitecture(root, "");
   assert.doesNotThrow(check);
 
@@ -195,11 +196,19 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'import { ModelViewer } from "@goadesign/model-viewer";', /through src\/ui/],
     [feature, 'const view = <div className="missing" />;', /No stylesheet declares \.missing/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
+    [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
+    ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],
   ]) {
     const target = write(name, source);
     assert.throws(check, error, name + " " + source);
     fs.unlinkSync(target);
   }
+  assert.throws(() => checkWorkspaceArchitecture(root, '<main id="highbay-checkpoint-view"></main>'), /Page shell/);
+  const nestedView = write("src/features/wrapper/panel/view.tsx", "export const View = () => null;");
+  assert.throws(check, /remove the wrapper around panel/);
+  fs.unlinkSync(nestedView);
+  fs.rmdirSync(path.dirname(nestedView));
+  fs.rmdirSync(path.dirname(path.dirname(nestedView)));
   write("src/ui/index.ts", 'export { Unknown } from "./primitives";');
   assert.throws(check, /document Unknown/);
   write("src/ui/index.ts", 'export * from "./primitives";');

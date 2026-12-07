@@ -92,10 +92,10 @@ function verdictAt(address: WorkspaceAddress, card: ChangeCardResult, waiting: W
 
 // bootstrapViewsPage owns session, navigation, and the saved state behind /views.
 export function bootstrapViewsPage() {
-  const rootElement = document.getElementById("highbay-checkpoint-root");
-  const viewElement = document.getElementById("highbay-checkpoint-view");
-  const statusElement = document.getElementById("highbay-checkpoint-status");
-  const noticesElement = document.getElementById("highbay-checkpoint-notices");
+  const rootElement = document.getElementById("highbay-workspace-root");
+  const viewElement = document.getElementById("highbay-workspace-view");
+  const statusElement = document.getElementById("highbay-workspace-status");
+  const noticesElement = document.getElementById("highbay-workspace-notices");
   if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
   const root = rootElement;
   const view = viewElement;

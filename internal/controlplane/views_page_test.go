@@ -92,7 +92,7 @@ await control(origin, "reply", {
   key: "GET /change-updates", status: 500,
   body: { name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true },
 });
-await until(() => send().disabled && page.text("#highbay-checkpoint-notices").includes("Reconnecting"),
+await until(() => send().disabled && page.text("#highbay-workspace-notices").includes("Reconnecting"),
   "the outage did not pause sending");
 await control(origin, "act", { key: "revise" });
 const key = "GET /changes/" + input.change;
@@ -559,7 +559,7 @@ await control(origin, "reply", {
   key: "GET /change-updates", status: 500,
   body: { name: "fault", id: "x", message: "The connection failed.", temporary: false, timeout: false, fault: true },
 });
-await until(() => page.text("#highbay-checkpoint-notices").includes("Reconnecting") &&
+await until(() => page.text("#highbay-workspace-notices").includes("Reconnecting") &&
   page.$("[data-brief-form] button[type=submit]").disabled, "the outage did not disable sending");
 expect(field.value === "Track parcels.", "the draft changed during the outage");
 const reads = page.sent("GET", "/workspace/overview").length;

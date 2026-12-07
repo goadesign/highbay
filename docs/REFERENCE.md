@@ -3964,7 +3964,7 @@ go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneW
 │   ├── abspath/, renameat/, shquote/, gitenv/, modelsettings/ # Paths, atomic renames, shell quoting, Git and model provider environment
 │   └── testmodule/              # Go module fixtures for tests
 ├── story/                       # The Story language (dsl/, expr/) and Pulse (pulse/), a separate Go module
-├── ui/checkpoint/               # Views page source; build.mjs writes checkpoint.html, its types and its script digest
+├── ui/               # Views page source; build.mjs writes views.html, its types and its script digest
 └── verify/
     ├── candidate/               # Builds and runs agent-written code: pinning, environment, process groups
     ├── service/                 # Listener contract between generated service commands and verification

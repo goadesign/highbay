@@ -215,7 +215,7 @@ evidence.
     interfaces—never handwritten `http.NewRequest`, URL concatenation, or
     duplicate JSON structs.
 - **Codegen-time specialization (partial evaluation):** In generators
-  (`internal/scaffold`, `ui/checkpoint/build.mjs`, `story`, and Goa/Goa-AI
+  (`internal/scaffold`, `ui/build.mjs`, `story`, and Goa/Goa-AI
   templates), decide every static branch, name, type ref (`NameScope`), import,
   and metadata artifact at generation time. Emit only the selected code—never
   emit runtime type reflection, JSON Schema walks, string-concatenated type
@@ -276,8 +276,8 @@ evidence.
 - **Never hand-edit generated files:**
   - `gen/`
   - `internal/targetprompt/gen/`
-  - `ui/checkpoint/src/types.ts`
-  - `internal/controlplane/checkpoint.html`
+  - `ui/src/types.ts`
+  - `internal/controlplane/views.html`
   - `internal/controlplane/views_page_script_gen.go`
 
   Regenerate with the module-pinned generator (closing stdin):
@@ -285,13 +285,13 @@ evidence.
   ```sh
   go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design </dev/null
   go run goa.design/goa/v3/cmd/goa gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
-  node ui/checkpoint/build.mjs </dev/null
-  node ui/checkpoint/build.mjs --check </dev/null
+  node ui/build.mjs </dev/null
+  node ui/build.mjs --check </dev/null
   ```
 
   Examples under `examples/` are separate Go modules; run each affected module's
   pinned generator from its own directory using its Go import path.
-- **Browser UI (`ui/checkpoint/`):** Consume generated `types.ts` routes,
+- **Browser UI (`ui/`):** Consume generated `types.ts` routes,
   request types, and closed validators directly—never use `any`, type casts,
   module augmentation, duplicate enums, or parallel handwritten `fetch`
   transports; narrow external `unknown` immediately. Reuse shared UI primitives
@@ -324,7 +324,7 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 | Starter generation | `go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null` |
 | `hc` integration (opt-in) | `go test -race -count=1 -tags herdr -run TestHC ./internal/hc ./cmd/highbay </dev/null` |
 | Views page policy, session, or layout (opt-in) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
-| Views page TypeScript | `npm --prefix ui/checkpoint run typecheck </dev/null` |
+| Views page TypeScript | `npm --prefix ui run typecheck </dev/null` |
 
 - **One owning test per contract:** Test each invariant once at the cheapest
   layer that observes it; forwarding layers (`verifyrun`, `controlplane`,
