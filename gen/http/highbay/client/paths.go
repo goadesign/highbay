@@ -169,6 +169,21 @@ func StartTeamAgentsHighbayPath() string {
 	return "/team/agents"
 }
 
+// StartTeamRoleHighbayPath returns the URL path to the highbay service start_team_role HTTP endpoint.
+func StartTeamRoleHighbayPath(role string) string {
+	return fmt.Sprintf("/team/roles/%v/start", role)
+}
+
+// SetParallelBuilderLimitHighbayPath returns the URL path to the highbay service set_parallel_builder_limit HTTP endpoint.
+func SetParallelBuilderLimitHighbayPath() string {
+	return "/team/parallel-builders"
+}
+
+// SetTeamAgentChoiceHighbayPath returns the URL path to the highbay service set_team_agent_choice HTTP endpoint.
+func SetTeamAgentChoiceHighbayPath(role string) string {
+	return fmt.Sprintf("/team/roles/%v/choice", role)
+}
+
 // RestartTeamRoleHighbayPath returns the URL path to the highbay service restart_team_role HTTP endpoint.
 func RestartTeamRoleHighbayPath(role string) string {
 	return fmt.Sprintf("/team/roles/%v/restart", role)

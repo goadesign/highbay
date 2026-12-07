@@ -44,6 +44,7 @@ const types = require(validatorsPath);
 
 const overview = { version: "version", designing: [], building: [], merged: [], waiting: [], unreadable: [], build_paused: false };
 const base = { team: "bounds", channel: "#bounds", roles: [], saved_choices: {}, dismissed_notices: [], chorus_status: "connected",
+  max_parallel_builders: 4,
   integer_min: 0, integer_max: 2, integer_between: 0,
   number_min: 0.25, number_max: 0.75, number_between: 0 };
 // Values immediately outside, at and inside each inclusive boundary cover both

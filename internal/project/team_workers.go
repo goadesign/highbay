@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -50,8 +51,6 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 			return nil, invalidWorkerChoice()
 		}
 		wanted = append(wanted, s.skeptic(record, roles))
-	} else if assignments.SkepticHasWork {
-		wanted = append(wanted, s.skeptic(record, roles))
 	}
 	if assignments.BuildIdentity != nil && !assignments.Merged && !assignments.Dropped {
 		for _, role := range roles {
@@ -75,7 +74,7 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 		}
 		return s.teamResult(record, roles, "No build workers need work."), nil
 	}
-	if err := s.startRoles(ctx, record, roles, wanted, choices, explicitGuide); err != nil {
+	if err := s.startRoles(ctx, record, roles, wanted, choices, requested, explicitGuide); err != nil {
 		return nil, err
 	}
 	record, roles = s.currentTeam()
@@ -101,7 +100,7 @@ func (s *Server) EnsureSkeptic(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.startRoles(ctx, record, roles, []teamRole{target}, choices, false); err != nil {
+	if err := s.startRoles(ctx, record, roles, []teamRole{target}, choices, nil, false); err != nil {
 		return err
 	}
 	if s.team.wakeAssignments != nil {
@@ -143,6 +142,57 @@ func (s *Server) StopWorkers(ctx context.Context, build controlplane.BuildIdenti
 	}
 	s.team.lastStopped = build
 	return nil
+}
+
+// StartRole starts only the selected role. It reads terminal state and any
+// worker assignment under the same operation lock used by other starts and
+// refuses an already running or externally attached session.
+func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePayload) error {
+	ctx, cancel := s.acceptedTeamContext(ctx)
+	defer cancel()
+	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.start_role")
+	defer span.End()
+	span.SetAttributes(attribute.String("team.role", p.Role))
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
+	if (p.Role == "builder") != (p.ServiceKey != nil) {
+		return genhighbay.MakeUnprocessable(errors.New("choose a service for a Builder, or a role without a service"))
+	}
+	record, roles := s.currentTeam()
+	target, err := s.startableRole(ctx, record, roles, p.Role, p.ServiceKey)
+	if err != nil {
+		return err
+	}
+	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
+	if err != nil {
+		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
+	}
+	terminals, err := s.listWorkerTerminals(ctx, client, target)
+	if err != nil {
+		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
+	}
+	for _, terminal := range terminals {
+		if terminal.State == hc.StateLive && (terminal.Labels[labelManaged] != "true" ||
+			hc.RoleRunning(terminal, s.team.dependencies.Shell)) {
+			return genhighbay.MakeConflict(errors.New("this agent is already running"))
+		}
+	}
+	if len(terminals) == 0 && !workerRole(target.Role) && s.team.observed.guidePresent(s.now(), target.Handle) {
+		return genhighbay.MakeConflict(errors.New("this agent is running in an attached session"))
+	}
+	requested := map[string]*genhighbay.RoleAgentChoice{}
+	if p.Choice != nil {
+		requested[target.Role] = p.Choice
+	}
+	wanted := []teamRole{target}
+	choices, err := s.resolveChoices(ctx, wanted, requested)
+	if err != nil {
+		return err
+	}
+	return s.launchRoles(ctx, client, record, wanted, choices, requested)
 }
 
 // RestartRole ends the terminal Highbay started for role, if any, and starts
@@ -335,7 +385,7 @@ func (s *Server) restartTargetLocked(
 	if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	return s.startRoles(ctx, record, roles, []teamRole{target}, choices, false)
+	return s.startRoles(ctx, record, roles, []teamRole{target}, choices, explicit, false)
 }
 
 // startRoles starts a terminal for each wanted role that has no running
@@ -344,7 +394,7 @@ func (s *Server) restartTargetLocked(
 // alone. The team lock is held.
 func (s *Server) startRoles(
 	ctx context.Context, record Record, allRoles, wanted []teamRole,
-	choices map[string]*genhighbay.RoleAgentChoice, refuseRunningGuide bool,
+	choices, requested map[string]*genhighbay.RoleAgentChoice, refuseRunningGuide bool,
 ) error {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -375,22 +425,35 @@ func (s *Server) startRoles(
 	if len(missing) == 0 {
 		return nil
 	}
+	return s.launchRoles(ctx, client, record, missing, choices, requested)
+}
+
+// launchRoles registers and starts the roles whose eligibility and terminal
+// state have already been checked. The team operation lock is held.
+func (s *Server) launchRoles(
+	ctx context.Context, client TeamTerminals, record Record, missing []teamRole,
+	choices, requested map[string]*genhighbay.RoleAgentChoice,
+) error {
 	if err := s.prepareWorkerTrust(ctx, record, missing, choices, true); err != nil {
 		return err
 	}
 	if err := s.saveTeamName(ctx, record.Team); err != nil {
 		return userTeamError(err)
 	}
-	started := make(map[string]*genhighbay.RoleAgentChoice, len(missing))
+	saved := make(map[string]*genhighbay.RoleAgentChoice)
 	for _, role := range missing {
 		if role.Role == "guide" || role.Role == "skeptic" {
 			if _, err := s.registerAgent(role.Handle, agentRecord{Role: role.Role, Folder: role.Folder}); err != nil {
 				return userTeamError(stateUnavailable(ctx, "register_"+role.Role, err))
 			}
 		}
-		started[role.Role] = choices[role.Role]
+		if choice, explicit := requested[role.Role]; explicit {
+			saved[role.Role] = choice
+		}
 	}
-	if err := s.saveChoices(ctx, started); err != nil {
+	// Resolved defaults are launch facts. Saving one here could overwrite a
+	// preference the user set while the terminal was being prepared.
+	if err := s.saveChoices(ctx, saved); err != nil {
 		return err
 	}
 	for _, role := range missing {
@@ -399,6 +462,35 @@ func (s *Server) startRoles(
 		}
 	}
 	return nil
+}
+
+// startableRole resolves a design role or a worker with the named current
+// assignment. It uses the assignment owner's read for the service binding.
+func (s *Server) startableRole(
+	ctx context.Context, record Record, roles []teamRole, role string, serviceKey *string,
+) (teamRole, error) {
+	if role == "guide" {
+		return s.guide(record, roles), nil
+	}
+	assignments, err := s.readAssignments(ctx)
+	if err != nil {
+		return teamRole{}, userTeamError(stateUnavailable(ctx, "assignments", err))
+	}
+	if role == "skeptic" && assignments.SkepticHasWork {
+		return s.skeptic(record, roles), nil
+	}
+	if assignments.BuildIdentity != nil && !assignments.Merged && !assignments.Dropped {
+		for _, current := range roles {
+			if current.Role != role || !assignments.HasWorkForWorker(role, current.Handle) {
+				continue
+			}
+			if serviceKey != nil && assignments.WorkerSlices[current.Handle] != *serviceKey {
+				continue
+			}
+			return current, nil
+		}
+	}
+	return teamRole{}, genhighbay.MakeConflict(errors.New("this agent no longer has the selected build assignment"))
 }
 
 // startRole clears what is left of the role's earlier terminals and starts a
@@ -426,6 +518,14 @@ func (s *Server) startRole(
 	}
 	labels := roleLabels(record, role)
 	labels[labelManaged] = "true"
+	labels[labelLaunchClient] = choice.Client
+	labels[labelLaunchSkipPermissions] = strconv.FormatBool(choice.Yolo)
+	if choice.Model != nil {
+		labels[labelLaunchModel] = *choice.Model
+	}
+	if choice.Thinking != nil {
+		labels[labelLaunchEffort] = *choice.Thinking
+	}
 	s.team.observed.clearWorkerActivity(role)
 	_, err = client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
@@ -442,11 +542,7 @@ func (s *Server) startRole(
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
 	if role.Role == "guide" {
-		var clientFamily string
-		if choice != nil {
-			clientFamily = choice.Client
-		}
-		s.team.observed.guideBegan(clientFamily)
+		s.team.observed.guideBegan(choice.Client)
 	}
 	return nil
 }

@@ -78,19 +78,25 @@ var BegunChange = Type("BegunChange", func() {
 // briefMethods declares the browser and Architect inputs to the same change-start operation.
 func briefMethods() {
 	Method("submit_brief", func() {
-		Description("Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.")
+		Description("Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.")
 		Payload(func() {
 			Attribute("submission_key", String, "Browser-generated UUID kept with this draft until the save is confirmed.", func() { Format(FormatUUID) })
 			Attribute("brief", String, "The person's words describing the change.", func() { Pattern(nonBlank) })
 			Attribute("attachments", ArrayOf(TeamMessageAttachment), "Files supplied with the brief, or an empty list when there are none.", func() { MaxLength(5) })
+			Attribute("architect_choice", RoleAgentChoice, "Launch settings for a missing managed Architect. Omit to use the project's current choice. An already running Architect keeps its settings.")
+			Attribute("skeptic_choice", RoleAgentChoice, "Settings for Highbay to use on the Skeptic's next launch when there is a proposal to review. Omit to keep the project's current choice.")
 			Required("submission_key", "brief", "attachments")
 		})
 		Result(SubmittedBrief)
 		Error("conflict", ErrorResult, "This submission key already saved different words or files.")
+		Error("unprocessable", ErrorResult, "A supplied design agent choice does not match a supported installed client and its options.")
+		Error("team_unavailable", ErrorResult, "Highbay could not save the supplied design agent preferences before accepting the brief.")
 		HTTP(func() {
 			POST("/changes/briefs")
 			Response(StatusCreated)
 			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("recover_brief_submission", func() {
@@ -120,7 +126,7 @@ func briefMethods() {
 		})
 	})
 	Method("send_brief_to_architect", func() {
-		Description("Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.")
+		Description("Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.")
 		Payload(func() {
 			Attribute("change_id", String, "Server-issued change identifier.", func() { MinLength(1) })
 			Required("change_id")

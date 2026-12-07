@@ -743,6 +743,9 @@ func marshalProjectTeamRoleStateToTeamRoleStateResponseBody(v *project.TeamRoleS
 	if v.Choice != nil {
 		res.Choice = marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v.Choice)
 	}
+	if v.Launched != nil {
+		res.Launched = marshalProjectManagedAgentLaunchToManagedAgentLaunchResponseBody(v.Launched)
+	}
 
 	return res
 }
@@ -757,6 +760,20 @@ func marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v *project.RoleA
 		Model:    v.Model,
 		Thinking: v.Thinking,
 		Yolo:     v.Yolo,
+	}
+
+	return res
+}
+
+// marshalProjectManagedAgentLaunchToManagedAgentLaunchResponseBody builds a
+// value of type *ManagedAgentLaunchResponseBody from a value of type
+// *project.ManagedAgentLaunch.
+func marshalProjectManagedAgentLaunchToManagedAgentLaunchResponseBody(v *project.ManagedAgentLaunch) *ManagedAgentLaunchResponseBody {
+	res := &ManagedAgentLaunchResponseBody{
+		Client:          v.Client,
+		Model:           v.Model,
+		Thinking:        v.Thinking,
+		SkipPermissions: v.SkipPermissions,
 	}
 
 	return res

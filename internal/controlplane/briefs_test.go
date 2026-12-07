@@ -2,12 +2,14 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
@@ -50,8 +52,10 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: owner, Service: team}}
 	cp := newControlPlane(t, opts)
 	payload := &genhighbay.SubmitBriefPayload{
-		SubmissionKey: "4b06ff63-7dbd-4ca2-a75a-36378c167308",
-		Brief:         "  Track parcels by carrier.\n",
+		SubmissionKey:   "4b06ff63-7dbd-4ca2-a75a-36378c167308",
+		Brief:           "  Track parcels by carrier.\n",
+		ArchitectChoice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex", Yolo: true},
+		SkepticChoice:   &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Yolo: true},
 		Attachments: []*genhighbay.TeamMessageAttachment{{
 			Name: "sample.txt", MediaType: "text/plain", Data: []byte("sample"),
 		}},
@@ -79,8 +83,14 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	changeID := accepted.brief.ChangeID
 	team.mu.Lock()
 	wakes := slices.Clone(team.calls)
+	choices := team.choices
 	team.mu.Unlock()
 	assert.Equal(t, 1, slicesCount(wakes, "wake:"+changeID))
+	assert.Equal(t, 1, slicesCount(wakes, "save-choices"))
+	assert.Less(t, slices.Index(wakes, "save-choices"), slices.Index(wakes, "wake:"+changeID))
+	assert.Equal(t, map[string]*genhighbay.RoleAgentChoice{
+		"guide": payload.ArchitectChoice, "skeptic": payload.SkepticChoice,
+	}, choices)
 
 	payload.Attachments[0].Data = []byte("edited")
 	_, err = cp.SubmitBrief(user, payload)
@@ -88,7 +98,15 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	require.NoError(t, cp.Close())
 
 	// The new server already has the accepted brief, although the first reply was lost.
-	opts.Team = &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}
+	newTeam := &teamServiceFixture{
+		validateChoices: func(context.Context) error {
+			return genhighbay.MakeUnprocessable(errors.New("the original client is no longer installed"))
+		},
+		choices: map[string]*genhighbay.RoleAgentChoice{
+			"guide": {Client: "opencode", Program: "/bin/opencode"},
+		},
+	}
+	opts.Team = &TeamBinding{Owner: owner, Service: newTeam}
 	reopened := newControlPlane(t, opts)
 	key := &genhighbay.RecoverBriefSubmissionPayload{SubmissionKey: payload.SubmissionKey}
 	recovery, err := reopened.RecoverBriefSubmission(user, key)
@@ -112,6 +130,12 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, browserRead.ArchitectReadAt)
 	require.NoError(t, reopened.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: changeID}))
+	newTeam.mu.Lock()
+	retried := slices.Clone(newTeam.calls)
+	current := newTeam.choices["guide"]
+	newTeam.mu.Unlock()
+	assert.NotContains(t, retried, "save-choices")
+	assert.Equal(t, "opencode", current.Client, "a retry keeps the newer project preference")
 	_, err = reopened.GetBrief(builder, &genhighbay.GetBriefPayload{ChangeID: changeID})
 	assertServiceError(t, err, "forbidden")
 	opened, err := reopened.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
@@ -130,6 +154,53 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	require.Len(t, afterRead.Designing, 1)
 	assert.NotNil(t, afterRead.Designing[0].ArchitectReadAt)
 	assert.Equal(t, version.Version, afterRead.Version)
+}
+
+// TestBriefReadDuringAgentChoiceProbe makes an installed-client check wait while
+// an existing brief is read. Publishing the new brief can wait for the probe.
+func TestBriefReadDuringAgentChoiceProbe(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	probe, release := context.WithCancel(t.Context())
+	defer release()
+	entered := make(chan struct{})
+	team := &teamServiceFixture{validateChoices: func(context.Context) error {
+		close(entered)
+		<-probe.Done()
+		return nil
+	}}
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: team}})
+	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
+	saved, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "861c53fc-5f12-4a8f-8aeb-15727c6d6518", Brief: "List today's parcels.",
+	})
+	require.NoError(t, err)
+	submitted := make(chan error, 1)
+	go func() {
+		_, err := cp.SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+			SubmissionKey: "eb1d40b5-1205-4e3b-8fa1-6ff00d06391b", Brief: "Show missing scans.",
+			ArchitectChoice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+		})
+		submitted <- err
+	}()
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("submission never reached the installed-client probe")
+	}
+	read := make(chan error, 1)
+	go func() {
+		_, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: saved.ChangeID})
+		read <- err
+	}()
+	select {
+	case err := <-read:
+		assert.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Error("the existing brief was blocked by the installed-client probe")
+	}
+	release()
+	require.NoError(t, <-submitted)
 }
 
 // TestBeginChangeReusesUnproposedBrief confirms that only the first proposal moves a

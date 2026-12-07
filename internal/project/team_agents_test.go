@@ -52,15 +52,16 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, record.Team, team.Team)
 	require.Len(t, fakes.core.runs, 2)
-	for i, want := range []struct{ role, folder, program string }{
-		{"builder", builder, "/bin/codex"},
-		{"test_writer", tests, "/bin/claude"},
+	for i, want := range []struct{ role, folder, client, program string }{
+		{"builder", builder, "codex", "/bin/codex"},
+		{"test_writer", tests, "claude", "/bin/claude"},
 	} {
 		run := fakes.core.runs[i]
 		handle := teamName(want.role, record.ID)
 		assert.Equal(t, want.folder, run.Cwd)
 		assert.Equal(t, map[string]string{
 			labelProject: record.ID, labelRole: want.role, labelManaged: "true",
+			labelLaunchClient: want.client, labelLaunchSkipPermissions: "false",
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
 		}, run.Labels)
 		assert.Equal(t, []string{want.program, "--", roleFirstMessage(teamRole{Role: want.role, Handle: handle, Folder: want.folder}, record.Team)}, run.Argv)
@@ -70,7 +71,7 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	}
 	assert.Len(t, fakes.trust, 2, "trust is prepared for each agent about to start")
 	assert.Equal(t, record.Team, server.state.Record.Team, "the team name is saved at its first use")
-	assert.Equal(t, roleChoice{Client: "codex", Program: "/bin/codex"}, server.state.Record.SavedChoices["builder"])
+	assert.NotContains(t, server.state.Record.SavedChoices, "builder", "a default launch saves no explicit preference")
 
 	_, err = server.StartAgents(userContext(server.state), nil)
 	require.NoError(t, err)
@@ -507,7 +508,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, server.state.SkepticDir(), skepticRun.Cwd)
 		assert.Equal(t, "/bin/codex", skepticRun.Argv[0], "skeptic must choose codex when guide already uses claude")
 		assert.Equal(t, agentRecord{Role: "skeptic", Folder: server.state.SkepticDir()}, server.state.Record.Agents[skepticHandle])
-		assert.Equal(t, roleChoice{Client: "codex", Program: "/bin/codex"}, server.state.Record.SavedChoices["skeptic"])
+		assert.NotContains(t, server.state.Record.SavedChoices, "skeptic")
 
 		// Discover from inside SkepticDir resolves back to the owning project State.
 		discovered, err := Discover(filepath.Dir(server.state.Dir), server.state.SkepticDir())

@@ -128,10 +128,11 @@ func newFakeCore() *fakeCore {
 // first message.
 func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 	fakes := &teamFakes{core: newFakeCore(), chorus: &fakeChorus{view: &genchorus.SwarmView{Etag: "0"}}}
+	claudePermissions := "Bypasses Claude Code tool permission checks in this project folder."
 	agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
 		return []*genhighbay.InstalledAgentOption{
 			{Client: "claude", Program: "/bin/claude", Title: "Claude Code", ModelSupported: true,
-				ThinkingSupported: true, YoloSupported: true, Models: []*genhighbay.InstalledAgentModel{},
+				ThinkingSupported: true, YoloSupported: true, YoloEffect: &claudePermissions, Models: []*genhighbay.InstalledAgentModel{},
 				DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 			{Client: "codex", Program: "/bin/codex", Title: "Codex", ModelSupported: true,
 				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},

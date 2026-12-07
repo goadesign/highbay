@@ -180,6 +180,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge", "set_build_queue", "set_build_paused",
 		"get_team_conversation", "send_team_message", "restart_team_role",
+		"start_team_role", "set_parallel_builder_limit", "set_team_agent_choice",
 		"create_terminal_ticket", "attach_role_terminal",
 		"answer_decision", "save_diagram_layout", "write_baseline_layout",
 		"submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect"}

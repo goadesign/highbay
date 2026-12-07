@@ -191,12 +191,13 @@ func TestReleaseTargetRefusesNonRegularFiles(t *testing.T) {
 // ReadTeam returns this test host's empty team.
 func (f *workflowTeamFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot, error) {
 	return &genhighbay.TeamSnapshot{
-		Team:             "test-workflow",
-		Channel:          "#test-workflow",
-		Roles:            []*genhighbay.TeamRoleState{},
-		SavedChoices:     map[string]*genhighbay.RoleAgentChoice{},
-		DismissedNotices: []string{},
-		ChorusStatus:     "unavailable",
+		Team:                "test-workflow",
+		Channel:             "#test-workflow",
+		Roles:               []*genhighbay.TeamRoleState{},
+		SavedChoices:        map[string]*genhighbay.RoleAgentChoice{},
+		DismissedNotices:    []string{},
+		ChorusStatus:        "unavailable",
+		MaxParallelBuilders: 4,
 	}, nil
 }
 
@@ -216,6 +217,23 @@ func (f *workflowTeamFixture) SendMessage(
 
 // WakeArchitect refuses because the test host has no channel or managed agent.
 func (f *workflowTeamFixture) WakeArchitect(context.Context, string) error {
+	return errors.New("the test host runs no agents")
+}
+
+// PrepareAgentChoices refuses because the test host runs no coding agents.
+func (f *workflowTeamFixture) PrepareAgentChoices(
+	context.Context, map[string]*genhighbay.RoleAgentChoice,
+) (func() error, error) {
+	return nil, errors.New("the test host runs no agents")
+}
+
+// StartRole refuses because the test host runs no coding agents.
+func (f *workflowTeamFixture) StartRole(context.Context, *genhighbay.StartTeamRolePayload) error {
+	return errors.New("the test host runs no agents")
+}
+
+// SaveParallelBuilderLimit refuses because the test host has no live team.
+func (f *workflowTeamFixture) SaveParallelBuilderLimit(context.Context, int) error {
 	return errors.New("the test host runs no agents")
 }
 
@@ -254,8 +272,11 @@ func (f *workflowTeamFixture) StartAgents(
 }
 
 // ListAgentOptions reports that this fixture has no installed clients.
-func (f *workflowTeamFixture) ListAgentOptions(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-	return []*genhighbay.InstalledAgentOption{}, nil
+func (f *workflowTeamFixture) ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
+	return &genhighbay.ListTeamAgentOptionsResult{
+		Agents:           []*genhighbay.InstalledAgentOption{},
+		SuggestedChoices: map[string]*genhighbay.RoleAgentChoice{},
+	}, nil
 }
 
 // ListInstalledAgentClients reports no installed client families.

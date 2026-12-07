@@ -27,7 +27,7 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 	}
 	key := strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(principal.ID, "browser", key, 0)
-	brief, created, err := c.acceptBrowserBrief(principal.ID, changeID, key, p)
+	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p)
 	if err != nil {
 		return nil, err
 	}
@@ -165,9 +165,17 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 
 // acceptBrowserBrief validates a replay against the immutable request under the store lock.
 func (c *ControlPlane) acceptBrowserBrief(
-	owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
+	ctx context.Context, owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
 ) (briefRecord, bool, error) {
 	attachments := briefAttachmentInfo(p.Attachments)
+	choices := make(map[string]*genhighbay.RoleAgentChoice, 2)
+	if p.ArchitectChoice != nil {
+		choices["guide"] = p.ArchitectChoice
+	}
+	if p.SkepticChoice != nil {
+		choices["skeptic"] = p.SkepticChoice
+	}
+	saveChoices := c.prepareAgentChoices(ctx, choices)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(changeID)
@@ -184,6 +192,13 @@ func (c *ControlPlane) acceptBrowserBrief(
 	brief = briefRecord{
 		ChangeID: changeID, Owner: owner, SubmissionKey: key,
 		Brief: p.Brief, Attachments: attachments, SubmittedAt: time.Now().UTC(),
+	}
+	// An accepted brief proves the preferences have been saved. A repeated
+	// submission already returned above and cannot overwrite a newer choice.
+	if saveChoices != nil {
+		if err := saveChoices(); err != nil {
+			return briefRecord{}, false, err
+		}
 	}
 	if err := c.cards.saveBrief(brief, p.Attachments); err != nil {
 		return briefRecord{}, false, err

@@ -87,6 +87,10 @@ type ConfirmIntentRequestBody struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `form:"waive_skeptic,omitempty" json:"waive_skeptic,omitempty" xml:"waive_skeptic,omitempty"`
+	// Project preferences for Builder and Tester launches. A new agreement saves
+	// the supplied choices before it is published. The next launch reads the
+	// current preference.
+	BuildChoices map[string]*RoleAgentChoiceRequestBody `form:"build_choices,omitempty" json:"build_choices,omitempty" xml:"build_choices,omitempty"`
 }
 
 // DeclineRevisionRequestBody is the type of the "highbay" service
@@ -260,6 +264,28 @@ type StartTeamAgentsRequestBody struct {
 	Choices map[string]*RoleAgentChoiceRequestBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
 }
 
+// StartTeamRoleRequestBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP request body.
+type StartTeamRoleRequestBody struct {
+	// New preference for this role. Otherwise use the project's current preference
+	// or installed default.
+	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+}
+
+// SetParallelBuilderLimitRequestBody is the type of the "highbay" service
+// "set_parallel_builder_limit" endpoint HTTP request body.
+type SetParallelBuilderLimitRequestBody struct {
+	// Parallel Builder maximum for future builds.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty" xml:"limit,omitempty"`
+}
+
+// SetTeamAgentChoiceRequestBody is the type of the "highbay" service
+// "set_team_agent_choice" endpoint HTTP request body.
+type SetTeamAgentChoiceRequestBody struct {
+	// New launch preference for the selected role.
+	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+}
+
 // RestartTeamRoleRequestBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP request body.
 type RestartTeamRoleRequestBody struct {
@@ -321,6 +347,12 @@ type SubmitBriefRequestBody struct {
 	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
 	// Files supplied with the brief, or an empty list when there are none.
 	Attachments []*TeamMessageAttachmentRequestBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
+	// Launch settings for a missing managed Architect. Omit to use the project's
+	// current choice. An already running Architect keeps its settings.
+	ArchitectChoice *RoleAgentChoiceRequestBody `form:"architect_choice,omitempty" json:"architect_choice,omitempty" xml:"architect_choice,omitempty"`
+	// Settings for Highbay to use on the Skeptic's next launch when there is a
+	// proposal to review. Omit to keep the project's current choice.
+	SkepticChoice *RoleAgentChoiceRequestBody `form:"skeptic_choice,omitempty" json:"skeptic_choice,omitempty" xml:"skeptic_choice,omitempty"`
 }
 
 // BeginChangeRequestBody is the type of the "highbay" service "begin_change"
@@ -340,8 +372,9 @@ type StartBuildRequestBody struct {
 	// building it again. Required while no verification of the open build has
 	// passed, and validated against the current open build whenever supplied.
 	Replaces *ReplacedBuildRequestBody `form:"replaces,omitempty" json:"replaces,omitempty" xml:"replaces,omitempty"`
-	// Choices for missing workers. Omitted and empty both use saved choices then
-	// installed cross-family defaults. Never launches or changes the guide.
+	// Builder and Tester preferences saved before the build is published. Missing
+	// workers launch with the current preferences or installed cross-family
+	// defaults. This input never changes or starts a design role.
 	Choices map[string]*RoleAgentChoiceRequestBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
 }
 
@@ -1305,6 +1338,8 @@ type GetTeamResponseBody struct {
 	Roles []*TeamRoleStateResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// Saved client choices by role.
 	SavedChoices map[string]*RoleAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
+	// Maximum number of Builder terminals a new build may use.
+	MaxParallelBuilders int `form:"max_parallel_builders" json:"max_parallel_builders" xml:"max_parallel_builders"`
 	// Dismissed project notices.
 	DismissedNotices []string `form:"dismissed_notices" json:"dismissed_notices" xml:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
@@ -1387,6 +1422,9 @@ type ListTeamAgentOptionsResponseBody struct {
 	// Worker roles a new review or build uses with the project's current
 	// verification settings.
 	BuildRoles []string `form:"build_roles" json:"build_roles" xml:"build_roles"`
+	// Choices Highbay would use for newly started roles with this installed
+	// inventory. Empty when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoiceResponseBody `form:"suggested_choices" json:"suggested_choices" xml:"suggested_choices"`
 }
 
 // OpenViewsResponseBody is the type of the "highbay" service "open_views"
@@ -2377,6 +2415,25 @@ type ConfirmIntentConflictResponseBody struct {
 // ConfirmIntentUnprocessableResponseBody is the type of the "highbay" service
 // "confirm_intent" endpoint HTTP response body for the "unprocessable" error.
 type ConfirmIntentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfirmIntentTeamUnavailableResponseBody is the type of the "highbay"
+// service "confirm_intent" endpoint HTTP response body for the
+// "team_unavailable" error.
+type ConfirmIntentTeamUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -4549,6 +4606,174 @@ type StartTeamAgentsForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// StartTeamRoleConflictResponseBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP response body for the "conflict" error.
+type StartTeamRoleConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTeamRoleUnprocessableResponseBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP response body for the "unprocessable" error.
+type StartTeamRoleUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTeamRoleTeamUnavailableResponseBody is the type of the "highbay"
+// service "start_team_role" endpoint HTTP response body for the
+// "team_unavailable" error.
+type StartTeamRoleTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartTeamRoleForbiddenResponseBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP response body for the "forbidden" error.
+type StartTeamRoleForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SetParallelBuilderLimitTeamUnavailableResponseBody is the type of the
+// "highbay" service "set_parallel_builder_limit" endpoint HTTP response body
+// for the "team_unavailable" error.
+type SetParallelBuilderLimitTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SetParallelBuilderLimitForbiddenResponseBody is the type of the "highbay"
+// service "set_parallel_builder_limit" endpoint HTTP response body for the
+// "forbidden" error.
+type SetParallelBuilderLimitForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SetTeamAgentChoiceUnprocessableResponseBody is the type of the "highbay"
+// service "set_team_agent_choice" endpoint HTTP response body for the
+// "unprocessable" error.
+type SetTeamAgentChoiceUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SetTeamAgentChoiceTeamUnavailableResponseBody is the type of the "highbay"
+// service "set_team_agent_choice" endpoint HTTP response body for the
+// "team_unavailable" error.
+type SetTeamAgentChoiceTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SetTeamAgentChoiceForbiddenResponseBody is the type of the "highbay" service
+// "set_team_agent_choice" endpoint HTTP response body for the "forbidden"
+// error.
+type SetTeamAgentChoiceForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // RestartTeamRoleRoleNotRunningResponseBody is the type of the "highbay"
 // service "restart_team_role" endpoint HTTP response body for the
 // "role_not_running" error.
@@ -5288,6 +5513,42 @@ type SubmitBriefConflictResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// SubmitBriefUnprocessableResponseBody is the type of the "highbay" service
+// "submit_brief" endpoint HTTP response body for the "unprocessable" error.
+type SubmitBriefUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SubmitBriefTeamUnavailableResponseBody is the type of the "highbay" service
+// "submit_brief" endpoint HTTP response body for the "team_unavailable" error.
+type SubmitBriefTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SubmitBriefForbiddenResponseBody is the type of the "highbay" service
 // "submit_brief" endpoint HTTP response body for the "forbidden" error.
 type SubmitBriefForbiddenResponseBody struct {
@@ -5744,6 +6005,24 @@ type StartBuildUnprocessableResponseBody struct {
 // StartBuildUnavailableResponseBody is the type of the "highbay" service
 // "start_build" endpoint HTTP response body for the "unavailable" error.
 type StartBuildUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartBuildTeamUnavailableResponseBody is the type of the "highbay" service
+// "start_build" endpoint HTTP response body for the "team_unavailable" error.
+type StartBuildTeamUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7606,6 +7885,9 @@ type TeamRoleStateResponseBody struct {
 	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *ManagedAgentLaunchResponseBody `form:"launched,omitempty" json:"launched,omitempty" xml:"launched,omitempty"`
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -7624,6 +7906,19 @@ type RoleAgentChoiceResponseBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether to enable this client's advertised unattended permission mode.
 	Yolo bool `form:"yolo" json:"yolo" xml:"yolo"`
+}
+
+// ManagedAgentLaunchResponseBody is used to define fields on response body
+// types.
+type ManagedAgentLaunchResponseBody struct {
+	// Family of the coding client that Highbay started.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Model or alias passed when starting this client.
+	Model *string `form:"model,omitempty" json:"model,omitempty" xml:"model,omitempty"`
+	// Reasoning effort passed when starting this client.
+	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions bool `form:"skip_permissions" json:"skip_permissions" xml:"skip_permissions"`
 }
 
 // TeamMessageResponseBody is used to define fields on response body types.
@@ -7750,6 +8045,8 @@ type TeamSnapshotResponseBody struct {
 	Roles []*TeamRoleStateResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// Saved client choices by role.
 	SavedChoices map[string]*RoleAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
+	// Maximum number of Builder terminals a new build may use.
+	MaxParallelBuilders int `form:"max_parallel_builders" json:"max_parallel_builders" xml:"max_parallel_builders"`
 	// Dismissed project notices.
 	DismissedNotices []string `form:"dismissed_notices" json:"dismissed_notices" xml:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
@@ -8939,13 +9236,6 @@ type ExampleItemRequestBody struct {
 	VerificationKind *string `form:"verification_kind,omitempty" json:"verification_kind,omitempty" xml:"verification_kind,omitempty"`
 }
 
-// DesignSnapshotRequestBody is used to define fields on request body types.
-type DesignSnapshotRequestBody struct {
-	// File contents keyed by module-relative path, such as design/design.go or
-	// go.mod.
-	Files map[string]string `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
-}
-
 // RoleAgentChoiceRequestBody is used to define fields on request body types.
 type RoleAgentChoiceRequestBody struct {
 	// Installed coding-agent client family.
@@ -8958,6 +9248,13 @@ type RoleAgentChoiceRequestBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether to enable this client's advertised unattended permission mode.
 	Yolo *bool `form:"yolo,omitempty" json:"yolo,omitempty" xml:"yolo,omitempty"`
+}
+
+// DesignSnapshotRequestBody is used to define fields on request body types.
+type DesignSnapshotRequestBody struct {
+	// File contents keyed by module-relative path, such as design/design.go or
+	// go.mod.
+	Files map[string]string `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
 }
 
 // TeamMessageAttachmentRequestBody is used to define fields on request body
@@ -14926,9 +15223,10 @@ func NewUpdateDraftResponseBody(res *highbay.DraftUpdateResult) *UpdateDraftResp
 // "get_team" endpoint of the "highbay" service.
 func NewGetTeamResponseBody(res *highbay.TeamSnapshot) *GetTeamResponseBody {
 	body := &GetTeamResponseBody{
-		Team:         res.Team,
-		Channel:      res.Channel,
-		ChorusStatus: res.ChorusStatus,
+		Team:                res.Team,
+		Channel:             res.Channel,
+		MaxParallelBuilders: res.MaxParallelBuilders,
+		ChorusStatus:        res.ChorusStatus,
 	}
 	if res.Roles != nil {
 		body.Roles = make([]*TeamRoleStateResponseBody, len(res.Roles))
@@ -15100,6 +15398,17 @@ func NewListTeamAgentOptionsResponseBody(res *highbay.ListTeamAgentOptionsResult
 		}
 	} else {
 		body.BuildRoles = []string{}
+	}
+	if res.SuggestedChoices != nil {
+		body.SuggestedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(res.SuggestedChoices))
+		for key, val := range res.SuggestedChoices {
+			tk := key
+			if val == nil {
+				body.SuggestedChoices[tk] = nil
+				continue
+			}
+			body.SuggestedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+		}
 	}
 	return body
 }
@@ -16518,6 +16827,20 @@ func NewConfirmIntentConflictResponseBody(res *goa.ServiceError) *ConfirmIntentC
 // the result of the "confirm_intent" endpoint of the "highbay" service.
 func NewConfirmIntentUnprocessableResponseBody(res *goa.ServiceError) *ConfirmIntentUnprocessableResponseBody {
 	body := &ConfirmIntentUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfirmIntentTeamUnavailableResponseBody builds the HTTP response body
+// from the result of the "confirm_intent" endpoint of the "highbay" service.
+func NewConfirmIntentTeamUnavailableResponseBody(res *goa.ServiceError) *ConfirmIntentTeamUnavailableResponseBody {
+	body := &ConfirmIntentTeamUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -18208,6 +18531,137 @@ func NewStartTeamAgentsForbiddenResponseBody(res *goa.ServiceError) *StartTeamAg
 	return body
 }
 
+// NewStartTeamRoleConflictResponseBody builds the HTTP response body from the
+// result of the "start_team_role" endpoint of the "highbay" service.
+func NewStartTeamRoleConflictResponseBody(res *goa.ServiceError) *StartTeamRoleConflictResponseBody {
+	body := &StartTeamRoleConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTeamRoleUnprocessableResponseBody builds the HTTP response body from
+// the result of the "start_team_role" endpoint of the "highbay" service.
+func NewStartTeamRoleUnprocessableResponseBody(res *goa.ServiceError) *StartTeamRoleUnprocessableResponseBody {
+	body := &StartTeamRoleUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTeamRoleTeamUnavailableResponseBody builds the HTTP response body
+// from the result of the "start_team_role" endpoint of the "highbay" service.
+func NewStartTeamRoleTeamUnavailableResponseBody(res *goa.ServiceError) *StartTeamRoleTeamUnavailableResponseBody {
+	body := &StartTeamRoleTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartTeamRoleForbiddenResponseBody builds the HTTP response body from the
+// result of the "start_team_role" endpoint of the "highbay" service.
+func NewStartTeamRoleForbiddenResponseBody(res *goa.ServiceError) *StartTeamRoleForbiddenResponseBody {
+	body := &StartTeamRoleForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSetParallelBuilderLimitTeamUnavailableResponseBody builds the HTTP
+// response body from the result of the "set_parallel_builder_limit" endpoint
+// of the "highbay" service.
+func NewSetParallelBuilderLimitTeamUnavailableResponseBody(res *goa.ServiceError) *SetParallelBuilderLimitTeamUnavailableResponseBody {
+	body := &SetParallelBuilderLimitTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSetParallelBuilderLimitForbiddenResponseBody builds the HTTP response
+// body from the result of the "set_parallel_builder_limit" endpoint of the
+// "highbay" service.
+func NewSetParallelBuilderLimitForbiddenResponseBody(res *goa.ServiceError) *SetParallelBuilderLimitForbiddenResponseBody {
+	body := &SetParallelBuilderLimitForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSetTeamAgentChoiceUnprocessableResponseBody builds the HTTP response body
+// from the result of the "set_team_agent_choice" endpoint of the "highbay"
+// service.
+func NewSetTeamAgentChoiceUnprocessableResponseBody(res *goa.ServiceError) *SetTeamAgentChoiceUnprocessableResponseBody {
+	body := &SetTeamAgentChoiceUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSetTeamAgentChoiceTeamUnavailableResponseBody builds the HTTP response
+// body from the result of the "set_team_agent_choice" endpoint of the
+// "highbay" service.
+func NewSetTeamAgentChoiceTeamUnavailableResponseBody(res *goa.ServiceError) *SetTeamAgentChoiceTeamUnavailableResponseBody {
+	body := &SetTeamAgentChoiceTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSetTeamAgentChoiceForbiddenResponseBody builds the HTTP response body
+// from the result of the "set_team_agent_choice" endpoint of the "highbay"
+// service.
+func NewSetTeamAgentChoiceForbiddenResponseBody(res *goa.ServiceError) *SetTeamAgentChoiceForbiddenResponseBody {
+	body := &SetTeamAgentChoiceForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewRestartTeamRoleRoleNotRunningResponseBody builds the HTTP response body
 // from the result of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleRoleNotRunningResponseBody(res *goa.ServiceError) *RestartTeamRoleRoleNotRunningResponseBody {
@@ -18777,6 +19231,34 @@ func NewSubmitBriefConflictResponseBody(res *goa.ServiceError) *SubmitBriefConfl
 	return body
 }
 
+// NewSubmitBriefUnprocessableResponseBody builds the HTTP response body from
+// the result of the "submit_brief" endpoint of the "highbay" service.
+func NewSubmitBriefUnprocessableResponseBody(res *goa.ServiceError) *SubmitBriefUnprocessableResponseBody {
+	body := &SubmitBriefUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSubmitBriefTeamUnavailableResponseBody builds the HTTP response body from
+// the result of the "submit_brief" endpoint of the "highbay" service.
+func NewSubmitBriefTeamUnavailableResponseBody(res *goa.ServiceError) *SubmitBriefTeamUnavailableResponseBody {
+	body := &SubmitBriefTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSubmitBriefForbiddenResponseBody builds the HTTP response body from the
 // result of the "submit_brief" endpoint of the "highbay" service.
 func NewSubmitBriefForbiddenResponseBody(res *goa.ServiceError) *SubmitBriefForbiddenResponseBody {
@@ -19137,6 +19619,20 @@ func NewStartBuildUnprocessableResponseBody(res *goa.ServiceError) *StartBuildUn
 // result of the "start_build" endpoint of the "highbay" service.
 func NewStartBuildUnavailableResponseBody(res *goa.ServiceError) *StartBuildUnavailableResponseBody {
 	body := &StartBuildUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartBuildTeamUnavailableResponseBody builds the HTTP response body from
+// the result of the "start_build" endpoint of the "highbay" service.
+func NewStartBuildTeamUnavailableResponseBody(res *goa.ServiceError) *StartBuildTeamUnavailableResponseBody {
+	body := &StartBuildTeamUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -20143,6 +20639,17 @@ func NewConfirmIntentPayload(body *ConfirmIntentRequestBody) *highbay.ConfirmInt
 	if body.WaiveSkeptic == nil {
 		v.WaiveSkeptic = false
 	}
+	if body.BuildChoices != nil {
+		v.BuildChoices = make(map[string]*highbay.RoleAgentChoice, len(body.BuildChoices))
+		for key, val := range body.BuildChoices {
+			tk := key
+			if val == nil {
+				v.BuildChoices[tk] = nil
+				continue
+			}
+			v.BuildChoices[tk] = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
+		}
+	}
 
 	return v
 }
@@ -20419,6 +20926,39 @@ func NewStartTeamAgentsPayload(body *StartTeamAgentsRequestBody) *highbay.StartT
 	return v
 }
 
+// NewStartTeamRolePayload builds a highbay service start_team_role endpoint
+// payload.
+func NewStartTeamRolePayload(body *StartTeamRoleRequestBody, role string, serviceKey *string) *highbay.StartTeamRolePayload {
+	v := &highbay.StartTeamRolePayload{}
+	if body.Choice != nil {
+		v.Choice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+	}
+	v.Role = role
+	v.ServiceKey = serviceKey
+
+	return v
+}
+
+// NewSetParallelBuilderLimitPayload builds a highbay service
+// set_parallel_builder_limit endpoint payload.
+func NewSetParallelBuilderLimitPayload(body *SetParallelBuilderLimitRequestBody) *highbay.SetParallelBuilderLimitPayload {
+	v := &highbay.SetParallelBuilderLimitPayload{
+		Limit: *body.Limit,
+	}
+
+	return v
+}
+
+// NewSetTeamAgentChoicePayload builds a highbay service set_team_agent_choice
+// endpoint payload.
+func NewSetTeamAgentChoicePayload(body *SetTeamAgentChoiceRequestBody, role string) *highbay.SetTeamAgentChoicePayload {
+	v := &highbay.SetTeamAgentChoicePayload{}
+	v.Choice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+	v.Role = role
+
+	return v
+}
+
 // NewRestartTeamRolePayload builds a highbay service restart_team_role
 // endpoint payload.
 func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, serviceKey *string) *highbay.RestartTeamRolePayload {
@@ -20561,6 +21101,12 @@ func NewSubmitBriefPayload(body *SubmitBriefRequestBody) *highbay.SubmitBriefPay
 			continue
 		}
 		v.Attachments[i] = unmarshalTeamMessageAttachmentRequestBodyToHighbayTeamMessageAttachment(val)
+	}
+	if body.ArchitectChoice != nil {
+		v.ArchitectChoice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+	}
+	if body.SkepticChoice != nil {
+		v.SkepticChoice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
 	}
 
 	return v
@@ -20905,6 +21451,16 @@ func ValidateConfirmIntentRequestBody(body *ConfirmIntentRequestBody) (err error
 			}
 		}
 	}
+	for k, v := range body.BuildChoices {
+		if !(k == "builder" || k == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
+		}
+		if v != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(v, "body.build_choices[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -21212,6 +21768,48 @@ func ValidateStartTeamAgentsRequestBody(body *StartTeamAgentsRequestBody) (err e
 	return
 }
 
+// ValidateStartTeamRoleRequestBody runs the validations defined on
+// StartTeamRoleRequestBody
+func ValidateStartTeamRoleRequestBody(body *StartTeamRoleRequestBody) (err error) {
+	if body.Choice != nil {
+		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateSetParallelBuilderLimitRequestBody runs the validations defined on
+// SetParallelBuilderLimitRequestBody
+func ValidateSetParallelBuilderLimitRequestBody(body *SetParallelBuilderLimitRequestBody) (err error) {
+	if body.Limit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("limit", "body"))
+	}
+	if body.Limit != nil {
+		if *body.Limit < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.limit", *body.Limit, 1, true))
+		}
+		if *body.Limit > 4 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.limit", *body.Limit, 4, false))
+		}
+	}
+	return
+}
+
+// ValidateSetTeamAgentChoiceRequestBody runs the validations defined on
+// SetTeamAgentChoiceRequestBody
+func ValidateSetTeamAgentChoiceRequestBody(body *SetTeamAgentChoiceRequestBody) (err error) {
+	if body.Choice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
+	}
+	if body.Choice != nil {
+		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateRestartTeamRoleRequestBody runs the validations defined on
 // RestartTeamRoleRequestBody
 func ValidateRestartTeamRoleRequestBody(body *RestartTeamRoleRequestBody) (err error) {
@@ -21382,6 +21980,16 @@ func ValidateSubmitBriefRequestBody(body *SubmitBriefRequestBody) (err error) {
 			if err2 := validateTeamMessageAttachmentRequestBody(e, "body.attachments[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.ArchitectChoice != nil {
+		if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.SkepticChoice != nil {
+		if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -22103,24 +22711,6 @@ func validateExampleItemRequestBody(body *ExampleItemRequestBody, path string) (
 	return
 }
 
-// ValidateDesignSnapshotRequestBody runs the validations defined on
-// DesignSnapshot
-func ValidateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody) (err error) {
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
-	}
-	return
-}
-
-// validateDesignSnapshotRequestBody checks DesignSnapshot and reports errors
-// using the path supplied by its caller
-func validateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody, path string) (err error) {
-	if body.Files == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
-	}
-	return
-}
-
 // ValidateRoleAgentChoiceRequestBody runs the validations defined on
 // RoleAgentChoice
 func ValidateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody) (err error) {
@@ -22167,6 +22757,24 @@ func validateRoleAgentChoiceRequestBody(body *RoleAgentChoiceRequestBody, path s
 		if utf8.RuneCountInString(*body.Program) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".program", *body.Program, utf8.RuneCountInString(*body.Program), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateDesignSnapshotRequestBody runs the validations defined on
+// DesignSnapshot
+func ValidateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	return
+}
+
+// validateDesignSnapshotRequestBody checks DesignSnapshot and reports errors
+// using the path supplied by its caller
+func validateDesignSnapshotRequestBody(body *DesignSnapshotRequestBody, path string) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
 	}
 	return
 }

@@ -721,14 +721,20 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 	if err == nil && snap != nil {
 		var guideClient, skepticClient string
 		for _, role := range snap.Roles {
-			if role == nil || role.Choice == nil {
+			if role == nil {
 				continue
 			}
+			var client string
+			if role.Launched != nil {
+				client = role.Launched.Client
+			} else if role.Choice != nil {
+				client = role.Choice.Client
+			}
 			if role.Role == "guide" && guideClient == "" {
-				guideClient = role.Choice.Client
+				guideClient = client
 			}
 			if role.Role == "skeptic" && skepticClient == "" {
-				skepticClient = role.Choice.Client
+				skepticClient = client
 			}
 		}
 		if guideClient == "" {

@@ -43,6 +43,12 @@ then contacts the Architect and starts one when needed. The change shows
 Architect is unavailable, the page offers **Send to Architect** on the same
 saved brief. A reopened tab can recover a brief whose save reply was lost.
 
+Before starting, **Change** shows the coding client, model, and effort for
+the Architect and Skeptic. The Architect starts when needed after the brief
+is saved. The Skeptic uses its choice when there is a proposal to review.
+**Skip permission prompts** describes what each selected client allows. If
+Highbay finds no installed client, install one and select **Refresh installed**.
+
 Open the project name to return to the project list and start another change.
 The change page keeps the original words and files available while you
 follow the design. Open **Project channel** to read the agents' messages or
@@ -147,9 +153,12 @@ time. Merging updates the project branch. The operator owns deployment.
 ## When an agent needs you
 
 Open **Needs you** to find proposals to review, unanswered questions, agent
-requests, and passing verifications. Open **Agents** to find Project channel. Choose an agent in the
-channel to open its managed terminal. If the agent is attached from your
-coding client, continue in the terminal where it is running.
+requests, and passing verifications. Open **Agents** to find Project channel,
+Terminals, and Models. Select an agent in the channel to see its terminal.
+An attached terminal opens read-only. Reply in the window where you started it.
+Use Models to save a choice for the next start or restart an eligible managed
+agent. To limit parallel work on a new build, set **Max parallel Builders**
+in Models.
 
 ## Going back
 

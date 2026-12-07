@@ -73,8 +73,11 @@ var operationRoles = map[string][]CallerKind{
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
 	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
-	"restart_team_role":      {CallerUser},
-	"create_terminal_ticket": {CallerUser}, "attach_role_terminal": {CallerUser},
+	"start_team_role":            {CallerUser},
+	"set_parallel_builder_limit": {CallerUser},
+	"set_team_agent_choice":      {CallerUser},
+	"restart_team_role":          {CallerUser},
+	"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 	"start_build": {CallerUser}, "get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 	// get_builder_assignment and get_test_writer_assignment are GET routes that
 	// record that the assignment was read. The diagnostics history leaves out
@@ -178,6 +181,9 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
 	e.SendTeamMessage = wrap("send_team_message", e.SendTeamMessage)
 	e.RestartTeamRole = wrap("restart_team_role", e.RestartTeamRole)
+	e.StartTeamRole = wrap("start_team_role", e.StartTeamRole)
+	e.SetParallelBuilderLimit = wrap("set_parallel_builder_limit", e.SetParallelBuilderLimit)
+	e.SetTeamAgentChoice = wrap("set_team_agent_choice", e.SetTeamAgentChoice)
 	e.CreateTerminalTicket = wrap("create_terminal_ticket", e.CreateTerminalTicket)
 	e.AttachRoleTerminal = wrap("attach_role_terminal", e.AttachRoleTerminal)
 	e.StartTeamAgents = wrap("start_team_agents", e.StartTeamAgents)

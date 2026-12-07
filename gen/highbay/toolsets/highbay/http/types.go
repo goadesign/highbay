@@ -197,6 +197,10 @@ type (
 		// pass and records skeptic_status as waived_while_running; already-landed
 		// needs_decision findings are never waived.
 		WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
+		// Project preferences for Builder and Tester launches. A new agreement saves
+		// the supplied choices before it is published. The next launch reads the
+		// current preference.
+		BuildChoices map[string]*RoleAgentChoiceTransport `json:"build_choices,omitempty"`
 	}
 	// ConfirmIntentResultTransport is the internal JSON transport type for ConfirmIntentResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2521,6 +2525,22 @@ type (
 		// Concrete Example IDs declared on this finished flow in the agreed Story;
 		// omitted when the flow declares no flow-level examples.
 		ExampleIds []*string `json:"example_ids,omitempty"`
+	}
+	// RoleAgentChoiceTransport is the internal JSON transport type for RoleAgentChoiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RoleAgentChoiceTransport struct {
+		// Installed coding-agent client family.
+		Client *string `json:"client"`
+		// Installed executable selected from list_team_agent_options.
+		Program *string `json:"program"`
+		// Optional client-supported model.
+		Model *string `json:"model,omitempty"`
+		// Optional client-supported reasoning effort.
+		Thinking *string `json:"thinking,omitempty"`
+		// Whether to enable this client's advertised unattended permission mode.
+		Yolo *bool `json:"yolo"`
 	}
 	// RunApprovalAvailableTransport is the internal JSON transport type for RunApprovalAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON

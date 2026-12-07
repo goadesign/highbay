@@ -72,6 +72,7 @@ func TestNewKeepsItsTeamBinding(t *testing.T) {
 	snapshot := genhighbay.TeamSnapshot{
 		Team: "original-team", Channel: "#original-team", ChorusStatus: "connected",
 		Roles: []*genhighbay.TeamRoleState{}, SavedChoices: map[string]*genhighbay.RoleAgentChoice{}, DismissedNotices: []string{},
+		MaxParallelBuilders: 2,
 	}
 	binding := &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{snapshot: snapshot}}
 	cp, err := New(Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: binding})

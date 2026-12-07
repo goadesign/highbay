@@ -1125,11 +1125,12 @@ its named refusals. The types and every field's description are in
 #### `submit_brief`
 
 `POST /changes/briefs`, the browser user. Input is a UUID `submission_key`,
-nonblank `brief`, and an `attachments` array with up to five files. Highbay
-commits the brief and files before trying to wake the Architect. It returns
-the change ID, original words, file metadata, and submission time. A replay
-with the same UUID and input returns the original brief. Different words
-or files with that UUID return `conflict`.
+nonblank `brief`, an `attachments` array with up to five files, and optional
+`architect_choice` and `skeptic_choice`. On a new submission Highbay saves any
+supplied role preferences, commits the brief and files, then tries to wake the
+Architect. It returns the change ID, original words, file metadata, and
+submission time. A replay with the same UUID, words, and files returns the
+original brief. Different words or files with that UUID return `conflict`.
 
 #### `recover_brief_submission`
 
@@ -3375,6 +3376,16 @@ expired, or reused tickets return `422`.
 
 ### Role controls
 
+`POST /team/roles/{role}/start` (`start_team_role`) starts one eligible
+role with an optional `choice`. Include `service_key` for a Builder. If the
+agent has started, is attached, or no longer has that assignment, Highbay
+returns `conflict` and leaves the current terminal alone.
+
+`PUT /team/roles/{role}/choice` (`set_team_agent_choice`) saves `choice` for
+the next launch. `PUT /team/parallel-builders` (`set_parallel_builder_limit`)
+saves a `limit` between 1 and 4 for the next build. `GET /team` returns both
+preferences and the `launched` options Highbay observed on each managed terminal.
+
 `POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
 existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,
 or `test_writer`, with `service_key` to choose one of several Builders), if
@@ -3413,6 +3424,8 @@ choices for the next request.
 options for Claude Code, Codex, Antigravity, Cursor, and OpenCode.
 `build_roles` is `["builder"]` when verification settings name the tests,
 or `["builder", "test_writer"]` otherwise.
+`suggested_choices` reports the preferences or defaults Highbay would use for
+new launches with the installed clients.
 
 Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional

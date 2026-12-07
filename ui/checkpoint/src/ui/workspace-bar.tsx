@@ -56,7 +56,8 @@ export function WorkspaceBar({
           ) : null}
         </WorkspaceLink>
         {showAgents ? (
-          <button className="workspace-link" type="button" aria-expanded={agentsOpen} onClick={onAgents}>
+          <button className="workspace-link" id="highbay-agents-toggle" type="button"
+            aria-expanded={agentsOpen} aria-controls={agentsOpen ? "highbay-agents" : undefined} onClick={onAgents}>
             Agents
           </button>
         ) : null}

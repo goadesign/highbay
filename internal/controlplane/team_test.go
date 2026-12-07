@@ -59,6 +59,10 @@ type teamServiceFixture struct {
 	restartErr error
 	// wakeErr is returned when a saved brief cannot reach the Architect.
 	wakeErr error
+	// saveChoicesErr is returned before an explicit preference takes effect.
+	saveChoicesErr error
+	// validateChoices allows a test to hold the installed-client probe open.
+	validateChoices func(context.Context) error
 }
 
 const (
@@ -90,6 +94,9 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	}
 	if copy.SavedChoices == nil {
 		copy.SavedChoices = map[string]*genhighbay.RoleAgentChoice{}
+	}
+	if copy.MaxParallelBuilders == 0 {
+		copy.MaxParallelBuilders = 4
 	}
 	if copy.DismissedNotices == nil {
 		copy.DismissedNotices = []string{}
@@ -146,6 +153,42 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string) e
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "wake:"+changeID)
 	return f.wakeErr
+}
+
+// StartRole records the selected role without emulating process ownership.
+func (f *teamServiceFixture) StartRole(_ context.Context, p *genhighbay.StartTeamRolePayload) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "start-role:"+p.Role)
+	return nil
+}
+
+// SaveParallelBuilderLimit tracks the limit a later planner read should see.
+func (f *teamServiceFixture) SaveParallelBuilderLimit(_ context.Context, limit int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.snapshot.MaxParallelBuilders = limit
+	return nil
+}
+
+// PrepareAgentChoices records preferences only when the caller accepts the write.
+func (f *teamServiceFixture) PrepareAgentChoices(
+	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
+) (func() error, error) {
+	if f.validateChoices != nil {
+		if err := f.validateChoices(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return func() error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.calls = append(f.calls, "save-choices")
+		if f.saveChoicesErr == nil {
+			f.choices = choices
+		}
+		return f.saveChoicesErr
+	}, nil
 }
 
 // fixtureTeamMessage is the saved message SendMessage returns for text.
@@ -266,14 +309,29 @@ func (f *teamServiceFixture) AttachTerminal(
 }
 
 // ListAgentOptions returns an installed-client fixture without executable discovery.
-func (f *teamServiceFixture) ListAgentOptions(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+func (f *teamServiceFixture) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
 	f.mu.Lock()
 	options := f.options
 	f.mu.Unlock()
+	agents := fixtureAgentOptions()
 	if options != nil {
-		return options(ctx)
+		var err error
+		agents, err = options(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return fixtureAgentOptions(), nil
+	choices := make(map[string]*genhighbay.RoleAgentChoice)
+	if len(agents) > 0 {
+		first, last := agents[0], agents[len(agents)-1]
+		choices["guide"] = &genhighbay.RoleAgentChoice{Client: first.Client, Program: first.Program}
+		choices["skeptic"] = &genhighbay.RoleAgentChoice{Client: last.Client, Program: last.Program}
+		choices["builder"] = choices["guide"]
+		choices["test_writer"] = choices["skeptic"]
+	}
+	return &genhighbay.ListTeamAgentOptionsResult{
+		Agents: agents, SuggestedChoices: choices,
+	}, nil
 }
 
 // ListInstalledAgentClients provides family names for the review workflow.
@@ -284,17 +342,19 @@ func (f *teamServiceFixture) ListInstalledAgentClients(context.Context) ([]strin
 // fixtureAgentOptions provides deterministic metadata; no executable is launched.
 func fixtureAgentOptions() []*genhighbay.InstalledAgentOption {
 	login := "claude auth login"
+	claudePermissions := "Bypasses Claude Code tool permission checks in this project folder."
+	codexPermissions := "Disables approval prompts and runs commands without Codex sandboxing."
 	return []*genhighbay.InstalledAgentOption{
 		{Client: "codex", Program: "/fixture/codex", Title: "Codex", CatalogStatus: "reported", SignInStatus: "unknown",
 			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
 			ModelSupported: true, ThinkingSupported: true,
-			YoloSupported: true},
+			YoloSupported: true, YoloEffect: &codexPermissions},
 		{Client: "claude", Program: "/fixture/claude", Title: "Claude Code", CatalogStatus: "reported", SignInStatus: "signed_out",
 			LoginCommand:   &login,
 			DefaultEfforts: []string{"low", "high"},
 			Models:         []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
 			ModelSupported: true, ThinkingSupported: true,
-			YoloSupported: true},
+			YoloSupported: true, YoloEffect: &claudePermissions},
 	}
 }
 

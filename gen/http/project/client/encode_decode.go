@@ -1123,6 +1123,9 @@ func unmarshalTeamRoleStateResponseBodyToProjectTeamRoleState(v *TeamRoleStateRe
 	if v.Choice != nil {
 		res.Choice = unmarshalRoleAgentChoiceResponseBodyToProjectRoleAgentChoice(v.Choice)
 	}
+	if v.Launched != nil {
+		res.Launched = unmarshalManagedAgentLaunchResponseBodyToProjectManagedAgentLaunch(v.Launched)
+	}
 
 	return res
 }
@@ -1137,6 +1140,20 @@ func unmarshalRoleAgentChoiceResponseBodyToProjectRoleAgentChoice(v *RoleAgentCh
 		Model:    v.Model,
 		Thinking: v.Thinking,
 		Yolo:     *v.Yolo,
+	}
+
+	return res
+}
+
+// unmarshalManagedAgentLaunchResponseBodyToProjectManagedAgentLaunch builds a
+// value of type *project.ManagedAgentLaunch from a value of type
+// *ManagedAgentLaunchResponseBody.
+func unmarshalManagedAgentLaunchResponseBodyToProjectManagedAgentLaunch(v *ManagedAgentLaunchResponseBody) *project.ManagedAgentLaunch {
+	res := &project.ManagedAgentLaunch{
+		Client:          *v.Client,
+		Model:           v.Model,
+		Thinking:        v.Thinking,
+		SkipPermissions: *v.SkipPermissions,
 	}
 
 	return res

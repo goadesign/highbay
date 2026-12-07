@@ -48,6 +48,9 @@ type (
 		Team string `json:"team,omitempty"`
 		// SavedChoices remembers the last valid worker settings for each role.
 		SavedChoices map[string]roleChoice `json:"saved_choices,omitempty"`
+		// MaxParallelBuilders is the maximum for future builds. Zero means the owner
+		// has not chosen a cap and the project uses its supported maximum.
+		MaxParallelBuilders int `json:"max_parallel_builders,omitempty"`
 		// DismissedNotices contains the known recommendations dismissed by this user.
 		DismissedNotices []string `json:"dismissed_notices,omitempty"`
 		// Agents maps each stable actor ID to its trusted role and working folder; secrets are separate files.

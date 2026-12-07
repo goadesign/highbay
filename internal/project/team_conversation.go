@@ -590,7 +590,7 @@ func (s *Server) startDesignRole(ctx context.Context, record Record, roles []tea
 	if err != nil {
 		return err
 	}
-	return s.startRoles(ctx, record, roles, []teamRole{role}, choices, false)
+	return s.startRoles(ctx, record, roles, []teamRole{role}, choices, explicit, false)
 }
 
 // chorusView returns the swarm as last read; nil before the first read.

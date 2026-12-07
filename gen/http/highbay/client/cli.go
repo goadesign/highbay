@@ -104,7 +104,7 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 		err = json.Unmarshal([]byte(*highbayConfirmIntentBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"build_choices\": {\n         \"test_writer\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
 		}
 		if body.Answers == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
@@ -115,6 +115,16 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		for _, e := range body.Examples {
 			if e != nil {
 				if err2 := validateExampleItemRequestBody(e, "body.examples[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		for k, v := range body.BuildChoices {
+			if !(k == "builder" || k == "test_writer") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
+			}
+			if v != nil {
+				if err2 := validateRoleAgentChoiceRequestBody(v, "body.build_choices[key]"); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -152,6 +162,17 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		var zero bool
 		if v.WaiveSkeptic == zero {
 			v.WaiveSkeptic = false
+		}
+	}
+	if body.BuildChoices != nil {
+		v.BuildChoices = make(map[string]*highbay.RoleAgentChoice, len(body.BuildChoices))
+		for key, val := range body.BuildChoices {
+			tk := key
+			if val == nil {
+				v.BuildChoices[tk] = nil
+				continue
+			}
+			v.BuildChoices[tk] = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
 		}
 	}
 
@@ -788,6 +809,140 @@ func BuildStartTeamAgentsPayload(highbayStartTeamAgentsBody *string) (*highbay.S
 	return v, nil
 }
 
+// BuildStartTeamRolePayload builds the payload for the highbay start_team_role
+// endpoint from CLI flags.
+func BuildStartTeamRolePayload(highbayStartTeamRoleBody *string, highbayStartTeamRoleRole *string, highbayStartTeamRoleServiceKey *string) (*highbay.StartTeamRolePayload, error) {
+	var err error
+	var body StartTeamRoleRequestBody
+	{
+		if highbayStartTeamRoleBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartTeamRoleBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+		}
+		if body.Choice != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var role string
+	{
+		if highbayStartTeamRoleRole == nil {
+			return nil, fmt.Errorf("missing required flag --role")
+		}
+		role = *highbayStartTeamRoleRole
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var serviceKey *string
+	{
+		if highbayStartTeamRoleServiceKey != nil {
+			serviceKey = highbayStartTeamRoleServiceKey
+			if utf8.RuneCountInString(*highbayStartTeamRoleServiceKey) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("service_key", *highbayStartTeamRoleServiceKey, utf8.RuneCountInString(*highbayStartTeamRoleServiceKey), 1, true))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.StartTeamRolePayload{}
+	if body.Choice != nil {
+		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+	}
+	v.Role = role
+	v.ServiceKey = serviceKey
+
+	return v, nil
+}
+
+// BuildSetParallelBuilderLimitPayload builds the payload for the highbay
+// set_parallel_builder_limit endpoint from CLI flags.
+func BuildSetParallelBuilderLimitPayload(highbaySetParallelBuilderLimitBody *string) (*highbay.SetParallelBuilderLimitPayload, error) {
+	var err error
+	var body SetParallelBuilderLimitRequestBody
+	{
+		if highbaySetParallelBuilderLimitBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbaySetParallelBuilderLimitBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"limit\": 1\n   }'")
+		}
+		if body.Limit < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.limit", body.Limit, 1, true))
+		}
+		if body.Limit > 4 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.limit", body.Limit, 4, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SetParallelBuilderLimitPayload{
+		Limit: body.Limit,
+	}
+
+	return v, nil
+}
+
+// BuildSetTeamAgentChoicePayload builds the payload for the highbay
+// set_team_agent_choice endpoint from CLI flags.
+func BuildSetTeamAgentChoicePayload(highbaySetTeamAgentChoiceBody *string, highbaySetTeamAgentChoiceRole *string) (*highbay.SetTeamAgentChoicePayload, error) {
+	var err error
+	var body SetTeamAgentChoiceRequestBody
+	{
+		if highbaySetTeamAgentChoiceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbaySetTeamAgentChoiceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+		}
+		if body.Choice == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("choice", "body"))
+		}
+		if body.Choice != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var role string
+	{
+		if highbaySetTeamAgentChoiceRole == nil {
+			return nil, fmt.Errorf("missing required flag --role")
+		}
+		role = *highbaySetTeamAgentChoiceRole
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SetTeamAgentChoicePayload{}
+	if body.Choice != nil {
+		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+	}
+	v.Role = role
+
+	return v, nil
+}
+
 // BuildRestartTeamRolePayload builds the payload for the highbay
 // restart_team_role endpoint from CLI flags.
 func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRestartTeamRoleRole *string, highbayRestartTeamRoleServiceKey *string) (*highbay.RestartTeamRolePayload, error) {
@@ -1143,7 +1298,7 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 		}
 		err = json.Unmarshal([]byte(*highbaySubmitBriefBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
 		}
 		if body.Attachments == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
@@ -1158,6 +1313,16 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 				if err2 := validateTeamMessageAttachmentRequestBody(e, "body.attachments[*]"); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
+			}
+		}
+		if body.ArchitectChoice != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(body.ArchitectChoice, "body.architect_choice"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if body.SkepticChoice != nil {
+			if err2 := validateRoleAgentChoiceRequestBody(body.SkepticChoice, "body.skeptic_choice"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 		if err != nil {
@@ -1179,6 +1344,12 @@ func BuildSubmitBriefPayload(highbaySubmitBriefBody *string) (*highbay.SubmitBri
 		}
 	} else {
 		v.Attachments = []*highbay.TeamMessageAttachment{}
+	}
+	if body.ArchitectChoice != nil {
+		v.ArchitectChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.ArchitectChoice)
+	}
+	if body.SkepticChoice != nil {
+		v.SkepticChoice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.SkepticChoice)
 	}
 
 	return v, nil

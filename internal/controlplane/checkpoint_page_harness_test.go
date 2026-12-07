@@ -512,11 +512,12 @@ func passedRun(card *genhighbay.ChangeCardResult, runID, commit, digest string) 
 // pageTeamSnapshot builds a standard 3-role TeamSnapshot in the given state.
 func pageTeamSnapshot(state string) genhighbay.TeamSnapshot {
 	return genhighbay.TeamSnapshot{
-		Team:             "refunds-team",
-		Channel:          "#refunds-team",
-		ChorusStatus:     "connected",
-		SavedChoices:     map[string]*genhighbay.RoleAgentChoice{},
-		DismissedNotices: []string{},
+		Team:                "refunds-team",
+		Channel:             "#refunds-team",
+		ChorusStatus:        "connected",
+		MaxParallelBuilders: 4,
+		SavedChoices:        map[string]*genhighbay.RoleAgentChoice{},
+		DismissedNotices:    []string{},
 		Roles: []*genhighbay.TeamRoleState{
 			{Role: "guide", Handle: "guide-1", State: state, Attention: "none", Assignment: "no_work"},
 			{Role: "builder", Handle: "builder-1", State: state, Attention: "none", Assignment: "nothing_owed"},

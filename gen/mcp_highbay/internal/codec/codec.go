@@ -1145,6 +1145,47 @@ func ValidateConfirmIntentPayloadExampleItemTransport(value *ConfirmIntentPayloa
 	return err
 }
 
+// ConfirmIntentPayloadRoleAgentChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadRoleAgentChoiceTransport struct {
+	// Installed coding-agent client family.
+	Client *string `json:"client"`
+	// Installed executable selected from list_team_agent_options.
+	Program *string `json:"program"`
+	// Optional client-supported model.
+	Model *string `json:"model,omitempty"`
+	// Optional client-supported reasoning effort.
+	Thinking *string `json:"thinking,omitempty"`
+	// Whether to enable this client's advertised unattended permission mode.
+	Yolo *bool `json:"yolo"`
+}
+
+// ValidateConfirmIntentPayloadRoleAgentChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadRoleAgentChoiceTransport(value *ConfirmIntentPayloadRoleAgentChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Yolo == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("yolo", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Program != nil {
+		if utf8.RuneCountInString(*value.Program) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.program", *value.Program, utf8.RuneCountInString(*value.Program), 1, true))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentPayloadTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadTransport struct {
 	// Change identifier.
@@ -1167,6 +1208,10 @@ type ConfirmIntentPayloadTransport struct {
 	// pass and records skeptic_status as waived_while_running; already-landed
 	// needs_decision findings are never waived.
 	WaiveSkeptic *bool `json:"waive_skeptic,omitempty"`
+	// Project preferences for Builder and Tester launches. A new agreement saves
+	// the supplied choices before it is published. The next launch reads the
+	// current preference.
+	BuildChoices map[string]*ConfirmIntentPayloadRoleAgentChoiceTransport `json:"build_choices,omitempty"`
 }
 
 // ValidateConfirmIntentPayloadTransport checks decoded JSON before it becomes a service value.
@@ -1189,6 +1234,16 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	for _, e := range value.Examples {
 		if e != nil {
 			if err2 := ValidateConfirmIntentPayloadExampleItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for k, v := range value.BuildChoices {
+		if !(k == "builder" || k == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_choices.key", k, []any{"builder", "test_writer"}))
+		}
+		if v != nil {
+			if err2 := ValidateConfirmIntentPayloadRoleAgentChoiceTransport(v); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -21946,6 +22001,17 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 		if body.WaiveSkeptic == nil {
 			out.WaiveSkeptic = false
 		}
+		if body.BuildChoices != nil {
+			out.BuildChoices = make(map[string]*highbay.RoleAgentChoice, len(body.BuildChoices))
+			for key, val := range body.BuildChoices {
+				tk := key
+				if val == nil {
+					out.BuildChoices[tk] = nil
+					continue
+				}
+				out.BuildChoices[tk] = decodeConfirmIntentPayloadRoleAgentChoiceTransportToRoleAgentChoice(val)
+			}
+		}
 	}
 	return out, nil
 }
@@ -24462,6 +24528,18 @@ func decodeConfirmIntentPayloadExampleItemTransportToExampleItem(v *ConfirmInten
 		InputSummary:     *v.InputSummary,
 		ExpectedOutcome:  *v.ExpectedOutcome,
 		VerificationKind: *v.VerificationKind,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadRoleAgentChoiceTransportToRoleAgentChoice(v *ConfirmIntentPayloadRoleAgentChoiceTransport) *highbay.RoleAgentChoice {
+	res := &highbay.RoleAgentChoice{
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+		Yolo:     *v.Yolo,
 	}
 
 	return res

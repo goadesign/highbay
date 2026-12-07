@@ -156,6 +156,19 @@ type ExchangeBrowserLinkPayload struct {
 	Link string
 }
 
+// The coding client and launch options of one managed terminal. Omitted model
+// or effort means the client chose its own default.
+type ManagedAgentLaunch struct {
+	// Family of the coding client that Highbay started.
+	Client string
+	// Model or alias passed when starting this client.
+	Model *string
+	// Reasoning effort passed when starting this client.
+	Thinking *string
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions bool
+}
+
 // ProjectIdentity is the result type of the project service identity method.
 type ProjectIdentity struct {
 	// Stable private project identifier.
@@ -264,6 +277,9 @@ type TeamRoleState struct {
 	Assignment string
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoice
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *ManagedAgentLaunch
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -430,6 +446,47 @@ func validatejsonBrowserSessionResultTransport(value *jsonBrowserSessionResultTr
 	if value.UIBuild != nil {
 		if utf8.RuneCountInString(*value.UIBuild) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ui_build", *value.UIBuild, utf8.RuneCountInString(*value.UIBuild), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonManagedAgentLaunchTransport stores JSON fields until they have been validated.
+type jsonManagedAgentLaunchTransport struct {
+	// Family of the coding client that Highbay started.
+	Client *string `json:"client"`
+	// Model or alias passed when starting this client.
+	Model *string `json:"model,omitempty"`
+	// Reasoning effort passed when starting this client.
+	Thinking *string `json:"thinking,omitempty"`
+	// Whether this launch enabled the client's unattended permission setting.
+	SkipPermissions *bool `json:"skip_permissions"`
+}
+
+// validatejsonManagedAgentLaunchTransport checks decoded JSON before it becomes a service value.
+func validatejsonManagedAgentLaunchTransport(value *jsonManagedAgentLaunchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.SkipPermissions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skip_permissions", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	if value.Model != nil {
+		if utf8.RuneCountInString(*value.Model) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.model", *value.Model, utf8.RuneCountInString(*value.Model), 1, true))
+		}
+	}
+	if value.Thinking != nil {
+		if utf8.RuneCountInString(*value.Thinking) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.thinking", *value.Thinking, utf8.RuneCountInString(*value.Thinking), 1, true))
 		}
 	}
 	return err
@@ -697,6 +754,9 @@ type jsonTeamRoleStateTransport struct {
 	Assignment *string `json:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// Options used to start this live managed terminal, when observed. Absent for
+	// a user-attached session.
+	Launched *jsonManagedAgentLaunchTransport `json:"launched,omitempty"`
 	// Saved change the role is currently working on, when Highbay knows it.
 	ActiveChangeID *string `json:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
@@ -756,6 +816,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	}
 	if value.Choice != nil {
 		if err2 := validatejsonRoleAgentChoiceTransport(value.Choice); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Launched != nil {
+		if err2 := validatejsonManagedAgentLaunchTransport(value.Launched); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -884,6 +949,24 @@ func validateBrowserSessionResultOriginal(value *BrowserSessionResult) (err erro
 	return err
 }
 
+// validateManagedAgentLaunchOriginal checks the original typed value before JSON conversion.
+func validateManagedAgentLaunchOriginal(value *ManagedAgentLaunch) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
+	if value.Model != nil {
+		if utf8.RuneCountInString(*value.Model) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.model", *value.Model, utf8.RuneCountInString(*value.Model), 1, true))
+		}
+	}
+	if value.Thinking != nil {
+		if utf8.RuneCountInString(*value.Thinking) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.thinking", *value.Thinking, utf8.RuneCountInString(*value.Thinking), 1, true))
+		}
+	}
+	return err
+}
+
 // validateProjectIdentityOriginal checks the original typed value before JSON conversion.
 func validateProjectIdentityOriginal(value *ProjectIdentity) (err error) {
 	if value.Build != nil {
@@ -936,6 +1019,11 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	}
 	if value.Choice != nil {
 		if err2 := validateRoleAgentChoiceOriginal(value.Choice); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Launched != nil {
+		if err2 := validateManagedAgentLaunchOriginal(value.Launched); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -1183,6 +1271,98 @@ func DecodeBrowserSessionResult(data []byte) (out *BrowserSessionResult, err err
 			ProjectName: *body.ProjectName,
 			Version:     *body.Version,
 			UIBuild:     *body.UIBuild,
+		}
+	}
+	return out, nil
+}
+
+// EncodeManagedAgentLaunch turns a service value into JSON using the field names in the Goa design.
+func EncodeManagedAgentLaunch(in *ManagedAgentLaunch) ([]byte, error) {
+	if err := checkManagedAgentLaunchValue(in); err != nil {
+		return nil, fmt.Errorf("encode ManagedAgentLaunch JSON: %w", err)
+	}
+	if err := validateManagedAgentLaunchOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+	var body *jsonManagedAgentLaunchTransport
+	{
+		body = &jsonManagedAgentLaunchTransport{
+			Client:          &in.Client,
+			Model:           in.Model,
+			Thinking:        in.Thinking,
+			SkipPermissions: &in.SkipPermissions,
+		}
+	}
+	if err := validatejsonManagedAgentLaunchTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ManagedAgentLaunch JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ManagedAgentLaunch JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateManagedAgentLaunchValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateManagedAgentLaunchValue(in *ManagedAgentLaunch) error {
+	if err := checkManagedAgentLaunchValue(in); err != nil {
+		return fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+	if err := validateManagedAgentLaunchOriginal(in); err != nil {
+		return fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ManagedAgentLaunch")
+	}
+
+	var body *jsonManagedAgentLaunchTransport
+	{
+		body = &jsonManagedAgentLaunchTransport{
+			Client:          &in.Client,
+			Model:           in.Model,
+			Thinking:        in.Thinking,
+			SkipPermissions: &in.SkipPermissions,
+		}
+	}
+	if err := validatejsonManagedAgentLaunchTransport(body); err != nil {
+		return fmt.Errorf("validate ManagedAgentLaunch value: %w", err)
+	}
+	return nil
+}
+
+// DecodeManagedAgentLaunch checks JSON field names from the Goa design and returns a service value.
+func DecodeManagedAgentLaunch(data []byte) (out *ManagedAgentLaunch, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON: %w", err)
+	}
+	if err := validateManagedAgentLaunchJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON: %w", err)
+	}
+	var body *jsonManagedAgentLaunchTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ManagedAgentLaunch JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ManagedAgentLaunch JSON after first value: %w", err)
+	}
+	if err := validatejsonManagedAgentLaunchTransport(body); err != nil {
+		return out, fmt.Errorf("validate ManagedAgentLaunch JSON: %w", err)
+	}
+	{
+		out = &ManagedAgentLaunch{
+			Client:          *body.Client,
+			Model:           body.Model,
+			Thinking:        body.Thinking,
+			SkipPermissions: *body.SkipPermissions,
 		}
 	}
 	return out, nil
@@ -1733,6 +1913,9 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 		if in.Choice != nil {
 			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(in.Choice)
 		}
+		if in.Launched != nil {
+			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
+		}
 	}
 	if err := validatejsonTeamRoleStateTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TeamRoleState JSON: %w", err)
@@ -1775,6 +1958,9 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 		}
 		if in.Choice != nil {
 			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(in.Choice)
+		}
+		if in.Launched != nil {
+			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
 		}
 	}
 	if err := validatejsonTeamRoleStateTransport(body); err != nil {
@@ -1822,6 +2008,9 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 		}
 		if body.Choice != nil {
 			out.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(body.Choice)
+		}
+		if body.Launched != nil {
+			out.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(body.Launched)
 		}
 	}
 	return out, nil
@@ -2011,6 +2200,17 @@ func DecodeUpdateStatusResult(data []byte) (out *UpdateStatusResult, err error) 
 	return out, nil
 }
 
+func decodeManagedAgentLaunchTransportToManagedAgentLaunch(v *jsonManagedAgentLaunchTransport) *ManagedAgentLaunch {
+	res := &ManagedAgentLaunch{
+		Client:          *v.Client,
+		Model:           v.Model,
+		Thinking:        v.Thinking,
+		SkipPermissions: *v.SkipPermissions,
+	}
+
+	return res
+}
+
 func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTransport) *ProjectTeamRole {
 	res := &ProjectTeamRole{
 		Role:        *v.Role,
@@ -2050,6 +2250,20 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 	}
 	if v.Choice != nil {
 		res.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(v.Choice)
+	}
+	if v.Launched != nil {
+		res.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(v.Launched)
+	}
+
+	return res
+}
+
+func encodeManagedAgentLaunchToManagedAgentLaunchTransport(v *ManagedAgentLaunch) *jsonManagedAgentLaunchTransport {
+	res := &jsonManagedAgentLaunchTransport{
+		Client:          &v.Client,
+		Model:           v.Model,
+		Thinking:        v.Thinking,
+		SkipPermissions: &v.SkipPermissions,
 	}
 
 	return res
@@ -2094,6 +2308,9 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 	}
 	if v.Choice != nil {
 		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport(v.Choice)
+	}
+	if v.Launched != nil {
+		res.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(v.Launched)
 	}
 
 	return res
@@ -2215,6 +2432,82 @@ func validateBrowserSessionResultJSONValue(path string, value any, description s
 				"version",
 			})
 		}
+	}
+	return nil
+}
+
+// validateManagedAgentLaunchJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateManagedAgentLaunchJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Family of the coding client that Highbay started.",
+			); err != nil {
+				return err
+			}
+		case "model":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Model or alias passed when starting this client.",
+			); err != nil {
+				return err
+			}
+		case "skip_permissions":
+			if err := validateManagedAgentLaunchJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether this launch enabled the client's unattended permission setting.",
+			); err != nil {
+				return err
+			}
+		case "thinking":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reasoning effort passed when starting this client.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"model",
+				"skip_permissions",
+				"thinking",
+			})
+		}
+	}
+	return nil
+}
+
+// validateManagedAgentLaunchJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateManagedAgentLaunchJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "boolean", "null", description)
+	}
+	_, ok := value.(bool)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -2469,9 +2762,16 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				return err
 			}
 		case "has_terminal":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.",
+			); err != nil {
+				return err
+			}
+		case "launched":
+			if err := validateManagedAgentLaunchJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Options used to start this live managed terminal, when observed. Absent for a user-attached session.",
 			); err != nil {
 				return err
 			}
@@ -2497,7 +2797,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				return err
 			}
 		case "terminal_managed":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.",
 			); err != nil {
@@ -2512,6 +2812,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				"choice",
 				"handle",
 				"has_terminal",
+				"launched",
 				"role",
 				"service_key",
 				"state",
@@ -2571,7 +2872,7 @@ func validateProjectStatusJSONValue4(path string, value any, description string)
 				return err
 			}
 		case "yolo":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether to enable this client's advertised unattended permission mode.",
 			); err != nil {
@@ -2586,22 +2887,6 @@ func validateProjectStatusJSONValue4(path string, value any, description string)
 				"yolo",
 			})
 		}
-	}
-	return nil
-}
-
-// validateProjectStatusJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProjectStatusJSONValue5(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "boolean", "null", description)
-	}
-	_, ok := value.(bool)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -2713,7 +2998,7 @@ func validateProjectTeamJSONValue3(path string, value any, description string) e
 				return err
 			}
 		case "has_terminal":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when this role is backed by a live or owned herdr-core (hc) terminal.",
 			); err != nil {
@@ -2727,7 +3012,7 @@ func validateProjectTeamJSONValue3(path string, value any, description string) e
 				return err
 			}
 		case "running":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when the role has a live hc agent terminal or active external Chorus presence.",
 			); err != nil {
@@ -2818,7 +3103,7 @@ func validateUpdateStatusResultJSONValue(path string, value any, description str
 	for _, key := range keys {
 		switch key {
 		case "can_auto_update":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when this running server can install the release binary or Homebrew upgrade and restart in place.",
 			); err != nil {
@@ -2853,7 +3138,7 @@ func validateUpdateStatusResultJSONValue(path string, value any, description str
 				return err
 			}
 		case "update_available":
-			if err := validateProjectStatusJSONValue5(
+			if err := validateManagedAgentLaunchJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when latest_version is newer than current_version.",
 			); err != nil {
@@ -3102,6 +3387,46 @@ func checkBrowserSessionResultBrowserSessionResultValue(in *BrowserSessionResult
 	return nil
 }
 
+// checkManagedAgentLaunchValue checks text and cycles before conversion.
+func checkManagedAgentLaunchValue(in *ManagedAgentLaunch) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkManagedAgentLaunchManagedAgentLaunchValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkManagedAgentLaunchManagedAgentLaunchValue checks one generated value on the active path.
+func checkManagedAgentLaunchManagedAgentLaunchValue(in *ManagedAgentLaunch, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "client", false))
+		}
+		if in.Model != nil {
+			if !utf8.ValidString(string(*in.Model)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "model", false))
+			}
+		}
+		if in.Thinking != nil {
+			if !utf8.ValidString(string(*in.Thinking)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "thinking", false))
+			}
+		}
+	}
+	return nil
+}
+
 // checkProjectIdentityValue checks text and cycles before conversion.
 func checkProjectIdentityValue(in *ProjectIdentity) error {
 	if in == nil {
@@ -3235,6 +3560,9 @@ func checkProjectStatusTeamRoleStateValue(in *TeamRoleState, field string, activ
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "assignment", false))
 		}
 		if err := checkProjectStatusRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
+			return err
+		}
+		if err := checkManagedAgentLaunchManagedAgentLaunchValue(in.Launched, generatedJSONChildPath(field, "launched", false), active); err != nil {
 			return err
 		}
 		if in.ActiveChangeID != nil {

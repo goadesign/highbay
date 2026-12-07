@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
 )
 
 type (
@@ -40,7 +41,7 @@ func AntigravityModelSetsEffort(model string) bool {
 
 // ListAgentOptions asks the installed clients for their current options on
 // demand. Team snapshot reads never invoke discovery.
-func (s *Server) ListAgentOptions(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+func (s *Server) ListAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -53,9 +54,10 @@ func (s *Server) ListAgentOptions(ctx context.Context) ([]*genhighbay.InstalledA
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("could not read installed coding agents"))
 	}
 	if options == nil {
-		return []*genhighbay.InstalledAgentOption{}, nil
+		options = []*genhighbay.InstalledAgentOption{}
 	}
-	return options, nil
+	choices := s.chooseInstalledRoles([]string{"guide", "skeptic", "builder", "test_writer"}, options, nil)
+	return &genhighbay.ListTeamAgentOptionsResult{Agents: options, SuggestedChoices: choices}, nil
 }
 
 // ListInstalledAgentClients reads only the client families needed to judge
@@ -72,6 +74,22 @@ func (s *Server) ListInstalledAgentClients(ctx context.Context) ([]string, error
 		}
 	}
 	return clients, nil
+}
+
+// PrepareAgentChoices checks explicit preferences against installed clients.
+// The returned write only locks and saves the project record. It neither
+// starts an agent nor calls back into the change owner.
+func (s *Server) PrepareAgentChoices(
+	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
+) (func() error, error) {
+	options, err := s.installedAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateAgentChoices(choices, options); err != nil {
+		return nil, err
+	}
+	return func() error { return s.saveChoices(ctx, choices) }, nil
 }
 
 // DismissNotice remembers one known advisory for this project. A repeated
@@ -103,11 +121,6 @@ func (s *Server) DismissNotice(ctx context.Context, notice string) error {
 func (s *Server) resolveChoices(
 	ctx context.Context, roster []teamRole, requested map[string]*genhighbay.RoleAgentChoice,
 ) (map[string]*genhighbay.RoleAgentChoice, error) {
-	for role, choice := range requested {
-		if !choiceRole(role) || choice == nil || !validChoice(roleChoice(*choice)) {
-			return nil, invalidWorkerChoice()
-		}
-	}
 	if len(roster) == 0 && len(requested) == 0 {
 		return nil, nil
 	}
@@ -115,18 +128,35 @@ func (s *Server) resolveChoices(
 	if err != nil {
 		return nil, err
 	}
-	for _, choice := range requested {
-		if !installedChoice(choice, options) {
-			return nil, invalidWorkerChoice()
+	if err := validateAgentChoices(requested, options); err != nil {
+		return nil, err
+	}
+	roles := make([]string, 0, len(roster))
+	for _, role := range roster {
+		roles = append(roles, role.Role)
+	}
+	choices := s.chooseInstalledRoles(roles, options, requested)
+	for _, role := range roles {
+		if choices[role] == nil {
+			return nil, genhighbay.MakeTeamUnavailable(errors.New("install a supported coding agent, then start the agents again"))
 		}
 	}
+	return choices, nil
+}
 
+// chooseInstalledRoles shares the project's client preferences and independence
+// defaults between the picker and actual launch. It leaves unselectable roles out.
+func (s *Server) chooseInstalledRoles(
+	roles []string, options []*genhighbay.InstalledAgentOption,
+	requested map[string]*genhighbay.RoleAgentChoice,
+) map[string]*genhighbay.RoleAgentChoice {
 	s.state.mu.Lock()
 	saved := s.state.Record.SavedChoices
 	s.state.mu.Unlock()
-	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roster))
-	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roster)+2)
-	if guideClient := s.team.observed.attachedGuideClient(); guideClient != "" {
+	choices := make(map[string]*genhighbay.RoleAgentChoice, len(roles))
+	seed := make(map[string]*genhighbay.RoleAgentChoice, len(roles)+2)
+	guideClient := s.team.observed.attachedGuideClient()
+	if guideClient != "" {
 		seed["guide"] = &genhighbay.RoleAgentChoice{Client: guideClient}
 	} else if guideSaved, ok := saved["guide"]; ok && guideSaved.Client != "" {
 		g := genhighbay.RoleAgentChoice(guideSaved)
@@ -136,23 +166,38 @@ func (s *Server) resolveChoices(
 		b := genhighbay.RoleAgentChoice(builderSaved)
 		seed["builder"] = &b
 	}
-	for _, role := range roster {
-		selected, explicit := requested[role.Role]
+	for _, role := range roles {
+		selected, explicit := requested[role]
 		if !explicit {
-			preference := genhighbay.RoleAgentChoice(saved[role.Role])
+			preference := genhighbay.RoleAgentChoice(saved[role])
 			if installedChoice(&preference, options) {
 				selected = &preference
 			} else {
-				selected = defaultChoice(role.Role, options, seed)
+				selected = defaultChoice(role, options, seed)
 			}
 		}
-		if selected == nil {
-			return nil, genhighbay.MakeTeamUnavailable(errors.New("install a supported coding agent, then start the agents again"))
+		if selected != nil {
+			choices[role] = selected
+			if role != "guide" || guideClient == "" {
+				seed[role] = selected
+			}
 		}
-		choices[role.Role] = selected
-		seed[role.Role] = selected
 	}
-	return choices, nil
+	return choices
+}
+
+// validateAgentChoices admits literal options only for each explicitly named
+// role and only if the server observed a matching executable and switches.
+func validateAgentChoices(
+	choices map[string]*genhighbay.RoleAgentChoice, options []*genhighbay.InstalledAgentOption,
+) error {
+	for role, choice := range choices {
+		if !choiceRole(role) || choice == nil || !validChoice(roleChoice(*choice)) ||
+			!installedChoice(choice, options) {
+			return invalidWorkerChoice()
+		}
+	}
+	return nil
 }
 
 // saveChoices stores the selected roles without dropping the preference
@@ -268,6 +313,9 @@ func defaultChoice(
 // validateTeamPreferences refuses malformed persisted settings before loading
 // them into a process capable of starting tools.
 func validateTeamPreferences(record Record) error {
+	if record.MaxParallelBuilders < 0 || record.MaxParallelBuilders > testwriter.MaxParallelBuilders {
+		return errors.New("invalid saved parallel Builder limit")
+	}
 	for role, choice := range record.SavedChoices {
 		if !choiceRole(role) || !validChoice(choice) {
 			return errors.New("invalid saved team choice")
