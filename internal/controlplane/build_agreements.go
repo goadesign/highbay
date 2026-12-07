@@ -306,12 +306,3 @@ func buildAgreements(refs []*genhighbay.BuildAgreement) []buildAgreement {
 	}
 	return agreements
 }
-
-// agreementReferences returns the ordered agreement references used on the wire.
-func agreementReferences(agreements []buildAgreement) []*genhighbay.BuildAgreement {
-	refs := make([]*genhighbay.BuildAgreement, len(agreements))
-	for i, agreement := range agreements {
-		refs[i] = agreement.reference()
-	}
-	return refs
-}

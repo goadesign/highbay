@@ -1,6 +1,6 @@
 // This view presents the project changes, open requests, and workspace reference.
 import React from "react";
-import { Badge, Button, Icon, LinkButton, WorkspaceLink } from "../../ui";
+import { Badge, Button, Icon, LinkButton, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { ROLE_TITLES } from "../../domain/roles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceAttention } from "../../types";
@@ -93,26 +93,30 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
 export function ProjectHome({ workspace, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
   if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
     workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
-    return <main className="workspace-main workspace-first">
-      {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
-      {composer}
-    </main>;
+    return (
+      <WorkspaceStage layout="solo" view="start">
+        <div className="workspace-first">
+          {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
+          {composer}
+        </div>
+      </WorkspaceStage>
+    );
   }
   return (
-    <main className="workspace-main workspace-project">
-      {workspace.merged.length === 0 ? null : <nav className="workspace-actions" aria-label="Merged design">
+    <WorkspaceStage layout="project" view="project">
+      {workspace.merged.length === 0 ? null : <nav className="project-design-bar" aria-label="Merged design">
         {mergedDesign.map(({ label, view }) => <WorkspaceLink key={view.kind} address={{ kind: "project-design", design: view }}
           onNavigate={onNavigate}>{label}</WorkspaceLink>)}
       </nav>}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
-      {workspace.designing.length === 0 ? null : <section aria-label="Designing">
+      {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => <ProjectChangeRow key={change.change_id}
           change={change} state={changeStates[change.state]} onNavigate={onNavigate} />)}</ul>
       </section>}
       {build}
-      <section>{composer}</section>
-      {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section aria-label="Merged">
+      <section className="project-composer-card">{composer}</section>
+      {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section className="project-band" aria-label="Merged">
         <h2>Merged</h2>
         {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}
           change={change} onNavigate={onNavigate}
@@ -124,7 +128,7 @@ export function ProjectHome({ workspace, composer, build, setAside, mergeChecks,
         </div>}
       </section>}
       {setAside}
-    </main>
+    </WorkspaceStage>
   );
 }
 
@@ -140,7 +144,7 @@ function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
         ? { kind: "change", id: change.change_id }
         : { kind: "verdict", id: change.change_id, runID: verdictRunID }} onNavigate={onNavigate}>
         <strong>{change.summary}</strong>
-        {state === undefined ? null : <span>{state}</span>}
+        {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
       </WorkspaceLink>
     </li>
   );
@@ -165,7 +169,7 @@ export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onO
       : unreadable.length > 1 ? `${unreadable.length} changes could not be read.`
         : disconnected ? "Last checked, nothing needed you." : "Nothing needs you.";
   return (
-    <main className="workspace-main workspace-project">
+    <WorkspaceStage layout="project" view="needs-you">
       <h1>{heading}</h1>
       {count > 0 ? (
         <ul className="workspace-rows workspace-waiting">
@@ -226,7 +230,7 @@ export function NeedsYou({ workspace, activeBuild, disconnected, onNavigate, onO
           ))}
         </ul>
       ) : null}
-    </main>
+    </WorkspaceStage>
   );
 }
 
@@ -247,7 +251,7 @@ function UnreadableChanges({ changes, onNavigate, onRetry }: {
 }) {
   if (changes.length === 0) return null;
   return (
-    <section aria-label="Unreadable changes">
+    <section className="project-band" aria-label="Unreadable changes">
       <ul className="workspace-rows">
         {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
           ? <li className="workspace-unreadable" key={index}>An unreadable change may have requests for you.</li>

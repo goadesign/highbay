@@ -587,13 +587,6 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 	return false, nil
 }
 
-// currentWorkspaceStoryOpState returns the state and diagnostic of owner's
-// current Story refresh operation for the bound workspace without mutating it.
-func (c *ControlPlane) currentWorkspaceStoryOpState(owner string) (state, diagnostic string) {
-	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
-}
-
 // storyOpStateAt returns the state and diagnostic of owner's Story refresh
 // operation for the workspace identified by (wsDir, wsDev, wsIno), acquiring
 // only storyRefreshMu so callers holding c.mu never invert workspaceMu -> c.mu.

@@ -28,9 +28,9 @@ import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
   Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, Textarea, TextInput, WorkspaceBar, WorkspaceLink,
-  renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
+  WorkspaceStage, renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
-import { ROLE_TITLES, type AgentRole } from "./domain/roles";
+import { ROLE_TITLES, activeCrewFaces, formatSenderName, type AgentRole } from "./domain/roles";
 import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { encodeAttachments } from "./domain/attachments";
@@ -1336,7 +1336,10 @@ export function bootstrapViewsPage() {
     const missingArchitect = launch.roles.includes("guide") &&
       installedClient(launch.agents, launch.choices.guide) === undefined;
     const readyAgreements = workspace.ready_agreements;
-    const current = address.kind === "change" || address.kind === "verdict" ? address.id : null;
+    const singleBuildAgreement = target?.agreements.length === 1 ? target.agreements[0]
+      : target === undefined && openBuild !== undefined ? openBuild : undefined;
+    const current = address.kind === "change" || address.kind === "verdict" ? address.id
+      : address.kind === "build" && singleBuildAgreement !== undefined ? singleBuildAgreement.change_id : null;
     const showBuild = address.kind === "build" || (address.kind === "change" && address.proposal === undefined &&
       target?.agreements.some((item) => item.change_id === current));
     const viewedRevision = address.kind === "change" ? address.proposal?.revision : undefined;
@@ -1344,8 +1347,10 @@ export function bootstrapViewsPage() {
     const refusedStart = openBuild === undefined && address.kind === "change" && address.proposal?.walk === undefined &&
       address.proposal?.design === undefined && address.proposal?.decision === undefined && refusedAgreement !== undefined &&
       refusedAgreement.change_id === current && refusedAgreement.request_revision === viewedRevision ? buildStartFailure : undefined;
-    const subject = (viewedRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
-      item.change_id === current && item.request_revision === viewedRevision)?.summary) ??
+    const subjectRevision = viewedRevision ??
+      (showBuild ? singleBuildAgreement?.request_revision : undefined);
+    const subject = (subjectRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
+      item.change_id === current && item.request_revision === subjectRevision)?.summary) ??
       changes.find((change) => change.change_id === current)?.summary ??
       unreadable.find((change) => change.change_id === current)?.summary;
     const card = selected?.card;
@@ -1427,6 +1432,9 @@ export function bootstrapViewsPage() {
     const agreementNames = new Intl.ListFormat("en");
     const buildTitle = agreementNames.format(included.map((item) => item.title));
     const attachedWorkers = targetProgress?.running_attached_workers.map(buildWorkerName) ?? [];
+    const knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [];
+    const serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title]));
+    const singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : undefined;
     let body: React.ReactNode;
     if (address.kind === "needs-you") {
       body = <NeedsYou workspace={workspace} activeBuild={heading === undefined ? undefined : {
@@ -1468,9 +1476,9 @@ export function bootstrapViewsPage() {
           document={{ ...agreedPosition, proposal: { revision, design: { kind: "document" } } }} />} />;
     } else if (showBuild) {
       if (targetProgress === undefined || openBuild === undefined || heading === undefined) {
-        body = <main className="workspace-main"><h1>The build is no longer open.</h1>
+        body = <WorkspaceStage><h1>The build is no longer open.</h1>
           <WorkspaceLink address={{ kind: "project" }} onNavigate={navigate}>Open project</WorkspaceLink>
-        </main>;
+        </WorkspaceStage>;
       } else {
         const { target, paused, setup, unavailable_workers } = targetProgress;
         const unavailableWorkers = !paused && setup.progress.state === "ready" ? unavailable_workers.map(buildWorkerName) : [];
@@ -1515,6 +1523,7 @@ export function bootstrapViewsPage() {
           }, true)}
           notice={buildError ?? subjectError ?? undefined}
           activity={<BuildChannelActivity messages={team.recent_messages} roles={team.roles}
+            serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
             onOpenChannel={openAgents} onOpenTerminal={openTerminal} />}
           agreedDesign={included.length === 1 ? <AgreedBuildDesign flows={agreedFlows} onNavigate={navigate}
             walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, walk: { kind: "scope" } } }}
@@ -1546,21 +1555,21 @@ export function bootstrapViewsPage() {
             },
             onSave: (viewKey) => void saveLayout(viewKey), saving: savingLayout, error: layoutError,
           }} />
-      ) : <main className="workspace-main">
+      ) : <WorkspaceStage>
         {subjectError === null ? <p>Opening the merged design…</p> : <>
           <h1>The merged design could not be read.</h1><p role="alert">{subjectError}</p>
           <Button variant="primary" onClick={() => void refresh()} disabled={disabled}>Retry</Button>
         </>}
-      </main>;
+      </WorkspaceStage>;
     } else if (address.kind === "verdict") {
       const at = address;
       if (verdictError !== null || verdict === null) {
-        body = <main className="workspace-main">
+        body = <WorkspaceStage>
           {verdictError === null ? <p role="status">Opening verification…</p> : <>
             <h1>The result could not be opened</h1><p role="alert">{verdictError}</p>
             <Button variant="secondary" onClick={() => void refresh()}>Retry</Button>
           </>}
-        </main>;
+        </WorkspaceStage>;
       } else {
         const { result: run, history } = verdict;
         const branch = workspace.target_branch;
@@ -1839,9 +1848,10 @@ export function bootstrapViewsPage() {
         team={team} disabled={disabled || subjectError !== null} sending={waking} message={wakeMessage}
         onSend={() => void sendBrief(changeID)}
         onCorrect={(subject) => openDesignNote(changeID, subject)}
-        onOpenChannel={openAgents} />;
+        onOpenChannel={openAgents}
+        onOpenTerminal={openTerminal} />;
     } else {
-      body = <main className="workspace-main">
+      body = <WorkspaceStage>
         {subjectError === null ? <p>Opening change…</p> : (
           <>
             <h1>This change’s design could not be read.</h1>
@@ -1867,16 +1877,24 @@ export function bootstrapViewsPage() {
             </div>
           </>
         )}
-      </main>;
+      </WorkspaceStage>;
     }
 
     const building = targetProgress !== undefined && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
+    const agreedSubject = showBuild || address.kind === "verdict" ||
+      (address.kind === "change" && card?.status === "confirmed" &&
+        (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
+        selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
+    const activeBuildLabel = openBuild?.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
+      ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}` : "Building";
     viewRoot.render(<>
-      <WorkspaceBar project={projectHasChanges || address.kind === "project-design" ? session.project_name : "Highbay"} subject={subject} address={address}
+      <WorkspaceBar project={projectHasChanges || address.kind === "project-design" ? session.project_name : "Highbay"} subject={subject}
+        agreed={agreedSubject} address={address}
         stage={showBuild || refusedStart !== undefined ? "Build" : address.kind === "verdict" ? "Verdict" : address.kind === "change"
           ? address.proposal !== undefined || selected?.design !== undefined ? "Proposal" : "Brief"
           : address.kind === "project" && !projectHasChanges ? "Brief" : undefined}
         showAgents={projectHasChanges || hasActiveAgent || agentsOpen}
+        activeFaces={activeCrewFaces(team.roles)}
         inspectAddress={showBuild && openBuild !== undefined ? { kind: "change", id: openBuild.change_id,
           proposal: { revision: openBuild.request_revision, design: { kind: "overview" } } }
           : address.kind === "change" && selected?.design !== undefined ? { kind: "change", id: address.id,
@@ -1889,7 +1907,7 @@ export function bootstrapViewsPage() {
           : address.kind === "project-design" || (address.kind === "project" && workspace.merged.length > 0)
             ? { kind: "project-design", design: { kind: "overview" } } : undefined}
         buildStatus={latestRun?.state === "running" ? "Verifying" :
-          building && !showBuild && (latestRun?.state !== "passed" || !latestRun.inputs_current) ? "Building" : undefined}
+          building && (latestRun?.state !== "passed" || !latestRun.inputs_current) ? activeBuildLabel : undefined}
         statusUnknown={unreadable.length > 0}
         onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
           buildToPause = {
@@ -2004,7 +2022,8 @@ export function bootstrapViewsPage() {
         }}
         tabs={[
           { id: "channel", label: "Project channel", content: <ProjectChannel
-          conversation={conversation} team={team} onTerminal={openTerminal}
+          conversation={conversation} team={team} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
+          onTerminal={openTerminal}
           words={channelWords} files={channelFiles} busy={sendingMessage}
           disabled={disabled || channelReadError !== null} message={channelError}
           readError={channelReadError} onRefresh={() => { readConversationVersion = undefined; void refresh(); }}
@@ -2026,7 +2045,7 @@ export function bootstrapViewsPage() {
               <ul className="terminal-roster">
                 {terminals.map((item) => (
                   <li key={item.handle}><Button variant="ghost" onClick={() => openTerminal(item)}>
-                    {ROLE_TITLES[item.role]}{item.service_key === undefined ? "" : " · " + item.service_key}
+                    {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
                   </Button></li>
                 ))}
               </ul>

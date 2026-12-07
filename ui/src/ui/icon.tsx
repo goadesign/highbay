@@ -7,6 +7,8 @@ const paths = {
   edit: "m14 7 3 3M4 20l4-1 12-12-3-3L5 16l-1 4Z",
   check: "m5 12 4 4L19 6",
   chevron: "m9 6 6 6-6 6",
+  caret: "m6 9 6 6 6-6",
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-10v4m0-8h.01",
   warn: "m12 3 9 17H3L12 3Zm0 6v4m0 3h.01",
   pause: "M9 5v14M15 5v14",
   close: "m6 6 12 12M18 6 6 18",

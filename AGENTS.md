@@ -110,14 +110,18 @@ evidence.
   4. **Journey, compatibility, and proof:** First-use, replay/iteration,
      recovery, migration/cutover (with explicit removal conditions for any
      temporary bridge), and verification checks.
-- **Zero-producer vertical-slice cleanup & helpers:** Whenever removing or
-  replacing a producer (tool, event, enum value, route, or workflow branch),
-  search repo-wide across state, RPCs, routes, UI, CLI, skills, fixtures, and
-  docs, and delete every branch with no remaining live producer plus superseded
-  helpers in the same change. Helpers must enforce an invariant, own a boundary
-  contract, remove meaningful duplication, or add domain language—never wrap a
-  lookup, field access, literal, or pass-through call.
-- **Zero-sunk-cost adversarial review:** Every non-trivial change requires one
+- **Single predicate owners, vertical-slice cleanup & helpers:** Summary
+  endpoints (`GetWorkspace`) and detail endpoints (`GetStudioSnapshot`,
+  `GetChange`, `GetBuild`) must call one shared domain readiness or eligibility
+  function so workspace counts and labels never disagree with the view they
+  open. Whenever removing or replacing a producer (tool, event, enum value,
+  route, or workflow branch), search repo-wide across state, RPCs, routes, UI,
+  CLI, skills, fixtures, and docs, and delete every branch with no remaining
+  live producer plus superseded helpers in the same change. Helpers must enforce
+  an invariant, own a boundary contract, remove meaningful duplication, or add
+  domain language—never wrap a lookup, field access, literal, or pass-through
+  call.
+- **Zero-sunk-cost adversarial review & whole-package integration audits:** Every non-trivial change requires one
   non-author peer's explicit approval before final publication/merge (changed
   code never inherits prior approval). Design-touching changes start with a
   fresh read-only reviewer given only the original outcome, owning `origin/main`
@@ -126,8 +130,12 @@ evidence.
   flows? Assume No until proven."* When a review identifies high-priority or
   design-touching defects, apply the fixes and automatically run a follow-up
   read-only review pass until zero high-priority or design-touching findings
-  remain. Block on concrete correctness, security, compatibility, or outcome
-  defects; resolve or explain every comment and state any uncovered files.
+  remain. After a multi-PR or multi-worker wave touches one package or UI
+  surface, audit the full owning packages and rendered screens (not PR diffs
+  alone) to remove duplicated predicates or visual drift, and encode structural
+  boundaries in `.github/scripts/archcheck` or `ui/arch_check.mjs`. Block on
+  concrete correctness, security, compatibility, or outcome defects; resolve or
+  explain every comment and state any uncovered files.
 - **Direct, non-interactive execution & bounded captures:** Prefer direct tools
   and `rg`; batch independent reads and keep mutations sequential. Close stdin
   (`</dev/null`) and pass non-interactive flags to CLIs and test runners. Bound
@@ -304,11 +312,16 @@ evidence.
 - **Browser UI (`ui/`):** Consume generated `types.ts` routes,
   request types, and closed validators directly—never use `any`, type casts,
   module augmentation, duplicate enums, or parallel handwritten `fetch`
-  transports; narrow external `unknown` immediately. Reuse shared UI primitives
-  and design tokens, give each view one clear primary action, preserve unsaved
-  drafts across conflicts/refreshes, maintain semantic keyboard accessibility
-  (including explicit focus escape from terminal widgets), and meet WCAG AA and
-  Core Web Vitals budgets with small, explicit React state/hook ownership.
+  transports; narrow external `unknown` immediately. Port approved design-board
+  tokens and component styles directly into `ui/src/styles/` and compose
+  `WorkspaceStage` (`StageLead`, `StageRail`) and shared controls from
+  `ui/src/ui`—never render raw `<main>` or native controls inside
+  `ui/src/features/**`, redefine classes across stylesheets, or exceed the
+  per-stylesheet ceiling enforced by `ui/arch_check.mjs`. Give each view one
+  clear primary action, preserve unsaved drafts across conflicts/refreshes,
+  maintain semantic keyboard accessibility (including explicit focus escape from
+  terminal widgets), and verify rendered desktop and phone screenshots in both
+  light and dark themes within WCAG AA and Core Web Vitals budgets.
 - **OpenTelemetry observability:** Emit spans per meaningful operation with
   parent/child links, bounded attributes, and state/result events. Record actual
   operation failures with both `span.RecordError(err)` and `codes.Error` status;
@@ -325,7 +338,7 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 
 | Changed area | Check |
 | --- | --- |
-| Root Go module | `bash .github/scripts/go-test.sh -count=1 -- ./... </dev/null` and `go run ./.github/scripts/racecheck </dev/null` |
+| Root Go module | `bash .github/scripts/go-test.sh -count=1 -- ./... </dev/null`, `go run ./.github/scripts/racecheck </dev/null`, and `go run ./.github/scripts/archcheck </dev/null` |
 | Portable Story language | `(cd story && bash ../.github/scripts/go-test.sh -vet=all -- ./...) </dev/null` |
 | Verification flow | `go test -count=1 -tags e2e ./internal/verify </dev/null` |
 | `highbay gen` / `highbay init` generation | `go test -race -count=1 -tags e2e ./cmd/highbay </dev/null` |
@@ -333,8 +346,8 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 | `examples/incidents/eval` | `(cd examples/incidents/eval && go test -race -tags e2e ./acceptance) </dev/null` |
 | Starter generation | `go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null` |
 | `hc` integration (opt-in) | `go test -race -count=1 -tags herdr -run TestHC ./internal/hc ./cmd/highbay </dev/null` |
-| Views page policy, session, or layout (opt-in) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
-| Views page TypeScript | `npm --prefix ui run typecheck </dev/null` |
+| Views page policy, session, or layout (PR CI `Full / browser`) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
+| Views page TypeScript & architecture | `npm --prefix ui run typecheck </dev/null`, `node ui/build.mjs --check </dev/null`, and `node --test ui/build_test.mjs </dev/null` |
 
 - **One owning test per contract:** Test each invariant once at the cheapest
   layer that observes it; forwarding layers (`verifyrun`, `controlplane`,

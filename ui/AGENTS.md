@@ -18,16 +18,24 @@ opened a view expecting that result.
   When changing that pin, use the pinned `mdl viewer-bundle` to refresh these
   files. Use the shared diagram component to draw diagrams.
 - `src/domain/` owns shared product names, addresses, and file transformations.
-  `src/ui/` owns controls and layout primitives. `src/features/` composes them
-  for individual journeys. Combine different features in `src/app.tsx`.
+  `src/ui/` owns controls, page frames, and shared domain primitives.
+  `src/features/` composes them for individual journeys. Combine different
+  features in `src/app.tsx`.
 - Remove directories that only wrap another directory in `src/`. Use
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
-- All CSS lives in `src/styles/`. Define colors in `tokens.css`, and select a
-  palette with the browser theme or `data-theme`. Use the ordered layers in
-  `index.css`. Give each control one static class and express variants with
-  typed attributes such as `data-variant` and `aria-selected`.
-- Use the kit for native controls, Radix widgets, and xterm. Give a control its
-  variant through props. Keep layout classes on the enclosing HTML element.
+- All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
+  `tokens.css`, `primitives.css`, `review.css`, `frame.css`, `overview.css`,
+  `walk.css`, `delivery.css`, `team.css`), with each stylesheet kept under 750
+  lines and imported with an explicit `layer(...)` in `index.css`. Port design
+  board tokens and shared styles directly into these sheets rather than
+  approximating styles per page. Define colors in `tokens.css`, and select a
+  palette with the browser theme or `data-theme`. Each standalone CSS class has
+  one owning stylesheet; give each control one static class and express variants
+  with typed attributes such as `data-variant` and `aria-selected`.
+- Frame every feature view with `WorkspaceStage` (`StageLead`, `StageRail`) from
+  `src/ui` instead of rendering `<main>` in `src/features/`. Use the kit for
+  native controls, Radix widgets, and xterm. Give a control its variant through
+  props. Keep layout classes on the enclosing HTML element.
 
 ## Shared controls
 
@@ -45,8 +53,11 @@ opened a view expecting that result.
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a dialog using the browser's modal behavior. |
 | `Stage` | Show where the Architect is in the design. |
-| `Ledger`, `LedgerRow` | List design items and give each correction its own subject. |
+| `Ledger`, `LedgerRow` | List design items inside an elevated card and give each correction or status icon its own row. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
+| `FlowTimeline`, `PillSwitch` | Present a causal flow timeline or an accessible pill toggle group. |
+| `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid. |
+| `RoleAvatar`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, recent handle-scrubbed channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `TerminalPane` | Attach to a role's existing terminal using a fresh ticket and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |

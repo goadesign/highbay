@@ -1,9 +1,18 @@
-// Channel display keeps attachment metadata visible without showing saved paths.
+// Channel display keeps attachment metadata visible without showing saved paths
+// and formats server-resolved role mentions into plain product role labels.
+
+import type { TeamMessageMention } from "../types";
+import { formatSenderName } from "./roles";
 
 interface ChannelAttachment {
   name: string;
   mediaType: string;
   size: string;
+}
+
+export interface ProseSegment {
+  text: string;
+  mention: boolean;
 }
 
 // channelMessageContent recognizes the final attachment list Highbay appends
@@ -18,4 +27,54 @@ export function channelMessageContent(text: string): { prose: string; files: Cha
     files.push({ name: attachment[1], mediaType: attachment[2], size: attachment[3] });
   }
   return { prose: text.slice(0, manifest.index).trim(), files };
+}
+
+// splitProseMentions splits prose into plain text and server-resolved @handle
+// role mentions without inferring handle syntax or service-title casing.
+export function splitProseMentions(
+  prose: string,
+  mentions: readonly TeamMessageMention[],
+  serviceTitles?: ReadonlyMap<string, string>,
+  singleServiceKey?: string,
+): ProseSegment[] {
+  if (prose === "") return [];
+  if (mentions.length === 0 || !prose.includes("@")) {
+    return [{ text: prose, mention: false }];
+  }
+  const byHandle = new Map<string, string>();
+  for (const item of mentions) {
+    byHandle.set(item.handle, "@" + formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey));
+  }
+  const segments: ProseSegment[] = [];
+  let cursor = 0;
+  const pattern = /(^|[^a-zA-Z0-9_-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)/g;
+  for (let match = pattern.exec(prose); match !== null; match = pattern.exec(prose)) {
+    const prefix = match[1];
+    const handle = match[2];
+    const label = byHandle.get(handle);
+    if (label === undefined) continue;
+    const mentionStart = match.index + prefix.length;
+    if (mentionStart > cursor) {
+      segments.push({ text: prose.slice(cursor, mentionStart), mention: false });
+    }
+    segments.push({ text: label, mention: true });
+    cursor = mentionStart + 1 + handle.length;
+  }
+  if (cursor < prose.length) {
+    segments.push({ text: prose.slice(cursor), mention: false });
+  }
+  return segments;
+}
+
+// rewriteTeamMentions replaces server-resolved @handle tokens in displayed prose with plain role names.
+export function rewriteTeamMentions(
+  prose: string,
+  mentions: readonly TeamMessageMention[],
+  serviceTitles?: ReadonlyMap<string, string>,
+  singleServiceKey?: string,
+): string {
+  if (mentions.length === 0 || !prose.includes("@")) return prose;
+  return splitProseMentions(prose, mentions, serviceTitles, singleServiceKey)
+    .map((segment) => segment.text)
+    .join("");
 }

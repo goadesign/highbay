@@ -4,7 +4,8 @@ import path from "node:path";
 import postcss from "postcss";
 import ts from "typescript";
 
-const controls = new Set(["button", "select", "input", "textarea", "dialog", "svg"]);
+const controls = new Set(["button", "select", "input", "textarea", "dialog", "svg", "main"]);
+const maxStylesheetLines = 750;
 const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
 const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
 const retiredWorkspaceID = /\bhighbay-checkpoint-[\w-]+/;
@@ -15,13 +16,17 @@ export function checkWorkspaceArchitecture(directory, shell) {
   const errors = [];
   const classesUsed = new Set();
   const classesDefined = new Set();
+  const classOwners = new Map();
+  const stylesheets = new Set();
+  let indexImports = null;
   const docs = fs.readFileSync(path.join(directory, "AGENTS.md"), "utf8");
   for (const match of shell.matchAll(/\bclass="([^"]+)"/g)) {
     addClasses(classesUsed, match[1]);
   }
   if (retiredWorkspaceID.test(shell)) errors.push("Page shell: use a highbay-workspace- ID");
 
-  const entries = fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true });
+  const entries = fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true })
+    .sort((left, right) => path.join(left.parentPath, left.name).localeCompare(path.join(right.parentPath, right.name)));
   for (const [parent, children] of Map.groupBy(entries, (entry) => entry.parentPath)) {
     if (parent !== sourceDirectory && children.length === 1 && children[0].isDirectory()) {
       errors.push(`${path.relative(sourceDirectory, parent)}: remove the wrapper around ${children[0].name}`);
@@ -32,9 +37,21 @@ export function checkWorkspaceArchitecture(directory, shell) {
     const file = path.join(entry.parentPath, entry.name);
     const relative = path.relative(sourceDirectory, file).split(path.sep).join("/");
     if (relative.endsWith(".css")) {
-      checkCSS(relative, fs.readFileSync(file, "utf8"), classesDefined, errors);
+      const cssSource = fs.readFileSync(file, "utf8");
+      if (path.posix.dirname(relative) === "styles" && relative !== "styles/index.css") {
+        stylesheets.add(path.posix.basename(relative));
+      }
+      const imported = checkCSS(relative, cssSource, classesDefined, classOwners, errors);
+      if (relative === "styles/index.css") indexImports = imported;
     } else if (/\.tsx?$/.test(relative) && relative !== "types.ts" && !relative.startsWith("model-viewer/")) {
       checkTypeScript(relative, fs.readFileSync(file, "utf8"), classesUsed, docs, errors);
+    }
+  }
+  if (indexImports !== null && stylesheets.size > 0) {
+    for (const sheet of stylesheets) {
+      if (!indexImports.has(sheet)) {
+        errors.push(`styles/index.css: import ./${sheet} with an explicit layer(...)`);
+      }
     }
   }
   for (const name of classesUsed) {
@@ -49,15 +66,37 @@ export function checkWorkspaceArchitecture(directory, shell) {
 }
 
 // checkCSS uses parsed rules so classes in comments and values never count as selectors.
-function checkCSS(file, source, classes, errors) {
+function checkCSS(file, source, classes, classOwners, errors) {
   if (path.posix.dirname(file) !== "styles") errors.push(`${file}: put all CSS in src/styles`);
+  const lineCount = source.split("\n").length;
+  if (lineCount > maxStylesheetLines) {
+    errors.push(`${file}: split stylesheets before ${maxStylesheetLines} lines (${lineCount} lines)`);
+  }
   const stylesheet = postcss.parse(source, { from: file });
+  const layeredImports = new Set();
+  if (file === "styles/index.css") {
+    stylesheet.walkAtRules("import", (atRule) => {
+      const match = atRule.params.match(/^["']\.\/([^"']+\.css)["']\s+layer\([\w-]+\)/);
+      if (match) layeredImports.add(match[1]);
+    });
+  }
   stylesheet.walkRules((rule) => {
     if (retiredWorkspaceID.test(rule.selector)) {
       errors.push(`${file}:${rule.source.start.line}: use a highbay-workspace- ID`);
     }
     for (const match of rule.selector.matchAll(/\.([a-zA-Z_-][\w-]*)/g)) {
       classes.add(match[1]);
+    }
+    for (const selector of rule.selectors) {
+      const standalone = selector.trim().match(/^\.([a-zA-Z_-][\w-]*)(?:$|[:\[>+~])/);
+      if (!standalone) continue;
+      const className = standalone[1];
+      const owner = classOwners.get(className);
+      if (owner !== undefined && owner !== file) {
+        errors.push(`${file}:${rule.source.start.line}: .${className} is already owned by ${owner}`);
+      } else if (owner === undefined) {
+        classOwners.set(className, file);
+      }
     }
   });
   if (file !== "styles/tokens.css") {
@@ -67,6 +106,7 @@ function checkCSS(file, source, classes, errors) {
       }
     });
   }
+  return layeredImports;
 }
 
 // checkTypeScript verifies static class names, allowed control owners, and import direction.

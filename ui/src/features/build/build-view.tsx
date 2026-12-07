@@ -1,11 +1,12 @@
 // The Build view keeps progress on the active build beside its saved agreements.
 import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { channelMessageContent } from "../../domain/conversation";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { SENDER_TITLES } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
-import { Alert, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
+import {
+  Alert, Button, DropdownItem, DropdownMenu, Icon, LiveTeamCard, ModalDialog,
+  StageLead, StageRail, WorkspaceLink, WorkspaceStage, summarizeWorkingRoles,
+} from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
 interface BuildAgreementRow {
@@ -89,21 +90,22 @@ export function BuildStartRefused({ reason, busy, agreedDesign, onRetry, onAskAr
   onRetry: () => void;
   onAskArchitect: () => void;
 }) {
-  return <main className="workspace-main build-page" data-view="build-start-refused">
-    <section className="build-progress">
-      <h1>The build could not start</h1>
-      <Alert variant="warning" role="alert"><p>{reason}</p></Alert>
-      <p>Your agreement is saved.</p>
-      <div className="workspace-actions">
-        <Button variant="primary" disabled={busy} onClick={onRetry}>Retry build now</Button>
-        <Button variant="ghost" onClick={onAskArchitect}>Ask Architect</Button>
-      </div>
-    </section>
-    <aside className="build-membership" aria-label="Agreed design">
-      <h2>Agreed design</h2>
-      {agreedDesign}
-    </aside>
-  </main>;
+  return (
+    <WorkspaceStage layout="split" view="build-start-refused">
+      <StageLead>
+        <h1>The build could not start</h1>
+        <Alert variant="warning" role="alert"><p>{reason}</p></Alert>
+        <p className="stage-subtitle">Your agreement is saved.</p>
+        <div className="workspace-actions">
+          <Button variant="primary" disabled={busy} onClick={onRetry}>Retry build now</Button>
+          <Button variant="ghost" onClick={onAskArchitect}>Ask Architect</Button>
+        </div>
+      </StageLead>
+      <StageRail title="Agreed design" label="Agreed design">
+        <div className="build-membership">{agreedDesign}</div>
+      </StageRail>
+    </WorkspaceStage>
+  );
 }
 
 // BuildTestFindings presents the problems Highbay found in the build's submitted tests.
@@ -131,44 +133,41 @@ export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
   document: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
-  return <>
-    {flows.length === 0 ? null : <ul aria-label="Agreed flows">{flows.map(({ id, title, address }) => <li key={id}>
-      <WorkspaceLink address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>
+  return <div className="agreed-design-rail">
+    {flows.length === 0 ? null : <ul className="agreed-flow-list" aria-label="Agreed flows">{flows.map(({ id, title, address }) => <li key={id}>
+      <WorkspaceLink variant="quiet" address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>
     </li>)}</ul>}
-    <div className="workspace-actions">
-      <WorkspaceLink address={walk} onNavigate={onNavigate}>Walk the agreed design</WorkspaceLink>
-      <WorkspaceLink address={document} onNavigate={onNavigate}>Read design doc</WorkspaceLink>
+    <div className="agreed-design-links">
+      <WorkspaceLink variant="accent" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
+      <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
     </div>
-  </>;
+  </div>;
 }
 
-// BuildChannelActivity shows the short project-channel window and links to the room.
-export function BuildChannelActivity({ messages, roles, onOpenChannel, onOpenTerminal }: {
+// BuildChannelActivity composes LiveTeamCard so Build and Brief share one channel/heartbeat surface.
+export function BuildChannelActivity({ messages, roles, serviceTitles, singleServiceKey, onOpenChannel, onOpenTerminal }: {
   messages: readonly TeamMessage[];
   roles: readonly TeamRoleState[];
+  serviceTitles?: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
   onOpenChannel: () => void;
   onOpenTerminal: (role: TeamRoleState) => void;
 }) {
-  if (messages.length === 0) return null;
-  const agents = new Map(roles.map((role) => [role.handle, role]));
-  return <section className="build-channel-activity" aria-label="Project channel activity">
-    <h2>Project channel</h2>
-    <ul>{messages.map((message) => {
-      const sender = agents.get(message.sender);
-      const role = SENDER_TITLES[message.sender_role];
-      const name = sender?.service_key === undefined ? role : `${role} for ${sender.service_key}`;
-      const content = channelMessageContent(message.text);
-      return <li key={message.id}><p>
-        {sender?.has_terminal
-          ? <LinkButton variant="text" aria-label={`Open ${name} terminal`} onClick={() => onOpenTerminal(sender)}>
-            {name}
-          </LinkButton> : <strong>{name}</strong>}
-        <span aria-hidden="true"> · </span>
-        <span>{content.prose || "Attachment"}</span>
-      </p></li>;
-    })}</ul>
-    <Button variant="ghost" onClick={onOpenChannel}>Open project channel</Button>
-  </section>;
+  const working = summarizeWorkingRoles(roles, serviceTitles, singleServiceKey);
+  return (
+    <LiveTeamCard
+      label="Project channel activity"
+      messages={messages}
+      roles={roles}
+      serviceTitles={serviceTitles}
+      singleServiceKey={singleServiceKey}
+      heartbeatActive={working !== undefined}
+      heartbeat={working === undefined ? undefined : <span>{working}</span>}
+      actionLabel="Open project channel"
+      onOpenChannel={onOpenChannel}
+      onOpenTerminal={onOpenTerminal}
+    />
+  );
 }
 
 interface ProjectBuildBandProps {
@@ -188,20 +187,20 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
     { title: "Preparing the next build", agreements: preparing },
   ];
   return <>
-    {current === undefined ? null : <section aria-label="In the build">
+    {current === undefined ? null : <section className="project-band" aria-label="In the build">
       <div className="workspace-actions project-build-heading">
         <h2>In the build</h2>
         <div className="workspace-actions">
-          <WorkspaceLink address={current.address} onNavigate={onNavigate}>Open build</WorkspaceLink>
-          {current.verdict === undefined ? null : <WorkspaceLink address={current.verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
+          <WorkspaceLink variant="quiet" address={current.address} onNavigate={onNavigate}>Open build <Icon name="chevron" /></WorkspaceLink>
+          {current.verdict === undefined ? null : <WorkspaceLink variant="accent" address={current.verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
         </div>
       </div>
-      {current.progress === undefined ? null : <p>{current.progress}</p>}
+      {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
       <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
         onSetAside={busy ? undefined : setChangeToSetAside} />
     </section>}
     {groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : (
-      <section key={title} aria-label={title}>
+      <section key={title} className="project-band" aria-label={title}>
         <h2>{title}</h2>
         <ProjectAgreementList label={title} agreements={agreements} onNavigate={onNavigate} />
         {start === undefined ? null : <Button variant="primary" onClick={start} disabled={busy}>Start build</Button>}
@@ -219,7 +218,7 @@ export function ProjectSetAside({ agreements, onNavigate, busy }: {
 }) {
   const [open, setOpen] = useState(false);
   if (agreements.length === 0) return null;
-  return <section aria-label="Set aside">
+  return <section className="project-band" aria-label="Set aside">
     <Button variant="ghost" aria-expanded={open} aria-controls="project-set-aside" onClick={() => setOpen(!open)}>
       Set aside ({agreements.length})
     </Button>
@@ -263,17 +262,25 @@ export function BuildView({
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
   const rebuild = controls?.rebuild === undefined ? undefined : { title: controls.title, ...controls.rebuild };
   const membershipTitle = included.length > 1 ? "In the build" : "What you agreed to";
+  const allChecked = services.length > 0 && services.every((item) => item.checked);
   return <>
-    <main className="workspace-main build-page" data-view="build">
-      <section className="build-progress" aria-label="Build progress">
+    <WorkspaceStage layout="split" view="build">
+      <StageLead label="Build progress">
         <header className="build-heading">
           <h1>{heading}</h1>
           {rebuild === undefined || busy ? null : <div className="build-heading-actions">
             <BuildActionMenu label="Build options" action="Rebuild from scratch" onSelect={() => setBuildToRebuild(rebuild)} />
           </div>}
         </header>
+        {services.length > 0 && verdict === undefined && controls?.resume === undefined ? (
+          <p className="stage-subtitle">
+            {allChecked
+              ? "Every service passed its checks. Highbay verifies the assembled build against the agreed flows."
+              : "The Builders implement each service, and the Tester writes tests from your flows. Highbay checks each service, then verifies the assembled build."}
+          </p>
+        ) : null}
         {verdict === undefined && onTry === undefined ? null : <div className="workspace-actions">
-          {verdict === undefined ? null : <WorkspaceLink address={verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
+          {verdict === undefined ? null : <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>}
           {onTry === undefined ? null : <Button variant="secondary" onClick={onTry}>Try running services</Button>}
         </div>}
         {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
@@ -295,7 +302,7 @@ export function BuildView({
           <ul>
             {proposals.map(({ id, title, address, replacement }) => <li className="workspace-actions" key={id}>
               <span>{title}</span>
-              <WorkspaceLink address={address} onNavigate={onNavigate}
+              <WorkspaceLink variant="accent" address={address} onNavigate={onNavigate}
                 label={replacement ? `Read the update: ${title}` : `Review proposal: ${title}`}>
                 {replacement ? "Read the update" : "Review proposal"}
               </WorkspaceLink>
@@ -315,32 +322,37 @@ export function BuildView({
           )}
         </section>}
         {services.length === 0 ? null : <ul className="build-services" aria-label="Services">
-          {services.map(({ id, title, detail, checked, address, conflicts }) => <li key={id} data-checked={checked}>
-            <strong>{address === undefined ? title : <WorkspaceLink address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>}</strong>
-            <span>{detail}</span>
-            {conflicts.length === 0 ? null : <ul aria-label="Conflicting files">
-              {conflicts.map((file) => <li key={file}><code>{file.split(/(?<=\/)/).map((segment, index) => (
-                <React.Fragment key={index}>{index === 0 ? null : <wbr />}{segment}</React.Fragment>
-              ))}</code></li>)}
-            </ul>}
-          </li>)}
+          {services.map(({ id, title, detail, checked, address, conflicts }) => (
+            <li key={id} data-checked={checked} data-active={!checked && controls?.resume === undefined || undefined}>
+              <strong>{address === undefined ? title : <WorkspaceLink address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>}</strong>
+              <span>{detail}</span>
+              {conflicts.length === 0 ? null : <ul aria-label="Conflicting files">
+                {conflicts.map((file) => <li key={file}><code>{file.split(/(?<=\/)/).map((segment, index) => (
+                  <React.Fragment key={index}>{index === 0 ? null : <wbr />}{segment}</React.Fragment>
+                ))}</code></li>)}
+              </ul>}
+            </li>
+          ))}
         </ul>}
         {activity}
-      </section>
-      {included.length === 0 && agreedDesign === undefined ? null : <aside className="build-membership" aria-label={membershipTitle}>
-        <h2>{membershipTitle}</h2>
-        {included.length === 0 ? null : <ul>
-          {included.map((item, index) => <li key={item.id}>
-            <div>
-              <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-              {item.detail === undefined ? null : <small>{item.detail}</small>}
-            </div>
-            {busy ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
-          </li>)}
-        </ul>}
-        {included.length < 2 ? agreedDesign : null}
-      </aside>}
-    </main>
+      </StageLead>
+      {included.length === 0 && agreedDesign === undefined ? null : (
+        <StageRail title={membershipTitle} label={membershipTitle}>
+          <div className="build-membership">
+            {included.length === 0 ? null : <ul>
+              {included.map((item, index) => <li key={item.id}>
+                <div>
+                  <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
+                  {item.detail === undefined ? null : <small>{item.detail}</small>}
+                </div>
+                {busy ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
+              </li>)}
+            </ul>}
+            {included.length < 2 ? agreedDesign : null}
+          </div>
+        </StageRail>
+      )}
+    </WorkspaceStage>
     <ModalDialog id="rebuild-from-scratch" open={buildToRebuild !== undefined} title="Rebuild from scratch?"
       onClose={() => setBuildToRebuild(undefined)}
       footer={<div className="build-confirm-actions">

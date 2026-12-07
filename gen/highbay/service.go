@@ -4527,6 +4527,9 @@ type TeamMessage struct {
 	Model *string
 	// Markdown message text.
 	Text string
+	// Project handles mentioned with '@handle' in text, in order of first
+	// appearance.
+	Mentions []*TeamMessageMention
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -4545,6 +4548,17 @@ type TeamMessageAttachment struct {
 	MediaType string
 	// Raw file bytes (up to 5 MiB per attachment).
 	Data []byte
+}
+
+// One @handle token in a TeamMessage resolved by the project server to its
+// team role.
+type TeamMessageMention struct {
+	// Exact Chorus handle mentioned after '@' in text.
+	Handle string
+	// Project role of the mentioned handle for UI presentation.
+	Role string
+	// Assigned service key when the mentioned handle is a service-scoped Builder.
+	ServiceKey *string
 }
 
 // Observed terminal, Chorus liveness, attention, and assignment state of one
@@ -15741,6 +15755,40 @@ func validatejsonTeamMessageAttachmentTransport(value *jsonTeamMessageAttachment
 	return err
 }
 
+// jsonTeamMessageMentionTransport stores JSON fields until they have been validated.
+type jsonTeamMessageMentionTransport struct {
+	// Exact Chorus handle mentioned after '@' in text.
+	Handle *string `json:"handle"`
+	// Project role of the mentioned handle for UI presentation.
+	Role *string `json:"role"`
+	// Assigned service key when the mentioned handle is a service-scoped Builder.
+	ServiceKey *string `json:"service_key,omitempty"`
+}
+
+// validatejsonTeamMessageMentionTransport checks decoded JSON before it becomes a service value.
+func validatejsonTeamMessageMentionTransport(value *jsonTeamMessageMentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if value.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
+	}
+	if value.Handle != nil {
+		if utf8.RuneCountInString(*value.Handle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.handle", *value.Handle, utf8.RuneCountInString(*value.Handle), 1, true))
+		}
+	}
+	if value.Role != nil {
+		if !(*value.Role == "you" || *value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "service") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "service"}))
+		}
+	}
+	return err
+}
+
 // jsonTeamMessageTransport stores JSON fields until they have been validated.
 type jsonTeamMessageTransport struct {
 	// Unique message key combining target and sequence (for example
@@ -15759,6 +15807,9 @@ type jsonTeamMessageTransport struct {
 	Model *string `json:"model,omitempty"`
 	// Markdown message text.
 	Text *string `json:"text"`
+	// Project handles mentioned with '@handle' in text, in order of first
+	// appearance.
+	Mentions []*jsonTeamMessageMentionTransport `json:"mentions"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *teamConversationIntTransport `json:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -15788,6 +15839,9 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 	if value.Text == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
 	}
+	if value.Mentions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
+	}
 	if value.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
@@ -15799,6 +15853,13 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 	if value.SenderRole != nil {
 		if !(*value.SenderRole == "you" || *value.SenderRole == "guide" || *value.SenderRole == "skeptic" || *value.SenderRole == "builder" || *value.SenderRole == "test_writer" || *value.SenderRole == "service" || *value.SenderRole == "peer") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sender_role", *value.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
+		}
+	}
+	for _, e := range value.Mentions {
+		if e != nil {
+			if err2 := validatejsonTeamMessageMentionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.ReplyTo != nil {
@@ -23060,16 +23121,37 @@ func validateTeamConversationOriginal(value *TeamConversation) (err error) {
 
 // validateTeamMessageOriginal checks the original typed value before JSON conversion.
 func validateTeamMessageOriginal(value *TeamMessage) (err error) {
+	if value.Mentions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "value"))
+	}
 	if value.Seq < 1 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.seq", value.Seq, 1, true))
 	}
 	if !(value.SenderRole == "you" || value.SenderRole == "guide" || value.SenderRole == "skeptic" || value.SenderRole == "builder" || value.SenderRole == "test_writer" || value.SenderRole == "service" || value.SenderRole == "peer") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.sender_role", value.SenderRole, []any{"you", "guide", "skeptic", "builder", "test_writer", "service", "peer"}))
 	}
+	for _, e := range value.Mentions {
+		if e != nil {
+			if err2 := validateTeamMessageMentionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if value.ReplyTo != nil {
 		if *value.ReplyTo < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("value.reply_to", *value.ReplyTo, 1, true))
 		}
+	}
+	return err
+}
+
+// validateTeamMessageMentionOriginal checks the original typed value before JSON conversion.
+func validateTeamMessageMentionOriginal(value *TeamMessageMention) (err error) {
+	if utf8.RuneCountInString(value.Handle) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.handle", value.Handle, utf8.RuneCountInString(value.Handle), 1, true))
+	}
+	if !(value.Role == "you" || value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "service") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"you", "guide", "skeptic", "builder", "test_writer", "service"}))
 	}
 	return err
 }
@@ -52740,6 +52822,14 @@ func EncodeTeamMessage(in *TeamMessage) ([]byte, error) {
 		}
 		sentAtMs := teamConversationInt64Transport(in.SentAtMs)
 		body.SentAtMs = &sentAtMs
+		body.Mentions = make([]*jsonTeamMessageMentionTransport, len(in.Mentions))
+		for i, val := range in.Mentions {
+			if val == nil {
+				body.Mentions[i] = nil
+				continue
+			}
+			body.Mentions[i] = encodeTeamMessageMentionToTeamMessageMentionTransport(val)
+		}
 	}
 	if err := validatejsonTeamMessageTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TeamMessage JSON: %w", err)
@@ -52784,6 +52874,14 @@ func ValidateTeamMessageValue(in *TeamMessage) error {
 		}
 		sentAtMs := teamConversationInt64Transport(in.SentAtMs)
 		body.SentAtMs = &sentAtMs
+		body.Mentions = make([]*jsonTeamMessageMentionTransport, len(in.Mentions))
+		for i, val := range in.Mentions {
+			if val == nil {
+				body.Mentions[i] = nil
+				continue
+			}
+			body.Mentions[i] = encodeTeamMessageMentionToTeamMessageMentionTransport(val)
+		}
 	}
 	if err := validatejsonTeamMessageTransport(body); err != nil {
 		return fmt.Errorf("validate TeamMessage value: %w", err)
@@ -52829,6 +52927,14 @@ func DecodeTeamMessage(data []byte) (out *TeamMessage, err error) {
 		if body.ReplyTo != nil {
 			replyTo := int(*body.ReplyTo)
 			out.ReplyTo = &replyTo
+		}
+		out.Mentions = make([]*TeamMessageMention, len(body.Mentions))
+		for i, val := range body.Mentions {
+			if val == nil {
+				out.Mentions[i] = nil
+				continue
+			}
+			out.Mentions[i] = decodeTeamMessageMentionTransportToTeamMessageMention(val)
 		}
 	}
 	return out, nil
@@ -52918,6 +53024,95 @@ func DecodeTeamMessageAttachment(data []byte) (out *TeamMessageAttachment, err e
 			Name:      *body.Name,
 			MediaType: *body.MediaType,
 			Data:      body.Data,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTeamMessageMention turns a service value into JSON using the field names in the Goa design.
+func EncodeTeamMessageMention(in *TeamMessageMention) ([]byte, error) {
+	if err := checkTeamMessageMentionValue(in); err != nil {
+		return nil, fmt.Errorf("encode TeamMessageMention JSON: %w", err)
+	}
+	if err := validateTeamMessageMentionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TeamMessageMention value: %w", err)
+	}
+	var body *jsonTeamMessageMentionTransport
+	{
+		body = &jsonTeamMessageMentionTransport{
+			Handle:     &in.Handle,
+			Role:       &in.Role,
+			ServiceKey: in.ServiceKey,
+		}
+	}
+	if err := validatejsonTeamMessageMentionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TeamMessageMention JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TeamMessageMention JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTeamMessageMentionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTeamMessageMentionValue(in *TeamMessageMention) error {
+	if err := checkTeamMessageMentionValue(in); err != nil {
+		return fmt.Errorf("validate TeamMessageMention value: %w", err)
+	}
+	if err := validateTeamMessageMentionOriginal(in); err != nil {
+		return fmt.Errorf("validate TeamMessageMention value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TeamMessageMention")
+	}
+
+	var body *jsonTeamMessageMentionTransport
+	{
+		body = &jsonTeamMessageMentionTransport{
+			Handle:     &in.Handle,
+			Role:       &in.Role,
+			ServiceKey: in.ServiceKey,
+		}
+	}
+	if err := validatejsonTeamMessageMentionTransport(body); err != nil {
+		return fmt.Errorf("validate TeamMessageMention value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTeamMessageMention checks JSON field names from the Goa design and returns a service value.
+func DecodeTeamMessageMention(data []byte) (out *TeamMessageMention, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TeamMessageMention JSON: %w", err)
+	}
+	if err := validateTeamConversationJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TeamMessageMention JSON: %w", err)
+	}
+	var body *jsonTeamMessageMentionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TeamMessageMention JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TeamMessageMention JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TeamMessageMention JSON after first value: %w", err)
+	}
+	if err := validatejsonTeamMessageMentionTransport(body); err != nil {
+		return out, fmt.Errorf("validate TeamMessageMention JSON: %w", err)
+	}
+	{
+		out = &TeamMessageMention{
+			Handle:     *body.Handle,
+			Role:       *body.Role,
+			ServiceKey: body.ServiceKey,
 		}
 	}
 	return out, nil
@@ -62860,6 +63055,16 @@ func decodeTeamMessageAttachmentTransportToTeamMessageAttachment(v *jsonTeamMess
 	return res
 }
 
+func decodeTeamMessageMentionTransportToTeamMessageMention(v *jsonTeamMessageMentionTransport) *TeamMessageMention {
+	res := &TeamMessageMention{
+		Handle:     *v.Handle,
+		Role:       *v.Role,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
 func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamMessage {
 	res := &TeamMessage{
 		ID:         *v.ID,
@@ -62874,6 +63079,14 @@ func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamM
 	if v.ReplyTo != nil {
 		replyTo := int(*v.ReplyTo)
 		res.ReplyTo = &replyTo
+	}
+	res.Mentions = make([]*TeamMessageMention, len(v.Mentions))
+	for i, val := range v.Mentions {
+		if val == nil {
+			res.Mentions[i] = nil
+			continue
+		}
+		res.Mentions[i] = decodeTeamMessageMentionTransportToTeamMessageMention(val)
 	}
 
 	return res
@@ -67674,6 +67887,16 @@ func encodeTeamMessageAttachmentToTeamMessageAttachmentTransport(v *TeamMessageA
 	return res
 }
 
+func encodeTeamMessageMentionToTeamMessageMentionTransport(v *TeamMessageMention) *jsonTeamMessageMentionTransport {
+	res := &jsonTeamMessageMentionTransport{
+		Handle:     &v.Handle,
+		Role:       &v.Role,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
 func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
 		ID:         &v.ID,
@@ -67691,6 +67914,14 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 	}
 	sentAtMs := teamConversationInt64Transport(v.SentAtMs)
 	res.SentAtMs = &sentAtMs
+	res.Mentions = make([]*jsonTeamMessageMentionTransport, len(v.Mentions))
+	for i, val := range v.Mentions {
+		if val == nil {
+			res.Mentions[i] = nil
+			continue
+		}
+		res.Mentions[i] = encodeTeamMessageMentionToTeamMessageMentionTransport(val)
+	}
 
 	return res
 }
@@ -67712,6 +67943,14 @@ func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTr
 	}
 	sentAtMs := teamConversationInt64Transport(v.SentAtMs)
 	res.SentAtMs = &sentAtMs
+	res.Mentions = make([]*jsonTeamMessageMentionTransport, len(v.Mentions))
+	for i, val := range v.Mentions {
+		if val == nil {
+			res.Mentions[i] = nil
+			continue
+		}
+		res.Mentions[i] = encodeTeamMessageMentionToTeamMessageMentionTransport(val)
+	}
 
 	return res
 }
@@ -88648,6 +88887,13 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "mentions":
+			if err := validateTeamConversationJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project handles mentioned with '@handle' in text, in order of first appearance.",
+			); err != nil {
+				return err
+			}
 		case "model":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -88707,6 +88953,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"id",
+				"mentions",
 				"model",
 				"reply_to",
 				"sender",
@@ -88715,6 +88962,85 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 				"seq",
 				"target",
 				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTeamConversationJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamConversationJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateTeamConversationJSONValue5(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateTeamConversationJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamConversationJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "handle":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Chorus handle mentioned after '@' in text.",
+			); err != nil {
+				return err
+			}
+		case "role":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project role of the mentioned handle for UI presentation.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned service key when the mentioned handle is a service-scoped Builder.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"handle",
+				"role",
+				"service_key",
 			})
 		}
 	}
@@ -102297,6 +102623,39 @@ func checkTeamConversationTeamMessageValue(in *TeamMessage, field string, active
 		if !utf8.ValidString(string(in.Text)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "text", false))
 		}
+		for index1, item1 := range in.Mentions {
+			_ = index1
+			_ = item1
+			if err := checkTeamConversationTeamMessageMentionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "mentions", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkTeamConversationTeamMessageMentionValue checks one generated value on the active path.
+func checkTeamConversationTeamMessageMentionValue(in *TeamMessageMention, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Handle)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "handle", false))
+		}
+		if !utf8.ValidString(string(in.Role)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
+		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+			}
+		}
 	}
 	return nil
 }
@@ -102320,6 +102679,18 @@ func checkTeamMessageAttachmentValue(in *TeamMessageAttachment) error {
 	}
 	active := make(map[any]bool)
 	if err := checkSendTeamMessagePayloadTeamMessageAttachmentValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTeamMessageMentionValue checks text and cycles before conversion.
+func checkTeamMessageMentionValue(in *TeamMessageMention) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTeamConversationTeamMessageMentionValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil

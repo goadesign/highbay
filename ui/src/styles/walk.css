@@ -1,0 +1,339 @@
+/* Walk the design: full-stage split rehearsal beside the live architecture viewer (ported from DDD walk.css). */
+
+.walk-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--fg-default);
+}
+
+.walk-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-block-size: 48px;
+  padding: 7px var(--s6);
+  border-block-end: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.walk-where {
+  margin: 0;
+  font: 650 13.5px/1.3 var(--font);
+  color: var(--fg-default);
+}
+
+.walk-step-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.walk-step-pills .workspace-link {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 30px;
+  block-size: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font: 500 13px/1 var(--font);
+  color: var(--fg-muted);
+}
+.walk-step-pills .workspace-link[aria-current] {
+  background: var(--bg-muted);
+  color: var(--fg-default);
+  font-weight: 650;
+}
+
+.walk-agreement {
+  margin-inline-start: auto;
+}
+
+.walk-status {
+  margin: var(--s4) var(--s6);
+  color: var(--fg-muted);
+}
+
+.walk-reading {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  min-block-size: min(760px, calc(100dvh - var(--topbar-h) - 50px));
+}
+
+.walk-story,
+.walk-architecture {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.walk-story {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 18px;
+  padding: 28px 34px 24px var(--s7);
+}
+
+.walk-story-head {
+  display: grid;
+  gap: 6px;
+}
+
+.walk-story h1 {
+  margin: 0;
+  font: 650 clamp(24px, 2.5vw, 30px)/1.16 var(--font);
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.walk-story p {
+  margin: 0;
+}
+
+.walk-story-head > p {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.walk-case {
+  align-self: stretch;
+  max-inline-size: 620px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 15px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.walk-case p:first-child {
+  color: var(--fg-muted);
+}
+.walk-case strong {
+  color: var(--fg-default);
+  font-weight: 600;
+}
+
+.walk-steps {
+  display: grid;
+  align-self: stretch;
+  max-inline-size: 620px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.walk-tick {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding-block-end: 16px;
+}
+.walk-tick:last-child {
+  padding-block-end: 0;
+}
+.walk-tick:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block: 26px 0;
+  inset-inline-start: 12.5px;
+  inline-size: 1px;
+  background: var(--bg-muted);
+}
+
+.walk-tick ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.walk-tick ul li {
+  display: grid;
+  gap: 3px;
+}
+
+.walk-tick ul li > strong {
+  font: 550 15px/1.42 var(--font);
+  color: var(--fg-default);
+}
+
+.walk-step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.walk-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+  font: 550 11.5px/1.3 var(--font);
+}
+
+.walk-note {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+  max-inline-size: 620px;
+  padding: 12px 15px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+.walk-note label {
+  display: grid;
+  gap: 4px;
+  font: 600 14.5px/1.35 var(--font);
+}
+.walk-note label small {
+  font-weight: 450;
+  color: var(--fg-muted);
+}
+.walk-note textarea {
+  inline-size: 100%;
+  resize: vertical;
+  font: inherit;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-sm);
+  background: var(--bg-surface);
+  color: var(--fg-default);
+}
+.walk-note textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.walk-flow-nav {
+  margin-block-start: auto;
+  padding-block-start: var(--s3);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  align-self: stretch;
+  max-inline-size: 620px;
+  gap: 12px 20px;
+}
+
+.walk-nav-item {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+.walk-nav-item[data-end="true"] {
+  justify-items: end;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.walk-nav-item small {
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+  max-inline-size: 30ch;
+}
+
+.walk-architecture {
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.walk-doc-pane {
+  padding: var(--s6);
+}
+
+.walk-pane-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-block-size: 48px;
+  padding: 8px 18px;
+  border-block-end: 1px solid var(--border-subtle);
+}
+.walk-pane-head h2 {
+  margin: 0;
+  font: 650 14.5px/1.3 var(--font);
+}
+
+.walk-view-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
+}
+.walk-view-toggle .ui-button {
+  min-block-size: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.walk-view-toggle .ui-button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
+
+.walk-diagram-body {
+  flex: 1;
+  padding: var(--s4);
+}
+.walk-diagram-body .ui-design-diagram-stage {
+  block-size: clamp(320px, 66dvh, 720px);
+}
+
+.walk-pane-link {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .walk-reading {
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .walk-story {
+    padding: var(--s5) var(--s4);
+  }
+  .walk-architecture {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+  .walk-pane-link {
+    display: inline-block;
+    color: var(--accent);
+    font-size: 13.5px;
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .walk-bar {
+    padding: 6px var(--s4);
+    gap: 6px 10px;
+  }
+  .walk-step-pills {
+    display: none;
+  }
+  .walk-nav-item small {
+    display: none;
+  }
+}

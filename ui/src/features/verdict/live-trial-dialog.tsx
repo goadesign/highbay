@@ -1,6 +1,6 @@
 // The trial shows services only after Highbay observes the selected candidate running.
 import React, { useState } from "react";
-import { channelMessageContent } from "../../domain/conversation";
+import { channelMessageContent, rewriteTeamMentions } from "../../domain/conversation";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations, TeamMessage } from "../../types";
 import { Button, LinkButton, ModalDialog, Select, Textarea, TextInput } from "../../ui";
 
@@ -56,7 +56,7 @@ export function LiveTrialDialog({
       {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
       {notice === undefined ? null : <p role="status">{notice}</p>}
       {builderReply === undefined ? null : (
-        <p role="status"><strong>Builder</strong> · {channelMessageContent(builderReply.text).prose || "Replied in Project channel."}</p>
+        <p role="status"><strong>Builder</strong> · {rewriteTeamMentions(channelMessageContent(builderReply.text).prose, builderReply.mentions) || "Replied in Project channel."}</p>
       )}
       {onOpenChannel === undefined || (askedAfterSeq === undefined && notice === undefined) ? null : (
         <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
