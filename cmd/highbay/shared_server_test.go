@@ -179,6 +179,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	httpOnly := []string{"get_workspace", "wait_for_changes", "drop_build", "get_model_connection",
 		"get_test_findings", "get_team", "start_team_agents", "hand_over_model_settings",
 		"list_team_agent_options", "dismiss_team_notice", "merge_change", "approve_and_merge",
+		"list_target_verifications", "verify_build_target",
 		"add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "defer_proposal",
 		"set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "run_checks_again",
 		"get_team_conversation", "send_team_message", "restart_team_role",
@@ -458,13 +459,22 @@ func TestSharedServerSignalExitAndDetachedVerificationSurvival(t *testing.T) {
 	require.NoError(t, os.WriteFile(supervisorScript, []byte(scriptBody), 0o700))
 
 	runID := strings.Repeat("1", 32)
+	targetID := strings.Repeat("d", 32)
 	reqRevision := strings.Repeat("a", 64)
+	acceptedAt := time.Now().UTC()
 	supPID, err := verifyrun.Start(runsDir, verifyrun.Request{
 		RunID:      runID,
 		ChangeID:   "vip-refunds",
 		Owner:      defaultPrincipal,
-		AcceptedAt: time.Now().UTC(),
+		AcceptedAt: acceptedAt,
 		Timeout:    2 * time.Minute,
+		StoryContext: verifyrun.StoryContext{
+			State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: acceptedAt,
+			TargetID: targetID, BaseGeneration: new(0),
+			Agreements: []verifyrun.AgreementEvidence{{
+				ChangeID: "vip-refunds", RequestRevision: reqRevision, Summary: "VIP instant store credit",
+			}},
+		},
 		Plan: verify.Plan{
 			WorkDir:         filepath.Join(opsDir, "work-1"),
 			CandidateRepo:   wsDir,
@@ -498,6 +508,10 @@ func TestSharedServerSignalExitAndDetachedVerificationSurvival(t *testing.T) {
 	}, 5*time.Second, 50*time.Millisecond)
 	second := startSharedServerProcess(t, wsDir, cfgDir)
 	finished := readSharedVerification(t, second.url, runID, second.token)
+	assert.Equal(t, genhighbay.BuildTargetID(targetID), finished.TargetID)
+	assert.Equal(t, running.Agreements, finished.Agreements)
+	require.Len(t, finished.Agreements, 1)
+	assert.Equal(t, reqRevision, finished.Agreements[0].RequestRevision)
 	result, ok := finished.State.AsNotCompleted()
 	require.True(t, ok)
 	assert.Contains(t, result.Summary, "synthetic check finished")
