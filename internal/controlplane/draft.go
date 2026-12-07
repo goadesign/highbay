@@ -220,7 +220,9 @@ func (c *ControlPlane) makeDraft(
 ) error {
 	var err error
 	if restored != nil {
-		list.Entries = cloneMadeFromSnapshot(restored).Entries
+		cloned := cloneMadeFromSnapshot(restored)
+		list.ProjectCommit = cloned.ProjectCommit
+		list.Entries = cloned.Entries
 	}
 	var files map[string]string
 	usingProject := design == nil
@@ -248,6 +250,7 @@ func (c *ControlPlane) makeDraft(
 	}
 	if fromProject {
 		list.Start.ProjectCommit = commit
+		list.ProjectCommit = ""
 		list.Start.FolderVersions = map[string]string{}
 		for file := range design {
 			list.Start.FolderVersions[file] = designFileVersion(design, file)

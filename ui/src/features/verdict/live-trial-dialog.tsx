@@ -1,7 +1,8 @@
 // The trial shows services only after Highbay observes the selected candidate running.
 import React, { useState } from "react";
-import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
-import { Button, ModalDialog, Select, Textarea, TextInput } from "../../ui";
+import { channelMessageContent } from "../../domain/conversation";
+import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations, TeamMessage } from "../../types";
+import { Button, LinkButton, ModalDialog, Select, Textarea, TextInput } from "../../ui";
 
 type TrialProvider = NonNullable<Operations["configure_model"]["request"]["provider"]>;
 type ModelDraft = { kind: "direct"; provider: TrialProvider; model: string } |
@@ -11,12 +12,14 @@ interface LiveTrialDialogProps {
   selection: LiveTargetTrialRef;
   live?: LiveTargetStatus;
   nextModel?: ModelConnection;
+  recentMessages?: readonly TeamMessage[];
   fromBuild: boolean;
   checking: boolean;
   pending: boolean;
   error?: string;
   notice?: string;
   onClose: () => void;
+  onOpenChannel?: () => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
   onStop: (candidateCommit: string) => void;
   onConfigure: (model: Operations["configure_model"]["request"]) => void;
@@ -24,10 +27,12 @@ interface LiveTrialDialogProps {
 
 // LiveTrialDialog matches the observed candidate before showing its endpoints or Stop.
 export function LiveTrialDialog({
-  selection, live, nextModel, fromBuild, checking, pending, error, notice, onClose, onAsk, onStop, onConfigure,
+  selection, live, nextModel, recentMessages, fromBuild, checking, pending, error, notice,
+  onClose, onOpenChannel, onAsk, onStop, onConfigure,
 }: LiveTrialDialogProps) {
   const [serviceKey, setServiceKey] = useState("");
   const [words, setWords] = useState("");
+  const [askedAfterSeq, setAskedAfterSeq] = useState<number>();
   const observed = live?.live_target;
   const running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : undefined;
   const services = running?.services ?? [];
@@ -35,11 +40,27 @@ export function LiveTrialDialog({
   const requestedSubject = service?.service_key;
   const preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit;
   const askingStart = observed !== undefined && running === undefined && observed.state !== "not_confirmed_stopped" && !preparing;
+  const builderReply = askedAfterSeq === undefined ? undefined : [...(recentMessages ?? [])].reverse().find(
+    (message) => message.sender_role === "builder" && message.seq > askedAfterSeq,
+  );
+  const sendRequest = (text: string, subject?: string) => {
+    const latestSeq = recentMessages?.at(-1)?.seq ?? 0;
+    return onAsk(text, subject).then((ok) => {
+      if (ok) setAskedAfterSeq(latestSeq);
+      return ok;
+    });
+  };
 
   return <ModalDialog id="live-trial" open title={fromBuild ? "Try running services" : "Try it first"} onClose={onClose}>
     <div className="trial-content">
       {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
       {notice === undefined ? null : <p role="status">{notice}</p>}
+      {builderReply === undefined ? null : (
+        <p role="status"><strong>Builder</strong> · {channelMessageContent(builderReply.text).prose || "Replied in Project channel."}</p>
+      )}
+      {onOpenChannel === undefined || (askedAfterSeq === undefined && notice === undefined) ? null : (
+        <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
+      )}
       {observed === undefined && error === undefined ? <p role="status">Checking what is running…</p> : null}
       {observed?.state === "not_confirmed_stopped" ? <p role="alert">{observed.message}</p> : null}
       {preparing ? <p role="status">This result is starting.</p> : null}
@@ -66,7 +87,7 @@ export function LiveTrialDialog({
           event.preventDefault();
           if (pending || words.trim() === "") return;
           const sent = words;
-          void onAsk(sent, requestedSubject).then((ok) => { if (ok) setWords((current) => current === sent ? "" : current); });
+          void sendRequest(sent, requestedSubject).then((ok) => { if (ok) setWords((current) => current === sent ? "" : current); });
         }}>
           {services.length < 2 ? null : <label>
             Service
@@ -87,7 +108,7 @@ export function LiveTrialDialog({
         {observed.state === "running" ? <p>A different result is running.</p>
           : observed.state === "ended" ? <p>{observed.message}</p>
           : observed.state === "starting" ? <p>Another result is starting.</p> : null}
-        <Button variant="primary" disabled={pending} onClick={() => void onAsk("Start this result so I can try it.")}>
+        <Button variant="primary" disabled={pending} onClick={() => void sendRequest("Start this result so I can try it.")}>
           Ask a Builder to start it
         </Button>
       </> : null}
@@ -109,11 +130,16 @@ function TrialModel({ model, active, pending, onConfigure }: {
   const choice = draft ?? (saved.kind === "gateway" ? { kind: "gateway", address: saved.gateway_addr }
     : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" });
   const current = active?.connection;
+  const savedLabel = saved.kind === "none" ? "No model configured"
+    : saved.kind === "gateway" ? saved.gateway_addr : `${saved.provider} · ${saved.model_name}`;
+  const currentLabel = current === undefined ? undefined : current.kind === "none" ? "No model configured"
+    : current.kind === "gateway" ? current.gateway_addr : `${current.provider} · ${current.model_name}`;
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
   return <section className="trial-model">
     <h2>Model for agents in your app</h2>
     {current === undefined ? null : current.kind === "none" ? <p>The running result has no model configured.</p>
-      : <p>In use · {current.kind === "gateway" ? current.gateway_addr : `${current.provider} · ${current.model_name}`}</p>}
+      : <p>In use · {currentLabel}</p>}
+    {currentLabel === savedLabel ? null : <p>Next start · {savedLabel}</p>}
     <form className="trial-form" onSubmit={(event) => {
       event.preventDefault();
       if (!valid || pending) return;

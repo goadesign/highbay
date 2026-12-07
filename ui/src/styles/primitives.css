@@ -327,6 +327,10 @@ summary:focus-visible {
   display: none;
 }
 
+@media (max-width: 640px) {
+  .ui-dock { block-size: min(72dvh, 520px); }
+}
+
 @media (max-width: 520px) {
   .ui-dock-header, .ui-dock-content { padding-inline: var(--s3); }
   .ui-dock-tab, .ui-dock-window { padding-inline: var(--s1); }

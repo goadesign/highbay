@@ -201,6 +201,7 @@ export function bootstrapViewsPage() {
   let subjectError: string | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
+  let agreeingChangeID: string | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
   let refreshRequest: AbortController | null = null;
@@ -507,7 +508,7 @@ export function bootstrapViewsPage() {
               ? card.proposed_revision ?? card
               : card.proposed_revision?.request_revision === current.proposal.revision ? card.proposed_revision : card;
             const earlier = current.proposal !== undefined && revision.request_revision !== current.proposal.revision;
-            if (earlier && current.proposal?.design === undefined) {
+            if (earlier && current.proposal?.design === undefined && agreeingChangeID !== current.id) {
               subjectError = "This proposal has changed.";
             } else {
               const requested = current.proposal?.revision ?? revision.request_revision;
@@ -894,6 +895,7 @@ export function bootstrapViewsPage() {
     const before = address;
     const owner = session;
     proposalPending = true;
+    agreeingChangeID = payload.change_id;
     proposalError = null;
     render();
     try {
@@ -931,7 +933,7 @@ export function bootstrapViewsPage() {
       }
       if (address === before) {
         const members = workspace?.open_build?.target_progress?.target.agreements;
-        if (addTo === undefined && members !== undefined) {
+        if (members !== undefined && (addTo === undefined || buildError === undefined)) {
           navigate(members.length === 1 ? { kind: "change", id: members[0].change_id } : { kind: "build" });
         } else {
           const startError = buildError;
@@ -940,6 +942,7 @@ export function bootstrapViewsPage() {
         }
       }
     } finally {
+      agreeingChangeID = undefined;
       proposalPending = false;
       render();
     }
@@ -1929,8 +1932,10 @@ export function bootstrapViewsPage() {
       {openTrial === undefined ? null : <LiveTrialDialog key={openTrial.subject.candidate_commit}
         selection={openTrial.subject} fromBuild={openTrial.fromBuild}
         checking={openTrial.fromBuild && target?.id === openTrial.subject.target_id && latestRun?.state === "running"}
-        live={trialLive} nextModel={trialModel} error={trialError} notice={trialNotice} pending={trialPending || disabled}
+        live={trialLive} nextModel={trialModel} recentMessages={team.recent_messages}
+        error={trialError} notice={trialNotice} pending={trialPending || disabled}
         onClose={() => { liveTrial = undefined; render(); }}
+        onOpenChannel={() => { liveTrial = undefined; openAgents(); }}
         onAsk={(text, service) => updateLiveTrial("send_team_message", {
           to: "builder", text, context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
         }, "Request sent to the Builder.")}

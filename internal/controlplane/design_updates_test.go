@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -322,6 +324,728 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	assert.Len(t, saved.DesignUpdates.Items, 3, "replying to the Architect should resume the existing edit")
+}
+
+// TestOwnWordsDecisionHandoffAndStarterBaselineReadiness proves that a blank
+// 0-flow starter baseline keeps compared_with == "none", open questions and
+// pending Skeptic passes never inflate Needs you with a duplicate proposal
+// entry, and applying an own-words answer transitions to options_updated so the
+// person can confirm the finalized commitment in one click.
+func TestOwnWordsDecisionHandoffAndStarterBaselineReadiness(t *testing.T) {
+	const decision = "where_to_send_receipt"
+	const words = "Send the receipt to both teams."
+	team := &teamServiceFixture{}
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Checker, opts.CheckHelper = nil, nil
+		opts.Team = &TeamBinding{Owner: studioOwner, Service: team}
+	})
+	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+
+	// Commit a 0-flow starter design (1 service contract, 0 complete flows)
+	// matching init_project's blank starter before the first proposal.
+	starterFiles, _, _, module := studioTwoServiceDesign(t)
+	starterFiles["design/stories/flows.go"] = `package stories
+
+import . "github.com/goadesign/highbay/story/dsl"
+
+var _ = Story("starter", func() {
+	Description("The first change adds a workflow.")
+})
+`
+	writeAndCommitStudioTree(t, repo, starterFiles, module, "Commit blank 0-flow starter")
+
+	// Author the first proposal with one finished flow and one open Decision.
+	files, _, _, _ := studioTwoServiceDesign(t)
+	const flowsPath = "design/stories/flows.go"
+	files[flowsPath] = strings.Replace(files[flowsPath], `	Flow("ping_flow", "Ping first service", func() {`, `	Flow("ping_flow", "Ping first service", func() {
+		Decision("where_to_send_receipt", "Where should we send a receipt?", func() {
+			Option("Requester only", func() {
+				NoStructuralChange()
+				Commitment("Receipts go only to the requester.")
+			})
+			DraftOption("Explore team routing")
+		})`, 1)
+	require.Contains(t, files[flowsPath], "where_to_send_receipt")
+	readDraftForTest(t, cp)
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
+	op, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	var refresh *genhighbay.StoryRefresh
+	require.Eventually(t, func() bool {
+		var pollErr error
+		refresh, pollErr = cp.GetStoryRefresh(guide)
+		return pollErr == nil && refresh.State != storyRefreshStateRunning
+	}, time.Minute, 25*time.Millisecond)
+	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
+
+	proposed, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         "receipt-routing",
+		Prompt:           "Route receipts for orders.",
+		StoryRefreshOpID: op.OpID,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	// Blank 0-flow starter baseline must report compared_with == "none", and
+	// Needs you must count only the 1 open question (never 1 question + 1 proposal).
+	snapInitial, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &proposed.ChangeID,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "none", snapInitial.ComparedWith)
+	assert.Nil(t, snapInitial.BaseCommit)
+	assert.Empty(t, snapInitial.Changes)
+
+	wsInitial, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, wsInitial.ReadyProposals)
+	require.Len(t, wsInitial.Waiting, 1, "Needs you counts only the open question")
+	q0, ok := wsInitial.Waiting[0].Request.AsQuestion()
+	require.True(t, ok)
+	assert.Equal(t, decision, q0.DecisionKey)
+
+	// Person answers in their own words: while queued for the Architect, nothing waits on the person.
+	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        proposed.ChangeID,
+		RequestRevision: proposed.RequestRevision,
+		DecisionKey:     decision,
+		Answer:          genhighbay.NewDecisionChoiceCustomAnswer(words),
+	})
+	require.NoError(t, err)
+	wsQueued, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, wsQueued.ReadyProposals)
+	assert.Empty(t, wsQueued.Waiting, "queued own-words answer waits on the Architect, not the person")
+
+	// Architect applies the queued answer with a finalized NoStructuralChange option + Commitment.
+	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: proposed.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	inputRoot, err := os.OpenRoot(work.InputDirectory)
+	require.NoError(t, err)
+	draftFiles, err := designversion.ReadDraft(work.InputDirectory, inputRoot)
+	require.NoError(t, inputRoot.Close())
+	require.NoError(t, err)
+	draftFiles[flowsPath] = strings.Replace(
+		draftFiles[flowsPath],
+		`			Option("Requester only", func() {
+				NoStructuralChange()
+				Commitment("Receipts go only to the requester.")
+			})`,
+		`			Option("Both teams", func() {
+				NoStructuralChange()
+				Commitment("Receipts go to both teams.")
+			})
+			Option("Requester only", func() {
+				DraftOption("Leave only requester")
+			})`,
+		1,
+	)
+	draftFiles[flowsPath] = strings.Replace(
+		draftFiles[flowsPath],
+		`			Option("Requester only", func() {
+				DraftOption("Leave only requester")
+			})`,
+		`			DraftOption("Requester only")`,
+		1,
+	)
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), draftFiles)
+	op2, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		var pollErr error
+		refresh, pollErr = cp.GetStoryRefresh(guide)
+		return pollErr == nil && refresh.State != storyRefreshStateRunning
+	}, time.Minute, 25*time.Millisecond)
+	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
+
+	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID:         proposed.ChangeID,
+		RequestRevision:  work.RequestRevision,
+		Prompt:           proposed.Prompt,
+		RevisionNote:     "Offer finalized option for both teams.",
+		StoryRefreshOpID: op2.OpID,
+		DesignUpdateID:   &work.UpdateID,
+		Analysis:         studioCP1RevisionAnalysis(proposed.Examples),
+	})
+	require.NoError(t, err)
+
+	// Decision must transition from pending_architect to options_updated and reappear in Needs you.
+	snapUpdated, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &revised.ChangeID,
+	})
+	require.NoError(t, err)
+	ansUpdated := findAnswerByKey(snapUpdated.DecisionAnswers, decision)
+	require.NotNil(t, ansUpdated)
+	assert.Equal(t, decisionStatusOptionsUpdated, ansUpdated.Status)
+	assert.Equal(t, words, ansUpdated.Answer)
+
+	wsUpdated, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, wsUpdated.ReadyProposals)
+	require.Len(t, wsUpdated.Waiting, 1, "options_updated reopens the question for 1-click commitment confirmation")
+	qUpdated, ok := wsUpdated.Waiting[0].Request.AsQuestion()
+	require.True(t, ok)
+	assert.Equal(t, decision, qUpdated.DecisionKey)
+
+	// Confirming the finalized NoStructuralChange option confirms immediately;
+	// with zero open questions or blockers left, the proposal is ready to walk or agree.
+	snapConfirmedChoice, err := cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        revised.ChangeID,
+		RequestRevision: revised.RequestRevision,
+		DecisionKey:     decision,
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+	})
+	require.NoError(t, err)
+	ansConfirmed := findAnswerByKey(snapConfirmedChoice.DecisionAnswers, decision)
+	require.NotNil(t, ansConfirmed)
+	assert.Equal(t, decisionStatusConfirmed, ansConfirmed.Status)
+	assert.Equal(t, "skeptic_running", snapConfirmedChoice.Agreement.State)
+
+	wsSkepticRunning, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, wsSkepticRunning.ReadyProposals, 1)
+	require.Len(t, wsSkepticRunning.Waiting, 1)
+
+	// Once Skeptic review completes cleanly, the proposal enters ReadyProposals and Waiting.
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         revised.ChangeID,
+		ReviewedRevision: revised.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			Kind:        "reviewed",
+			TargetKey:   "ping_flow",
+			Title:       "Receipt routing matches confirmed commitment",
+			SkepticView: "Verified that the flow routes receipts to both teams.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+
+	wsReady, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, wsReady.ReadyProposals, 1)
+	assert.Equal(t, revised.ChangeID, wsReady.ReadyProposals[0].ChangeID)
+	require.Len(t, wsReady.Waiting, 1)
+	readyReq, ok := wsReady.Waiting[0].Request.AsProposal()
+	require.True(t, ok)
+	assert.Equal(t, revised.RequestRevision, readyReq.RequestRevision)
+
+	agreed1, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        revised.ChangeID,
+		RequestRevision: revised.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        revised.Examples,
+	})
+	require.NoError(t, err)
+
+	// Record Build 1 (started from pre-merge c0) as merged into main at c1 while
+	// keeping the existing .highbay-draft folder in place, matching Journey 1 -> 2.
+	c0 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	mergedFiles := maps.Clone(draftFiles)
+	mergedFiles["docs/design/index.md"] += "\n## Review and verification\n\nApproved and merged.\n"
+	writeAndCommitStudioTree(t, repo, mergedFiles, module, "Merge Journey 1 into main")
+	c1 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	require.NotEqual(t, c0, c1)
+
+	targetID := strings.Repeat("1", 32)
+	cp.mu.Lock()
+	saveErr := cp.cards.saveProjectBuilds(projectBuilds{
+		Finished: []finishedBuild{{
+			Number:    1,
+			ChangeID:  agreed1.ChangeID,
+			StartedAt: time.Now().UTC(),
+			Merge: &buildMerge{
+				TargetID: targetID,
+				RunID:    "run-1",
+				Landing:  &genhighbay.BranchCommit{Branch: "main", HeadCommit: c1},
+			},
+			Targets: []buildTarget{{
+				ID:            targetID,
+				ProjectBranch: "main",
+				ProjectCommit: c0,
+				DesignCommit:  strings.Repeat("a", 40),
+				Cause:         buildTargetAgreement,
+				Agreements: []buildAgreement{{
+					ChangeID:        agreed1.ChangeID,
+					RequestRevision: agreed1.RequestRevision,
+				}},
+			}},
+		}},
+	})
+	cp.mu.Unlock()
+	require.NoError(t, saveErr)
+
+	// Case A: A post-merge follow-up proposed and confirmed BEFORE update_draft runs
+	// (matching an already-saved post-merge card whose draft provenance still starts at c0
+	// while its entries include the merged agreement's authored design) must still enter ReadyAgreements.
+	heldFiles := maps.Clone(draftFiles)
+	heldFiles["docs/design/index.md"] += "\nHeld post-merge follow-up note.\n"
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), heldFiles)
+	opHeld, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		var pollErr error
+		refresh, pollErr = cp.GetStoryRefresh(guide)
+		return pollErr == nil && refresh.State != storyRefreshStateRunning
+	}, time.Minute, 25*time.Millisecond)
+	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
+
+	heldCard, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         "held-postmerge-followup",
+		Prompt:           "Add held follow-up note.",
+		StoryRefreshOpID: opHeld.OpID,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	assert.Empty(t, heldCard.BasedOn)
+
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         heldCard.ChangeID,
+		ReviewedRevision: heldCard.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			Kind:        "reviewed",
+			TargetKey:   "ping_flow",
+			Title:       "Held follow-up builds on merged design",
+			SkepticView: "Verified merged receipt routing stays intact.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+
+	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        heldCard.ChangeID,
+		RequestRevision: heldCard.RequestRevision,
+		DecisionKey:     decision,
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+	})
+	require.NoError(t, err)
+
+	agreedHeld, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        heldCard.ChangeID,
+		RequestRevision: heldCard.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        heldCard.Examples,
+	})
+	require.NoError(t, err)
+
+	wsHeld, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, wsHeld.PreparingAgreements, "post-merge card whose draft history includes the merged design must be Ready")
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        agreedHeld.ChangeID,
+		RequestRevision: agreedHeld.RequestRevision,
+	}}, wsHeld.ReadyAgreements)
+
+	// Verify the negative invariant: an agreement drafted at c0 whose draft provenance
+	// omits the merged agreement's authored design must stay in PreparingAgreements.
+	agreed1Rec := loadMetadataRecord(t, cp, agreed1.ChangeID)
+	heldRec := loadMetadataRecord(t, cp, agreedHeld.ChangeID)
+	omittedRec := heldRec
+	cardCopy := *heldRec.card
+	cardCopy.ChangeID = "omitted-premerge"
+	omittedRec.card = &cardCopy
+	omittedRec.draftSeq = 0
+	omittedRec.madeFrom = &madeFromSnapshot{
+		Start:   heldRec.madeFrom.Start,
+		Entries: map[string][]madeFromVersion{},
+	}
+	cp.mu.RLock()
+	buildsSnap, loadBuildsErr := cp.cards.loadProjectBuilds()
+	provSnap, _, loadProvErr := cp.cards.loadMadeFrom()
+	negPlacements, negErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, omittedRec},
+		buildsSnap,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, loadBuildsErr)
+	require.NoError(t, loadProvErr)
+	require.NoError(t, negErr)
+	assert.Empty(t, negPlacements.Ready)
+	require.Len(t, negPlacements.Preparing, 1)
+	assert.Equal(t, "omitted-premerge", negPlacements.Preparing[0].ChangeID)
+
+	// Case (a): An agreement drafted on an intervening branch commit c0Prime (via
+	// update_draft while Build 1 was still running) with BasedOn=[agreed1] must
+	// consume agreed1 from BasedOn and enter Ready once Build 1 merges.
+	interveningRec := heldRec
+	interveningCard := *heldRec.card
+	interveningCard.ChangeID = "intervening-commit-followup"
+	interveningCard.BasedOn = []*genhighbay.ChangeRevision{{
+		ChangeID:        agreed1.ChangeID,
+		RequestRevision: agreed1.RequestRevision,
+	}}
+	interveningRec.card = &interveningCard
+	interveningRec.draftSeq = heldRec.draftSeq + 1
+	interveningRec.madeFrom = &madeFromSnapshot{
+		Start:         heldRec.madeFrom.Start,
+		ProjectCommit: strings.Repeat("b", 40),
+		Entries:       heldRec.madeFrom.Entries,
+	}
+	cp.mu.RLock()
+	interveningPlacements, interveningErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, interveningRec},
+		buildsSnap,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, interveningErr)
+	assert.Empty(t, interveningPlacements.Preparing)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        interveningCard.ChangeID,
+		RequestRevision: interveningCard.RequestRevision,
+	}}, interveningPlacements.Ready)
+
+	// Case (b): Across two consecutive merges (Build 1 = agreed1 at c0 -> c1,
+	// Build 2 = agreedHeld at c1 -> c2) with no intervening update_draft, a third
+	// agreement drafted from c0 before Build 2 merged (covering agreed1 via draft
+	// provenance and agreedHeld via BasedOn=[agreedHeld]) must also enter Ready.
+	targetID2 := strings.Repeat("2", 32)
+	c2 := strings.Repeat("c", 40)
+	twoMergesBuilds := projectBuilds{
+		Finished: append(slices.Clone(buildsSnap.Finished), finishedBuild{
+			Number:    2,
+			ChangeID:  agreedHeld.ChangeID,
+			StartedAt: time.Now().UTC(),
+			Merge: &buildMerge{
+				TargetID: targetID2,
+				RunID:    "run-2",
+				Landing:  &genhighbay.BranchCommit{Branch: "main", HeadCommit: c2},
+			},
+			Targets: []buildTarget{{
+				ID:            targetID2,
+				ProjectBranch: "main",
+				ProjectCommit: c1,
+				DesignCommit:  strings.Repeat("d", 40),
+				Cause:         buildTargetAgreement,
+				Agreements: []buildAgreement{{
+					ChangeID:        agreedHeld.ChangeID,
+					RequestRevision: agreedHeld.RequestRevision,
+				}},
+			}},
+		}),
+	}
+	twoMergeSuccessorRec := heldRec
+	twoMergeCard := *heldRec.card
+	twoMergeCard.ChangeID = "two-merge-successor"
+	twoMergeCard.BasedOn = []*genhighbay.ChangeRevision{{
+		ChangeID:        agreedHeld.ChangeID,
+		RequestRevision: agreedHeld.RequestRevision,
+	}}
+	twoMergeSuccessorRec.card = &twoMergeCard
+	twoMergeSuccessorRec.draftSeq = heldRec.draftSeq + 2
+	cp.mu.RLock()
+	twoMergePlacements, twoMergeErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, heldRec, twoMergeSuccessorRec},
+		twoMergesBuilds,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, twoMergeErr)
+	assert.Empty(t, twoMergePlacements.Preparing)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        twoMergeCard.ChangeID,
+		RequestRevision: twoMergeCard.RequestRevision,
+	}}, twoMergePlacements.Ready)
+
+	// Verify out-of-order BasedOn (reversed relative to merge order) stays in Preparing.
+	outOfOrderRec := heldRec
+	outOfOrderCard := *heldRec.card
+	outOfOrderCard.ChangeID = "out-of-order-basis"
+	outOfOrderCard.BasedOn = []*genhighbay.ChangeRevision{
+		{ChangeID: agreedHeld.ChangeID, RequestRevision: agreedHeld.RequestRevision},
+		{ChangeID: agreed1.ChangeID, RequestRevision: agreed1.RequestRevision},
+	}
+	outOfOrderRec.card = &outOfOrderCard
+	outOfOrderRec.draftSeq = heldRec.draftSeq + 3
+
+	// Verify draft-sequence ordering: an agreement whose draftSeq does not follow
+	// the merged agreement's draftSeq stays in Preparing even if Entries share files.
+	earlierSeqRec := heldRec
+	earlierSeqCard := *heldRec.card
+	earlierSeqCard.ChangeID = "earlier-draft-seq"
+	earlierSeqCard.BasedOn = nil
+	earlierSeqRec.card = &earlierSeqCard
+	earlierSeqRec.draftSeq = agreed1Rec.draftSeq
+
+	cp.mu.RLock()
+	outOfOrderPlacements, outOfOrderErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, heldRec, outOfOrderRec},
+		twoMergesBuilds,
+		nil,
+		provSnap,
+	)
+	earlierSeqPlacements, earlierSeqErr := cp.projectAgreements(
+		t.Context(),
+		[]storedChangeCard{agreed1Rec, earlierSeqRec},
+		buildsSnap,
+		nil,
+		provSnap,
+	)
+	cp.mu.RUnlock()
+	require.NoError(t, outOfOrderErr)
+	assert.Empty(t, outOfOrderPlacements.Ready)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        outOfOrderCard.ChangeID,
+		RequestRevision: outOfOrderCard.RequestRevision,
+	}}, outOfOrderPlacements.Preparing)
+	require.NoError(t, earlierSeqErr)
+	assert.Empty(t, earlierSeqPlacements.Ready)
+	require.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID:        earlierSeqCard.ChangeID,
+		RequestRevision: earlierSeqCard.RequestRevision,
+	}}, earlierSeqPlacements.Preparing)
+
+	// Case B: When both main (c1) and .highbay-draft appended to the end of
+	// docs/design/index.md, the first update_draft surfaces a conflict in ToCorrect
+	// and withholds advancing ProjectCommit until the Architect resolves it and calls
+	// update_draft cleanly.
+	updConflict, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	require.Len(t, updConflict.ToCorrect, 1)
+	assert.Equal(t, "docs/design/index.md", updConflict.ToCorrect[0].Path)
+	cp.draftMu.Lock()
+	provAfterConflict, _, provConflictErr := cp.cards.loadMadeFrom()
+	cp.draftMu.Unlock()
+	require.NoError(t, provConflictErr)
+	assert.Empty(t, provAfterConflict.ProjectCommit, "conflicting update_draft must not advance ProjectCommit")
+
+	followFiles := maps.Clone(mergedFiles)
+	followFiles["docs/design/index.md"] += "\nHeld post-merge follow-up note.\nDay-2 follow-up timestamp note.\n"
+	followFiles[flowsPath] = strings.Replace(
+		followFiles[flowsPath],
+		`Expect("Alpha recorded item")`,
+		`Expect("Alpha recorded item with mode timestamp")`,
+		1,
+	)
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), followFiles)
+	updClean, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	assert.Empty(t, updClean.ToCorrect)
+	cp.draftMu.Lock()
+	provAfterClean, _, provCleanErr := cp.cards.loadMadeFrom()
+	cp.draftMu.Unlock()
+	require.NoError(t, provCleanErr)
+	assert.Equal(t, c1, provAfterClean.ProjectCommit, "clean update_draft advances ProjectCommit to c1")
+
+	op3, err := cp.RefreshStory(guide)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		var pollErr error
+		refresh, pollErr = cp.GetStoryRefresh(guide)
+		return pollErr == nil && refresh.State != storyRefreshStateRunning
+	}, time.Minute, 25*time.Millisecond)
+	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
+
+	followCard, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID:         "followup-timestamp",
+		Prompt:           "Show last mode change time.",
+		StoryRefreshOpID: op3.OpID,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.ChangeRevision{{
+		ChangeID:        agreedHeld.ChangeID,
+		RequestRevision: agreedHeld.RequestRevision,
+	}}, followCard.BasedOn)
+
+	snapFollow, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &followCard.ChangeID,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "base_commit", snapFollow.ComparedWith)
+	require.NotNil(t, snapFollow.BaseCommit)
+	assert.Equal(t, c1, *snapFollow.BaseCommit, "post-merge update_draft advances baselineCommit to c1")
+
+	_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         followCard.ChangeID,
+		ReviewedRevision: followCard.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			Kind:        "reviewed",
+			TargetKey:   "ping_flow",
+			Title:       "Follow-up example covers service change",
+			SkepticView: "Verified updated example expectation.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+
+	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		ChangeID:        followCard.ChangeID,
+		RequestRevision: followCard.RequestRevision,
+		DecisionKey:     decision,
+		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+	})
+	require.NoError(t, err)
+
+	agreed2, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        followCard.ChangeID,
+		RequestRevision: followCard.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        followCard.Examples,
+	})
+	require.NoError(t, err)
+
+	wsAfterFollowConfirm, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, wsAfterFollowConfirm.PreparingAgreements, "reconciled post-merge follow-up must not deadlock in Preparing")
+	require.Equal(t, []*genhighbay.BuildAgreement{
+		{
+			ChangeID:        agreedHeld.ChangeID,
+			RequestRevision: agreedHeld.RequestRevision,
+		},
+		{
+			ChangeID:        agreed2.ChangeID,
+			RequestRevision: agreed2.RequestRevision,
+		},
+	}, wsAfterFollowConfirm.ReadyAgreements)
+
+	followRec := loadMetadataRecord(t, cp, agreed2.ChangeID)
+	assert.NoError(t, checkDesignBase(t.Context(), repo, c1, followRec.madeFrom))
+}
+
+// TestOwnWordsDecisionTransitionGuards exercises the two applyRevisionStudioTransitions
+// guards on queued own-words answers: (1) a revision whose options are all still
+// exploratory DraftOptions keeps the answer in pending_architect, and (2) an applied
+// DesignUpdate whose finalized options were already present transitions the answer
+// to options_updated even when the option list itself did not change.
+func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
+	t.Parallel()
+	initStudioBuildSeed(t)
+	const decisionKey = "delivery_channel"
+
+	seedGuardOp := func(t *testing.T, cp *ControlPlane, opID, tag string, sysEval *designeval.SystemEvaluation) string {
+		t.Helper()
+		files := maps.Clone(studioBuildSeed.twoSvcFiles)
+		files["go.mod"] = studioBuildSeed.goMod
+		files["go.sum"] = studioBuildSeed.goSum
+		files["docs/design/index.md"] += "\nNote: " + tag + "\n"
+		return seedStudioAuthoredRefreshOp(t, cp, studioOwner, opID, tag, sysEval, files)
+	}
+
+	t.Run("draft_only_options_keep_pending_architect", func(t *testing.T) {
+		t.Parallel()
+		cp := pageControlPlane(t, Options{
+			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		})
+		user := asCaller(studioOwner, CallerUser)
+		guide := asCaller(studioOwner, CallerGuide)
+
+		initial := baseStudioSystemEval()
+		initial.Decisions = []*genhighbay.StudioDecision{{
+			Key:    decisionKey,
+			Prompt: "How should alerts arrive?",
+			Options: []*genhighbay.StudioDecisionOption{{
+				Label: "Explore push notification",
+				Draft: true,
+			}},
+		}}
+		op1 := seedGuardOp(t, cp, strings.Repeat("1", 32), "draft-only-1", initial)
+		card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+			ChangeID: "guard-draft-only", Prompt: "Send alerts.", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
+		})
+		require.NoError(t, err)
+
+		_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Send alerts to team inbox."),
+		})
+		require.NoError(t, err)
+
+		taken, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		applying, ok := taken.Work.AsApplying()
+		require.True(t, ok)
+
+		nextEval := baseStudioSystemEval()
+		nextEval.Decisions = []*genhighbay.StudioDecision{{
+			Key:    decisionKey,
+			Prompt: "How should alerts arrive?",
+			Options: []*genhighbay.StudioDecisionOption{
+				{Label: "Explore push notification", Draft: true},
+				{Label: "Explore team inbox", Draft: true},
+			},
+		}}
+		op2 := seedGuardOp(t, cp, strings.Repeat("2", 32), "draft-only-2", nextEval)
+		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Added exploratory inbox option without finalized commitment yet.",
+			StoryRefreshOpID: &op2, DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		require.NoError(t, err)
+
+		snap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
+		require.NoError(t, err)
+		ans := findAnswerByKey(snap.DecisionAnswers, decisionKey)
+		require.NotNil(t, ans)
+		assert.Equal(t, decisionStatusPendingArchitect, ans.Status, "exploratory-only options must not reopen as options_updated")
+	})
+
+	t.Run("applied_answer_with_unchanged_finalized_options_reopens", func(t *testing.T) {
+		t.Parallel()
+		cp := pageControlPlane(t, Options{
+			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		})
+		user := asCaller(studioOwner, CallerUser)
+		guide := asCaller(studioOwner, CallerGuide)
+
+		makeEval := func() *designeval.SystemEvaluation {
+			ev := baseStudioSystemEval()
+			ev.Decisions = []*genhighbay.StudioDecision{{
+				Key:    decisionKey,
+				Prompt: "How should alerts arrive?",
+				Options: []*genhighbay.StudioDecisionOption{{
+					Label:              "Dashboard banner",
+					NoStructuralChange: true,
+					Draft:              false,
+					Commitment:         new("Show alerts as a dashboard banner."),
+				}},
+			}}
+			return ev
+		}
+		op1 := seedGuardOp(t, cp, strings.Repeat("3", 32), "unchanged-opts-1", makeEval())
+		card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+			ChangeID: "guard-unchanged-opts", Prompt: "Send alerts.", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
+		})
+		require.NoError(t, err)
+
+		_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Keep the dashboard banner with clear wording."),
+		})
+		require.NoError(t, err)
+
+		taken, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		applying, ok := taken.Work.AsApplying()
+		require.True(t, ok)
+
+		op2 := seedGuardOp(t, cp, strings.Repeat("4", 32), "unchanged-opts-2", makeEval())
+		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Updated design prose while keeping finalized option unchanged.",
+			StoryRefreshOpID: &op2, DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		require.NoError(t, err)
+
+		snap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
+		require.NoError(t, err)
+		ans := findAnswerByKey(snap.DecisionAnswers, decisionKey)
+		require.NotNil(t, ans)
+		assert.Equal(t, decisionStatusOptionsUpdated, ans.Status, "applied DesignUpdate with unchanged finalized options must reopen for confirmation")
+	})
 }
 
 // applyAssignedDesignFixture uses the Architect's normal draft, refresh, and

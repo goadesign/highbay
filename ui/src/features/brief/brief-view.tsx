@@ -1,9 +1,12 @@
 // A saved brief stays readable while the Architect opens it and makes a proposal.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, Stage } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { ROLE_TITLES } from "../../domain/roles";
 import type { BriefSourceRead, SubmittedBrief, TeamSnapshot } from "../../types";
+
+// BRIEF_RESEND_GRACE_MS holds manual resend back during healthy Architect startup.
+const BRIEF_RESEND_GRACE_MS = 30_000;
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -27,7 +30,25 @@ export function BriefView({
   const notRunning = architect === undefined || architect.state === "not_started" ||
     architect.state === "ended" || architect.state === "error" || architect.state === "unknown";
   const canWait = team !== null && !offline && !notRunning;
-  const activity = team?.roles.filter((role) => role.active_change_id === brief.change_id &&
+  const [resendReady, setResendReady] = useState(() => {
+    const submittedAt = Date.parse(brief.submitted_at);
+    return !Number.isFinite(submittedAt) || Date.now() - submittedAt >= BRIEF_RESEND_GRACE_MS;
+  });
+  useEffect(() => {
+    if (read || !canWait || message !== null) return;
+    const submittedAt = Date.parse(brief.submitted_at);
+    const remaining = Number.isFinite(submittedAt) ? BRIEF_RESEND_GRACE_MS - (Date.now() - submittedAt) : 0;
+    if (remaining <= 0) {
+      setResendReady(true);
+      return;
+    }
+    setResendReady(false);
+    const timer = window.setTimeout(() => setResendReady(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, [brief.submitted_at, canWait, message, read]);
+  const showResend = !canWait || message !== null || sending || resendReady;
+  const activity = team?.roles.filter((role) => (role.active_change_id === brief.change_id ||
+    (read && role.role === "guide" && role.active_change_id === undefined)) &&
     role.activity !== undefined).slice(0, 3) ?? [];
   return (
     <main className="workspace-main" data-view="brief">
@@ -49,9 +70,11 @@ export function BriefView({
         <BriefSources sources={direction?.source_reads} />
         {read ? (
           <div className="brief-activity">
-            {activity.length === 0 ? (direction === undefined ? (
-              <span>{notRunning ? "The Architect opened the brief" : "Architect is reading the brief"}</span>
-            ) : null) : (
+            {activity.length === 0 ? (
+              <span>{notRunning
+                ? direction === undefined ? "The Architect opened the brief" : "The Architect saved these outcomes"
+                : direction === undefined ? "Architect is reading the brief" : "Architect is drafting the proposal"}</span>
+            ) : (
               <ul className="brief-live-steps" aria-label="Agent activity">
                 {activity.map((role) => <li key={role.handle}>{ROLE_TITLES[role.role]} · {role.activity}</li>)}
               </ul>
@@ -62,11 +85,13 @@ export function BriefView({
             <p>{offline
               ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send the brief to the Architect.</>
               : canWait ? "Waiting for the Architect to open your brief…" : "The Architect is not running."}</p>
-            <Button variant={canWait ? "ghost" : "primary"}
-              disabled={disabled || sending}
-              onClick={onSend}>
-              {sending ? "Sending…" : canWait ? "Send to Architect again" : "Send to Architect"}
-            </Button>
+            {showResend ? (
+              <Button variant={canWait ? "ghost" : "primary"}
+                disabled={disabled || sending}
+                onClick={onSend}>
+                {sending ? "Sending…" : canWait ? "Send to Architect again" : "Send to Architect"}
+              </Button>
+            ) : null}
             {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
           </div>
         )}

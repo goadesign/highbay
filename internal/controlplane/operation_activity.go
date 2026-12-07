@@ -31,7 +31,10 @@ func (c *ControlPlane) beginOperationActivity(
 	if principal.Kind == CallerGuide || principal.Kind == CallerSkeptic {
 		if changeID != "" {
 			if _, err := c.ownedCard(principal, changeID); err != nil {
-				return nil
+				brief, found, briefErr := c.cards.loadBrief(changeID)
+				if briefErr != nil || !found || brief.Owner != principal.ID {
+					return nil
+				}
 			}
 		}
 	} else {
@@ -63,6 +66,10 @@ func (c *ControlPlane) beginOperationActivity(
 // change yet. For a worker an empty ID selects its current owned build.
 func agentWorkStep(name string, req any) (changeID, step string) {
 	switch name {
+	case "get_brief":
+		return req.(*genhighbay.GetBriefPayload).ChangeID, "Reading the brief"
+	case "record_brief_outcomes":
+		return req.(*genhighbay.RecordBriefOutcomesPayload).ChangeID, "Defining outcomes"
 	case "init_project":
 		return "", "Preparing the project"
 	case "update_draft":

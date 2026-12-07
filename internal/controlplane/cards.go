@@ -495,9 +495,9 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 }
 
 // baselineCommitMatchesDraft accepts omitted metadata from older cards.
-// A pinned baseline must name the exact project commit the draft came from.
+// A pinned baseline must name the exact project commit the draft reconciled.
 func baselineCommitMatchesDraft(commit string, draft *madeFromSnapshot) bool {
-	return commit == "" || (draft != nil && commit == draft.Start.ProjectCommit)
+	return commit == "" || (draft != nil && (commit == draft.projectCommit() || commit == draft.Start.ProjectCommit))
 }
 
 // withSavedAnswerDraft returns record with the answers saved beside it, after

@@ -434,6 +434,14 @@ func TestReadConversation(t *testing.T) {
 			message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
 		},
 	}, conversation)
+
+	snapshot, err := server.ReadTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.TeamMessage{
+		message(channel, 1, user, "you", &human, "@guide-1 Build refunds", nil, 10),
+		message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", &replyTo, 20),
+		message(channel, 4, "helper", "peer", &model, "I can review", nil, 50),
+	}, snapshot.RecentMessages, "service wakeup notices stay out of the bounded channel preview")
 }
 
 // TestSendMessageAttachments verifies that uploaded files are written as 0600

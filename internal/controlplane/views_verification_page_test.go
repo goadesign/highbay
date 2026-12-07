@@ -175,7 +175,8 @@ ask.click();
 const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");
 expect(selected.body.service_key === undefined && selected.body.context.value.service_key === "receipts",
   "the trial request must select its service only inside the trial context");
-await until(() => page.text(panel).includes("Request sent to the Builder."), "the selected service request was refused");
+await until(() => page.text(panel).includes("Request sent to the Builder.") &&
+  page.text(panel).includes("Open Project channel"), "the selected service request was refused");
 const model = await until(() => page.$(panel + " .trial-model input"), "the next-start model form did not open");
 const setValue = Object.getOwnPropertyDescriptor(page.win.HTMLInputElement.prototype, "value").set;
 setValue.call(model, "next-model");
@@ -186,7 +187,8 @@ const configured = await until(() => page.sent("POST", "/cp1/model")[0], "the ne
 expect(configured.body.model_name === "next-model" && configured.body.provider === "anthropic",
   "the model form did not send the selected provider and model");
 await until(() => page.text(panel).includes("Model saved for the next start.") &&
-  page.text(panel).includes("In use · anthropic · test-model"), "saving the next model changed the running model");
+  page.text(panel).includes("In use · anthropic · test-model") &&
+  page.text(panel).includes("Next start · anthropic · next-model"), "saving the next model changed the running model");
 const stop = await until(() => button("Stop running result", panel), "the observed candidate could not be stopped");
 stop.click();
 const requestStop = await until(() => page.sent("DELETE", "/live-target")[0], "the browser did not send Stop");

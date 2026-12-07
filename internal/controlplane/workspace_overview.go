@@ -4,7 +4,6 @@ package controlplane
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -182,9 +181,12 @@ func addWorkspaceBuild(
 }
 
 // appendProposalRequests invites the user to review the saved proposal once
-// open defects have passed recheck and the Design update queue has finished.
-// Unanswered questions remain actionable while the team works on repairs.
-func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record storedChangeCard) {
+// every open question, review check, and Design update on it is ready for
+// Agreement. Unanswered questions remain actionable while the team repairs defects.
+func appendProposalRequests(
+	overview *genhighbay.WorkspaceOverview,
+	record storedChangeCard,
+) {
 	revision := record.latest()
 	card := revision.card
 	// A queued choice already records the user's response. An update's open
@@ -241,13 +243,11 @@ func appendProposalRequests(overview *genhighbay.WorkspaceOverview, record store
 	if len(pending) != 0 {
 		hasOpenQuestion = true
 	}
-	if record.firstUnfinishedDesignUpdate() != nil || slices.ContainsFunc(revision.skepticFindings, openDefect) {
+	if hasOpenQuestion || hasStoredProposalBlocker(record, revision, answers) {
 		return
 	}
 	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
-	if !hasOpenQuestion {
-		overview.ReadyProposals = append(overview.ReadyProposals, proposal)
-	}
+	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
 	if record.deferredProposalRevision != card.RequestRevision {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),

@@ -123,7 +123,7 @@ func (c *ControlPlane) startNumberedBuild(
 		}
 	}
 	c.mu.RLock()
-	err = c.checkReadyAgreements(principal, agreements, openProgress)
+	err = c.checkReadyAgreements(work, principal, agreements, openProgress)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err

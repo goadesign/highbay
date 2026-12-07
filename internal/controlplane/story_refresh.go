@@ -200,13 +200,14 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		return nil, err
 	}
 	evalCtx, cancel := c.storyRefreshDeadline(c.serverCtx)
+	snapshot := madeFrom.snapshot()
 	op := &storyRefreshOp{
 		id:             opID,
 		state:          storyRefreshStateRunning,
 		snapshotDigest: digest,
 		cancel:         cancel,
 		files:          files,
-		madeFrom:       &madeFromSnapshot{Start: madeFrom.Start, Entries: madeFrom.Entries},
+		madeFrom:       &snapshot,
 		revisions:      revisions,
 		listWrite:      madeFrom.Write,
 		dropNote:       showDropNote,
@@ -469,7 +470,11 @@ func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 	if saved == nil {
 		return nil
 	}
-	cloned := &madeFromSnapshot{Start: saved.Start, Entries: maps.Clone(saved.Entries)}
+	cloned := &madeFromSnapshot{
+		Start:         saved.Start,
+		ProjectCommit: saved.ProjectCommit,
+		Entries:       maps.Clone(saved.Entries),
+	}
 	cloned.Start.FolderVersions = maps.Clone(saved.Start.FolderVersions)
 	for file, versions := range cloned.Entries {
 		cloned.Entries[file] = slices.Clone(versions)
@@ -600,8 +605,8 @@ func (op *storyRefreshOp) matchesProvenance(list madeFromRecord, found bool) boo
 	if !found {
 		return op.madeFrom == nil && op.listWrite == 0
 	}
-	return op.listWrite == list.Write &&
-		reflect.DeepEqual(op.madeFrom, &madeFromSnapshot{Start: list.Start, Entries: list.Entries})
+	expected := list.snapshot()
+	return op.listWrite == list.Write && reflect.DeepEqual(op.madeFrom, &expected)
 }
 
 // storyRefreshDeadline bounds one Story refresh evaluation.

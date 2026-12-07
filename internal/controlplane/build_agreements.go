@@ -4,6 +4,7 @@ package controlplane
 
 import (
 	"cmp"
+	"context"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -19,10 +20,19 @@ type agreementPlacements struct {
 	Summaries []*genhighbay.AgreedChangeSummary `json:"summaries"`
 }
 
+type mergedBuildTarget struct {
+	projectCommit string
+	agreements    []buildAgreement
+}
+
 // projectAgreements uses design order for waiting work. It keeps the ready
 // prefix intact when an earlier agreement is still being reconciled.
-func projectAgreements(
-	records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild, provenance madeFromRecord,
+func (c *ControlPlane) projectAgreements(
+	ctx context.Context,
+	records []storedChangeCard,
+	state projectBuilds,
+	held *genhighbay.StartedBuild,
+	provenance madeFromRecord,
 ) (agreementPlacements, error) {
 	groups := agreementPlacements{
 		Ready:     []*genhighbay.BuildAgreement{},
@@ -36,12 +46,15 @@ func projectAgreements(
 		cards[record.card.ChangeID] = record
 	}
 	var visible []buildAgreement
-	var members, merged []buildAgreement
+	var members []buildAgreement
+	var mergedTargets []mergedBuildTarget
 	member := map[buildAgreement]struct{}{}
-	var previousProjectCommit string
 	for _, build := range state.Finished {
 		if target := build.mergedTarget(); target != nil {
-			previousProjectCommit, merged = target.ProjectCommit, target.Agreements
+			mergedTargets = append(mergedTargets, mergedBuildTarget{
+				projectCommit: target.ProjectCommit,
+				agreements:    target.Agreements,
+			})
 			for _, agreement := range target.Agreements {
 				member[agreement] = struct{}{}
 			}
@@ -57,8 +70,10 @@ func projectAgreements(
 				member[accepted] = struct{}{}
 			}
 			if held != nil && held.Taking.Kind() == genhighbay.BuildDispositionKindMerged {
-				previousProjectCommit = target.ProjectCommit
-				merged = target.Agreements
+				mergedTargets = append(mergedTargets, mergedBuildTarget{
+					projectCommit: target.ProjectCommit,
+					agreements:    target.Agreements,
+				})
 			} else {
 				members = target.Agreements
 			}
@@ -100,29 +115,17 @@ func projectAgreements(
 			continue
 		}
 		basis := changeRevisions(record.card.BasedOn)
-		coversMerge := false
-		// A merged prefix now belongs to the project. Its exact agreement IDs
-		// identify the combined design. A follow-up of the final change
-		// already names the same Change Card, so its basis names the others.
-		predecessors := merged
-		if len(merged) != 0 && merged[len(merged)-1].ChangeID == agreement.ChangeID {
-			predecessors = merged[:len(merged)-1]
+		draftCommit := record.madeFrom.projectCommit()
+		reconciled, err := c.reconcileMergedTargets(ctx, record, revision, basis, draftCommit, mergedTargets, cards)
+		if err != nil {
+			return agreementPlacements{}, err
 		}
-		if len(merged) != 0 && len(basis) >= len(predecessors) {
-			reconciled, err := designBasisMatches(basis[:len(predecessors)], predecessors, cards)
-			if err != nil {
-				return agreementPlacements{}, err
-			}
-			if reconciled {
-				basis = basis[len(predecessors):]
-				coversMerge = true
-			}
-		}
-		if previousProjectCommit != "" && record.madeFrom.Start.ProjectCommit == previousProjectCommit && !coversMerge {
+		if reconciled == nil {
 			groups.Preparing = append(groups.Preparing, agreement.reference())
 			prefixReady = false
 			continue
 		}
+		basis = *reconciled
 		before := prefixBeforeChange(prefix, agreement.ChangeID)
 		matches, err := designBasisMatches(basis, before, cards)
 		if err != nil {
@@ -170,6 +173,101 @@ func (record storedChangeCard) agreementOrder() uint64 {
 		}
 	}
 	return first
+}
+
+// revisionDraftSeq returns the Architect draft sequence recorded when the named
+// revision was proposed or revised, or zero when none was recorded.
+func (record storedChangeCard) revisionDraftSeq(revision string) uint64 {
+	if record.card.RequestRevision == revision {
+		return record.draftSeq
+	}
+	if record.proposed != nil && record.proposed.card.RequestRevision == revision {
+		return record.proposed.draftSeq
+	}
+	if archived, found := record.designHistory[revision]; found {
+		return archived.Revision.DraftSeq
+	}
+	return 0
+}
+
+// reconcileMergedTargets removes merged agreements that record already named
+// in BasedOn (before they merged) and requires any remaining merged target at
+// or after draftCommit to appear in record's draft provenance. A nil slice
+// means record must be reconciled before entering a build.
+func (c *ControlPlane) reconcileMergedTargets(
+	ctx context.Context,
+	record storedChangeCard,
+	revision string,
+	basis []changeRevision,
+	draftCommit string,
+	mergedTargets []mergedBuildTarget,
+	cards map[string]storedChangeCard,
+) (*[]changeRevision, error) {
+	pendingFromCommit := false
+	for _, target := range mergedTargets {
+		if draftCommit != "" && target.projectCommit == draftCommit {
+			pendingFromCommit = true
+		}
+		for _, pred := range target.agreements {
+			if pred.ChangeID == record.card.ChangeID {
+				continue
+			}
+			if len(basis) > 0 && basis[0].ChangeID == pred.ChangeID {
+				matched, err := designBasisMatches(basis[:1], []buildAgreement{pred}, cards)
+				if err != nil {
+					return nil, err
+				}
+				if !matched {
+					return nil, nil
+				}
+				basis = basis[1:]
+				continue
+			}
+			if slices.ContainsFunc(basis, func(prior changeRevision) bool {
+				return prior.ChangeID == pred.ChangeID
+			}) {
+				return nil, nil
+			}
+			if pendingFromCommit {
+				inDraft, err := c.mergedPredecessorInDraftHistory(ctx, record, revision, pred, cards)
+				if err != nil {
+					return nil, err
+				}
+				if !inDraft {
+					return nil, nil
+				}
+			}
+		}
+	}
+	return &basis, nil
+}
+
+// mergedPredecessorInDraftHistory checks whether an agreement drafted after
+// pred merged already includes pred's authored design in its draft provenance.
+func (c *ControlPlane) mergedPredecessorInDraftHistory(
+	ctx context.Context,
+	record storedChangeCard,
+	revision string,
+	pred buildAgreement,
+	cards map[string]storedChangeCard,
+) (bool, error) {
+	if record.madeFrom == nil {
+		return false, nil
+	}
+	predCard, found := cards[pred.ChangeID]
+	if !found {
+		return false, nil
+	}
+	recordSeq := record.revisionDraftSeq(revision)
+	if predSeq := predCard.revisionDraftSeq(pred.RequestRevision); recordSeq != 0 && predSeq != 0 && recordSeq <= predSeq {
+		return false, nil
+	}
+	accepted, found, err := predCard.revisionAt(pred.RequestRevision)
+	if err != nil || !found {
+		return false, err
+	}
+	_, inDraft, err := c.designInDraftHistory(ctx, accepted, record.madeFrom.Start, record.madeFrom.Entries)
+	return inDraft, err
 }
 
 // prefixBeforeChange is the ordered design that may precede an agreement.

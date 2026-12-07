@@ -411,8 +411,15 @@ func (c *ControlPlane) RecordDissentResponse(
 
 // applyRevisionStudioTransitions carries forward Skeptic findings, verifies
 // pending Decision Option transitions from their answered StructuralSnapshot to
-// next, and detects superseded Decisions when revise_change saves a new revision.
-func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, refreshed bool) {
+// next, invites confirmation when own-words or exploratory answers receive a
+// finalized commitment option, and detects superseded Decisions when
+// revise_change saves a new revision.
+func applyRevisionStudioTransitions(
+	prior storedRevision,
+	next *storedRevision,
+	refreshed bool,
+	appliedAnswers map[string]bool,
+) {
 	next.verifiedTransitions = slices.Clone(prior.verifiedTransitions)
 	pendingChecks := maps.Clone(prior.pendingOptionChecks)
 	carriedFindings := cloneSkepticFindings(prior.skepticFindings)
@@ -447,6 +454,15 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 		}
 		updatedAnswers = append(updatedAnswers, ans)
 		if ans.Commitment == nil || ans.Status == decisionStatusOptionsUpdated {
+			if ans.Commitment == nil && ans.Status != decisionStatusOptionsUpdated && refreshed &&
+				hasFinalizedDecisionOption(nextDec) &&
+				(appliedAnswers[ans.DecisionKey] || !sameDecisionOptions(prior.systemEval, ans.DecisionKey, nextDec)) {
+				ans.Status = decisionStatusOptionsUpdated
+				ans.VerifiedAtRevision = nil
+				ans.SupersededBy = nil
+				delete(pendingChecks, ans.DecisionKey)
+				next.verifiedTransitions = removeDecisionTransition(next.verifiedTransitions, ans.DecisionKey)
+			}
 			continue
 		}
 		opt := optionWithCommitment(nextDec, *ans.Commitment)
@@ -762,6 +778,37 @@ func optionWithCommitment(
 		}
 	}
 	return nil
+}
+
+// hasFinalizedDecisionOption reports whether decision offers at least one
+// non-draft option with a concrete Commitment the person can authorize.
+func hasFinalizedDecisionOption(decision *genhighbay.StudioDecision) bool {
+	if decision == nil {
+		return false
+	}
+	for _, opt := range decision.Options {
+		if opt != nil && !opt.Draft && opt.Commitment != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// sameDecisionOptions reports whether priorEval already contained decisionKey
+// with identical option definitions.
+func sameDecisionOptions(
+	priorEval *designeval.SystemEvaluation,
+	decisionKey string,
+	nextDec *genhighbay.StudioDecision,
+) bool {
+	if priorEval == nil || nextDec == nil {
+		return false
+	}
+	prev := findDecision(priorEval.Decisions, decisionKey)
+	if prev == nil {
+		return false
+	}
+	return jsonFingerprint(prev.Options) == jsonFingerprint(nextDec.Options)
 }
 
 // removeDecisionTransition drops a replaced mechanism from the owned history
