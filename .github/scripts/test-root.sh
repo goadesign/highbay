@@ -10,7 +10,7 @@ if [ "$#" -ne 1 ]; then
 fi
 cd "$(cd "$(dirname "$0")/../.." && pwd)"
 
-pages='^Test(ViewsPage|Checkpoint)'
+pages='^TestViewsPage'
 first_controlplane='^Test(GenerateCodeRequestRejectsLegacyTarget|ProjectCompilerCacheOutlivesEvaluators|StudioSliceGenerateCodeRefreshesExternalMocksOnly|CheckProjectLifecycle|UpdateDependenciesLifecycle|BuilderCopyCheckPublishesOnlyInItsCopy|BuilderCopyCheckTurnCoversCleanup|BuilderCheckVerdictStaysWithTheCheckedBuild|CheckOperationsRecoveryAndRetainedOwner|CheckOperationsConcurrentIsolation|CheckHelperFinishesTheOperationWhenItsServerIsKilled|OwnerRecordIsWrittenBeforeEachStep|CanceledCreateIsAnsweredAndItsContainerRemoved|CheckHelperSpansJoinTheServerTrace|UnansweredCreateKeepsItsPendingRecord|ModuleDownloadKeepsDiagnosticsOutOfSpans|CheckHelperWithoutASpecMakesNoDockerCall|ConfirmRemovedNeedsAListingThatShowsItGone|MergeChangeRollsBackSecondGitFailure|MergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree)$'
 first_compiler='^Test(CheckJudgesTheWorkingCopy|EvaluationAndGenerationUseTheExplicitParent)$'
 first_cli='^TestGenKeepsTheStoryTablesTests$'

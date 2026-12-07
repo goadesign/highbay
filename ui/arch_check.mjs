@@ -7,6 +7,7 @@ import ts from "typescript";
 const controls = new Set(["button", "select", "input", "textarea", "dialog", "svg"]);
 const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
 const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
+const retiredWorkspaceID = /\bhighbay-checkpoint-[\w-]+/;
 
 // checkWorkspaceArchitecture checks source imports and styles against the browser guide.
 export function checkWorkspaceArchitecture(directory, shell) {
@@ -18,8 +19,15 @@ export function checkWorkspaceArchitecture(directory, shell) {
   for (const match of shell.matchAll(/\bclass="([^"]+)"/g)) {
     addClasses(classesUsed, match[1]);
   }
+  if (retiredWorkspaceID.test(shell)) errors.push("Page shell: use a highbay-workspace- ID");
 
-  for (const entry of fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true })) {
+  const entries = fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true });
+  for (const [parent, children] of Map.groupBy(entries, (entry) => entry.parentPath)) {
+    if (parent !== sourceDirectory && children.length === 1 && children[0].isDirectory()) {
+      errors.push(`${path.relative(sourceDirectory, parent)}: remove the wrapper around ${children[0].name}`);
+    }
+  }
+  for (const entry of entries) {
     if (!entry.isFile()) continue;
     const file = path.join(entry.parentPath, entry.name);
     const relative = path.relative(sourceDirectory, file).split(path.sep).join("/");
@@ -45,6 +53,9 @@ function checkCSS(file, source, classes, errors) {
   if (path.posix.dirname(file) !== "styles") errors.push(`${file}: put all CSS in src/styles`);
   const stylesheet = postcss.parse(source, { from: file });
   stylesheet.walkRules((rule) => {
+    if (retiredWorkspaceID.test(rule.selector)) {
+      errors.push(`${file}:${rule.source.start.line}: use a highbay-workspace- ID`);
+    }
     for (const match of rule.selector.matchAll(/\.([a-zA-Z_-][\w-]*)/g)) {
       classes.add(match[1]);
     }
@@ -93,13 +104,16 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (ts.isStringLiteral(node) && scriptColor.test(node.text)) {
       report(node, "use a color token from tokens.css");
     }
+    if (ts.isStringLiteralLike(node) && retiredWorkspaceID.test(node.text)) {
+      report(node, "use a highbay-workspace- ID");
+    }
     if (file === "ui/index.ts" && ts.isExportDeclaration(node)) {
       if (!node.exportClause || !ts.isNamedExports(node.exportClause)) {
         report(node, "name each exported control in the shared UI index");
       } else {
         for (const member of node.exportClause.elements) {
           if (!docs.includes("`" + member.name.text + "`")) {
-            report(member, `document ${member.name.text} in ui/checkpoint/AGENTS.md`);
+            report(member, `document ${member.name.text} in ui/AGENTS.md`);
           }
         }
       }

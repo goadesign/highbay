@@ -1,5 +1,5 @@
 /* Guided workspace layout. Shared controls and theme colors come from styles.css. */
-#highbay-checkpoint-view {
+#highbay-workspace-view {
   min-height: 100dvh;
   outline: none;
 }
@@ -663,19 +663,19 @@
   margin: 32px auto;
 }
 
-#highbay-checkpoint-view:has(> .ui-dock) {
+#highbay-workspace-view:has(> .ui-dock) {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
 
-#highbay-checkpoint-view:has(> .ui-dock) > main {
+#highbay-workspace-view:has(> .ui-dock) > main {
   flex: 1;
   min-height: 0;
   overflow: auto;
 }
 
-#highbay-checkpoint-view:has(> .ui-dock[data-expanded="true"]) > main {
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"]) > main {
   display: none;
 }
 

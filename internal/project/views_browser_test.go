@@ -231,7 +231,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
 	}
 	skipWithoutNodeWebSocket(t, node)
-	harness, err := filepath.Abs("../../ui/checkpoint/testing/browser_harness.cjs")
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
 	require.NoError(t, err)
 	vp := startViewsProject(t, controlplane.Options{})
 	link, err := vp.link()
@@ -260,7 +260,7 @@ func checkViewsSessionInBrowser(t *testing.T) {
 		missingPageTool(t, "node is required to drive the browser through its DevTools protocol")
 	}
 	skipWithoutNodeWebSocket(t, node)
-	harness, err := filepath.Abs("../../ui/checkpoint/testing/browser_harness.cjs")
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
 	require.NoError(t, err)
 
 	vp := startViewsProject(t, controlplane.Options{})

@@ -264,8 +264,7 @@ func startBrowser(t *testing.T, executable, profile string) *realBrowser {
 		"--disable-updater-scheduler",
 		"--disable-breakpad",
 		"--mute-audio",
-		// A window that others cover keeps drawing: the Studio frame
-		// harness drives pages in several windows at the same time.
+		// Keep drawing in windows that other browser windows cover.
 		"--disable-backgrounding-occluded-windows",
 		"about:blank",
 	)

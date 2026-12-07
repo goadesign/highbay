@@ -357,7 +357,7 @@ func configureLocalHighbayProxy(t *testing.T, ver string) string {
 	require.NoError(t, os.WriteFile(filepath.Join(modVerDir, "list"), []byte(ver+"\n"), 0o600))
 
 	// Stage only Go sources (skipping .git, ui/, examples/, and symlinks) so
-	// modzip.CreateFromDir never zips ui/checkpoint/node_modules.
+	// modzip.CreateFromDir never zips ui/node_modules.
 	modStage := t.TempDir()
 	require.NoError(t, filepath.WalkDir(repoRoot, func(full string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {

@@ -226,8 +226,8 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
     $: (selector) => doc.querySelector(selector),
     $$: (selector) => Array.from(doc.querySelectorAll(selector)),
     text: (selector) => (doc.querySelector(selector) || { textContent: "" }).textContent,
-    state: () => doc.getElementById("highbay-checkpoint-view").dataset.stage,
-    status: () => doc.getElementById("highbay-checkpoint-status").textContent,
+    state: () => doc.getElementById("highbay-workspace-view").dataset.stage,
+    status: () => doc.getElementById("highbay-workspace-status").textContent,
     // sent returns the recorded requests to method and path, in order.
     sent: (method, pathname) => requests.filter((r) => r.method === method && r.path === pathname),
     // type replaces a field's text and dispatches the input event a user's

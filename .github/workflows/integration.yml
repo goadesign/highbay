@@ -147,12 +147,12 @@ jobs:
         with:
           node-version: 26.0.0
           cache: npm
-          cache-dependency-path: ui/checkpoint/package-lock.json
+          cache-dependency-path: ui/package-lock.json
       - name: Install page test dependencies
         if: >-
           matrix.group == 'pages' ||
           matrix.group == 'other-concurrency'
-        run: npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
+        run: npm ci --prefix ui --no-audit --no-fund </dev/null
       - name: Prefetch fixed compiler fixture inputs
         if: matrix.group == 'controlplane-first' || matrix.group == 'controlplane-remaining' || matrix.group == 'other-concurrency'
         env:
@@ -248,7 +248,7 @@ jobs:
         with:
           node-version: 26.0.0
           cache: npm
-          cache-dependency-path: ui/checkpoint/package-lock.json
+          cache-dependency-path: ui/package-lock.json
       - name: Check production concurrency ownership
         run: |
           bash .github/scripts/go-test_test.sh </dev/null
@@ -264,8 +264,8 @@ jobs:
           fi
       - name: Type-check and regenerate
         run: |
-          npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
-          npm --prefix ui/checkpoint run typecheck </dev/null
+          npm ci --prefix ui --no-audit --no-fund </dev/null
+          npm --prefix ui run typecheck </dev/null
           # Each generator is built once and run twice, as the Linux job does.
           mkdir -p "$RUNNER_TEMP/gen-bin"
           go build -o "$RUNNER_TEMP/gen-bin/goa" goa.design/goa/v3/cmd/goa </dev/null
@@ -274,14 +274,14 @@ jobs:
           "$RUNNER_TEMP/gen-bin/goa" gen github.com/goadesign/highbay/design/targetprompt -o internal/targetprompt </dev/null
           "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents </dev/null
           "$RUNNER_TEMP/gen-bin/highbay" gen -yes -dir examples/incidents/eval </dev/null
-          node ui/checkpoint/build.mjs --check </dev/null
+          node ui/build.mjs --check </dev/null
           if [ -n "$(git status --porcelain)" ]; then
             echo "Generated files differ from the committed ones:"
             git status --porcelain; git diff --stat; exit 1
           fi
 
       - name: Test generated page contract consumers
-        run: node --test ui/checkpoint/build_test.mjs ui/checkpoint/studio_test.mjs ui/checkpoint/studio_work_test.mjs ui/checkpoint/studio_page_test.mjs ui/checkpoint/flows_test.mjs ui/checkpoint/system_test.mjs </dev/null
+        run: node --test ui/build_test.mjs </dev/null
 
       - name: Test Highbay npm launcher
         run: node --test npm/highbay/test_cli.mjs </dev/null
@@ -334,7 +334,7 @@ jobs:
     # setup backstop while hosted warm/cold setup timings are tracked.
     timeout-minutes: 20
     env:
-      BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest|TestStudioFrameInARealBrowser)$'
+      BROWSER_TESTS: '^(TestViewsPageInARealBrowser|TestRealBrowserEndsWithItsTest)$'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -349,7 +349,7 @@ jobs:
         with:
           node-version: 26.0.0
           cache: npm
-          cache-dependency-path: ui/checkpoint/package-lock.json
+          cache-dependency-path: ui/package-lock.json
       - name: Require the hosted browser
         # A missing browser is setup failure, rather than skipped native proof.
         run: |
@@ -368,9 +368,8 @@ jobs:
           ln -s herdr-core "$herdr_bin/hc"
           echo "$herdr_bin" >> "$GITHUB_PATH"
       - name: Install the page's build tools
-        # The Studio frame test builds its test page with the page's own
-        # tools; the other browser roots need no npm packages.
-        run: npm ci --prefix ui/checkpoint --no-audit --no-fund </dev/null
+        # The workspace journey uses the page's own browser tools.
+        run: npm ci --prefix ui --no-audit --no-fund </dev/null
       - name: Run the explicit native browser roots
         # TestRealBrowserEndsWithItsTest invokes its child-only helper itself.
         run: |

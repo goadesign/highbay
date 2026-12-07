@@ -14,11 +14,11 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
-// viewsPageHTML is the views page built from ui/checkpoint into checkpoint.html.
+// viewsPageHTML is the views page built from ui into views.html.
 // It is the same for every project and caller: data arrives only through the
 // requests the page sends with the session it obtains.
 //
-//go:embed checkpoint.html
+//go:embed views.html
 var viewsPageHTML string
 
 // ViewsPageScriptSHA256 is the base64 SHA-256 digest of the views page's one

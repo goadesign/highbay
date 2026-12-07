@@ -10,10 +10,10 @@ const { execFileSync } = require("node:child_process");
 const esbuild = require("esbuild");
 
 const pageSource = path.resolve(__dirname, "..");
-const root = path.resolve(pageSource, "../..");
+const root = path.resolve(pageSource, "..");
 const temporary = process.argv[2];
 assert(temporary, "the owning Go test must supply its temporary folder");
-const copiedPage = path.join(temporary, "ui/checkpoint");
+const copiedPage = path.join(temporary, "ui");
 fs.cpSync(pageSource, copiedPage, { recursive: true, filter: (source) => path.basename(source) !== "node_modules" });
 fs.symlinkSync(path.join(pageSource, "node_modules"), path.join(copiedPage, "node_modules"), "dir");
 

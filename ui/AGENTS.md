@@ -17,6 +17,8 @@ opened a view expecting that result.
 - `src/domain/` owns shared product names, addresses, and file transformations.
   `src/ui/` owns controls and layout primitives. `src/features/` composes them
   for individual journeys. Combine different features in `src/app.tsx`.
+- Remove directories that only wrap another directory in `src/`. Use
+  `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`. Define colors in `tokens.css`, and select a
   palette with the browser theme or `data-theme`. Use the ordered layers in
   `index.css`. Give each control one static class and express variants with

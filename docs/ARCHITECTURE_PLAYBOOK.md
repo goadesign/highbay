@@ -174,7 +174,7 @@ evaluated design and its agreement inputs.
 | Design drafts and publication | `internal/designversion`, `internal/genpublish` | Reading a draft's authored design files and their versions; replacing a module's generated files safely |
 | The build working copies | `internal/testwriter` | The `.highbay-build`, `.highbay-build-1` to `.highbay-build-4` and `.highbay-tests` folders, the numbered `highbay/base-<n>-g<k>`, `highbay/build-<n>`, `highbay/build-<n>-<service_key>` and `highbay/tests-<n>` branches, slice path ownership, the required tests, the check of a report and the commit of accepted tests |
 | Verification runs | `internal/verifyrun`, `internal/verify`, `verify/suite` | One folder per verification run (its run directory), the processes that build, run and report it, and the Redis and Temporal servers a run shares among its scenarios |
-| The browser workspace | `ui/checkpoint/src/` | Session recovery, draft inputs, project navigation, brief presentation, Project channel, and terminal access. |
+| The browser workspace | `ui/src/` | Session recovery, draft inputs, project navigation, brief presentation, Project channel, and terminal access. |
 | Herdr Core | outside Highbay | Terminal process lifetime, input, and output |
 | Chorus | outside Highbay | Project messages, agent presence, and guarded wakes for registered terminals |
 
