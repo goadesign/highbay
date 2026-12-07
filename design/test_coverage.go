@@ -14,7 +14,7 @@ var TestCoverageStatement = Type("TestCoverageStatement", func() {
 	Attribute("scenario", TestCoverageReference, "Exact declared scenario identifier.")
 	Attribute("question_ids", ArrayOfRequired(TestCoverageReference), "Question IDs from the assignment's answers[].id; empty when this statement names only examples.")
 	Attribute("example_ids", ArrayOfRequired(TestCoverageReference), "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.")
-	Attribute("explanation", String, "Interaction or assertion the writer says exercises these requirements.", func() { MinLength(1) })
+	Attribute("explanation", String, "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.", func() { MinLength(1) })
 	Required("scenario", "question_ids", "example_ids", "explanation")
 })
 

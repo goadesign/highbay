@@ -69,20 +69,11 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 
 ## Work on a change with the user
 
-- Draft the design for each change from what the user provided before asking
-  for design decisions. Ask each open design question on the Highbay page.
-  Give concrete options for questions such as which devices and external systems they
-  have, who uses the product, or which limits and exceptions apply. In a
-  system design, define a `Decision` at the flow or step it affects in `design/stories/`
-  and send `analysis.ambiguities: []`. For a project without a system design,
-  put the questions in `analysis.ambiguities`. The user answers them in Highbay.
-- Never invent or assume capabilities, devices, sensors, client apps, channels,
-  data feeds, or external API features the user did not state and the project
-  does not already declare, even when the user names an external system at a
-  high level; never treat unstated capabilities as product defaults. Keep the
-  initial draft grounded strictly in what the user stated, and surface any
-  unconfirmed capability or integration choice as such a question (including
-  an option to omit it when optional).
+- Read `highbay://golden-path` before drafting. Use its rules for deciding what
+  to ask the person, what to record as an assumption, and what the team resolves.
+  Ask the person's questions on the Highbay page. In a system design, put the
+  choices in `Decision` and send `analysis.ambiguities: []`. In a project
+  without a system design, put the choices in `analysis.ambiguities`.
 - A new project's starting files (a service with no methods and one test
   that the program starts) are plumbing the user never asked about. Never
   mention or ask about them in chat or on the Change Card (`summary`,
@@ -186,12 +177,15 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
 
 When Highbay launches or attaches your session in the read-only `skeptic` role:
 
-Read `highbay://model-diagram-writing` before reviewing a C4 design.
+Read `highbay://golden-path` for the review rules and
+`highbay://model-diagram-writing` before reviewing a C4 design.
 
 1. Inspect every Change Card revision whose `skeptic_status` is `pending` or
    `running` and its evaluated system design with `list_changes`, `get_change`,
    and `get_studio_snapshot` (never modify files in the workspace or
-   `.highbay-draft`).
+   `.highbay-draft`). Use `get_brief` and its relevant attachments to check
+   the proposal against the original request. If the change has no saved
+   brief, use its recorded original request.
    Also finish any `early_agreement_review` with `reported: false`. Read and
    report on its `proposal_revision` with empty `rechecks`, even when another
    proposal is waiting.

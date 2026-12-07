@@ -1806,14 +1806,13 @@ type BeginChangeResponseBody struct {
 // GetBriefResponseBody is the type of the "highbay" service "get_brief"
 // endpoint HTTP response body.
 type GetBriefResponseBody struct {
-	// Server-issued identity to name in propose_change.
+	// Server-issued identity of the change the person described.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// The person's submitted words.
 	Brief string `form:"brief" json:"brief" xml:"brief"`
 	// The local files submitted with the brief, in attachment order.
 	Attachments []*ArchitectBriefFileResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
-	// The current saved direction, when the Architect has already reported
-	// outcomes for this brief.
+	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 }
 
@@ -10893,7 +10892,8 @@ type TestCoverageStatementResponseBody struct {
 	// scenario's required_tests[].example_ids; empty when this statement names
 	// only answers.
 	ExampleIds []string `form:"example_ids" json:"example_ids" xml:"example_ids"`
-	// Interaction or assertion the writer says exercises these requirements.
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in the verdict and the merged design.
 	Explanation string `form:"explanation" json:"explanation" xml:"explanation"`
 }
 
@@ -11827,15 +11827,10 @@ type CP1AnalysisRequestBody struct {
 	// Describe what changes for the user in one or two short sentences. Ground the
 	// summary in what they asked for and the options the draft already implements.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// In a project without a system design, open questions only the requester can
-	// answer: which capabilities, devices, channels, or external systems exist in
-	// their environment and are in scope, alongside product, domain, or policy
-	// choices that change user-visible behavior (including an option to omit an
-	// unconfirmed capability when optional). In a system design, define each open
-	// choice as a Decision at the flow or step it affects in design/stories/ and
-	// send an empty list ([]). Never ask whether to replace Highbay's worked
-	// example or ask about internal Go/Goa plumbing. Do not ask about details the
-	// request already settles. Send an empty list when nothing is open.
+	// For a project without a system design, include the open choices only the
+	// person can make under highbay://golden-path. In a system design, define each
+	// open choice as a Decision in the Story and send an empty list. Send an empty
+	// list when nothing is open.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete acceptance examples in plain domain terms, never placeholder text,
 	// unstated capabilities, or leftovers of Highbay's worked example; each
@@ -11903,16 +11898,9 @@ type CP1RevisionAnalysisRequestBody struct {
 	// revised summary in what they asked for or confirmed and the options the
 	// draft already implements.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// In a project without a system design, open questions only the requester can
-	// answer: which capabilities, devices, channels, or external systems exist in
-	// their environment and are in scope, alongside product, domain, or policy
-	// choices that change user-visible behavior. Keep the current card's questions
-	// that still apply, each with its text unchanged, so the user's answers carry
-	// over; add a question only for a choice the request and design leave open. In
-	// a system design, define each open choice as a Decision at the flow or step
-	// it affects in design/stories/ and send an empty list ([]). Never ask about
-	// Highbay's worked example or internal Go/Goa plumbing. Send an empty list
-	// when nothing is open.
+	// For a project without a system design, keep and update the person's open
+	// choices under highbay://golden-path. In a system design, define each open
+	// choice as a Decision in the Story and send an empty list.
 	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones. For System Studio
@@ -12124,7 +12112,8 @@ type TestCoverageStatementRequestBody struct {
 	// scenario's required_tests[].example_ids; empty when this statement names
 	// only answers.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
-	// Interaction or assertion the writer says exercises these requirements.
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in the verdict and the merged design.
 	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
 }
 

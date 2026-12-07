@@ -131,13 +131,14 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	}
 }
 
-// GetBrief opens the latest saved inputs for the Architect and records the first read.
+// GetBrief returns the change owner's original inputs to the Architect or
+// Skeptic. Only the Architect's first read advances the browser's delivery state.
 func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPayload) (
 	*genhighbay.ArchitectBrief, error,
 ) {
 	principal, ok := PrincipalFromContext(ctx)
-	if !ok || principal.Kind != CallerGuide {
-		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	if !ok || (principal.Kind != CallerGuide && principal.Kind != CallerSkeptic) {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect or Skeptic session is required"))
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -148,11 +149,15 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	if !found || brief.Owner != principal.ID {
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
-	if brief.ArchitectReadAt == nil {
-		readAt := time.Now().UTC()
-		brief.ArchitectReadAt = &readAt
-		if err := c.cards.replaceBriefManifest(brief); err != nil {
-			return nil, err
+	var outcomes *genhighbay.BriefOutcomes
+	if principal.Kind == CallerGuide {
+		outcomes = brief.Outcomes
+		if brief.ArchitectReadAt == nil {
+			readAt := time.Now().UTC()
+			brief.ArchitectReadAt = &readAt
+			if err := c.cards.replaceBriefManifest(brief); err != nil {
+				return nil, err
+			}
 		}
 	}
 	files := make([]*genhighbay.ArchitectBriefFile, 0, len(brief.Attachments))
@@ -163,7 +168,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 		})
 	}
 	return &genhighbay.ArchitectBrief{
-		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: brief.Outcomes,
+		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
 	}, nil
 }
 

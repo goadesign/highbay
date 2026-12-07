@@ -306,34 +306,16 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		required []string
 	}{
 		{"guide", []string{
-			"In a project without a system design, set an ambiguity's draft_option to the option your draft already implements whenever another option would change the design, Story, examples or preserved behaviors",
-			"get_change lists them in pending_answers: revise the change so the draft implements each one, repeating that question's text exactly, including their exact answer in its options and setting its draft_option to it",
-			"keep accepting each answer get_change lists in draft_answers on the question you keep",
-			"Put what the decision controls and its tradeoffs in each ambiguity's explanation",
-			"ask one short, plain question and wait; never ask for a Go module path, folder name or requirements checklist",
-			"call init_project with dir \".\" and no module path unless the user gave one",
-			"Before that call, tell the user in one sentence that creating the project downloads Go modules and can take a few minutes the first time, and that the Highbay page shows its progress.",
-			"In a system design, define each open product, capability, environment, or boundary choice as a Decision at the flow or step it affects in design/stories/",
-			"in a project without a system design, put open product or capability questions into analysis.ambiguities with concrete options, which the user answers on the views page",
-			"Never invent or assume capabilities, devices, sensors, client apps, channels or external API features the user did not state and the project does not already declare",
-			"never treat unstated capabilities as product defaults",
-			"Keep prompt grounded in what the user asked for and the answers they chose, without adding unconfirmed assumptions",
-			"When the Skeptic starts a review, point the user to the Skeptic in the Team panel on the Highbay page. Any notes that need their decision appear with the other choices in Flows.",
-			"Write summary in one or two short sentences about what changes for the user.",
-			"Draft the design for each change from what the user provided before asking for design decisions.",
+			"Read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves",
 			"Read highbay://model-diagram-writing before authoring a C4 design.",
-			"Ask each open design question on the Highbay page.",
-			"Use bullets for separate points in design docs and chat.",
-			"init_project creates a blank project; pass worked_example only when the user asks to see Highbay's worked example.",
-			"The project's starting files are plumbing the user never asked about: never mention or ask about them on the Change Card or in chat",
-			"Follow the Golden Path writing rules for product prose and design references.",
-			"call update_draft before each new change",
+			"call begin_change with the person's exact words, then open its returned change with get_brief",
+			"call init_project with dir \".\" and no module path unless the user gave one",
+			"Call update_draft before each new change",
 			"Work only in the draft folder returned by update_draft or refresh_story",
-			"never edit the project folder or copy design files between it and the draft",
-			"when one is in the project folder, tell the user what to correct there and wait",
-			"run the same formatter in the draft, refresh and revise",
-			"pass an empty analysis.ambiguities list ([]) on propose_change and revise_change",
-			"call refresh_story and read the result with get_story_refresh; after propose_change or revise_change saves a revision, inspect its evaluated System Studio twin with get_studio_snapshot, passing change_id and proposed_revision.request_revision when present, otherwise request_revision (calling get_studio_snapshot without change_id reads the committed repository, never .highbay-draft)",
+			"Never edit the project folder or copy design files between it and the draft",
+			"When one is in the project folder, tell the person what to correct and wait",
+			"In a system design put Decisions in design/stories/ and send an empty analysis.ambiguities list.",
+			"Open the saved design with get_studio_snapshot using the change_id and the exact proposed_revision.request_revision or request_revision.",
 		}},
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
@@ -342,6 +324,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"if its skeptic_status is pending or running",
 			"any early_agreement_review whose reported field is false",
 			"submit your review for that proposal_revision with empty rechecks",
+			"Open the original brief with get_brief and read relevant attachments",
 			"get_studio_snapshot",
 			"submit_design_review",
 			"wait on `chorus watch` once none remain",
@@ -351,6 +334,8 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		}},
 		{"builder", []string{
 			"Read each new assignment with get_builder_assignment before any other work",
+			"For a project without a system design, read get_build for the answers and examples saved for that assignment.",
+			"Read preserved behaviors on get_change only when its agreed revision matches the assignment.",
 			"Then run git status: implementation files you authored or generated for this build are expected current work.",
 			"If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward.",
 			"call generate_code only when external client mocks",
@@ -379,7 +364,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				assert.Contains(t, message, text)
 			}
 			if tc.role == "guide" || tc.role == "skeptic" {
-				assert.Contains(t, message, "Keep Highbay's own terms such as Story, pin, brief, Change Card, and Studio revision out of product prose.")
+				assert.Contains(t, message, "highbay://golden-path")
 				for _, obsolete := range []string{
 					"Work through the Story", "pin every open", "Decision pins", "2–4 plain sentences",
 				} {

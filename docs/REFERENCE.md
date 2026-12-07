@@ -970,7 +970,7 @@ all act for that owner.
 | [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
 | [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
-| [`get_brief`](#get_brief) |  | ✓ | | | | | MCP tool and HTTP |
+| [`get_brief`](#get_brief) |  | ✓ | ✓ | | | | MCP tool and HTTP |
 | [`record_brief_outcomes`](#record_brief_outcomes) |  | ✓ | | | | | MCP tool and HTTP |
 | [`propose_change`](#propose_change) | | ✓ | | | | | MCP tool and HTTP |
 | [`revise_change`](#revise_change) | | ✓ | | | | | MCP tool and HTTP |
@@ -1166,10 +1166,12 @@ reuse that ID while the brief has no proposal.
 
 #### `get_brief`
 
-`POST /changes/briefs/{change_id}/open` or MCP tool `get_brief`, the Architect.
-Opens the saved words and local paths of the attached files. The first
-successful read records when the Architect opened the brief. A missing or
-unowned brief returns `not_found`.
+`POST /changes/briefs/{change_id}/open` or MCP tool `get_brief`. The project's
+Architect and Skeptic can read the person's original words and local attachment
+paths. The browser records delivery when the Architect first opens the brief.
+The Architect also receives any saved outcome report. The Skeptic reviews
+the original request and attachments without advancing that delivery state.
+A missing or unowned brief returns `not_found`.
 
 #### `record_brief_outcomes`
 
@@ -3226,6 +3228,8 @@ a report. It checks scenario names against the test program it already lists,
 including extra declared tests, without a second compilation or listing.
 An unknown scenario produces a finding to correct the report statement.
 
+Write the explanation as the interaction or outcome the person would see.
+Highbay shows it on the verdict and saves it in the merged design document.
 Statements are the Tester's account; Highbay does not judge them. Missing
 statements on older saved reports read as **Not stated**. The assignment keeps
 the latest submitted statements for correction after findings or a check that

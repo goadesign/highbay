@@ -42,13 +42,16 @@ func TestSubmitBriefHTTP(t *testing.T) {
 }
 
 // TestBriefSurvivesWakeFailureAndRestart follows the original words and file through
-// a lost reply, recovery from the saved key, and the Architect's first read.
+// a lost reply, recovery from the saved key, and the Architect's first read
+// after a read-only Skeptic inspection.
 func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	t.Parallel()
 	const owner = "owner"
 	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
 	otherUser := WithPrincipal(t.Context(), Principal{ID: "other", CallerID: "browser", Kind: CallerUser})
 	guide := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "guide", Kind: CallerGuide})
+	skeptic := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "skeptic", Kind: CallerSkeptic})
+	otherSkeptic := WithPrincipal(t.Context(), Principal{ID: "other", CallerID: "skeptic", Kind: CallerSkeptic})
 	builder := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "builder", Kind: CallerBuilder})
 	team := &teamServiceFixture{wakeErr: errors.New("channel unavailable")}
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: owner, Service: team}}
@@ -138,19 +141,42 @@ func TestBriefSurvivesWakeFailureAndRestart(t *testing.T) {
 	newTeam.mu.Unlock()
 	assert.NotContains(t, retried, "save-choices")
 	assert.Equal(t, "opencode", current.Client, "a retry keeps the newer project preference")
-	_, err = reopened.GetBrief(builder, &genhighbay.GetBriefPayload{ChangeID: changeID})
-	assertServiceError(t, err, "forbidden")
-	opened, err := reopened.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
+	outcomes, err := reopened.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: changeID,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track the carrier for each parcel.",
+			Outcomes:    []string{"Find which carrier has a parcel."},
+		},
+	})
 	require.NoError(t, err)
+	open := &genhighbay.GetBriefPayload{ChangeID: changeID}
+	_, err = reopened.GetBrief(builder, open)
+	assertServiceError(t, err, "forbidden")
+	_, err = reopened.GetBrief(otherSkeptic, open)
+	assertServiceError(t, err, "not_found")
+	inspected, err := reopened.GetBrief(skeptic, open)
+	require.NoError(t, err)
+	assert.Nil(t, inspected.Outcomes)
+	afterInspection, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
+	require.NoError(t, err)
+	assert.Nil(t, afterInspection.ArchitectReadAt)
+	beforeArchitect, err := reopened.ListChanges(user)
+	require.NoError(t, err)
+
+	opened, err := reopened.GetBrief(guide, open)
+	require.NoError(t, err)
+	assert.Equal(t, opened.Brief, inspected.Brief)
+	assert.Equal(t, opened.Attachments, inspected.Attachments)
+	assert.Equal(t, outcomes, opened.Outcomes)
 	assert.Equal(t, payload.Brief, opened.Brief)
 	require.Len(t, opened.Attachments, 1)
 	data, err := os.ReadFile(opened.Attachments[0].Path)
 	require.NoError(t, err)
 	assert.Equal(t, "sample", string(data))
 
-	version, err := reopened.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: beforeRead.Version})
+	version, err := reopened.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: beforeArchitect.Version})
 	require.NoError(t, err)
-	assert.NotEqual(t, beforeRead.Version, version.Version)
+	assert.NotEqual(t, beforeArchitect.Version, version.Version)
 	afterRead, err := reopened.ListChanges(user)
 	require.NoError(t, err)
 	require.Len(t, afterRead.Designing, 1)

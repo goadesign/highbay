@@ -7977,12 +7977,12 @@ var getBriefPayloadFields = []tools.FieldMetadata{
 var getBriefResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The submitted words and files for one change, available only to its Architect.",
+		Description: "The submitted words and files for one change, available to its project's Architect and Skeptic.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Server-issued identity to name in propose_change.",
+		Description: "Server-issued identity of the change the person described.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("brief")},
@@ -8012,7 +8012,7 @@ var getBriefResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes")},
 		JSONType:    "object",
-		Description: "The current saved direction, when the Architect has already reported outcomes for this brief.",
+		Description: "The saved design direction, returned to the Architect after they report it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes"), tools.FixedField("revision")},
@@ -9518,7 +9518,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -17954,7 +17954,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 	},
 }
 var getVerificationPayloadFields = []tools.FieldMetadata{
@@ -19935,12 +19935,12 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "For a project without a system design, include the open choices only the person can make under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+		Description: "For a project without a system design, include the open choices only the person can make under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list. Send an empty list when nothing is open.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -22597,7 +22597,7 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 	},
 }
 var reportTestsFinishedResultFields = []tools.FieldMetadata{
@@ -23891,7 +23891,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("test_coverage"), tools.FixedField("coverage_statements"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
-		Description: "Interaction or assertion the writer says exercises these requirements.",
+		Description: "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("review"), tools.FixedField("story_context"), tools.FixedField("state")},
@@ -25062,12 +25062,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
 		JSONType:    "array",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
+		Description: "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
+		Description: "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
@@ -39737,7 +39737,7 @@ func validateProposeChangePayloadCP1AnalysisTransportJSONValue(path string, valu
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior (including an option to omit an unconfirmed capability when optional). In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask whether to replace Highbay's worked example or ask about internal Go/Goa plumbing. Do not ask about details the request already settles. Send an empty list when nothing is open.",
+				typed[key], "For a project without a system design, include the open choices only the person can make under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list. Send an empty list when nothing is open.",
 			); err != nil {
 				return err
 			}
@@ -42760,7 +42760,7 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 		case "ambiguities":
 			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "In a project without a system design, open questions only the requester can answer: which capabilities, devices, channels, or external systems exist in their environment and are in scope, alongside product, domain, or policy choices that change user-visible behavior. Keep the current card's questions that still apply, each with its text unchanged, so the user's answers carry over; add a question only for a choice the request and design leave open. In a system design, define each open choice as a Decision at the flow or step it affects in design/stories/ and send an empty list ([]). Never ask about Highbay's worked example or internal Go/Goa plumbing. Send an empty list when nothing is open.",
+				typed[key], "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
 			); err != nil {
 				return err
 			}
@@ -47304,14 +47304,14 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-issued identity to name in propose_change.",
+				typed[key], "Server-issued identity of the change the person described.",
 			); err != nil {
 				return err
 			}
 		case "outcomes":
 			if err := validateGetBriefResultBriefOutcomesTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The current saved direction, when the Architect has already reported outcomes for this brief.",
+				typed[key], "The saved design direction, returned to the Architect after they report it.",
 			); err != nil {
 				return err
 			}
@@ -48059,7 +48059,7 @@ func validateGetBuildResultTestCoverageStatementTransportJSONValue(path string, 
 		case "explanation":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Interaction or assertion the writer says exercises these requirements.",
+				typed[key], "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in the verdict and the merged design.",
 			); err != nil {
 				return err
 			}

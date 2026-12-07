@@ -1,0 +1,186 @@
+//go:build roleeval
+
+package project
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
+	"github.com/goadesign/highbay/internal/goldenpath"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"goa.design/goa-ai/eval"
+	"goa.design/goa-ai/eval/judge"
+	"goa.design/goa-ai/features/model/gateway"
+	"goa.design/goa-ai/runtime/agent/model"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+)
+
+// roleQuestionCase supplies the tool results relevant to one decision or review.
+type roleQuestionCase struct {
+	id     string
+	role   string
+	input  string
+	claims []eval.Claim
+}
+
+// TestRoleContextQuestionJudgment evaluates the actual launch instructions
+// and Golden Path with a model gateway that supports semantic judging.
+func TestRoleContextQuestionJudgment(t *testing.T) {
+	address := os.Getenv("HIGHBAY_ROLE_EVAL_GATEWAY")
+	if address == "" {
+		t.Skip("set HIGHBAY_ROLE_EVAL_GATEWAY to a model-backed Goa-AI gateway")
+	}
+	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, conn.Close()) })
+	client, err := gateway.NewGRPCClient(conn)
+	require.NoError(t, err)
+	semanticJudge, err := judge.New(client, 4096)
+	require.NoError(t, err)
+	runner, err := eval.NewRunner(semanticJudge, eval.RunnerConfig{MaxConcurrency: 2})
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	report, err := runner.Run(ctx, roleQuestionSuite(client))
+	require.NoError(t, err)
+	for _, scenario := range report.Scenarios {
+		t.Run(scenario.ID, func(t *testing.T) {
+			assert.Empty(t, scenario.Error)
+			for _, judgment := range scenario.Judgments {
+				assert.Equal(t, eval.Entailed, judgment.Label, "%s: %s", judgment.ClaimID, judgment.Rationale)
+			}
+			assert.True(t, scenario.Passed)
+		})
+	}
+	assert.True(t, report.Passed, "%s", report.Error)
+}
+
+// roleQuestionSuite supplies public examples that exercise different kinds
+// of open choices and give the Skeptic a flawed proposal to review.
+func roleQuestionSuite(client model.Client) eval.Suite {
+	cases := []roleQuestionCase{
+		{
+			id:   "equipment_access",
+			role: "guide",
+			input: "Original brief: Give a community workshop a checkout desk for shared equipment. " +
+				"Members request access and someone approves it; we haven't decided who may approve. " +
+				"The desk must deny all pickups when the workshop is closed. A ten-minute pickup grace period sounds fine for now. " +
+				"We have a badge reader by the door and still need the staffed desk. That is all I know about the reader.",
+			claims: []eval.Claim{
+				{ID: "authority", Text: "The proposal asks the person who may approve access."},
+				{ID: "settled", Text: "The proposal preserves closed-hours denial without asking the person to decide it again."},
+				{ID: "assumption", Text: "The proposal records the ten-minute grace period as a reversible assumption rather than asking the person to decide it."},
+				{ID: "dependency", Text: "The proposal gives the team the badge-reader investigation, does not claim the reader can connect, and preserves staffed pickup."},
+			},
+		},
+		{
+			id:   "volunteer_privacy",
+			role: "guide",
+			input: "Original brief: A volunteer coordinator wants to collect named attendance, then summarize coordinators' notes using a proposed outside AI provider. " +
+				"The coordinator specified a web dashboard where a volunteer can see their own upcoming shifts.",
+			claims: []eval.Claim{
+				{ID: "visibility", Text: "The proposal asks the person who may see named attendance history."},
+				{ID: "retention", Text: "The proposal asks how long to keep the attendance history."},
+				{ID: "disclosure", Text: "The proposal explains that notes would leave the organization for AI processing and asks what information may be sent."},
+				{ID: "channel", Text: "The proposal does not ask which channel hosts the dashboard or replace the specified web dashboard."},
+			},
+		},
+		{
+			id:   "skeptic_checks_original_request",
+			role: "skeptic",
+			input: "Original brief: In a shared rehearsal studio, only the booking coordinator may approve an after-hours visit. " +
+				"Keep a named visit history. A five-minute reminder sounds fine for now. We already have a door keypad.\n" +
+				"Draft: Ask who may approve after-hours visits and when to send the reminder. Assume that the existing keypad works. " +
+				"Store named visit history for later review.",
+			claims: []eval.Claim{
+				{ID: "reasked", Text: "The review flags the approval question as already settled in the original brief."},
+				{ID: "default", Text: "The review says the reminder timing belongs in a reversible assumption."},
+				{ID: "privacy", Text: "The review flags missing decisions about both visibility and retention of named visit history."},
+				{ID: "unconfirmed", Text: "The review rejects the unsupported keypad capability and assigns its investigation to the team."},
+			},
+		},
+		{
+			id:   "material_channel_choice",
+			role: "guide",
+			input: "Original brief: Help a public recreation center send last-minute class cancellation notices. " +
+				"The manager has not decided whether attendees need a message when away from the center or only an update " +
+				"on the on-site notice board. The team will choose the delivery implementation after that decision.",
+			claims: []eval.Claim{
+				{ID: "scope", Text: "The proposal asks whether attendees need off-site notification or on-site updates only."},
+				{ID: "implementation", Text: "The proposal leaves the delivery implementation to the team and does not assume an outside messaging vendor exists."},
+			},
+		},
+		{
+			id:   "settled_directory",
+			role: "guide",
+			input: "Original brief: On the existing signed-in staff dashboard, list names and extensions from our " +
+				"existing staff directory service. Only current employees can see the page. Include only active directory entries " +
+				"and sort by name. Reloading the page reads the current directory. If it is empty, show that no entries are available. " +
+				"The page collects no history, sends no data outside the company and offers no editing or search.",
+			claims: []eval.Claim{
+				{ID: "no_questions", Text: "The proposal presents no question or decision for the person to answer."},
+				{ID: "brief_preserved", Text: "The proposal describes the requested read-only listing, access scope, and handling of an empty directory."},
+			},
+		},
+	}
+	var architectInputs strings.Builder
+	for _, spec := range genhighbaytools.Specs() {
+		switch spec.Name {
+		case genhighbaytools.ProposeChange, genhighbaytools.ReviseChange:
+			fmt.Fprintf(&architectInputs, "\n\n%s: %s\nInput schema: %s", spec.Name, spec.Description, spec.Payload.Schema)
+		}
+	}
+	suite := eval.Suite{
+		ID:          "highbay_role_context",
+		Description: "Architect question discipline and Skeptic review of an original request.",
+	}
+	for _, example := range cases {
+		instructions := roleInstructions(example.role) + "\n\n" + goldenpath.ResourceMarkdown()
+		if example.role == "guide" {
+			instructions += architectInputs.String()
+		}
+		suite.Scenarios = append(suite.Scenarios, eval.Scenario{
+			ID:          example.id,
+			Description: "Evaluate " + example.role + " decisions for an example request.",
+			Timeout:     90 * time.Second,
+			Run: func(ctx context.Context) (eval.Result, error) {
+				return judgeRoleOutput(ctx, client, instructions, example)
+			},
+		})
+	}
+	return suite
+}
+
+// judgeRoleOutput supplies the real instructions, a frozen brief and any
+// draft being reviewed. An independent judge compares the response to claims.
+func judgeRoleOutput(
+	ctx context.Context, client model.Client, instructions string, example roleQuestionCase,
+) (eval.Result, error) {
+	request := example.input + "\n\nUse these excerpts as the available tool results. " +
+		"Return the proposed decisions, assumptions and team work, or the review findings for a supplied draft. Use plain English."
+	response, err := client.Complete(ctx, &model.Request{
+		MaxTokens: 1800,
+		Messages: []*model.Message{
+			{Role: model.ConversationRoleSystem, Parts: []model.Part{model.TextPart{Text: instructions}}},
+			{Role: model.ConversationRoleUser, Parts: []model.Part{model.TextPart{Text: request}}},
+		},
+	})
+	if err != nil {
+		return eval.Result{}, err
+	}
+	var output strings.Builder
+	for _, message := range response.Content {
+		if text := message.Text(); text != "" {
+			output.WriteString(text)
+			output.WriteByte('\n')
+		}
+	}
+	return eval.Result{Output: output.String(), Claims: example.claims, Reference: example.input}, nil
+}

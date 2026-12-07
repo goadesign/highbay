@@ -131,7 +131,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"review_verification": {CallerUser},
 		"submit_brief":        {CallerUser}, "recover_brief_submission": {CallerUser},
 		"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
-		"begin_change": {CallerGuide}, "get_brief": {CallerGuide},
+		"begin_change": {CallerGuide}, "get_brief": {CallerGuide, CallerSkeptic},
 		"record_brief_outcomes": {CallerGuide},
 		"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
