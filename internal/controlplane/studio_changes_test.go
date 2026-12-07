@@ -158,13 +158,11 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 		PulsePools: []*genhighbay.StudioPulsePoolItem{
 			{Key: "workers", MaxQueuedJobs: 64, Jobs: map[string]*genhighbay.StudioPulsePayload{"process": {TypeName: "Job"}}},
 		},
-		StudioDocs: &genhighbay.StudioDesignDocsItem{
-			MarkdownFiles: map[string]string{
-				"docs/design/index.md": "# System v1\n",
-				"docs/design/beta.md":  "# Beta\n",
-			},
-		},
 	}
+	beforeDocs := studioDesignDocsFromAuthored(map[string]string{
+		"docs/design/index.md": "# System v1\n",
+		"docs/design/beta.md":  "# Beta\n",
+	}, nil)
 
 	updatedDesc := "Updated"
 	after := &designeval.SystemEvaluation{
@@ -218,15 +216,13 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 			{Key: "events", MaxLen: 2000, Topics: map[string]*genhighbay.StudioPulsePayload{"opened": {TypeName: "OpenedEvent"}}},
 		},
 		PulsePools: []*genhighbay.StudioPulsePoolItem{},
-		StudioDocs: &genhighbay.StudioDesignDocsItem{
-			MarkdownFiles: map[string]string{
-				"docs/design/index.md": "# System v2\n",
-				"docs/design/gamma.md": "# Gamma\n",
-			},
-		},
 	}
+	afterDocs := studioDesignDocsFromAuthored(map[string]string{
+		"docs/design/index.md": "# System v2\n",
+		"docs/design/gamma.md": "# Gamma\n",
+	}, nil)
 
-	changes := computeStudioChanges(before, after, nil, nil)
+	changes := computeStudioChanges(before, after, beforeDocs, afterDocs)
 	got := make(map[string]string, len(changes))
 	titles := make(map[string]string, len(changes))
 	itemsByID := make(map[string]*genhighbay.StudioChangeItem, len(changes))
@@ -593,9 +589,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	propFiles["docs/design/alpha.md"] = propFiles["docs/design/alpha.md"] + "\nMid-build Proposed Revision note.\n"
 	propSrc, err := designSourceFromModuleSnapshot(propFiles)
 	require.NoError(t, err)
-	propDocs := studioDesignDocsFromAuthored(propFiles)
 	propEval := *day2Eval
-	propEval.StudioDocs = propDocs
 	propCard := *unEvalRec.card
 	propCard.Status = StatusNeedsConfirmation
 	propCard.ConfirmedBy = nil
@@ -667,9 +661,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 
 	c2DraftFiles := maps.Clone(day2Files)
 	c2DraftFiles["docs/design/beta.md"] = c2DraftFiles["docs/design/beta.md"] + "\nC2 follow-up beta note.\n"
-	c2DraftEval := *day2Eval
-	c2DraftEval.StudioDocs = studioDesignDocsFromAuthored(c2DraftFiles)
-	opAtC2 := seedEvaluatedStoryRefreshOp(t, cp1, "rev-c2", commitC2, c2DraftFiles, goMod, twoDeps, &c2DraftEval)
+	opAtC2 := seedEvaluatedStoryRefreshOp(t, cp1, "rev-c2", commitC2, c2DraftFiles, goMod, twoDeps, day2Eval)
 	_, err = cp1.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         unconfirmed.ChangeID,
 		RequestRevision:  revAtC1.RequestRevision,
@@ -732,7 +724,7 @@ func seedEmptyStoryRefreshOp(t *testing.T, cp *ControlPlane, opID string) {
 		id:           opID,
 		state:        storyRefreshStateSucceeded,
 		evalOutcome:  designeval.OutcomeSucceeded,
-		designSource: "package design\n",
+		designSource: `{"design/design.go":"package design\n"}`,
 	}
 	cp.storyRefreshMu.Unlock()
 }

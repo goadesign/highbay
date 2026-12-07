@@ -109,9 +109,6 @@ func buildStudioSnapshotFromEval(
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
 		res.PulsePools = nonNilSlice(sysEval.PulsePools)
-		if sysEval.StudioDocs != nil {
-			res.DesignDocs = normalizeStudioDesignDocs(sysEval.StudioDocs)
-		}
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, res.Decisions)
@@ -138,37 +135,11 @@ func emptyStudioDesignDocs() *genhighbay.StudioDesignDocsItem {
 	}
 }
 
-// normalizeStudioDesignDocs guarantees non-nil slices and maps on docs.
-func normalizeStudioDesignDocs(docs *genhighbay.StudioDesignDocsItem) *genhighbay.StudioDesignDocsItem {
-	out := emptyStudioDesignDocs()
-	if docs == nil {
-		return out
-	}
-	out.HasModularIndex = docs.HasModularIndex
-	if len(docs.Files) > 0 {
-		out.Files = slices.Clone(docs.Files)
-	}
-	if len(docs.ServiceDocs) > 0 {
-		out.ServiceDocs = maps.Clone(docs.ServiceDocs)
-	}
-	if len(docs.DecisionDocs) > 0 {
-		out.DecisionDocs = maps.Clone(docs.DecisionDocs)
-	}
-	if len(docs.Refs) > 0 {
-		out.Refs = slices.Clone(docs.Refs)
-	}
-	if len(docs.MarkdownFiles) > 0 {
-		out.MarkdownFiles = maps.Clone(docs.MarkdownFiles)
-	}
-	if len(docs.SourceFiles) > 0 {
-		out.SourceFiles = maps.Clone(docs.SourceFiles)
-	}
-	return out
-}
-
-// studioDesignDocsFromAuthored builds a StudioDesignDocsItem directly from
-// authored design and Markdown files when full Go evaluation has not run.
-func studioDesignDocsFromAuthored(authored map[string]string) *genhighbay.StudioDesignDocsItem {
+// studioDesignDocsFromAuthored serves the Markdown and Go source that belongs
+// to this snapshot. The evaluated inventory already records its parsed links.
+func studioDesignDocsFromAuthored(
+	authored map[string]string, evaluation *designeval.SystemEvaluation,
+) *genhighbay.StudioDesignDocsItem {
 	out := emptyStudioDesignDocs()
 	if len(authored) == 0 {
 		return out
@@ -184,7 +155,13 @@ func studioDesignDocsFromAuthored(authored map[string]string) *genhighbay.Studio
 	if len(mdFiles) == 0 {
 		return out
 	}
-	parsed := designdoc.Parse(mdFiles)
+	var parsed *designdoc.ParsedDocs
+	if evaluation != nil {
+		parsed = evaluation.ParsedDocs
+	}
+	if parsed == nil {
+		parsed = designdoc.Parse(mdFiles)
+	}
 	out.Files = nonNilSlice(parsed.Files)
 	out.HasModularIndex = parsed.HasModularIndex
 	if len(parsed.ServiceDocs) > 0 {
@@ -332,7 +309,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		}
 	}
 
-	fallbackDocs := studioDesignDocsFromAuthored(authored)
+	fallbackDocs := studioDesignDocsFromAuthored(authored, sysEval)
 	res := buildStudioSnapshotFromEval(
 		"repository_head", sysEval, refreshState, false, extraDiags,
 		layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, fallbackDocs,
@@ -484,7 +461,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if err != nil {
 		return nil, err
 	}
-	fallbackDocs := studioDesignDocsFromAuthored(authoredFiles)
+	fallbackDocs := studioDesignDocsFromAuthored(authoredFiles, targetRev.systemEval)
 
 	skepticStatus := targetRev.skepticStatus
 	if skepticStatus == "" {

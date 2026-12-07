@@ -105,20 +105,16 @@ func populateStudioSnapshotChanges(
 	return nil
 }
 
-// studioDocsForEvalOrSource returns normalized StudioDocs from sysEval when
-// available, or parses Markdown files directly from designSource otherwise.
+// studioDocsForEvalOrSource combines the evaluated links with their saved text.
 func studioDocsForEvalOrSource(
 	sysEval *designeval.SystemEvaluation,
 	designSource string,
 ) (*genhighbay.StudioDesignDocsItem, error) {
-	if sysEval != nil && sysEval.StudioDocs != nil {
-		return normalizeStudioDesignDocs(sysEval.StudioDocs), nil
-	}
 	decoded, err := decodeDesignSource(designSource)
 	if err != nil {
 		return nil, err
 	}
-	return studioDesignDocsFromAuthored(decoded), nil
+	return studioDesignDocsFromAuthored(decoded, sysEval), nil
 }
 
 // computeStudioChanges returns all added, changed, and removed items between
@@ -456,12 +452,8 @@ func collectStudioDiffEntries(
 		}
 	}
 
-	effectiveDocs := docs
-	if effectiveDocs == nil && sysEval != nil && sysEval.StudioDocs != nil {
-		effectiveDocs = sysEval.StudioDocs
-	}
-	if effectiveDocs != nil {
-		for path, content := range effectiveDocs.MarkdownFiles {
+	if docs != nil {
+		for path, content := range docs.MarkdownFiles {
 			if path == "" {
 				continue
 			}

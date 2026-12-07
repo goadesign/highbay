@@ -297,6 +297,14 @@ func (c *ControlPlane) saveRevision(
 	p *genhighbay.ReviseChangePayload,
 	next storedRevision,
 ) (storedChangeCard, error) {
+	var authored map[string]string
+	if p.StoryRefreshOpID != nil {
+		var err error
+		authored, err = decodeDesignSource(next.designSource)
+		if err != nil {
+			return storedChangeCard{}, err
+		}
+	}
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		c.draftMu.Lock()
 		defer c.draftMu.Unlock()
@@ -331,7 +339,7 @@ func (c *ControlPlane) saveRevision(
 		next.architecture, next.systemEval, next.goMod, next.madeFrom = latest.architecture, latest.systemEval, latest.goMod, latest.madeFrom
 		next.baselineCommit, next.baselineDesignSource, next.baselineEval = latest.baselineCommit, latest.baselineDesignSource, latest.baselineEval
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
-	} else if err := c.checkProposalSourcePrivacy(p.ChangeID, next.systemEval); err != nil {
+	} else if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
 		return storedChangeCard{}, err
 	}
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {

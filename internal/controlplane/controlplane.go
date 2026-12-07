@@ -1045,6 +1045,10 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, err
 	}
 	card.RequestRevision = rev
+	authored, err := decodeDesignSource(snapshot.designSource)
+	if err != nil {
+		return nil, err
+	}
 
 	var baselineCommit, baselineDesignSource string
 	var baselineEval *designeval.SystemEvaluation
@@ -1082,7 +1086,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		span.SetAttributes(attribute.String("highbay.public_summary", "This brief already has a Change Card. Read it with get_change and update it with revise_change."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
-	if err := c.checkProposalSourcePrivacy(p.ChangeID, snapshot.systemEval); err != nil {
+	if err := c.checkProposalSourcePrivacy(p.ChangeID, authored); err != nil {
 		unlockLocks()
 		return nil, err
 	}

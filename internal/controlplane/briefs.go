@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -285,24 +283,27 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 // checkProposalSourcePrivacy compares evaluated Markdown with the current private brief.
 // The caller holds the card lock through the proposal write so a concurrent report
 // cannot change the source references between this check and that write.
-func (c *ControlPlane) checkProposalSourcePrivacy(
-	changeID string, evaluated *designeval.SystemEvaluation,
-) error {
-	if evaluated == nil || evaluated.StudioDocs == nil || len(evaluated.StudioDocs.MarkdownFiles) == 0 {
+func (c *ControlPlane) checkProposalSourcePrivacy(changeID string, authored map[string]string) error {
+	var files []string
+	for file := range authored {
+		if strings.HasSuffix(file, ".md") {
+			files = append(files, file)
+		}
+	}
+	if len(files) == 0 {
 		return nil
 	}
+	slices.Sort(files)
 	brief, _, err := c.cards.loadBrief(changeID)
 	if err != nil || brief.Outcomes == nil {
 		return err
 	}
-	documents := evaluated.StudioDocs.MarkdownFiles
-	files := slices.Sorted(maps.Keys(documents))
 	for _, source := range brief.Outcomes.Direction.SourceReads {
 		if !designdoc.IsLocalReference(".", source.Locator) {
 			continue
 		}
 		for _, file := range files {
-			if strings.Contains(documents[file], source.Locator) {
+			if strings.Contains(authored[file], source.Locator) {
 				return genhighbay.MakeUnprocessable(fmt.Errorf(
 					"%s includes a private source reference from the brief. Describe what the source establishes and keep its private reference with the brief", file,
 				))

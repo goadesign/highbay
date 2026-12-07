@@ -330,7 +330,6 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		encoded, err := designSourceFromModuleSnapshot(authored)
 		require.NoError(t, err)
 		evaluated := baseStudioSystemEval()
-		evaluated.StudioDocs = studioDesignDocsFromAuthored(authored)
 		cp.storyRefreshMu.Lock()
 		defer cp.storyRefreshMu.Unlock()
 		cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{

@@ -82,9 +82,6 @@ type (
 		// ParsedDocs holds the raw designdoc inventory and @symbol references.
 		ParsedDocs *designdoc.ParsedDocs `json:"parsed_docs,omitempty"`
 
-		// StudioDocs holds the Studio-ready Markdown & read-only Go source map.
-		StudioDocs *genhighbay.StudioDesignDocsItem `json:"studio_docs,omitempty"`
-
 		// Diagnostics lists all structured 4-layer evaluation diagnostics
 		// (compile_error, unresolved_key, missing_c4_edge, option_mismatch,
 		// missing_doc_anchor, missing_service_doc).
@@ -349,7 +346,7 @@ func (e *Evaluator) EvaluateSystem(
 		PulsePools:   res.StoryLayer.PulsePools,
 		ParsedDocs:   parsedDocs,
 	}
-	if err := compileStudio(out, res, authored); err != nil {
+	if err := compileStudio(out, res); err != nil {
 		return nil, err
 	}
 	return out, nil

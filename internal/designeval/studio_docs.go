@@ -3,38 +3,16 @@
 package designeval
 
 import (
-	"strings"
-
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
 )
 
-// bindDocs returns author-written documents and read-only design source with
-// the unresolved references and missing service documents found by designdoc.
-func (c *studioCompiler) bindDocs(authored map[string]string) {
+// bindDocs links the documents found by designdoc and reports missing specs
+// and unresolved references against the evaluated design.
+func (c *studioCompiler) bindDocs() {
 	parsed := c.out.ParsedDocs
-	doc := &genhighbay.StudioDesignDocsItem{
-		Files: append([]string{}, parsed.Files...), HasModularIndex: parsed.HasModularIndex,
-		ServiceDocs: parsed.ServiceDocs, DecisionDocs: parsed.DecisionDocs,
-		Refs:          make([]*genhighbay.StudioDesignDocRefItem, 0, len(parsed.Refs)),
-		MarkdownFiles: map[string]string{}, SourceFiles: map[string]string{},
-	}
-	for _, path := range parsed.Files {
-		doc.MarkdownFiles[path] = authored[path]
-	}
-	for _, ref := range parsed.Refs {
-		doc.Refs = append(doc.Refs, &genhighbay.StudioDesignDocRefItem{
-			File: ref.File, Line: ref.Line, Kind: string(ref.Kind), Target: ref.Target,
-		})
-	}
 	for _, service := range c.out.ServiceContracts {
 		service.DocFile = optionalStudioText(parsed.ServiceDocs[service.ServiceKey])
-	}
-	for path, content := range authored {
-		if !strings.HasSuffix(path, ".go") {
-			continue
-		}
-		doc.SourceFiles[path] = content
 	}
 	for _, entry := range designdoc.Validate(parsed, c.docSymbols()) {
 		item := &genhighbay.StudioDesignDiagnosticItem{
@@ -46,7 +24,6 @@ func (c *studioCompiler) bindDocs(authored map[string]string) {
 		}
 		c.out.Diagnostics = append(c.out.Diagnostics, item)
 	}
-	c.out.StudioDocs = doc
 }
 
 // docSymbols collects the keys that document anchors address in the four
