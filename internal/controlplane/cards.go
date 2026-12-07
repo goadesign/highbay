@@ -176,6 +176,12 @@ type (
 		DraftSeq uint64 `json:"draft_seq,omitempty"`
 		// DiagramLayouts maps C4 view_key to saved ViewLayout JSON objects.
 		DiagramLayouts map[string]json.RawMessage `json:"diagram_layouts,omitempty"`
+		// DesignUpdates records accepted edits and their current status.
+		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
+		// DesignHistory pins prior IDs to their evaluated designs.
+		DesignHistory map[string]savedHistoricalDesign `json:"design_history,omitempty"`
+		// EditableDocuments records the accepted base of each editor copy.
+		EditableDocuments map[string]*genhighbay.DesignUpdateBase `json:"editable_documents,omitempty"`
 		// SavedAt is when save last wrote the file. It sits outside Card so
 		// request_revision never covers it: saving the same content again
 		// keeps the revision and moves only this time.
@@ -198,10 +204,9 @@ type (
 		Answers map[string]string `json:"answers"`
 	}
 
-	// proposedFile is the saved form of a proposed revision: the revision with
-	// the design source and Stories it was made from.
+	// proposedFile saves the evaluated facts and design of a waiting or historical revision.
 	proposedFile struct {
-		// Card is the proposed revision, in needs_confirmation status.
+		// Card is the revision the person read.
 		Card *savedCard `json:"card"`
 		// DesignCommit is the private Git commit containing the proposal's evaluated design.
 		DesignCommit string `json:"design_commit,omitempty"`
@@ -375,6 +380,9 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 	if f.SavedAt.IsZero() {
 		return storedChangeCard{}, fmt.Errorf("change card %q has no saved time", label)
 	}
+	if err := validateSavedDesignUpdates(f); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
+	}
 	record := storedChangeCard{
 		card:                    card,
 		owner:                   f.Owner,
@@ -399,6 +407,9 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 		revisionOrder:           slices.Clone(f.RevisionOrder),
 		draftSeq:                f.DraftSeq,
 		diagramLayouts:          cloneRawMessageMap(f.DiagramLayouts),
+		designUpdates:           f.DesignUpdates,
+		designHistory:           f.DesignHistory,
+		editableDocuments:       f.EditableDocuments,
 		savedAt:                 f.SavedAt,
 	}
 	if f.Proposed == nil {
@@ -598,29 +609,17 @@ func (s *cardStore) save(record storedChangeCard) error {
 		RevisionOrder:           slices.Clone(record.revisionOrder),
 		DraftSeq:                record.draftSeq,
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
+		DesignUpdates:           record.designUpdates,
+		DesignHistory:           record.designHistory,
+		EditableDocuments:       record.editableDocuments,
 		SavedAt:                 time.Now().UTC(),
 	}
 	if p := record.proposed; p != nil {
-		file.Proposed = &proposedFile{
-			Card:                savedCardOf(p.card),
-			DesignCommit:        p.designCommit,
-			DesignDeps:          maps.Clone(p.designDeps),
-			Stories:             persistedStories(p.card, p.stories),
-			Architecture:        p.architecture,
-			SystemEval:          p.systemEval,
-			MadeFrom:            p.madeFrom,
-			SkepticStatus:       p.skepticStatus,
-			SkepticPass:         p.skepticPass,
-			SkepticFindings:     cloneSkepticFindings(p.skepticFindings),
-			DecisionAnswers:     cloneDecisionAnswers(p.decisionAnswers),
-			PendingOptionChecks: maps.Clone(p.pendingOptionChecks),
-			VerifiedTransitions: slices.Clone(p.verifiedTransitions),
-			DraftSeq:            p.draftSeq,
-		}
-		if p.baselineCommit != record.baselineCommit {
-			file.Proposed.BaselineCommit = p.baselineCommit
-			file.Proposed.BaselineDesignCommit = p.baselineDesignCommit
-			file.Proposed.BaselineEval = p.baselineEval
+		file.Proposed = revisionFileOf(*p)
+		if p.baselineCommit == record.baselineCommit {
+			file.Proposed.BaselineCommit = ""
+			file.Proposed.BaselineDesignCommit = ""
+			file.Proposed.BaselineEval = nil
 		}
 	}
 	if a := record.answers; a != nil {
@@ -651,6 +650,29 @@ func (s *cardStore) save(record storedChangeCard) error {
 		return fmt.Errorf("change card %q is saved but may not survive a crash: %w", record.card.ChangeID, err)
 	}
 	return nil
+}
+
+// revisionFileOf stores the evaluated metadata beside a revision's commit.
+func revisionFileOf(r storedRevision) *proposedFile {
+	return &proposedFile{
+		Card:                 savedCardOf(r.card),
+		DesignCommit:         r.designCommit,
+		DesignDeps:           r.designDeps,
+		Stories:              persistedStories(r.card, r.stories),
+		Architecture:         r.architecture,
+		SystemEval:           r.systemEval,
+		MadeFrom:             r.madeFrom,
+		BaselineCommit:       r.baselineCommit,
+		BaselineDesignCommit: r.baselineDesignCommit,
+		BaselineEval:         r.baselineEval,
+		SkepticStatus:        r.skepticStatus,
+		SkepticPass:          r.skepticPass,
+		SkepticFindings:      r.skepticFindings,
+		DecisionAnswers:      r.decisionAnswers,
+		PendingOptionChecks:  r.pendingOptionChecks,
+		VerifiedTransitions:  r.verifiedTransitions,
+		DraftSeq:             r.draftSeq,
+	}
 }
 
 // path names changeID's card file. Hashing the ID keeps any change_id inside

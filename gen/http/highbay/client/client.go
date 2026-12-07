@@ -336,6 +336,14 @@ type Client struct {
 	// restore_design_revision endpoint.
 	RestoreDesignRevisionDoer goahttp.Doer
 
+	// TakeDesignUpdate Doer is the HTTP client used to make requests to the
+	// take_design_update endpoint.
+	TakeDesignUpdateDoer goahttp.Doer
+
+	// ReportDesignUpdateAttention Doer is the HTTP client used to make requests to
+	// the report_design_update_attention endpoint.
+	ReportDesignUpdateAttentionDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -443,6 +451,8 @@ func NewClient(
 		ResolveDesignUpdateDoer:         doer,
 		UndoDesignUpdateDoer:            doer,
 		RestoreDesignRevisionDoer:       doer,
+		TakeDesignUpdateDoer:            doer,
+		ReportDesignUpdateAttentionDoer: doer,
 		RestoreResponseBody:             restoreBody,
 		scheme:                          scheme,
 		host:                            host,
@@ -2215,6 +2225,49 @@ func (c *Client) RestoreDesignRevision() goa.Endpoint {
 		resp, err := c.RestoreDesignRevisionDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "restore_design_revision", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// TakeDesignUpdate returns an endpoint that makes HTTP requests to the highbay
+// service take_design_update server.
+func (c *Client) TakeDesignUpdate() goa.Endpoint {
+	var (
+		decodeResponse = DecodeTakeDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildTakeDesignUpdateRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.TakeDesignUpdateDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "take_design_update", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ReportDesignUpdateAttention returns an endpoint that makes HTTP requests to
+// the highbay service report_design_update_attention server.
+func (c *Client) ReportDesignUpdateAttention() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeReportDesignUpdateAttentionRequest(c.encoder)
+		decodeResponse = DecodeReportDesignUpdateAttentionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildReportDesignUpdateAttentionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ReportDesignUpdateAttentionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "report_design_update_attention", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -347,11 +347,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		subjectKind string
 		isLatest    bool
 		adopting    bool
+		historical  bool
 	)
 	baseRev := record.revisionInForce()
 
 	if p.RequestRevision != nil {
 		want := *p.RequestRevision
+		archived, hasArchive := record.designHistory[want]
 		switch {
 		case record.proposed != nil && record.proposed.card.RequestRevision == want:
 			targetRev = *record.proposed
@@ -374,10 +376,33 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			card.RequestRevision = want
 			targetRev.card = &card
 			subjectKind = "confirmed"
+		case hasArchive:
+			file := archived.Revision
+			card, stories, err := decodeRevision(
+				changeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
+				file.Stories, file.SkepticStatus, file.SkepticFindings,
+			)
+			if err != nil {
+				c.mu.RUnlock()
+				return nil, err
+			}
+			targetRev = storedRevision{
+				card: card, designCommit: file.DesignCommit, designDeps: file.DesignDeps, stories: stories,
+				architecture: file.Architecture, systemEval: file.SystemEval, madeFrom: file.MadeFrom,
+				baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
+				baselineEval: file.BaselineEval, skepticStatus: file.SkepticStatus,
+				skepticFindings: file.SkepticFindings, decisionAnswers: file.DecisionAnswers,
+			}
+			record.diagramLayouts = archived.Layouts
+			historical = true
+			subjectKind = "proposal"
+			if card.Status == StatusConfirmed {
+				subjectKind = "confirmed"
+			}
 		default:
 			c.mu.RUnlock()
 			return nil, genhighbay.MakeConflict(fmt.Errorf(
-				"request_revision %q does not name the current revision, waiting proposal, or proposal whose review was waived for %q",
+				"request_revision %q does not name a saved design for %q",
 				want, changeID,
 			))
 		}
@@ -396,7 +421,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
-	if subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
+	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
 		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
 	}
 
@@ -420,7 +445,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		prefix          string
 		committedLayout map[string]json.RawMessage
 	)
-	if c.initPhase.Load() == nil {
+	if !historical && c.initPhase.Load() == nil {
 		var commit string
 		var commitErr error
 		repo, prefix, commit, commitErr = currentProjectCommit(ctx, wsDir)
@@ -485,7 +510,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		targetRev.decisionAnswers,
 		fallbackDocs,
 	)
-	if subjectKind == "proposal" {
+	if subjectKind == "proposal" && !historical {
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			baselineEval,

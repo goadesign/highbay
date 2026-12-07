@@ -11,6 +11,17 @@ import (
 // WakeArchitect delivers a pointer to a saved brief, without sending its words or files
 // through Chorus. It can wake either the managed Architect or the user's attached one.
 func (s *Server) WakeArchitect(ctx context.Context, changeID string) error {
+	return s.wakeArchitect(ctx, fmt.Sprintf("A saved brief is ready. Call get_brief for change `%s`.", changeID))
+}
+
+// WakeDesignUpdate delivers a pointer to the saved update without publishing
+// the person's document text in the project channel.
+func (s *Server) WakeDesignUpdate(ctx context.Context, changeID string) error {
+	return s.wakeArchitect(ctx, fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", changeID))
+}
+
+// wakeArchitect starts the Architect when needed and delivers its next action.
+func (s *Server) wakeArchitect(ctx context.Context, message string) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()
@@ -28,7 +39,7 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string) error {
 		return userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
 	title := "Highbay"
-	text := fmt.Sprintf("@%s A saved brief is ready. Call get_brief for change `%s`.", guide.Handle, changeID)
+	text := "@" + guide.Handle + " " + message
 	if _, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 		Swarm: record.Team, Sender: highbayHandle(record), Kind: "service", Role: &title,
 		To: "#" + record.Team, Text: text,

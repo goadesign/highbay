@@ -9074,8 +9074,7 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 type GetStudioSnapshotPayloadTransport struct {
 	// Optional Change Card identifier; omit to read repository HEAD.
 	ChangeID *string `json:"change_id,omitempty"`
-	// Optional agreed revision, waiting proposal, or proposal_revision of the
-	// waived review on change_id.
+	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string `json:"request_revision,omitempty"`
 }
 
@@ -17684,6 +17683,138 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 	return err
 }
 
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport struct {
+	// Reason and what the person can do next.
+	Reason *string `json:"reason"`
+}
+
+// ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport struct {
+	// Question ID on the current proposal.
+	QuestionID *string `json:"question_id"`
+}
+
+// ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionPayloadTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionPayloadTransport struct {
+	// Change Card owning the update.
+	ChangeID *string `json:"change_id"`
+	// Saved Design update to act on.
+	UpdateID *string `json:"update_id"`
+	// Revision named by the assignment.
+	RequestRevision *string `json:"request_revision"`
+	// Why the assigned update is waiting for the person.
+	Attention *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport `json:"attention"`
+}
+
+// ValidateReportDesignUpdateAttentionPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionPayloadTransport(value *ReportDesignUpdateAttentionPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Attention != nil {
+
+		if err2 := value.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Attention.Kind()) {
+			case "opened_question":
+				actual, _ := value.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := value.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := ValidateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReportDesignUpdateAttentionResultTransport stores JSON fields until they have been validated.
+type ReportDesignUpdateAttentionResultTransport struct {
+	// Identifier of the saved Design update.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateReportDesignUpdateAttentionResultTransport checks decoded JSON before it becomes a service value.
+func ValidateReportDesignUpdateAttentionResultTransport(value *ReportDesignUpdateAttentionResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	return err
+}
+
 // ReportTestsFinishedPayloadTestCoverageReferenceTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedPayloadTestCoverageReferenceTransport string
 
@@ -19573,6 +19704,10 @@ type ReviseChangePayloadTransport struct {
 	// list, even with zero Stories. A project with a go.mod refuses an omitted
 	// op_id when that revision has no design. Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
+	// Assigned update_id from take_design_update when this evaluated revision
+	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+	// with it.
+	DesignUpdateID *string `json:"design_update_id,omitempty"`
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
 	Analysis *ReviseChangePayloadCP1RevisionAnalysisTransport `json:"analysis"`
@@ -19597,6 +19732,11 @@ func ValidateReviseChangePayloadTransport(value *ReviseChangePayloadTransport) (
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+	}
+	if value.DesignUpdateID != nil {
+		if utf8.RuneCountInString(*value.DesignUpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_update_id", *value.DesignUpdateID, utf8.RuneCountInString(*value.DesignUpdateID), 1, true))
+		}
 	}
 	if value.Analysis != nil {
 		if err2 := ValidateReviseChangePayloadCP1RevisionAnalysisTransport(value.Analysis); err2 != nil {
@@ -21675,6 +21815,132 @@ func ValidateSubmitDesignReviewResultTransport(value *SubmitDesignReviewResultTr
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// TakeDesignUpdatePayloadTransport stores JSON fields until they have been validated.
+type TakeDesignUpdatePayloadTransport struct {
+	// Change Card with an accepted Design update.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateTakeDesignUpdatePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdatePayloadTransport(value *TakeDesignUpdatePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// TakeDesignUpdateResultDesignUpdateAcknowledgedTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultDesignUpdateAcknowledgedTransport struct {
+	// Identifier of the saved Design update.
+	UpdateID *string `json:"update_id"`
+}
+
+// ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(value *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	return err
+}
+
+// TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport struct {
+}
+
+// ValidateTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// TakeDesignUpdateResultDesignUpdateWorkApplyingTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
+	// Identifier of the accepted update to apply.
+	UpdateID *string `json:"update_id"`
+	// Current revision on which to prepare the result.
+	RequestRevision *string `json:"request_revision"`
+	// Local, private folder containing the prepared source to apply in the
+	// Architect's draft.
+	InputDirectory *string `json:"input_directory"`
+	// Local JSON file with the person's exact accepted input.
+	AcceptedInputPath *string `json:"accepted_input_path"`
+}
+
+// ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.InputDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
+	}
+	if value.AcceptedInputPath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	return err
+}
+
+// TakeDesignUpdateResultTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultTransport struct {
+	// Whether the Architect can apply an update now.
+	Work *TakeDesignUpdateResultDesignUpdateWorkTransport `json:"work"`
+}
+
+// ValidateTakeDesignUpdateResultTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultTransport(value *TakeDesignUpdateResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applying":
+				actual, _ := value.Work.AsApplying()
+				if actual != nil {
+					if err2 := ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -28627,6 +28893,135 @@ func (u ProposeChangeResultstatusTransport) MarshalJSON() ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport stores exactly one selected Goa OneOf branch.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport struct {
+	kind           ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind
+	OpenedQuestion *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport
+	CannotApply    *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport
+}
+
+// ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind identifies the selected branch of ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport.
+type ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind string
+
+const (
+	ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind = "opened_question"
+	ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply    ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) Kind() ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKind {
+	return u.kind
+}
+
+// NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportOpenedQuestion creates ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport with its opened_question branch selected.
+func NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportOpenedQuestion(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport {
+	return ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport{kind: ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion, OpenedQuestion: value}
+}
+
+// AsOpenedQuestion returns the opened_question branch when it is selected.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) AsOpenedQuestion() (_ *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport, ok bool) {
+	if u.kind != ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion {
+		return
+	}
+	return u.OpenedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch.
+func (u *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) SetOpenedQuestion(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) {
+	u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion
+	u.OpenedQuestion = value
+}
+
+// NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportCannotApply creates ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport with its cannot_apply branch selected.
+func NewReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportCannotApply(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport {
+	return ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport{kind: ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply, CannotApply: value}
+}
+
+// AsCannotApply returns the cannot_apply branch when it is selected.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) AsCannotApply() (_ *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport, ok bool) {
+	if u.kind != ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply {
+		return
+	}
+	return u.CannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch.
+func (u *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) SetCannotApply(value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) {
+	u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply
+	u.CannotApply = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) Validate() error {
+	switch u.kind {
+	case ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion:
+		if u.OpenedQuestion == nil {
+			return goa.MissingFieldError("value", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+		}
+		return nil
+	case ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply:
+		if u.CannotApply == nil {
+			return goa.MissingFieldError("value", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion), string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply)})
+	}
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion):
+		var value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion
+		u.OpenedQuestion = value
+	case string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply):
+		var value *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply
+		u.CannotApply = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindOpenedQuestion), string(ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportTransportKindCannotApply)})
+	}
+	return u.Validate()
+}
+
 // ReportTestsFinishedResulttestsTransport stores exactly one selected Goa OneOf branch.
 type ReportTestsFinishedResulttestsTransport struct {
 	kind         ReportTestsFinishedResulttestsTransportKind
@@ -30476,6 +30871,148 @@ func (u ReviseChangeResultstatusTransport) MarshalJSON() ([]byte, error) {
 	}
 	if _, exists := fields["state"]; exists {
 		return nil, fmt.Errorf("ReviseChangeResultstatusTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// TakeDesignUpdateResultDesignUpdateWorkTransport stores exactly one selected Goa OneOf branch.
+type TakeDesignUpdateResultDesignUpdateWorkTransport struct {
+	kind     TakeDesignUpdateResultDesignUpdateWorkTransportKind
+	Idle     *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport
+	Waiting  *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport
+	Applying *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport
+}
+
+// TakeDesignUpdateResultDesignUpdateWorkTransportKind identifies the selected branch of TakeDesignUpdateResultDesignUpdateWorkTransport.
+type TakeDesignUpdateResultDesignUpdateWorkTransportKind string
+
+const (
+	TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle     TakeDesignUpdateResultDesignUpdateWorkTransportKind = "idle"
+	TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting  TakeDesignUpdateResultDesignUpdateWorkTransportKind = "waiting"
+	TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying TakeDesignUpdateResultDesignUpdateWorkTransportKind = "applying"
+)
+
+// Kind returns the selected branch.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) Kind() TakeDesignUpdateResultDesignUpdateWorkTransportKind {
+	return u.kind
+}
+
+// NewTakeDesignUpdateResultDesignUpdateWorkTransportIdle creates TakeDesignUpdateResultDesignUpdateWorkTransport with its idle branch selected.
+func NewTakeDesignUpdateResultDesignUpdateWorkTransportIdle(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) TakeDesignUpdateResultDesignUpdateWorkTransport {
+	return TakeDesignUpdateResultDesignUpdateWorkTransport{kind: TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle, Idle: value}
+}
+
+// AsIdle returns the idle branch when it is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) AsIdle() (_ *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport, ok bool) {
+	if u.kind != TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle {
+		return
+	}
+	return u.Idle, true
+}
+
+// SetIdle selects the idle branch.
+func (u *TakeDesignUpdateResultDesignUpdateWorkTransport) SetIdle(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) {
+	u.kind = TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle
+	u.Idle = value
+}
+
+// NewTakeDesignUpdateResultDesignUpdateWorkTransportWaiting creates TakeDesignUpdateResultDesignUpdateWorkTransport with its waiting branch selected.
+func NewTakeDesignUpdateResultDesignUpdateWorkTransportWaiting(value *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport) TakeDesignUpdateResultDesignUpdateWorkTransport {
+	return TakeDesignUpdateResultDesignUpdateWorkTransport{kind: TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) AsWaiting() (_ *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport, ok bool) {
+	if u.kind != TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *TakeDesignUpdateResultDesignUpdateWorkTransport) SetWaiting(value *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport) {
+	u.kind = TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting
+	u.Waiting = value
+}
+
+// NewTakeDesignUpdateResultDesignUpdateWorkTransportApplying creates TakeDesignUpdateResultDesignUpdateWorkTransport with its applying branch selected.
+func NewTakeDesignUpdateResultDesignUpdateWorkTransportApplying(value *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport) TakeDesignUpdateResultDesignUpdateWorkTransport {
+	return TakeDesignUpdateResultDesignUpdateWorkTransport{kind: TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) AsApplying() (_ *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport, ok bool) {
+	if u.kind != TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *TakeDesignUpdateResultDesignUpdateWorkTransport) SetApplying(value *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport) {
+	u.kind = TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying
+	u.Applying = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) Validate() error {
+	switch u.kind {
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle:
+		if u.Idle == nil {
+			return goa.MissingFieldError("value", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+		}
+		return nil
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+		}
+		return nil
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "TakeDesignUpdateResultDesignUpdateWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle), string(TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting), string(TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u TakeDesignUpdateResultDesignUpdateWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindIdle:
+		value = u.Idle
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindWaiting:
+		value = u.Waiting
+	case TakeDesignUpdateResultDesignUpdateWorkTransportKindApplying:
+		value = u.Applying
+	default:
+		return nil, fmt.Errorf("unexpected TakeDesignUpdateResultDesignUpdateWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("TakeDesignUpdateResultDesignUpdateWorkTransport branch already contains discriminator %q", "state")
 	}
 	tag, err := json.Marshal(string(u.kind))
 	if err != nil {
@@ -33305,6 +33842,71 @@ func EncodeRefreshStoryResult(in *highbay.StoryRefreshResult) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeReportDesignUpdateAttentionPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeReportDesignUpdateAttentionPayload(data []byte) (out *highbay.ReportDesignUpdateAttentionPayload, err error) {
+	var body *ReportDesignUpdateAttentionPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReportDesignUpdateAttentionPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReportDesignUpdateAttentionPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReportDesignUpdateAttentionPayload JSON after first value: %w", err)
+	}
+	if err := ValidateReportDesignUpdateAttentionPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReportDesignUpdateAttentionPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.ReportDesignUpdateAttentionPayload{
+			ChangeID:        *body.ChangeID,
+			UpdateID:        *body.UpdateID,
+			RequestRevision: *body.RequestRevision,
+		}
+		switch string(body.Attention.Kind()) {
+		case "opened_question":
+			actual, _ := body.Attention.AsOpenedQuestion()
+			var obj *highbay.DesignUpdateAttentionReportBranchOpenedQuestion
+			if actual != nil {
+				obj = decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(actual)
+			}
+			u := out.Attention
+			u.SetOpenedQuestion((*highbay.DesignUpdateAttentionReportBranchOpenedQuestion)(obj))
+			out.Attention = u
+		case "cannot_apply":
+			actual, _ := body.Attention.AsCannotApply()
+			var obj *highbay.DesignUpdateAttentionReportBranchCannotApply
+			if actual != nil {
+				obj = decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(actual)
+			}
+			u := out.Attention
+			u.SetCannotApply((*highbay.DesignUpdateAttentionReportBranchCannotApply)(obj))
+			out.Attention = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeReportDesignUpdateAttentionResult turns a service value into JSON using the field names in the Goa design.
+func EncodeReportDesignUpdateAttentionResult(in *highbay.DesignUpdateAcknowledged) ([]byte, error) {
+	var body *ReportDesignUpdateAttentionResultTransport
+	{
+		body = &ReportDesignUpdateAttentionResultTransport{
+			UpdateID: &in.UpdateID,
+		}
+	}
+	if err := ValidateReportDesignUpdateAttentionResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReportDesignUpdateAttentionResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReportDesignUpdateAttentionResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeReportTestsFinishedPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeReportTestsFinishedPayload(data []byte) (out *highbay.ReportTestsFinishedPayload, err error) {
 	var body *ReportTestsFinishedPayloadTransport
@@ -33488,6 +34090,7 @@ func DecodeReviseChangePayload(data []byte) (out *highbay.ReviseChangePayload, e
 			Prompt:           *body.Prompt,
 			RevisionNote:     *body.RevisionNote,
 			StoryRefreshOpID: body.StoryRefreshOpID,
+			DesignUpdateID:   body.DesignUpdateID,
 		}
 		out.Analysis = decodeReviseChangePayloadCP1RevisionAnalysisTransportToCP1RevisionAnalysis(body.Analysis)
 	}
@@ -33731,6 +34334,78 @@ func EncodeSubmitDesignReviewResult(in *highbay.SubmitDesignReviewResult) ([]byt
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode SubmitDesignReviewResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// DecodeTakeDesignUpdatePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeTakeDesignUpdatePayload(data []byte) (out *highbay.TakeDesignUpdatePayload, err error) {
+	var body *TakeDesignUpdatePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TakeDesignUpdatePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TakeDesignUpdatePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TakeDesignUpdatePayload JSON after first value: %w", err)
+	}
+	if err := ValidateTakeDesignUpdatePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate TakeDesignUpdatePayload JSON: %w", err)
+	}
+	{
+		out = &highbay.TakeDesignUpdatePayload{
+			ChangeID: *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTakeDesignUpdateResult turns a service value into JSON using the field names in the Goa design.
+func EncodeTakeDesignUpdateResult(in *highbay.DesignUpdateAssignment) ([]byte, error) {
+	var body *TakeDesignUpdateResultTransport
+	{
+		body = &TakeDesignUpdateResultTransport{}
+		var workValue TakeDesignUpdateResultDesignUpdateWorkTransport
+		switch string(in.Work.Kind()) {
+		case "idle":
+			actual, _ := in.Work.AsIdle()
+			var obj *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAssignmentIdleToTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(actual)
+			}
+			u := workValue
+			u.SetIdle((*TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAcknowledgedToTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*TakeDesignUpdateResultDesignUpdateAcknowledgedTransport)(obj))
+			workValue = u
+		case "applying":
+			actual, _ := in.Work.AsApplying()
+			var obj *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport
+			if actual != nil {
+				obj = encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(actual)
+			}
+			u := workValue
+			u.SetApplying((*TakeDesignUpdateResultDesignUpdateWorkApplyingTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+	}
+	if err := ValidateTakeDesignUpdateResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TakeDesignUpdateResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TakeDesignUpdateResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -34128,6 +34803,22 @@ func decodeRecordBriefOutcomesPayloadBriefSourceReadTransportToBriefSourceRead(v
 		Locator:  *v.Locator,
 		ReadAt:   v.ReadAt,
 		Observed: *v.Observed,
+	}
+
+	return res
+}
+
+func decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(v *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransport) *highbay.DesignUpdateAttentionReportBranchCannotApply {
+	res := &highbay.DesignUpdateAttentionReportBranchCannotApply{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+func decodeReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(v *ReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransport) *highbay.DesignUpdateAttentionReportBranchOpenedQuestion {
+	res := &highbay.DesignUpdateAttentionReportBranchOpenedQuestion{
+		QuestionID: *v.QuestionID,
 	}
 
 	return res
@@ -35802,6 +36493,14 @@ func encodeDecisionAnswerStateItemToGetStudioSnapshotResultDecisionAnswerStateIt
 	return res
 }
 
+func encodeDesignUpdateAcknowledgedToTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(v *highbay.DesignUpdateAcknowledged) *TakeDesignUpdateResultDesignUpdateAcknowledgedTransport {
+	res := &TakeDesignUpdateResultDesignUpdateAcknowledgedTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateApplyingToApproveMergeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ApproveMergeResultDesignUpdateApplyingTransport {
 	res := &ApproveMergeResultDesignUpdateApplyingTransport{}
 
@@ -35834,6 +36533,12 @@ func encodeDesignUpdateApplyingToProposeChangeResultDesignUpdateApplyingTranspor
 
 func encodeDesignUpdateApplyingToReviseChangeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ReviseChangeResultDesignUpdateApplyingTransport {
 	res := &ReviseChangeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateAssignmentIdleToTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(v *highbay.DesignUpdateAssignmentIdle) *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport {
+	res := &TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport{}
 
 	return res
 }
@@ -36986,6 +37691,17 @@ func encodeDesignUpdatePendingToProposeChangeResultDesignUpdatePendingTransport(
 
 func encodeDesignUpdatePendingToReviseChangeResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *ReviseChangeResultDesignUpdatePendingTransport {
 	res := &ReviseChangeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(v *highbay.DesignUpdateWorkBranchApplying) *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport {
+	res := &TakeDesignUpdateResultDesignUpdateWorkApplyingTransport{
+		UpdateID:          &v.UpdateID,
+		RequestRevision:   &v.RequestRevision,
+		InputDirectory:    &v.InputDirectory,
+		AcceptedInputPath: &v.AcceptedInputPath,
+	}
 
 	return res
 }

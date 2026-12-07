@@ -79,28 +79,32 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 		return declarations.schema3275(), true
 	case "highbay.refresh_story":
 		return declarations.schema3306(), true
-	case "highbay.report_tests_finished":
+	case "highbay.report_design_update_attention":
 		return declarations.schema3364(), true
+	case "highbay.report_tests_finished":
+		return declarations.schema3390(), true
 	case "highbay.review_verification":
-		return declarations.schema3413(), true
+		return declarations.schema3439(), true
 	case "highbay.revise_change":
-		return declarations.schema3586(), true
+		return declarations.schema3612(), true
 	case "highbay.start_live_target":
-		return declarations.schema3923(), true
+		return declarations.schema3951(), true
 	case "highbay.stop_live_target":
-		return declarations.schema3937(), true
+		return declarations.schema3965(), true
 	case "highbay.submit_design_review":
-		return declarations.schema3946(), true
-	case "highbay.update_dependencies":
-		return declarations.schema4000(), true
-	case "highbay.update_draft":
-		return declarations.schema4011(), true
-	case "highbay.verify_change":
+		return declarations.schema3974(), true
+	case "highbay.take_design_update":
 		return declarations.schema4028(), true
+	case "highbay.update_dependencies":
+		return declarations.schema4047(), true
+	case "highbay.update_draft":
+		return declarations.schema4058(), true
+	case "highbay.verify_change":
+		return declarations.schema4075(), true
 	case "highbay.wait_for_builder_assignment":
-		return declarations.schema4086(), true
+		return declarations.schema4133(), true
 	case "highbay.wait_for_test_writer_assignment":
-		return declarations.schema4117(), true
+		return declarations.schema4164(), true
 	default:
 		return nil, false
 	}

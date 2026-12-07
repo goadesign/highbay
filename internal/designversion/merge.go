@@ -50,6 +50,21 @@ const (
 // refuses, such as one holding a NUL byte, and any failure to run git are
 // errors, with merged empty.
 func MergeFile(ctx context.Context, draft, base, project string) (merged string, conflict bool, err error) {
+	return mergeFile(ctx, draft, base, project, "")
+}
+
+// MergeFileKeepingDraft resolves overlapping changes in favor of the draft
+// while retaining changes to other lines from the project.
+func MergeFileKeepingDraft(ctx context.Context, draft, base, project string) (string, error) {
+	merged, conflict, err := mergeFile(ctx, draft, base, project, "--ours")
+	if err == nil && conflict {
+		return "", errors.New("git still reported overlapping edits while keeping the draft")
+	}
+	return merged, err
+}
+
+// mergeFile runs one merge in an isolated directory with the requested conflict behavior.
+func mergeFile(ctx context.Context, draft, base, project, resolve string) (merged string, conflict bool, err error) {
 	dir, err := os.MkdirTemp("", "highbay-merge-*")
 	if err != nil {
 		return "", false, fmt.Errorf("merge a design file: %w", err)
@@ -67,8 +82,12 @@ func MergeFile(ctx context.Context, draft, base, project string) (merged string,
 	}
 	// Without -q, which sends all of git's errors to /dev/null, a refusal
 	// such as "Cannot merge binary files" reaches the returned error.
-	cmd := exec.CommandContext(ctx, "git", "merge-file", "-p",
-		"-L", draftLabel, "-L", baseLabel, "-L", projectLabel, "draft", "base", "project")
+	args := []string{"merge-file", "-p"}
+	if resolve != "" {
+		args = append(args, resolve)
+	}
+	args = append(args, "-L", draftLabel, "-L", baseLabel, "-L", projectLabel, "draft", "base", "project")
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = mergeEnv(dir)
 	cmd.WaitDelay = time.Second

@@ -950,6 +950,13 @@ export interface WorkspaceChange {
   summary: string;
 }
 
+export interface WorkspaceDesignUpdate {
+  change_id: string;
+  request_revision: string;
+  summary: string;
+  update_id: string;
+}
+
 export interface WorkspaceOpenBuild {
   change_id: string;
   checked_slices?: number;
@@ -996,7 +1003,7 @@ export interface WorkspaceVerdict {
 }
 
 export interface WorkspaceWaitingItem {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
 }
 
 export interface WriteBaselineLayoutResult {
@@ -6060,6 +6067,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkspaceDesignUpdate": {
+    "type": "object",
+    "required": [
+      "update_id",
+      "change_id",
+      "summary",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "update_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceOpenBuild": {
     "type": "object",
     "required": [
@@ -6276,6 +6307,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/WorkspaceQuestion"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "design_update"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceDesignUpdate"
               }
             },
             "additionalProperties": false

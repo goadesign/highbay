@@ -95,10 +95,12 @@ type Client struct {
 	ResolveDesignUpdateEndpoint         goa.Endpoint
 	UndoDesignUpdateEndpoint            goa.Endpoint
 	RestoreDesignRevisionEndpoint       goa.Endpoint
+	TakeDesignUpdateEndpoint            goa.Endpoint
+	ReportDesignUpdateAttentionEndpoint goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -180,6 +182,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ResolveDesignUpdateEndpoint:         resolveDesignUpdate,
 		UndoDesignUpdateEndpoint:            undoDesignUpdate,
 		RestoreDesignRevisionEndpoint:       restoreDesignRevision,
+		TakeDesignUpdateEndpoint:            takeDesignUpdate,
+		ReportDesignUpdateAttentionEndpoint: reportDesignUpdateAttention,
 	}
 }
 
@@ -1466,4 +1470,38 @@ func (c *Client) RestoreDesignRevision(ctx context.Context, p *RestoreDesignRevi
 		return
 	}
 	return ires.(*DesignUpdateItem), nil
+}
+
+// TakeDesignUpdate calls the "take_design_update" endpoint of the "highbay"
+// service.
+// TakeDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) TakeDesignUpdate(ctx context.Context, p *TakeDesignUpdatePayload) (res *DesignUpdateAssignment, err error) {
+	var ires any
+	ires, err = c.TakeDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateAssignment), nil
+}
+
+// ReportDesignUpdateAttention calls the "report_design_update_attention"
+// endpoint of the "highbay" service.
+// ReportDesignUpdateAttention may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ReportDesignUpdateAttention(ctx context.Context, p *ReportDesignUpdateAttentionPayload) (res *DesignUpdateAcknowledged, err error) {
+	var ires any
+	ires, err = c.ReportDesignUpdateAttentionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdateAcknowledged), nil
 }

@@ -408,3 +408,13 @@ func UndoDesignUpdateHighbayPath(changeID string, updateID string) string {
 func RestoreDesignRevisionHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-updates/restore", changeID)
 }
+
+// TakeDesignUpdateHighbayPath returns the URL path to the highbay service take_design_update HTTP endpoint.
+func TakeDesignUpdateHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/take", changeID)
+}
+
+// ReportDesignUpdateAttentionHighbayPath returns the URL path to the highbay service report_design_update_attention HTTP endpoint.
+func ReportDesignUpdateAttentionHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/attention", changeID, updateID)
+}

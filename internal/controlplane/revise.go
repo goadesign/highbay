@@ -83,6 +83,10 @@ func (c *ControlPlane) ReviseChange(
 	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
 		return nil, err
 	}
+	applying, err := designUpdateForRevision(record, p)
+	if err != nil {
+		return nil, err
+	}
 
 	snapshot := refreshedSnapshot{
 		designDeps:   latest.designDeps,
@@ -103,6 +107,13 @@ func (c *ControlPlane) ReviseChange(
 		}
 	} else if latest.designCommit == "" {
 		if err := c.requireRefreshForModule(); err != nil {
+			return nil, err
+		}
+	}
+	var updateChanges []*genhighbay.StudioChangeItem
+	if applying != nil {
+		updateChanges, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -175,7 +186,7 @@ func (c *ControlPlane) ReviseChange(
 		baselineDesignCommit: baselineDesign,
 		baselineEval:         baselineEval,
 	}
-	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline)
+	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline, updateChanges)
 	if err != nil {
 		return nil, err
 	}
@@ -292,6 +303,7 @@ func (c *ControlPlane) saveRevision(
 	next storedRevision,
 	files map[string]string,
 	prepared, preparedBaseline preparedDesignCommit,
+	updateChanges []*genhighbay.StudioChangeItem,
 ) (storedChangeCard, error) {
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
 		c.draftMu.Lock()
@@ -316,6 +328,10 @@ func (c *ControlPlane) saveRevision(
 	}
 	if err := checkLatestRevision(current, p.RequestRevision); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", "Change Card request_revision changed concurrently (this request did not modify the Change Card); call get_change and retry revise_change."))
+		return storedChangeCard{}, err
+	}
+	applying, err := designUpdateForRevision(current, p)
+	if err != nil {
 		return storedChangeCard{}, err
 	}
 	if p.StoryRefreshOpID == nil {
@@ -370,6 +386,12 @@ func (c *ControlPlane) saveRevision(
 		return storedChangeCard{}, err
 	}
 	next.card.RequestRevision = rev
+	if applying != nil {
+		applying.Item.Status = genhighbay.NewStatusApplied(&genhighbay.StatusBranchApplied{
+			RequestRevision: rev, Changes: nonNilSlice(updateChanges),
+		})
+		applying.ResolveAgainst = ""
+	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
 	var revOrder []string
 	if next.systemEval != nil {
@@ -408,6 +430,9 @@ func (c *ControlPlane) saveRevision(
 		revisionOrder:        revOrder,
 		draftSeq:             next.draftSeq,
 		diagramLayouts:       cloneRawMessageMap(current.diagramLayouts),
+		designUpdates:        current.designUpdates,
+		designHistory:        current.designHistory,
+		editableDocuments:    current.editableDocuments,
 		answers:              carried,
 	}
 	summary := "Revised Change Card (needs_confirmation)."
@@ -420,11 +445,15 @@ func (c *ControlPlane) saveRevision(
 		saved.answers = carried
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
+	saved.rememberDesign(current.latest())
 	if err := c.cards.save(saved); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultStorageSave)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save revised cp1 change card")
 		return storedChangeCard{}, err
+	}
+	if applying != nil {
+		c.signalDesignUpdate()
 	}
 	c.suppressDraftDropNote(next.madeFrom)
 	span.SetAttributes(attribute.String("highbay.public_summary", summary))
@@ -457,8 +486,10 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 			record.proposed.card.RequestRevision,
 		))
 	}
-	declinedRev := record.proposed.card.RequestRevision
+	declined := *record.proposed
+	declinedRev := declined.card.RequestRevision
 	record.proposed = nil
+	record.rememberDesign(declined)
 	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
 	record.answers = nil
 	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {

@@ -99,6 +99,8 @@ type Server struct {
 	ResolveDesignUpdate         http.Handler
 	UndoDesignUpdate            http.Handler
 	RestoreDesignRevision       http.Handler
+	TakeDesignUpdate            http.Handler
+	ReportDesignUpdateAttention http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -213,6 +215,8 @@ func New(
 			{"ResolveDesignUpdate", "POST", "/changes/{change_id}/design-updates/{update_id}/resolve"},
 			{"UndoDesignUpdate", "POST", "/changes/{change_id}/design-updates/{update_id}/undo"},
 			{"RestoreDesignRevision", "POST", "/changes/{change_id}/design-updates/restore"},
+			{"TakeDesignUpdate", "POST", "/changes/{change_id}/design-updates/take"},
+			{"ReportDesignUpdateAttention", "POST", "/changes/{change_id}/design-updates/{update_id}/attention"},
 		},
 		GoldenPath:                  NewGoldenPathHandler(e.GoldenPath, mux, decoder, encoder, errhandler, formatter),
 		ModelDiagramWriting:         NewModelDiagramWritingHandler(e.ModelDiagramWriting, mux, decoder, encoder, errhandler, formatter),
@@ -294,6 +298,8 @@ func New(
 		ResolveDesignUpdate:         NewResolveDesignUpdateHandler(e.ResolveDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		UndoDesignUpdate:            NewUndoDesignUpdateHandler(e.UndoDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		RestoreDesignRevision:       NewRestoreDesignRevisionHandler(e.RestoreDesignRevision, mux, decoder, encoder, errhandler, formatter),
+		TakeDesignUpdate:            NewTakeDesignUpdateHandler(e.TakeDesignUpdate, mux, decoder, encoder, errhandler, formatter),
+		ReportDesignUpdateAttention: NewReportDesignUpdateAttentionHandler(e.ReportDesignUpdateAttention, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -382,6 +388,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ResolveDesignUpdate = m(s.ResolveDesignUpdate)
 	s.UndoDesignUpdate = m(s.UndoDesignUpdate)
 	s.RestoreDesignRevision = m(s.RestoreDesignRevision)
+	s.TakeDesignUpdate = m(s.TakeDesignUpdate)
+	s.ReportDesignUpdateAttention = m(s.ReportDesignUpdateAttention)
 }
 
 // MethodNames returns the methods served.
@@ -469,6 +477,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountResolveDesignUpdateHandler(mux, h.ResolveDesignUpdate)
 	MountUndoDesignUpdateHandler(mux, h.UndoDesignUpdate)
 	MountRestoreDesignRevisionHandler(mux, h.RestoreDesignRevision)
+	MountTakeDesignUpdateHandler(mux, h.TakeDesignUpdate)
+	MountReportDesignUpdateAttentionHandler(mux, h.ReportDesignUpdateAttention)
 }
 
 // Mount configures the mux to serve the highbay endpoints.
@@ -4586,6 +4596,113 @@ func NewRestoreDesignRevisionHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "restore_design_revision")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountTakeDesignUpdateHandler configures the mux to serve the "highbay"
+// service "take_design_update" endpoint.
+func MountTakeDesignUpdateHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/design-updates/take", f)
+}
+
+// NewTakeDesignUpdateHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "take_design_update" endpoint.
+func NewTakeDesignUpdateHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeTakeDesignUpdateRequest(mux, decoder)
+		encodeResponse = EncodeTakeDesignUpdateResponse(encoder)
+		encodeError    = EncodeTakeDesignUpdateError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "take_design_update")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountReportDesignUpdateAttentionHandler configures the mux to serve the
+// "highbay" service "report_design_update_attention" endpoint.
+func MountReportDesignUpdateAttentionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/design-updates/{update_id}/attention", f)
+}
+
+// NewReportDesignUpdateAttentionHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service
+// "report_design_update_attention" endpoint.
+func NewReportDesignUpdateAttentionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeReportDesignUpdateAttentionRequest(mux, decoder)
+		encodeResponse = EncodeReportDesignUpdateAttentionResponse(encoder)
+		encodeError    = EncodeReportDesignUpdateAttentionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "report_design_update_attention")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

@@ -148,6 +148,11 @@ func (f *teamServiceFixture) SendMessage(
 }
 
 // WakeArchitect records an attempt to deliver a saved brief to the fixture's Architect.
+// WakeDesignUpdate accepts notifications in the team fixture.
+func (f *teamServiceFixture) WakeDesignUpdate(context.Context, string) error {
+	return nil
+}
+
 func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

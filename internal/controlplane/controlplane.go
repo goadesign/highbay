@@ -281,6 +281,12 @@ type (
 		// diagramLayouts holds saved C4 ViewLayout JSON objects keyed by view_key,
 		// merged into diagram/layout.json at MergeChange.
 		diagramLayouts map[string]json.RawMessage
+		// designUpdates records accepted edits and their outcomes in acceptance order.
+		designUpdates []savedDesignUpdate
+		// designHistory maps prior revision IDs to the evaluation and design they held.
+		designHistory map[string]savedHistoricalDesign
+		// editableDocuments identifies the saved text each local editor copy came from.
+		editableDocuments map[string]*genhighbay.DesignUpdateBase
 		// savedAt is when the card store last wrote this card; zero for a
 		// record not yet saved. It is not part of request_revision.
 		savedAt time.Time
@@ -615,6 +621,10 @@ type (
 		// one pending request. buildQueueWorker drains the runner before stores close.
 		buildQueueWake   chan struct{}
 		buildQueueWorker sync.WaitGroup
+		// editableDesignWorker notices saves to the person's local document copies.
+		editableDesignWorker sync.WaitGroup
+		// designUpdateWake requests delivery for a newly available queue item.
+		designUpdateWake chan struct{}
 	}
 )
 
@@ -831,6 +841,8 @@ func newWithWorkspaceGitTimeout(
 	cp.startTeamSupervisor()
 	cp.startReportChecker()
 	cp.buildQueueWorker.Go(cp.runBuildQueue)
+	cp.designUpdateWake = make(chan struct{}, 1)
+	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
 	return cp, nil
 }
 
@@ -1177,6 +1189,7 @@ func (c *ControlPlane) Close() error {
 	c.cancelServer()
 	c.teamWorker.Wait()
 	c.buildQueueWorker.Wait()
+	c.editableDesignWorker.Wait()
 	teamErr := c.team.Service.Close()
 	c.reportWorker.Wait()
 	// Wait out any check admission in progress: an operation admitted under
@@ -1229,7 +1242,14 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	if record.owner != principal.ID {
 		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
 	}
-	return c.changeResult(ctx, record)
+	result, err := c.changeResult(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	if principal.Kind == CallerUser && len(record.designUpdates) > 0 {
+		result.DesignUpdates = record.designUpdateView()
+	}
+	return result, nil
 }
 
 // PreviewArchitecture returns the evaluated architecture saved with the

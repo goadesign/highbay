@@ -1475,6 +1475,91 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /changes/{change_id}/design-updates/{update_id}/attention:
+        post:
+            tags:
+                - highbay
+            summary: report_design_update_attention highbay
+            description: Record the question or constraint that keeps the Architect from applying the named update.
+            operationId: highbay#report_design_update_attention
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: report_design_update_attention_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayReportDesignUpdateAttentionRequestBody'
+                    required:
+                        - request_revision
+                        - attention
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignUpdateAcknowledged'
+                        required:
+                            - update_id
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayReportDesignUpdateAttentionForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayReportDesignUpdateAttentionNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    schema:
+                        $ref: '#/definitions/HighbayReportDesignUpdateAttentionConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    schema:
+                        $ref: '#/definitions/HighbayReportDesignUpdateAttentionUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /changes/{change_id}/design-updates/{update_id}/cancel:
         post:
             tags:
@@ -1810,6 +1895,77 @@ paths:
                     description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
                     schema:
                         $ref: '#/definitions/HighbayRestoreDesignRevisionUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/design-updates/take:
+        post:
+            tags:
+                - highbay
+            summary: take_design_update highbay
+            description: Take the oldest available Design update and prepare its source against the change's current revision. An update waiting for the person keeps later updates in order.
+            operationId: highbay#take_design_update
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card with an accepted Design update.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignUpdateAssignment'
+                        required:
+                            - work
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayTakeDesignUpdateForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayTakeDesignUpdateNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    schema:
+                        $ref: '#/definitions/HighbayTakeDesignUpdateConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    schema:
+                        $ref: '#/definitions/HighbayTakeDesignUpdateUnprocessableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -4036,7 +4192,7 @@ paths:
             tags:
                 - highbay
             summary: get_studio_snapshot highbay
-            description: Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.
+            description: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.
             operationId: highbay#get_studio_snapshot
             parameters:
                 - name: change_id
@@ -4046,7 +4202,7 @@ paths:
                   type: string
                 - name: request_revision
                   in: query
-                  description: Optional agreed revision, waiting proposal, or proposal_revision of the waived review on change_id.
+                  description: Exact saved revision on change_id. Omit to open the latest revision.
                   required: false
                   type: string
             responses:
@@ -12254,6 +12410,84 @@ definitions:
                 Quia rerum ea voluptates nihil.: Ut perferendis nam omnis.
         required:
             - files
+    DesignUpdateAcknowledged:
+        title: DesignUpdateAcknowledged
+        type: object
+        properties:
+            update_id:
+                type: string
+                description: Identifier of the saved Design update.
+                example: Maxime dolores quae quia et qui deserunt.
+        description: The update whose next step requires the person's input.
+        example:
+            update_id: Maxime dolores quae quia et qui deserunt.
+        required:
+            - update_id
+    DesignUpdateAssignment:
+        title: DesignUpdateAssignment
+        type: object
+        properties:
+            work:
+                type: object
+                description: Whether the Architect can apply an update now.
+                example:
+                    state: idle
+                anyOf:
+                    - type: object
+                      properties:
+                        state:
+                            type: string
+                            enum:
+                                - idle
+                      required:
+                        - state
+                    - type: object
+                      properties:
+                        state:
+                            type: string
+                            enum:
+                                - waiting
+                        update_id:
+                            type: string
+                            description: Identifier of the saved Design update.
+                            example: Quo est corrupti.
+                      required:
+                        - update_id
+                        - state
+                    - type: object
+                      properties:
+                        accepted_input_path:
+                            type: string
+                            description: Local JSON file with the person's exact accepted input.
+                            example: Atque deserunt.
+                        input_directory:
+                            type: string
+                            description: Local, private folder containing the prepared source to apply in the Architect's draft.
+                            example: Atque dolorum.
+                        request_revision:
+                            type: string
+                            description: Current revision on which to prepare the result.
+                            example: Est officiis magnam vero aliquam esse.
+                        state:
+                            type: string
+                            enum:
+                                - applying
+                        update_id:
+                            type: string
+                            description: Identifier of the accepted update to apply.
+                            example: Architecto quasi dignissimos quod nam.
+                      required:
+                        - update_id
+                        - request_revision
+                        - input_directory
+                        - accepted_input_path
+                        - state
+        description: The oldest available Design update or a reason the change has no work to take.
+        example:
+            work:
+                state: idle
+        required:
+            - work
     DesignUpdateBase:
         title: DesignUpdateBase
         type: object
@@ -20544,6 +20778,230 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayReportDesignUpdateAttentionConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayReportDesignUpdateAttentionForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayReportDesignUpdateAttentionNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayReportDesignUpdateAttentionRequestBody:
+        title: HighbayReportDesignUpdateAttentionRequestBody
+        type: object
+        properties:
+            attention:
+                type: object
+                description: Why the assigned update is waiting for the person.
+                example:
+                    kind: opened_question
+                    question_id: 3l
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - opened_question
+                        question_id:
+                            type: string
+                            description: Question ID on the current proposal.
+                            example: g
+                            minLength: 1
+                      required:
+                        - question_id
+                        - kind
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - cannot_apply
+                        reason:
+                            type: string
+                            description: Reason and what the person can do next.
+                            example: hrb
+                            minLength: 1
+                      required:
+                        - reason
+                        - kind
+            request_revision:
+                type: string
+                description: Revision named by the assignment.
+                example: "3"
+                minLength: 1
+        example:
+            attention:
+                kind: opened_question
+                question_id: 3l
+            request_revision: "3"
+        required:
+            - request_revision
+            - attention
+    HighbayReportDesignUpdateAttentionUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayReportTestsFinishedAssignmentUnreadResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -24879,6 +25337,178 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTakeDesignUpdateConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTakeDesignUpdateForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTakeDesignUpdateNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTakeDesignUpdateUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name
@@ -32707,6 +33337,11 @@ definitions:
                 type: string
                 description: Change identifier.
                 example: Ad sed sit consectetur exercitationem.
+            design_update_id:
+                type: string
+                description: Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.
+                example: uq6
+                minLength: 1
             prompt:
                 type: string
                 description: 'The change''s complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions'' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.'
@@ -32765,6 +33400,7 @@ definitions:
                     - ug
                 summary: ku0
             change_id: Ad sed sit consectetur exercitationem.
+            design_update_id: uq6
             prompt: Recusandae voluptatem.
             request_revision: Dolores consequatur dicta minus.
             revision_note: Qui commodi voluptatem est sed neque.
@@ -53352,6 +53988,37 @@ definitions:
             - change_id
             - summary
             - state
+    WorkspaceDesignUpdate:
+        title: WorkspaceDesignUpdate
+        type: object
+        properties:
+            change_id:
+                type: string
+                description: Identifier of the change with this proposal.
+                example: Est amet et consectetur.
+            request_revision:
+                type: string
+                description: The exact proposed revision being reviewed.
+                example: Soluta libero aut qui.
+            summary:
+                type: string
+                description: Plain-English summary of the proposed revision.
+                example: Debitis sit minus ratione.
+            update_id:
+                type: string
+                description: Design update to open on the addressed change.
+                example: Est hic vitae.
+        description: A saved Design update awaiting the person's input on the current proposal.
+        example:
+            change_id: Est amet et consectetur.
+            request_revision: Soluta libero aut qui.
+            summary: Debitis sit minus ratione.
+            update_id: Est hic vitae.
+        required:
+            - update_id
+            - change_id
+            - summary
+            - request_revision
     WorkspaceOpenBuild:
         title: WorkspaceOpenBuild
         type: object
@@ -53476,23 +54143,29 @@ definitions:
                 description: Actual requests requiring the project owner's attention, drawn from readable project state.
                 example:
                     - request:
-                        type: proposal
+                        type: agent
                         value:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
+                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                            kind: question
+                            role: skeptic
+                            service_key: Expedita dolores fugit vero.
+                            summary: Debitis eligendi ut dignissimos delectus.
                     - request:
-                        type: proposal
+                        type: agent
                         value:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
+                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                            kind: question
+                            role: skeptic
+                            service_key: Expedita dolores fugit vero.
+                            summary: Debitis eligendi ut dignissimos delectus.
                     - request:
-                        type: proposal
+                        type: agent
                         value:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
+                            handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                            kind: question
+                            role: skeptic
+                            service_key: Expedita dolores fugit vero.
+                            summary: Debitis eligendi ut dignissimos delectus.
         description: The project owner's readable changes, team, open build, and requests for attention at one read.
         example:
             build_paused: true
@@ -53614,23 +54287,29 @@ definitions:
             version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
             waiting:
                 - request:
-                    type: proposal
+                    type: agent
                     value:
-                        change_id: Impedit iure ipsum non.
-                        request_revision: Aut iure adipisci.
-                        summary: Eos sunt autem ut optio molestiae.
+                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                        kind: question
+                        role: skeptic
+                        service_key: Expedita dolores fugit vero.
+                        summary: Debitis eligendi ut dignissimos delectus.
                 - request:
-                    type: proposal
+                    type: agent
                     value:
-                        change_id: Impedit iure ipsum non.
-                        request_revision: Aut iure adipisci.
-                        summary: Eos sunt autem ut optio molestiae.
+                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                        kind: question
+                        role: skeptic
+                        service_key: Expedita dolores fugit vero.
+                        summary: Debitis eligendi ut dignissimos delectus.
                 - request:
-                    type: proposal
+                    type: agent
                     value:
-                        change_id: Impedit iure ipsum non.
-                        request_revision: Aut iure adipisci.
-                        summary: Eos sunt autem ut optio molestiae.
+                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                        kind: question
+                        role: skeptic
+                        service_key: Expedita dolores fugit vero.
+                        summary: Debitis eligendi ut dignissimos delectus.
         required:
             - version
             - team
@@ -53815,13 +54494,15 @@ definitions:
         properties:
             request:
                 type: object
-                description: The proposal, design question, agent request, or passing verdict.
+                description: The proposal, design question, Design update, agent request, or passing verdict.
                 example:
-                    type: proposal
+                    type: agent
                     value:
-                        change_id: Impedit iure ipsum non.
-                        request_revision: Aut iure adipisci.
-                        summary: Eos sunt autem ut optio molestiae.
+                        handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                        kind: question
+                        role: skeptic
+                        service_key: Expedita dolores fugit vero.
+                        summary: Debitis eligendi ut dignissimos delectus.
                 anyOf:
                     - type: object
                       properties:
@@ -53850,6 +54531,17 @@ definitions:
                         type:
                             type: string
                             enum:
+                                - design_update
+                        value:
+                            $ref: '#/definitions/WorkspaceDesignUpdate'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
                                 - agent
                         value:
                             $ref: '#/definitions/WorkspaceAgentRequest'
@@ -53870,11 +54562,13 @@ definitions:
         description: One request for the project owner's attention.
         example:
             request:
-                type: proposal
+                type: agent
                 value:
-                    change_id: Impedit iure ipsum non.
-                    request_revision: Aut iure adipisci.
-                    summary: Eos sunt autem ut optio molestiae.
+                    handle: Voluptatem placeat qui dignissimos quia ab impedit.
+                    kind: question
+                    role: skeptic
+                    service_key: Expedita dolores fugit vero.
+                    summary: Debitis eligendi ut dignissimos delectus.
         required:
             - request
     WriteBaselineLayoutResult:

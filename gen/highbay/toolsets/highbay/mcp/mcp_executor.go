@@ -85,6 +85,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "record_dissent_response", genhighbay.SpecRecordDissentResponse())
 		case genhighbay.RefreshStory:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "refresh_story", genhighbay.SpecRefreshStory())
+		case genhighbay.ReportDesignUpdateAttention:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "report_design_update_attention", genhighbay.SpecReportDesignUpdateAttention())
 		case genhighbay.ReportTestsFinished:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "report_tests_finished", genhighbay.SpecReportTestsFinished())
 		case genhighbay.ReviewVerification:
@@ -97,6 +99,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "stop_live_target", genhighbay.SpecStopLiveTarget())
 		case genhighbay.SubmitDesignReview:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "submit_design_review", genhighbay.SpecSubmitDesignReview())
+		case genhighbay.TakeDesignUpdate:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "take_design_update", genhighbay.SpecTakeDesignUpdate())
 		case genhighbay.UpdateDependencies:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "update_dependencies", genhighbay.SpecUpdateDependencies())
 		case genhighbay.UpdateDraft:

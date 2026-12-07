@@ -508,6 +508,9 @@ func (c *ControlPlane) confirmLocked(
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
+	if record.firstUnfinishedDesignUpdate() != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New("pending Design updates must finish before you can agree"))
+	}
 	effectiveBaseEval, effectiveBaseAuthored, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -635,6 +638,13 @@ func (c *ControlPlane) confirmLocked(
 		revisionOrder:        revOrder,
 		draftSeq:             base.draftSeq,
 		diagramLayouts:       cloneRawMessageMap(record.diagramLayouts),
+		designUpdates:        record.designUpdates,
+		designHistory:        record.designHistory,
+		editableDocuments:    record.editableDocuments,
+	}
+	saved.rememberDesign(record.revisionInForce())
+	if adopting {
+		saved.rememberDesign(*record.proposed)
 	}
 	// A replay of an already agreed revision returned above. Only a new
 	// agreement writes preferences before the queue can act on it.

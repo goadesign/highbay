@@ -65,10 +65,15 @@ func BuildReviseChangePayload(highbayReviseChangeBody *string) (*highbay.ReviseC
 		}
 		err = json.Unmarshal([]byte(*highbayReviseChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"ku0\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"ku0\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"design_update_id\": \"uq6\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
 		}
 		if body.Analysis == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+		}
+		if body.DesignUpdateID != nil {
+			if utf8.RuneCountInString(*body.DesignUpdateID) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_update_id", *body.DesignUpdateID, utf8.RuneCountInString(*body.DesignUpdateID), 1, true))
+			}
 		}
 		if body.Analysis != nil {
 			if err2 := validateCP1RevisionAnalysisRequestBody(body.Analysis, "body.analysis"); err2 != nil {
@@ -85,6 +90,7 @@ func BuildReviseChangePayload(highbayReviseChangeBody *string) (*highbay.ReviseC
 		Prompt:           body.Prompt,
 		RevisionNote:     body.RevisionNote,
 		StoryRefreshOpID: body.StoryRefreshOpID,
+		DesignUpdateID:   body.DesignUpdateID,
 	}
 	if body.Analysis != nil {
 		v.Analysis = marshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis(body.Analysis)
@@ -2490,6 +2496,131 @@ func BuildRestoreDesignRevisionPayload(highbayRestoreDesignRevisionBody *string,
 		IdempotencyKey: body.IdempotencyKey,
 	}
 	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildTakeDesignUpdatePayload builds the payload for the highbay
+// take_design_update endpoint from CLI flags.
+func BuildTakeDesignUpdatePayload(highbayTakeDesignUpdateChangeID *string) (*highbay.TakeDesignUpdatePayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayTakeDesignUpdateChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayTakeDesignUpdateChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.TakeDesignUpdatePayload{}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildReportDesignUpdateAttentionPayload builds the payload for the highbay
+// report_design_update_attention endpoint from CLI flags.
+func BuildReportDesignUpdateAttentionPayload(highbayReportDesignUpdateAttentionBody *string, highbayReportDesignUpdateAttentionChangeID *string, highbayReportDesignUpdateAttentionUpdateID *string) (*highbay.ReportDesignUpdateAttentionPayload, error) {
+	var err error
+	var body ReportDesignUpdateAttentionRequestBody
+	{
+		if highbayReportDesignUpdateAttentionBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayReportDesignUpdateAttentionBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attention\": {\n         \"kind\": \"opened_question\",\n         \"question_id\": \"3l\"\n      },\n      \"request_revision\": \"3\"\n   }'")
+		}
+		if body.Attention.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+		}
+		if utf8.RuneCountInString(body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
+		}
+
+		if err2 := body.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Attention.Kind()) {
+			case "opened_question":
+				actual, _ := body.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := validateDesignUpdateAttentionReportOpenedQuestionRequestBody(actual, "body.attention.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := body.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := validateDesignUpdateAttentionReportCannotApplyRequestBody(actual, "body.attention.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayReportDesignUpdateAttentionChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayReportDesignUpdateAttentionChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayReportDesignUpdateAttentionUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayReportDesignUpdateAttentionUpdateID
+		if utf8.RuneCountInString(updateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("update_id", updateID, utf8.RuneCountInString(updateID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ReportDesignUpdateAttentionPayload{
+		RequestRevision: body.RequestRevision,
+	}
+	if body.Attention.Kind() != "" {
+		switch string(body.Attention.Kind()) {
+		case "opened_question":
+			actual, _ := body.Attention.AsOpenedQuestion()
+			var obj *highbay.DesignUpdateAttentionReportBranchOpenedQuestion
+			if actual != nil {
+				obj = marshalDesignUpdateAttentionReportOpenedQuestionRequestBodyToHighbayDesignUpdateAttentionReportOpenedQuestion(actual)
+			}
+			u := v.Attention
+			u.SetOpenedQuestion((*highbay.DesignUpdateAttentionReportBranchOpenedQuestion)(obj))
+			v.Attention = u
+		case "cannot_apply":
+			actual, _ := body.Attention.AsCannotApply()
+			var obj *highbay.DesignUpdateAttentionReportBranchCannotApply
+			if actual != nil {
+				obj = marshalDesignUpdateAttentionReportCannotApplyRequestBodyToHighbayDesignUpdateAttentionReportCannotApply(actual)
+			}
+			u := v.Attention
+			u.SetCannotApply((*highbay.DesignUpdateAttentionReportBranchCannotApply)(obj))
+			v.Attention = u
+		}
+	}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
 
 	return v, nil
 }

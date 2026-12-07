@@ -59,6 +59,10 @@ type ReviseChangeRequestBody struct {
 	// list, even with zero Stories. A project with a go.mod refuses an omitted
 	// op_id when that revision has no design. Highbay reads no file.
 	StoryRefreshOpID *string `form:"story_refresh_op_id,omitempty" json:"story_refresh_op_id,omitempty" xml:"story_refresh_op_id,omitempty"`
+	// Assigned update_id from take_design_update when this evaluated revision
+	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+	// with it.
+	DesignUpdateID *string `form:"design_update_id,omitempty" json:"design_update_id,omitempty" xml:"design_update_id,omitempty"`
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
 	Analysis *CP1RevisionAnalysisRequestBody `form:"analysis,omitempty" json:"analysis,omitempty" xml:"analysis,omitempty"`
@@ -514,6 +518,15 @@ type RestoreDesignRevisionRequestBody struct {
 	TargetRevision *string `form:"target_revision,omitempty" json:"target_revision,omitempty" xml:"target_revision,omitempty"`
 	// Retry key for this restore.
 	IdempotencyKey *string `form:"idempotency_key,omitempty" json:"idempotency_key,omitempty" xml:"idempotency_key,omitempty"`
+}
+
+// ReportDesignUpdateAttentionRequestBody is the type of the "highbay" service
+// "report_design_update_attention" endpoint HTTP request body.
+type ReportDesignUpdateAttentionRequestBody struct {
+	// Revision named by the assignment.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Why the assigned update is waiting for the person.
+	Attention *DesignUpdateAttentionReportRequestBody `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
 }
 
 // ProposeChangeResponseBody is the type of the "highbay" service
@@ -2403,6 +2416,20 @@ type RestoreDesignRevisionResponseBody struct {
 	Input InputResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
 	Status StatusResponseBody `form:"status" json:"status" xml:"status"`
+}
+
+// TakeDesignUpdateResponseBody is the type of the "highbay" service
+// "take_design_update" endpoint HTTP response body.
+type TakeDesignUpdateResponseBody struct {
+	// Whether the Architect can apply an update now.
+	Work DesignUpdateWorkResponseBody `form:"work" json:"work" xml:"work"`
+}
+
+// ReportDesignUpdateAttentionResponseBody is the type of the "highbay" service
+// "report_design_update_attention" endpoint HTTP response body.
+type ReportDesignUpdateAttentionResponseBody struct {
+	// Identifier of the saved Design update.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 }
 
 // GoldenPathForbiddenResponseBody is the type of the "highbay" service
@@ -7968,6 +7995,155 @@ type RestoreDesignRevisionForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// TakeDesignUpdateNotFoundResponseBody is the type of the "highbay" service
+// "take_design_update" endpoint HTTP response body for the "not_found" error.
+type TakeDesignUpdateNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TakeDesignUpdateConflictResponseBody is the type of the "highbay" service
+// "take_design_update" endpoint HTTP response body for the "conflict" error.
+type TakeDesignUpdateConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TakeDesignUpdateUnprocessableResponseBody is the type of the "highbay"
+// service "take_design_update" endpoint HTTP response body for the
+// "unprocessable" error.
+type TakeDesignUpdateUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TakeDesignUpdateForbiddenResponseBody is the type of the "highbay" service
+// "take_design_update" endpoint HTTP response body for the "forbidden" error.
+type TakeDesignUpdateForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportDesignUpdateAttentionNotFoundResponseBody is the type of the "highbay"
+// service "report_design_update_attention" endpoint HTTP response body for the
+// "not_found" error.
+type ReportDesignUpdateAttentionNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportDesignUpdateAttentionConflictResponseBody is the type of the "highbay"
+// service "report_design_update_attention" endpoint HTTP response body for the
+// "conflict" error.
+type ReportDesignUpdateAttentionConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportDesignUpdateAttentionUnprocessableResponseBody is the type of the
+// "highbay" service "report_design_update_attention" endpoint HTTP response
+// body for the "unprocessable" error.
+type ReportDesignUpdateAttentionUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportDesignUpdateAttentionForbiddenResponseBody is the type of the
+// "highbay" service "report_design_update_attention" endpoint HTTP response
+// body for the "forbidden" error.
+type ReportDesignUpdateAttentionForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // AmbiguityQuestionResponseBody is used to define fields on response body
 // types.
 type AmbiguityQuestionResponseBody struct {
@@ -8989,7 +9165,8 @@ type WorkspaceChangeResponseBody struct {
 // WorkspaceWaitingItemResponseBody is used to define fields on response body
 // types.
 type WorkspaceWaitingItemResponseBody struct {
-	// The proposal, design question, agent request, or passing verdict.
+	// The proposal, design question, Design update, agent request, or passing
+	// verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
 }
 
@@ -9011,6 +9188,19 @@ type WorkspaceQuestionResponseBody struct {
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// The exact question the user is being asked.
 	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
+	// Identifier of the change with this proposal.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Plain-English summary of the proposed revision.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// The exact proposed revision being reviewed.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// WorkspaceDesignUpdateResponseBody is used to define fields on response body
+// types.
+type WorkspaceDesignUpdateResponseBody struct {
+	// Design update to open on the addressed change.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 	// Identifier of the change with this proposal.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Plain-English summary of the proposed revision.
@@ -10303,6 +10493,32 @@ type StudioDesignDocRefItemResponseBody struct {
 	Target string `form:"target" json:"target" xml:"target"`
 }
 
+// DesignUpdateAssignmentIdleResponseBody is used to define fields on response
+// body types.
+type DesignUpdateAssignmentIdleResponseBody struct {
+}
+
+// DesignUpdateAcknowledgedResponseBody is used to define fields on response
+// body types.
+type DesignUpdateAcknowledgedResponseBody struct {
+	// Identifier of the saved Design update.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+}
+
+// DesignUpdateWorkApplyingResponseBody is used to define fields on response
+// body types.
+type DesignUpdateWorkApplyingResponseBody struct {
+	// Identifier of the accepted update to apply.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+	// Current revision on which to prepare the result.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Local, private folder containing the prepared source to apply in the
+	// Architect's draft.
+	InputDirectory string `form:"input_directory" json:"input_directory" xml:"input_directory"`
+	// Local JSON file with the person's exact accepted input.
+	AcceptedInputPath string `form:"accepted_input_path" json:"accepted_input_path" xml:"accepted_input_path"`
+}
+
 // CP1AnalysisRequestBody is used to define fields on request body types.
 type CP1AnalysisRequestBody struct {
 	// Describe what changes for the user in one or two short sentences. Ground the
@@ -10652,6 +10868,20 @@ type FromRevisionRequestBody struct {
 type FromUpdateRequestBody struct {
 	// Identifier of the accepted edit.
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+}
+
+// DesignUpdateAttentionReportOpenedQuestionRequestBody is used to define
+// fields on request body types.
+type DesignUpdateAttentionReportOpenedQuestionRequestBody struct {
+	// Question ID on the current proposal.
+	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
+}
+
+// DesignUpdateAttentionReportCannotApplyRequestBody is used to define fields
+// on request body types.
+type DesignUpdateAttentionReportCannotApplyRequestBody struct {
+	// Reason and what the person can do next.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // AnswerRequestBody holds exactly one of its branch values.
@@ -12825,6 +13055,411 @@ func (u *ContextRequestBody) UnmarshalJSON(data []byte) error {
 			string(ContextRequestBodyKindReviseAnswers),
 			string(ContextRequestBodyKindArchitectureElement),
 			string(ContextRequestBodyKindStoryFlow),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateAttentionReportRequestBody holds exactly one of its branch values.
+type DesignUpdateAttentionReportRequestBody struct {
+	kind           DesignUpdateAttentionReportRequestBodyKind
+	openedQuestion *DesignUpdateAttentionReportOpenedQuestionRequestBody
+	cannotApply    *DesignUpdateAttentionReportCannotApplyRequestBody
+}
+
+// DesignUpdateAttentionReportRequestBodyKind records which DesignUpdateAttentionReportRequestBody branch is selected.
+type DesignUpdateAttentionReportRequestBodyKind string
+
+const (
+	// DesignUpdateAttentionReportRequestBodyKindOpenedQuestion identifies the opened_question branch.
+	DesignUpdateAttentionReportRequestBodyKindOpenedQuestion DesignUpdateAttentionReportRequestBodyKind = "opened_question"
+	// DesignUpdateAttentionReportRequestBodyKindCannotApply identifies the cannot_apply branch.
+	DesignUpdateAttentionReportRequestBodyKindCannotApply DesignUpdateAttentionReportRequestBodyKind = "cannot_apply"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateAttentionReportRequestBody) Kind() DesignUpdateAttentionReportRequestBodyKind {
+	return u.kind
+}
+
+// NewDesignUpdateAttentionReportRequestBodyOpenedQuestion constructs DesignUpdateAttentionReportRequestBody with the opened_question branch set.
+func NewDesignUpdateAttentionReportRequestBodyOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestionRequestBody) DesignUpdateAttentionReportRequestBody {
+	return DesignUpdateAttentionReportRequestBody{
+		kind:           DesignUpdateAttentionReportRequestBodyKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// AsOpenedQuestion returns the value when the opened_question branch is selected.
+func (u DesignUpdateAttentionReportRequestBody) AsOpenedQuestion() (_ *DesignUpdateAttentionReportOpenedQuestionRequestBody, ok bool) {
+	if u.kind != DesignUpdateAttentionReportRequestBodyKindOpenedQuestion {
+		return
+	}
+	return u.openedQuestion, true
+}
+
+// SetOpenedQuestion selects the opened_question branch and stores v.
+func (u *DesignUpdateAttentionReportRequestBody) SetOpenedQuestion(v *DesignUpdateAttentionReportOpenedQuestionRequestBody) {
+	*u = DesignUpdateAttentionReportRequestBody{
+		kind:           DesignUpdateAttentionReportRequestBodyKindOpenedQuestion,
+		openedQuestion: v,
+	}
+}
+
+// NewDesignUpdateAttentionReportRequestBodyCannotApply constructs DesignUpdateAttentionReportRequestBody with the cannot_apply branch set.
+func NewDesignUpdateAttentionReportRequestBodyCannotApply(v *DesignUpdateAttentionReportCannotApplyRequestBody) DesignUpdateAttentionReportRequestBody {
+	return DesignUpdateAttentionReportRequestBody{
+		kind:        DesignUpdateAttentionReportRequestBodyKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// AsCannotApply returns the value when the cannot_apply branch is selected.
+func (u DesignUpdateAttentionReportRequestBody) AsCannotApply() (_ *DesignUpdateAttentionReportCannotApplyRequestBody, ok bool) {
+	if u.kind != DesignUpdateAttentionReportRequestBodyKindCannotApply {
+		return
+	}
+	return u.cannotApply, true
+}
+
+// SetCannotApply selects the cannot_apply branch and stores v.
+func (u *DesignUpdateAttentionReportRequestBody) SetCannotApply(v *DesignUpdateAttentionReportCannotApplyRequestBody) {
+	*u = DesignUpdateAttentionReportRequestBody{
+		kind:        DesignUpdateAttentionReportRequestBodyKindCannotApply,
+		cannotApply: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateAttentionReportRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateAttentionReportRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion),
+			string(DesignUpdateAttentionReportRequestBodyKindCannotApply),
+		})
+	case DesignUpdateAttentionReportRequestBodyKindOpenedQuestion:
+		if u.openedQuestion == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReportRequestBody")
+		}
+		return u.openedQuestion, nil
+	case DesignUpdateAttentionReportRequestBodyKindCannotApply:
+		if u.cannotApply == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateAttentionReportRequestBody")
+		}
+		return u.cannotApply, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion),
+			string(DesignUpdateAttentionReportRequestBodyKindCannotApply),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateAttentionReportRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignUpdateAttentionReportRequestBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateAttentionReportRequestBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignUpdateAttentionReportRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion):
+		var v *DesignUpdateAttentionReportOpenedQuestionRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpenedQuestion(v)
+	case string(DesignUpdateAttentionReportRequestBodyKindCannotApply):
+		var v *DesignUpdateAttentionReportCannotApplyRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCannotApply(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignUpdateAttentionReportRequestBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignUpdateAttentionReportRequestBodyKindOpenedQuestion),
+			string(DesignUpdateAttentionReportRequestBodyKindCannotApply),
+		})
+	}
+	return nil
+}
+
+// DesignUpdateWorkResponseBody holds exactly one of its branch values.
+type DesignUpdateWorkResponseBody struct {
+	kind     DesignUpdateWorkResponseBodyKind
+	idle     *DesignUpdateAssignmentIdleResponseBody
+	waiting  *DesignUpdateAcknowledgedResponseBody
+	applying *DesignUpdateWorkApplyingResponseBody
+}
+
+// DesignUpdateWorkResponseBodyKind records which DesignUpdateWorkResponseBody branch is selected.
+type DesignUpdateWorkResponseBodyKind string
+
+const (
+	// DesignUpdateWorkResponseBodyKindIdle identifies the idle branch.
+	DesignUpdateWorkResponseBodyKindIdle DesignUpdateWorkResponseBodyKind = "idle"
+	// DesignUpdateWorkResponseBodyKindWaiting identifies the waiting branch.
+	DesignUpdateWorkResponseBodyKindWaiting DesignUpdateWorkResponseBodyKind = "waiting"
+	// DesignUpdateWorkResponseBodyKindApplying identifies the applying branch.
+	DesignUpdateWorkResponseBodyKindApplying DesignUpdateWorkResponseBodyKind = "applying"
+)
+
+// Kind returns the selected branch.
+func (u DesignUpdateWorkResponseBody) Kind() DesignUpdateWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignUpdateWorkResponseBodyIdle constructs DesignUpdateWorkResponseBody with the idle branch set.
+func NewDesignUpdateWorkResponseBodyIdle(v *DesignUpdateAssignmentIdleResponseBody) DesignUpdateWorkResponseBody {
+	return DesignUpdateWorkResponseBody{
+		kind: DesignUpdateWorkResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u DesignUpdateWorkResponseBody) AsIdle() (_ *DesignUpdateAssignmentIdleResponseBody, ok bool) {
+	if u.kind != DesignUpdateWorkResponseBodyKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *DesignUpdateWorkResponseBody) SetIdle(v *DesignUpdateAssignmentIdleResponseBody) {
+	*u = DesignUpdateWorkResponseBody{
+		kind: DesignUpdateWorkResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// NewDesignUpdateWorkResponseBodyWaiting constructs DesignUpdateWorkResponseBody with the waiting branch set.
+func NewDesignUpdateWorkResponseBodyWaiting(v *DesignUpdateAcknowledgedResponseBody) DesignUpdateWorkResponseBody {
+	return DesignUpdateWorkResponseBody{
+		kind:    DesignUpdateWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u DesignUpdateWorkResponseBody) AsWaiting() (_ *DesignUpdateAcknowledgedResponseBody, ok bool) {
+	if u.kind != DesignUpdateWorkResponseBodyKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *DesignUpdateWorkResponseBody) SetWaiting(v *DesignUpdateAcknowledgedResponseBody) {
+	*u = DesignUpdateWorkResponseBody{
+		kind:    DesignUpdateWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewDesignUpdateWorkResponseBodyApplying constructs DesignUpdateWorkResponseBody with the applying branch set.
+func NewDesignUpdateWorkResponseBodyApplying(v *DesignUpdateWorkApplyingResponseBody) DesignUpdateWorkResponseBody {
+	return DesignUpdateWorkResponseBody{
+		kind:     DesignUpdateWorkResponseBodyKindApplying,
+		applying: v,
+	}
+}
+
+// AsApplying returns the value when the applying branch is selected.
+func (u DesignUpdateWorkResponseBody) AsApplying() (_ *DesignUpdateWorkApplyingResponseBody, ok bool) {
+	if u.kind != DesignUpdateWorkResponseBodyKindApplying {
+		return
+	}
+	return u.applying, true
+}
+
+// SetApplying selects the applying branch and stores v.
+func (u *DesignUpdateWorkResponseBody) SetApplying(v *DesignUpdateWorkApplyingResponseBody) {
+	*u = DesignUpdateWorkResponseBody{
+		kind:     DesignUpdateWorkResponseBodyKindApplying,
+		applying: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignUpdateWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignUpdateWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(DesignUpdateWorkResponseBodyKindIdle),
+			string(DesignUpdateWorkResponseBodyKindWaiting),
+			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	case DesignUpdateWorkResponseBodyKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateWorkResponseBody")
+		}
+		return u.idle, nil
+	case DesignUpdateWorkResponseBodyKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateWorkResponseBody")
+		}
+		return u.waiting, nil
+	case DesignUpdateWorkResponseBodyKindApplying:
+		if u.applying == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateWorkResponseBody")
+		}
+		return u.applying, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(DesignUpdateWorkResponseBodyKindIdle),
+			string(DesignUpdateWorkResponseBodyKindWaiting),
+			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignUpdateWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("DesignUpdateWorkResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "DesignUpdateWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignUpdateWorkResponseBodyKindIdle):
+		var v *DesignUpdateAssignmentIdleResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
+	case string(DesignUpdateWorkResponseBodyKindWaiting):
+		var v *DesignUpdateAcknowledgedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(DesignUpdateWorkResponseBodyKindApplying):
+		var v *DesignUpdateWorkApplyingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetApplying(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "DesignUpdateWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(DesignUpdateWorkResponseBodyKindIdle),
+			string(DesignUpdateWorkResponseBodyKindWaiting),
+			string(DesignUpdateWorkResponseBodyKindApplying),
 		})
 	}
 	return nil
@@ -15947,11 +16582,12 @@ func (u *TestsResponseBody) UnmarshalJSON(data []byte) error {
 
 // WorkspaceRequestResponseBody holds exactly one of its branch values.
 type WorkspaceRequestResponseBody struct {
-	kind     WorkspaceRequestResponseBodyKind
-	proposal *WorkspaceProposalResponseBody
-	question *WorkspaceQuestionResponseBody
-	agent    *WorkspaceAgentRequestResponseBody
-	verdict  *WorkspaceVerdictResponseBody
+	kind         WorkspaceRequestResponseBodyKind
+	proposal     *WorkspaceProposalResponseBody
+	question     *WorkspaceQuestionResponseBody
+	designUpdate *WorkspaceDesignUpdateResponseBody
+	agent        *WorkspaceAgentRequestResponseBody
+	verdict      *WorkspaceVerdictResponseBody
 }
 
 // WorkspaceRequestResponseBodyKind records which WorkspaceRequestResponseBody branch is selected.
@@ -15962,6 +16598,8 @@ const (
 	WorkspaceRequestResponseBodyKindProposal WorkspaceRequestResponseBodyKind = "proposal"
 	// WorkspaceRequestResponseBodyKindQuestion identifies the question branch.
 	WorkspaceRequestResponseBodyKindQuestion WorkspaceRequestResponseBodyKind = "question"
+	// WorkspaceRequestResponseBodyKindDesignUpdate identifies the design_update branch.
+	WorkspaceRequestResponseBodyKindDesignUpdate WorkspaceRequestResponseBodyKind = "design_update"
 	// WorkspaceRequestResponseBodyKindAgent identifies the agent branch.
 	WorkspaceRequestResponseBodyKindAgent WorkspaceRequestResponseBodyKind = "agent"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
@@ -16018,6 +16656,30 @@ func (u *WorkspaceRequestResponseBody) SetQuestion(v *WorkspaceQuestionResponseB
 	*u = WorkspaceRequestResponseBody{
 		kind:     WorkspaceRequestResponseBodyKindQuestion,
 		question: v,
+	}
+}
+
+// NewWorkspaceRequestResponseBodyDesignUpdate constructs WorkspaceRequestResponseBody with the design_update branch set.
+func NewWorkspaceRequestResponseBodyDesignUpdate(v *WorkspaceDesignUpdateResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:         WorkspaceRequestResponseBodyKindDesignUpdate,
+		designUpdate: v,
+	}
+}
+
+// AsDesignUpdate returns the value when the design_update branch is selected.
+func (u WorkspaceRequestResponseBody) AsDesignUpdate() (_ *WorkspaceDesignUpdateResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindDesignUpdate {
+		return
+	}
+	return u.designUpdate, true
+}
+
+// SetDesignUpdate selects the design_update branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetDesignUpdate(v *WorkspaceDesignUpdateResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:         WorkspaceRequestResponseBodyKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
@@ -16083,6 +16745,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceRequestResponseBodyKindProposal),
 			string(WorkspaceRequestResponseBodyKindQuestion),
+			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
@@ -16096,6 +16759,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.question, nil
+	case WorkspaceRequestResponseBodyKindDesignUpdate:
+		if u.designUpdate == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.designUpdate, nil
 	case WorkspaceRequestResponseBodyKindAgent:
 		if u.agent == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
@@ -16110,6 +16778,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceRequestResponseBodyKindProposal),
 			string(WorkspaceRequestResponseBodyKindQuestion),
+			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
@@ -16159,6 +16828,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetQuestion(v)
+	case string(WorkspaceRequestResponseBodyKindDesignUpdate):
+		var v *WorkspaceDesignUpdateResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignUpdate(v)
 	case string(WorkspaceRequestResponseBodyKindAgent):
 		var v *WorkspaceAgentRequestResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -16178,6 +16853,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceRequestResponseBodyKindProposal),
 			string(WorkspaceRequestResponseBodyKindQuestion),
+			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
@@ -19781,6 +20457,54 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdateItem) *Restor
 			u.SetCancelled((*DesignUpdateCancelledResponseBody)(obj))
 			body.Status = u
 		}
+	}
+	return body
+}
+
+// NewTakeDesignUpdateResponseBody builds the HTTP response body from the
+// result of the "take_design_update" endpoint of the "highbay" service.
+func NewTakeDesignUpdateResponseBody(res *highbay.DesignUpdateAssignment) *TakeDesignUpdateResponseBody {
+	body := &TakeDesignUpdateResponseBody{}
+	if res.Work.Kind() != "" {
+		switch string(res.Work.Kind()) {
+		case "idle":
+			actual, _ := res.Work.AsIdle()
+			var obj *DesignUpdateAssignmentIdleResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateAssignmentIdleToDesignUpdateAssignmentIdleResponseBody(actual)
+			}
+			u := body.Work
+			u.SetIdle((*DesignUpdateAssignmentIdleResponseBody)(obj))
+			body.Work = u
+		case "waiting":
+			actual, _ := res.Work.AsWaiting()
+			var obj *DesignUpdateAcknowledgedResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateAcknowledgedToDesignUpdateAcknowledgedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetWaiting((*DesignUpdateAcknowledgedResponseBody)(obj))
+			body.Work = u
+		case "applying":
+			actual, _ := res.Work.AsApplying()
+			var obj *DesignUpdateWorkApplyingResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateWorkApplyingToDesignUpdateWorkApplyingResponseBody(actual)
+			}
+			u := body.Work
+			u.SetApplying((*DesignUpdateWorkApplyingResponseBody)(obj))
+			body.Work = u
+		}
+	}
+	return body
+}
+
+// NewReportDesignUpdateAttentionResponseBody builds the HTTP response body
+// from the result of the "report_design_update_attention" endpoint of the
+// "highbay" service.
+func NewReportDesignUpdateAttentionResponseBody(res *highbay.DesignUpdateAcknowledged) *ReportDesignUpdateAttentionResponseBody {
+	body := &ReportDesignUpdateAttentionResponseBody{
+		UpdateID: res.UpdateID,
 	}
 	return body
 }
@@ -24139,6 +24863,123 @@ func NewRestoreDesignRevisionForbiddenResponseBody(res *goa.ServiceError) *Resto
 	return body
 }
 
+// NewTakeDesignUpdateNotFoundResponseBody builds the HTTP response body from
+// the result of the "take_design_update" endpoint of the "highbay" service.
+func NewTakeDesignUpdateNotFoundResponseBody(res *goa.ServiceError) *TakeDesignUpdateNotFoundResponseBody {
+	body := &TakeDesignUpdateNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTakeDesignUpdateConflictResponseBody builds the HTTP response body from
+// the result of the "take_design_update" endpoint of the "highbay" service.
+func NewTakeDesignUpdateConflictResponseBody(res *goa.ServiceError) *TakeDesignUpdateConflictResponseBody {
+	body := &TakeDesignUpdateConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTakeDesignUpdateUnprocessableResponseBody builds the HTTP response body
+// from the result of the "take_design_update" endpoint of the "highbay"
+// service.
+func NewTakeDesignUpdateUnprocessableResponseBody(res *goa.ServiceError) *TakeDesignUpdateUnprocessableResponseBody {
+	body := &TakeDesignUpdateUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTakeDesignUpdateForbiddenResponseBody builds the HTTP response body from
+// the result of the "take_design_update" endpoint of the "highbay" service.
+func NewTakeDesignUpdateForbiddenResponseBody(res *goa.ServiceError) *TakeDesignUpdateForbiddenResponseBody {
+	body := &TakeDesignUpdateForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReportDesignUpdateAttentionNotFoundResponseBody builds the HTTP response
+// body from the result of the "report_design_update_attention" endpoint of the
+// "highbay" service.
+func NewReportDesignUpdateAttentionNotFoundResponseBody(res *goa.ServiceError) *ReportDesignUpdateAttentionNotFoundResponseBody {
+	body := &ReportDesignUpdateAttentionNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReportDesignUpdateAttentionConflictResponseBody builds the HTTP response
+// body from the result of the "report_design_update_attention" endpoint of the
+// "highbay" service.
+func NewReportDesignUpdateAttentionConflictResponseBody(res *goa.ServiceError) *ReportDesignUpdateAttentionConflictResponseBody {
+	body := &ReportDesignUpdateAttentionConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReportDesignUpdateAttentionUnprocessableResponseBody builds the HTTP
+// response body from the result of the "report_design_update_attention"
+// endpoint of the "highbay" service.
+func NewReportDesignUpdateAttentionUnprocessableResponseBody(res *goa.ServiceError) *ReportDesignUpdateAttentionUnprocessableResponseBody {
+	body := &ReportDesignUpdateAttentionUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReportDesignUpdateAttentionForbiddenResponseBody builds the HTTP response
+// body from the result of the "report_design_update_attention" endpoint of the
+// "highbay" service.
+func NewReportDesignUpdateAttentionForbiddenResponseBody(res *goa.ServiceError) *ReportDesignUpdateAttentionForbiddenResponseBody {
+	body := &ReportDesignUpdateAttentionForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewProposeChangePayload builds a highbay service propose_change endpoint
 // payload.
 func NewProposeChangePayload(body *ProposeChangeRequestBody) *highbay.ProposeChangePayload {
@@ -24161,6 +25002,7 @@ func NewReviseChangePayload(body *ReviseChangeRequestBody) *highbay.ReviseChange
 		Prompt:           *body.Prompt,
 		RevisionNote:     *body.RevisionNote,
 		StoryRefreshOpID: body.StoryRefreshOpID,
+		DesignUpdateID:   body.DesignUpdateID,
 	}
 	v.Analysis = unmarshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis(body.Analysis)
 
@@ -25023,6 +25865,47 @@ func NewRestoreDesignRevisionPayload(body *RestoreDesignRevisionRequestBody, cha
 	return v
 }
 
+// NewTakeDesignUpdatePayload builds a highbay service take_design_update
+// endpoint payload.
+func NewTakeDesignUpdatePayload(changeID string) *highbay.TakeDesignUpdatePayload {
+	v := &highbay.TakeDesignUpdatePayload{}
+	v.ChangeID = changeID
+
+	return v
+}
+
+// NewReportDesignUpdateAttentionPayload builds a highbay service
+// report_design_update_attention endpoint payload.
+func NewReportDesignUpdateAttentionPayload(body *ReportDesignUpdateAttentionRequestBody, changeID string, updateID string) *highbay.ReportDesignUpdateAttentionPayload {
+	v := &highbay.ReportDesignUpdateAttentionPayload{
+		RequestRevision: *body.RequestRevision,
+	}
+	switch string(body.Attention.Kind()) {
+	case "opened_question":
+		actual, _ := body.Attention.AsOpenedQuestion()
+		var obj *highbay.DesignUpdateAttentionReportBranchOpenedQuestion
+		if actual != nil {
+			obj = unmarshalDesignUpdateAttentionReportOpenedQuestionRequestBodyToHighbayDesignUpdateAttentionReportOpenedQuestion(actual)
+		}
+		u := v.Attention
+		u.SetOpenedQuestion((*highbay.DesignUpdateAttentionReportBranchOpenedQuestion)(obj))
+		v.Attention = u
+	case "cannot_apply":
+		actual, _ := body.Attention.AsCannotApply()
+		var obj *highbay.DesignUpdateAttentionReportBranchCannotApply
+		if actual != nil {
+			obj = unmarshalDesignUpdateAttentionReportCannotApplyRequestBodyToHighbayDesignUpdateAttentionReportCannotApply(actual)
+		}
+		u := v.Attention
+		u.SetCannotApply((*highbay.DesignUpdateAttentionReportBranchCannotApply)(obj))
+		v.Attention = u
+	}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+
+	return v
+}
+
 // ValidateProposeChangeRequestBody runs the validations defined on
 // ProposeChangeRequestBody
 func ValidateProposeChangeRequestBody(body *ProposeChangeRequestBody) (err error) {
@@ -25060,6 +25943,11 @@ func ValidateReviseChangeRequestBody(body *ReviseChangeRequestBody) (err error) 
 	}
 	if body.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+	}
+	if body.DesignUpdateID != nil {
+		if utf8.RuneCountInString(*body.DesignUpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_update_id", *body.DesignUpdateID, utf8.RuneCountInString(*body.DesignUpdateID), 1, true))
+		}
 	}
 	if body.Analysis != nil {
 		if err2 := validateCP1RevisionAnalysisRequestBody(body.Analysis, "body.analysis"); err2 != nil {
@@ -25998,6 +26886,47 @@ func ValidateRestoreDesignRevisionRequestBody(body *RestoreDesignRevisionRequest
 		if utf8.RuneCountInString(*body.IdempotencyKey) > 128 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", *body.IdempotencyKey, utf8.RuneCountInString(*body.IdempotencyKey), 128, false))
 		}
+	}
+	return
+}
+
+// ValidateReportDesignUpdateAttentionRequestBody runs the validations defined
+// on ReportDesignUpdateAttentionRequestBody
+func ValidateReportDesignUpdateAttentionRequestBody(body *ReportDesignUpdateAttentionRequestBody) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	if body.Attention != nil {
+
+		if err2 := body.Attention.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Attention.Kind()) {
+			case "opened_question":
+				actual, _ := body.Attention.AsOpenedQuestion()
+				if actual != nil {
+					if err2 := validateDesignUpdateAttentionReportOpenedQuestionRequestBody(actual, "body.attention.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "cannot_apply":
+				actual, _ := body.Attention.AsCannotApply()
+				if actual != nil {
+					if err2 := validateDesignUpdateAttentionReportCannotApplyRequestBody(actual, "body.attention.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -27561,6 +28490,64 @@ func validateFromUpdateRequestBody(body *FromUpdateRequestBody, path string) (er
 	if body.UpdateID != nil {
 		if utf8.RuneCountInString(*body.UpdateID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDesignUpdateAttentionReportOpenedQuestionRequestBody runs the
+// validations defined on DesignUpdateAttentionReportOpened_question
+func ValidateDesignUpdateAttentionReportOpenedQuestionRequestBody(body *DesignUpdateAttentionReportOpenedQuestionRequestBody) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	return
+}
+
+// validateDesignUpdateAttentionReportOpenedQuestionRequestBody checks
+// DesignUpdateAttentionReportOpened_question and reports errors using the path
+// supplied by its caller
+func validateDesignUpdateAttentionReportOpenedQuestionRequestBody(body *DesignUpdateAttentionReportOpenedQuestionRequestBody, path string) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDesignUpdateAttentionReportCannotApplyRequestBody runs the
+// validations defined on DesignUpdateAttentionReportCannot_apply
+func ValidateDesignUpdateAttentionReportCannotApplyRequestBody(body *DesignUpdateAttentionReportCannotApplyRequestBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	return
+}
+
+// validateDesignUpdateAttentionReportCannotApplyRequestBody checks
+// DesignUpdateAttentionReportCannot_apply and reports errors using the path
+// supplied by its caller
+func validateDesignUpdateAttentionReportCannotApplyRequestBody(body *DesignUpdateAttentionReportCannotApplyRequestBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
 		}
 	}
 	return

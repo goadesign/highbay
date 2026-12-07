@@ -518,6 +518,22 @@ func RefreshStoryResultCodec() tools.JSONCodec[*RefreshStoryResult] {
 	}
 }
 
+// ReportDesignUpdateAttentionPayloadCodec returns a fresh codec for *ReportDesignUpdateAttentionPayload.
+func ReportDesignUpdateAttentionPayloadCodec() tools.JSONCodec[*ReportDesignUpdateAttentionPayload] {
+	return tools.JSONCodec[*ReportDesignUpdateAttentionPayload]{
+		ToJSON:   MarshalReportDesignUpdateAttentionPayload,
+		FromJSON: UnmarshalReportDesignUpdateAttentionPayload,
+	}
+}
+
+// ReportDesignUpdateAttentionResultCodec returns a fresh codec for *ReportDesignUpdateAttentionResult.
+func ReportDesignUpdateAttentionResultCodec() tools.JSONCodec[*ReportDesignUpdateAttentionResult] {
+	return tools.JSONCodec[*ReportDesignUpdateAttentionResult]{
+		ToJSON:   MarshalReportDesignUpdateAttentionResult,
+		FromJSON: UnmarshalReportDesignUpdateAttentionResult,
+	}
+}
+
 // ReportTestsFinishedPayloadCodec returns a fresh codec for *ReportTestsFinishedPayload.
 func ReportTestsFinishedPayloadCodec() tools.JSONCodec[*ReportTestsFinishedPayload] {
 	return tools.JSONCodec[*ReportTestsFinishedPayload]{
@@ -611,6 +627,22 @@ func SubmitDesignReviewResultCodec() tools.JSONCodec[*SubmitDesignReviewResult] 
 	return tools.JSONCodec[*SubmitDesignReviewResult]{
 		ToJSON:   MarshalSubmitDesignReviewResult,
 		FromJSON: UnmarshalSubmitDesignReviewResult,
+	}
+}
+
+// TakeDesignUpdatePayloadCodec returns a fresh codec for *TakeDesignUpdatePayload.
+func TakeDesignUpdatePayloadCodec() tools.JSONCodec[*TakeDesignUpdatePayload] {
+	return tools.JSONCodec[*TakeDesignUpdatePayload]{
+		ToJSON:   MarshalTakeDesignUpdatePayload,
+		FromJSON: UnmarshalTakeDesignUpdatePayload,
+	}
+}
+
+// TakeDesignUpdateResultCodec returns a fresh codec for *TakeDesignUpdateResult.
+func TakeDesignUpdateResultCodec() tools.JSONCodec[*TakeDesignUpdateResult] {
+	return tools.JSONCodec[*TakeDesignUpdateResult]{
+		ToJSON:   MarshalTakeDesignUpdateResult,
+		FromJSON: UnmarshalTakeDesignUpdateResult,
 	}
 }
 
@@ -1501,6 +1533,32 @@ var (
 			return UnmarshalRefreshStoryResult(data)
 		},
 	}
+	// reportDesignUpdateAttentionPayloadCodec provides an untyped codec for *ReportDesignUpdateAttentionPayload.
+	reportDesignUpdateAttentionPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ReportDesignUpdateAttentionPayload); ok {
+				return MarshalReportDesignUpdateAttentionPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ReportDesignUpdateAttentionPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalReportDesignUpdateAttentionPayload(data)
+		},
+	}
+	// reportDesignUpdateAttentionResultCodec provides an untyped codec for *ReportDesignUpdateAttentionResult.
+	reportDesignUpdateAttentionResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ReportDesignUpdateAttentionResult); ok {
+				return MarshalReportDesignUpdateAttentionResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ReportDesignUpdateAttentionResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalReportDesignUpdateAttentionResult(data)
+		},
+	}
 	// reportTestsFinishedPayloadCodec provides an untyped codec for *ReportTestsFinishedPayload.
 	reportTestsFinishedPayloadCodec = tools.JSONCodec[any]{
 		ToJSON: func(v any) ([]byte, error) {
@@ -1655,6 +1713,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalSubmitDesignReviewResult(data)
+		},
+	}
+	// takeDesignUpdatePayloadCodec provides an untyped codec for *TakeDesignUpdatePayload.
+	takeDesignUpdatePayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*TakeDesignUpdatePayload); ok {
+				return MarshalTakeDesignUpdatePayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *TakeDesignUpdatePayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalTakeDesignUpdatePayload(data)
+		},
+	}
+	// takeDesignUpdateResultCodec provides an untyped codec for *TakeDesignUpdateResult.
+	takeDesignUpdateResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*TakeDesignUpdateResult); ok {
+				return MarshalTakeDesignUpdateResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *TakeDesignUpdateResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalTakeDesignUpdateResult(data)
 		},
 	}
 	// updateDependenciesPayloadCodec provides an untyped codec for *UpdateDependenciesPayload.
@@ -11561,7 +11645,7 @@ var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Optional agreed revision, waiting proposal, or proposal_revision of the waived review on change_id.",
+		Description: "Exact saved revision on change_id. Omit to open the latest revision.",
 	},
 }
 var getStudioSnapshotResultFields = []tools.FieldMetadata{
@@ -20890,6 +20974,94 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
 	},
 }
+var reportDesignUpdateAttentionPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card owning the update.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Saved Design update to act on.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Revision named by the assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Why the assigned update is waiting for the person.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"opened_question",
+			"cannot_apply",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "An existing question the person needs to answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Question ID on the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "opened_question",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "A concrete constraint preventing the edit from being applied as asked.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Reason and what the person can do next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "cannot_apply",
+			},
+		},
+	},
+}
+var reportDesignUpdateAttentionResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The update whose next step requires the person's input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the saved Design update.",
+	},
+}
 var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
@@ -23093,6 +23265,11 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 		Description: "op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_update_id")},
+		JSONType:    "string",
+		Description: "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis")},
 		JSONType:    "object",
 		Description: "Your analysis of the revised prompt against the current card and the target's current design.",
@@ -25204,6 +25381,124 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 }
+var takeDesignUpdatePayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card with an accepted Design update.",
+	},
+}
+var takeDesignUpdateResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The oldest available Design update or a reason the change has no work to take.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "Whether the Architect can apply an update now.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"idle",
+			"waiting",
+			"applying",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "There is no Design update waiting for the Architect.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "idle",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The update whose next step requires the person's input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "waiting",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the saved Design update.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "waiting",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The update assigned to the Architect against an exact revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Identifier of the accepted update to apply.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Current revision on which to prepare the result.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("input_directory")},
+		JSONType:    "string",
+		Description: "Local, private folder containing the prepared source to apply in the Architect's draft.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("accepted_input_path")},
+		JSONType:    "string",
+		Description: "Local JSON file with the person's exact accepted input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+}
 var updateDependenciesPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
@@ -27067,6 +27362,40 @@ func enrichRefreshStoryResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichReportDesignUpdateAttentionPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(reportDesignUpdateAttentionPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichReportDesignUpdateAttentionResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(reportDesignUpdateAttentionResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichReportTestsFinishedPayloadValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -27249,6 +27578,40 @@ func enrichSubmitDesignReviewResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(submitDesignReviewResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichTakeDesignUpdatePayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(takeDesignUpdatePayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichTakeDesignUpdateResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(takeDesignUpdateResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -29312,6 +29675,68 @@ func invalidRefreshStoryResultFieldTypeError(err error) error {
 		nil,
 	)
 }
+func invalidReportDesignUpdateAttentionPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ReportDesignUpdateAttentionPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(reportDesignUpdateAttentionPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidReportDesignUpdateAttentionResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ReportDesignUpdateAttentionResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(reportDesignUpdateAttentionResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
 func invalidReportTestsFinishedPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -29664,6 +30089,68 @@ func invalidSubmitDesignReviewResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(submitDesignReviewResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidTakeDesignUpdatePayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "TakeDesignUpdatePayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(takeDesignUpdatePayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidTakeDesignUpdateResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "TakeDesignUpdateResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(takeDesignUpdateResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -34529,6 +35016,132 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 	return out, nil
 }
 
+// MarshalReportDesignUpdateAttentionPayload serializes *ReportDesignUpdateAttentionPayload into JSON.
+func MarshalReportDesignUpdateAttentionPayload(v *ReportDesignUpdateAttentionPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("reportDesignUpdateAttentionPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ReportDesignUpdateAttentionPayloadTransport
+	out = &toolhttp.ReportDesignUpdateAttentionPayloadTransport{
+		ChangeID:        &in.ChangeID,
+		UpdateID:        &in.UpdateID,
+		RequestRevision: &in.RequestRevision,
+	}
+	var attentionValue toolhttp.DesignUpdateAttentionReport
+	switch string(in.Attention.Kind()) {
+	case "opened_question":
+		actual, _ := in.Attention.AsOpenedQuestion()
+		var obj *toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionReportOpenedQuestionToDesignUpdateAttentionReportOpenedQuestionTransport(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := in.Attention.AsCannotApply()
+		var obj *toolhttp.DesignUpdateAttentionReportCannotApplyTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionReportCannotApplyToDesignUpdateAttentionReportCannotApplyTransport(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*toolhttp.DesignUpdateAttentionReportCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	out.Attention = &attentionValue
+	return json.Marshal(out)
+}
+
+// UnmarshalReportDesignUpdateAttentionPayload deserializes JSON into *ReportDesignUpdateAttentionPayload.
+func UnmarshalReportDesignUpdateAttentionPayload(data []byte) (*ReportDesignUpdateAttentionPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("reportDesignUpdateAttentionPayload JSON is empty")
+	}
+	var tv toolhttp.ReportDesignUpdateAttentionPayloadTransport
+	if err := validateReportDesignUpdateAttentionPayloadJSON(data); err != nil {
+		return nil, invalidReportDesignUpdateAttentionPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidReportDesignUpdateAttentionPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateReportDesignUpdateAttentionPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichReportDesignUpdateAttentionPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ReportDesignUpdateAttentionPayload
+	out = &ReportDesignUpdateAttentionPayload{
+		ChangeID:        *in.ChangeID,
+		UpdateID:        *in.UpdateID,
+		RequestRevision: *in.RequestRevision,
+	}
+	switch string(in.Attention.Kind()) {
+	case "opened_question":
+		actual, _ := in.Attention.AsOpenedQuestion()
+		var obj *DesignUpdateAttentionReportOpenedQuestion
+		if actual != nil {
+			obj = decodeDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(actual)
+		}
+		u := out.Attention
+		u.SetOpenedQuestion((*DesignUpdateAttentionReportOpenedQuestion)(obj))
+		out.Attention = u
+	case "cannot_apply":
+		actual, _ := in.Attention.AsCannotApply()
+		var obj *DesignUpdateAttentionReportCannotApply
+		if actual != nil {
+			obj = decodeDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(actual)
+		}
+		u := out.Attention
+		u.SetCannotApply((*DesignUpdateAttentionReportCannotApply)(obj))
+		out.Attention = u
+	}
+	return out, nil
+}
+
+// MarshalReportDesignUpdateAttentionResult serializes *ReportDesignUpdateAttentionResult into JSON.
+func MarshalReportDesignUpdateAttentionResult(v *ReportDesignUpdateAttentionResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("reportDesignUpdateAttentionResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ReportDesignUpdateAttentionResultTransport
+	out = &toolhttp.ReportDesignUpdateAttentionResultTransport{
+		UpdateID: &in.UpdateID,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalReportDesignUpdateAttentionResult deserializes JSON into *ReportDesignUpdateAttentionResult.
+func UnmarshalReportDesignUpdateAttentionResult(data []byte) (*ReportDesignUpdateAttentionResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("reportDesignUpdateAttentionResult JSON is empty")
+	}
+	var tv toolhttp.ReportDesignUpdateAttentionResultTransport
+	if err := validateReportDesignUpdateAttentionResultJSON(data); err != nil {
+		return nil, invalidReportDesignUpdateAttentionResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidReportDesignUpdateAttentionResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateReportDesignUpdateAttentionResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichReportDesignUpdateAttentionResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ReportDesignUpdateAttentionResult
+	out = &ReportDesignUpdateAttentionResult{
+		UpdateID: *in.UpdateID,
+	}
+	return out, nil
+}
+
 // MarshalReportTestsFinishedPayload serializes *ReportTestsFinishedPayload into JSON.
 func MarshalReportTestsFinishedPayload(v *ReportTestsFinishedPayload) ([]byte, error) {
 	if v == nil {
@@ -34845,6 +35458,7 @@ func MarshalReviseChangePayload(v *ReviseChangePayload) ([]byte, error) {
 		Prompt:           &in.Prompt,
 		RevisionNote:     &in.RevisionNote,
 		StoryRefreshOpID: in.StoryRefreshOpID,
+		DesignUpdateID:   in.DesignUpdateID,
 	}
 	out.Analysis = encodeCP1RevisionAnalysisToCP1RevisionAnalysisTransport(in.Analysis)
 	return json.Marshal(out)
@@ -34876,6 +35490,7 @@ func UnmarshalReviseChangePayload(data []byte) (*ReviseChangePayload, error) {
 		Prompt:           *in.Prompt,
 		RevisionNote:     *in.RevisionNote,
 		StoryRefreshOpID: in.StoryRefreshOpID,
+		DesignUpdateID:   in.DesignUpdateID,
 	}
 	out.Analysis = decodeCP1RevisionAnalysisTransportToCP1RevisionAnalysis(in.Analysis)
 	return out, nil
@@ -35387,6 +36002,142 @@ func UnmarshalSubmitDesignReviewResult(data []byte) (*SubmitDesignReviewResult, 
 			continue
 		}
 		out.Findings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+	}
+	return out, nil
+}
+
+// MarshalTakeDesignUpdatePayload serializes *TakeDesignUpdatePayload into JSON.
+func MarshalTakeDesignUpdatePayload(v *TakeDesignUpdatePayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("takeDesignUpdatePayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.TakeDesignUpdatePayloadTransport
+	out = &toolhttp.TakeDesignUpdatePayloadTransport{
+		ChangeID: &in.ChangeID,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalTakeDesignUpdatePayload deserializes JSON into *TakeDesignUpdatePayload.
+func UnmarshalTakeDesignUpdatePayload(data []byte) (*TakeDesignUpdatePayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("takeDesignUpdatePayload JSON is empty")
+	}
+	var tv toolhttp.TakeDesignUpdatePayloadTransport
+	if err := validateTakeDesignUpdatePayloadJSON(data); err != nil {
+		return nil, invalidTakeDesignUpdatePayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidTakeDesignUpdatePayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateTakeDesignUpdatePayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichTakeDesignUpdatePayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *TakeDesignUpdatePayload
+	out = &TakeDesignUpdatePayload{
+		ChangeID: *in.ChangeID,
+	}
+	return out, nil
+}
+
+// MarshalTakeDesignUpdateResult serializes *TakeDesignUpdateResult into JSON.
+func MarshalTakeDesignUpdateResult(v *TakeDesignUpdateResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("takeDesignUpdateResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.TakeDesignUpdateResultTransport
+	out = &toolhttp.TakeDesignUpdateResultTransport{}
+	var workValue toolhttp.DesignUpdateWork
+	switch string(in.Work.Kind()) {
+	case "idle":
+		actual, _ := in.Work.AsIdle()
+		var obj *toolhttp.DesignUpdateAssignmentIdleTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAssignmentIdleToDesignUpdateAssignmentIdleTransport(actual)
+		}
+		u := workValue
+		u.SetIdle((*toolhttp.DesignUpdateAssignmentIdleTransport)(obj))
+		workValue = u
+	case "waiting":
+		actual, _ := in.Work.AsWaiting()
+		var obj *toolhttp.DesignUpdateAcknowledgedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAcknowledgedToDesignUpdateAcknowledgedTransport(actual)
+		}
+		u := workValue
+		u.SetWaiting((*toolhttp.DesignUpdateAcknowledgedTransport)(obj))
+		workValue = u
+	case "applying":
+		actual, _ := in.Work.AsApplying()
+		var obj *toolhttp.DesignUpdateWorkApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(actual)
+		}
+		u := workValue
+		u.SetApplying((*toolhttp.DesignUpdateWorkApplyingTransport)(obj))
+		workValue = u
+	}
+	out.Work = &workValue
+	return json.Marshal(out)
+}
+
+// UnmarshalTakeDesignUpdateResult deserializes JSON into *TakeDesignUpdateResult.
+func UnmarshalTakeDesignUpdateResult(data []byte) (*TakeDesignUpdateResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("takeDesignUpdateResult JSON is empty")
+	}
+	var tv toolhttp.TakeDesignUpdateResultTransport
+	if err := validateTakeDesignUpdateResultJSON(data); err != nil {
+		return nil, invalidTakeDesignUpdateResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidTakeDesignUpdateResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateTakeDesignUpdateResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichTakeDesignUpdateResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *TakeDesignUpdateResult
+	out = &TakeDesignUpdateResult{}
+	switch string(in.Work.Kind()) {
+	case "idle":
+		actual, _ := in.Work.AsIdle()
+		var obj *DesignUpdateAssignmentIdle
+		if actual != nil {
+			obj = decodeDesignUpdateAssignmentIdleTransportToDesignUpdateAssignmentIdle(actual)
+		}
+		u := out.Work
+		u.SetIdle((*DesignUpdateAssignmentIdle)(obj))
+		out.Work = u
+	case "waiting":
+		actual, _ := in.Work.AsWaiting()
+		var obj *DesignUpdateAcknowledged
+		if actual != nil {
+			obj = decodeDesignUpdateAcknowledgedTransportToDesignUpdateAcknowledged(actual)
+		}
+		u := out.Work
+		u.SetWaiting((*DesignUpdateAcknowledged)(obj))
+		out.Work = u
+	case "applying":
+		actual, _ := in.Work.AsApplying()
+		var obj *DesignUpdateWorkApplying
+		if actual != nil {
+			obj = decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(actual)
+		}
+		u := out.Work
+		u.SetApplying((*DesignUpdateWorkApplying)(obj))
+		out.Work = u
 	}
 	return out, nil
 }
@@ -36607,6 +37358,46 @@ func validateRecordDissentResponseResultJSON(data []byte) error {
 		return err
 	}
 	return validateProposeChangeResultSkepticFindingItemTransportJSONValue("", root, "")
+}
+
+// validateTakeDesignUpdatePayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateTakeDesignUpdatePayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateTakeDesignUpdatePayloadJSONValue("", root, "")
+}
+
+// validateTakeDesignUpdateResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateTakeDesignUpdateResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateTakeDesignUpdateResultJSONValue("", root, "")
+}
+
+// validateReportDesignUpdateAttentionPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateReportDesignUpdateAttentionPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateReportDesignUpdateAttentionPayloadJSONValue("", root, "")
+}
+
+// validateReportDesignUpdateAttentionResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateReportDesignUpdateAttentionResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateTakeDesignUpdateResultDesignUpdateAcknowledgedTransportJSONValue("", root, "")
 }
 
 // readStrictToolJSON checks the complete JSON document for malformed text and
@@ -39564,6 +40355,13 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "design_update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.",
+			); err != nil {
+				return err
+			}
 		case "prompt":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -39596,6 +40394,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 			return unknownJSONFieldError(path, key, []string{
 				"analysis",
 				"change_id",
+				"design_update_id",
 				"prompt",
 				"request_revision",
 				"revision_note",
@@ -46851,7 +47650,7 @@ func validateGetStudioSnapshotPayloadJSONValue(path string, value any, descripti
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional agreed revision, waiting proposal, or proposal_revision of the waived review on change_id.",
+				typed[key], "Exact saved revision on change_id. Omit to open the latest revision.",
 			); err != nil {
 				return err
 			}
@@ -51252,6 +52051,376 @@ func validateRecordDissentResponsePayloadJSONValue(path string, value any, descr
 				"finding_id",
 				"reason",
 				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTakeDesignUpdatePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTakeDesignUpdatePayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card with an accepted Design update.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTakeDesignUpdateResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTakeDesignUpdateResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "work":
+			if err := validateTakeDesignUpdateResultRootWorkJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the Architect can apply an update now.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"work",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTakeDesignUpdateResultRootWorkJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTakeDesignUpdateResultRootWorkJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"idle", "waiting", "applying"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "idle":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "waiting":
+		return validateTakeDesignUpdateResultDesignUpdateAcknowledgedTransportJSONValue(path, branch, "")
+	case "applying":
+		return validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(path, branch, "The update assigned to the Architect against an exact revision.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"idle", "waiting", "applying"})
+	}
+}
+
+// validateTakeDesignUpdateResultDesignUpdateAcknowledgedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTakeDesignUpdateResultDesignUpdateAcknowledgedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the saved Design update.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepted_input_path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local JSON file with the person's exact accepted input.",
+			); err != nil {
+				return err
+			}
+		case "input_directory":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local, private folder containing the prepared source to apply in the Architect's draft.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current revision on which to prepare the result.",
+			); err != nil {
+				return err
+			}
+		case "update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the accepted update to apply.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepted_input_path",
+				"input_directory",
+				"request_revision",
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportDesignUpdateAttentionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportDesignUpdateAttentionPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attention":
+			if err := validateReportDesignUpdateAttentionPayloadRootAttentionJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the assigned update is waiting for the person.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card owning the update.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Revision named by the assignment.",
+			); err != nil {
+				return err
+			}
+		case "update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved Design update to act on.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attention",
+				"change_id",
+				"request_revision",
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportDesignUpdateAttentionPayloadRootAttentionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportDesignUpdateAttentionPayloadRootAttentionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"opened_question", "cannot_apply"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "opened_question":
+		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue(path, branch, "An existing question the person needs to answer.")
+	case "cannot_apply":
+		return validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue(path, branch, "A concrete constraint preventing the edit from being applied as asked.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"opened_question", "cannot_apply"})
+	}
+}
+
+// validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportOpenedQuestionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Question ID on the current proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportDesignUpdateAttentionPayloadDesignUpdateAttentionReportCannotApplyTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reason and what the person can do next.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
 			})
 		}
 	}
@@ -56060,6 +57229,34 @@ func encodeCP1AnalysisExampleToCP1AnalysisExampleTransport(v *CP1AnalysisExample
 
 	return res
 }
+func decodeDesignUpdateAttentionReportOpenedQuestionTransportToDesignUpdateAttentionReportOpenedQuestion(v *toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport) *DesignUpdateAttentionReportOpenedQuestion {
+	res := &DesignUpdateAttentionReportOpenedQuestion{
+		QuestionID: *v.QuestionID,
+	}
+
+	return res
+}
+func decodeDesignUpdateAttentionReportCannotApplyTransportToDesignUpdateAttentionReportCannotApply(v *toolhttp.DesignUpdateAttentionReportCannotApplyTransport) *DesignUpdateAttentionReportCannotApply {
+	res := &DesignUpdateAttentionReportCannotApply{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+func encodeDesignUpdateAttentionReportOpenedQuestionToDesignUpdateAttentionReportOpenedQuestionTransport(v *DesignUpdateAttentionReportOpenedQuestion) *toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport {
+	res := &toolhttp.DesignUpdateAttentionReportOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+	}
+
+	return res
+}
+func encodeDesignUpdateAttentionReportCannotApplyToDesignUpdateAttentionReportCannotApplyTransport(v *DesignUpdateAttentionReportCannotApply) *toolhttp.DesignUpdateAttentionReportCannotApplyTransport {
+	res := &toolhttp.DesignUpdateAttentionReportCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
 func decodeVerificationReviewTransportToVerificationReview(v *toolhttp.VerificationReviewTransport) *VerificationReview {
 	res := &VerificationReview{}
 	switch string(v.StoryContext.Kind()) {
@@ -56573,6 +57770,50 @@ func encodeSkepticRecheckInputToSkepticRecheckInputTransport(v *SkepticRecheckIn
 	}
 	outcome := toolhttp.SkepticRecheckOutcomeTransport(v.Outcome)
 	res.Outcome = &outcome
+
+	return res
+}
+func decodeDesignUpdateAssignmentIdleTransportToDesignUpdateAssignmentIdle(v *toolhttp.DesignUpdateAssignmentIdleTransport) *DesignUpdateAssignmentIdle {
+	res := &DesignUpdateAssignmentIdle{}
+
+	return res
+}
+func decodeDesignUpdateAcknowledgedTransportToDesignUpdateAcknowledged(v *toolhttp.DesignUpdateAcknowledgedTransport) *DesignUpdateAcknowledged {
+	res := &DesignUpdateAcknowledged{
+		UpdateID: *v.UpdateID,
+	}
+
+	return res
+}
+func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *toolhttp.DesignUpdateWorkApplyingTransport) *DesignUpdateWorkApplying {
+	res := &DesignUpdateWorkApplying{
+		UpdateID:          *v.UpdateID,
+		RequestRevision:   *v.RequestRevision,
+		InputDirectory:    *v.InputDirectory,
+		AcceptedInputPath: *v.AcceptedInputPath,
+	}
+
+	return res
+}
+func encodeDesignUpdateAssignmentIdleToDesignUpdateAssignmentIdleTransport(v *DesignUpdateAssignmentIdle) *toolhttp.DesignUpdateAssignmentIdleTransport {
+	res := &toolhttp.DesignUpdateAssignmentIdleTransport{}
+
+	return res
+}
+func encodeDesignUpdateAcknowledgedToDesignUpdateAcknowledgedTransport(v *DesignUpdateAcknowledged) *toolhttp.DesignUpdateAcknowledgedTransport {
+	res := &toolhttp.DesignUpdateAcknowledgedTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *DesignUpdateWorkApplying) *toolhttp.DesignUpdateWorkApplyingTransport {
+	res := &toolhttp.DesignUpdateWorkApplyingTransport{
+		UpdateID:          &v.UpdateID,
+		RequestRevision:   &v.RequestRevision,
+		InputDirectory:    &v.InputDirectory,
+		AcceptedInputPath: &v.AcceptedInputPath,
+	}
 
 	return res
 }

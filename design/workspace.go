@@ -73,13 +73,22 @@ var WorkspaceVerdict = Type("WorkspaceVerdict", func() {
 	Required("started_at", "run_id")
 })
 
+// WorkspaceDesignUpdate identifies a Design update that needs the project owner.
+var WorkspaceDesignUpdate = Type("WorkspaceDesignUpdate", func() {
+	Description("A saved Design update awaiting the person's input on the current proposal.")
+	Extend(WorkspaceProposal)
+	Attribute("update_id", String, "Design update to open on the addressed change.")
+	Required("update_id")
+})
+
 // WorkspaceWaitingItem carries one actual request for the user's attention.
 var WorkspaceWaitingItem = Type("WorkspaceWaitingItem", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal, design question, agent request, or passing verdict.", func() {
+	OneOf("request", "The proposal, design question, Design update, agent request, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)
+		Attribute("design_update", WorkspaceDesignUpdate)
 		Attribute("agent", WorkspaceAgentRequest)
 		Attribute("verdict", WorkspaceVerdict)
 	})

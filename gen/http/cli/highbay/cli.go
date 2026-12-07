@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -347,6 +347,14 @@ func ParseEndpoint(
 		highbayRestoreDesignRevisionFlags        = flag.NewFlagSet("restore-design-revision", flag.ExitOnError)
 		highbayRestoreDesignRevisionBodyFlag     = new(cliStringFlag)
 		highbayRestoreDesignRevisionChangeIDFlag = new(cliStringFlag)
+
+		highbayTakeDesignUpdateFlags        = flag.NewFlagSet("take-design-update", flag.ExitOnError)
+		highbayTakeDesignUpdateChangeIDFlag = new(cliStringFlag)
+
+		highbayReportDesignUpdateAttentionFlags        = flag.NewFlagSet("report-design-update-attention", flag.ExitOnError)
+		highbayReportDesignUpdateAttentionBodyFlag     = new(cliStringFlag)
+		highbayReportDesignUpdateAttentionChangeIDFlag = new(cliStringFlag)
+		highbayReportDesignUpdateAttentionUpdateIDFlag = new(cliStringFlag)
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
@@ -440,6 +448,10 @@ func ParseEndpoint(
 	highbayUndoDesignUpdateFlags.Var(highbayUndoDesignUpdateUpdateIDFlag, "update-id", "Saved Design update to act on.")
 	highbayRestoreDesignRevisionFlags.Var(highbayRestoreDesignRevisionBodyFlag, "body", "")
 	highbayRestoreDesignRevisionFlags.Var(highbayRestoreDesignRevisionChangeIDFlag, "change-id", "Change Card holding the design to restore.")
+	highbayTakeDesignUpdateFlags.Var(highbayTakeDesignUpdateChangeIDFlag, "change-id", "Change Card with an accepted Design update.")
+	highbayReportDesignUpdateAttentionFlags.Var(highbayReportDesignUpdateAttentionBodyFlag, "body", "")
+	highbayReportDesignUpdateAttentionFlags.Var(highbayReportDesignUpdateAttentionChangeIDFlag, "change-id", "Change Card owning the update.")
+	highbayReportDesignUpdateAttentionFlags.Var(highbayReportDesignUpdateAttentionUpdateIDFlag, "update-id", "Saved Design update to act on.")
 
 	projectFlags.Usage = projectUsage
 	projectIdentityFlags.Usage = projectIdentityUsage
@@ -534,6 +546,8 @@ func ParseEndpoint(
 	highbayResolveDesignUpdateFlags.Usage = highbayResolveDesignUpdateUsage
 	highbayUndoDesignUpdateFlags.Usage = highbayUndoDesignUpdateUsage
 	highbayRestoreDesignRevisionFlags.Usage = highbayRestoreDesignRevisionUsage
+	highbayTakeDesignUpdateFlags.Usage = highbayTakeDesignUpdateUsage
+	highbayReportDesignUpdateAttentionFlags.Usage = highbayReportDesignUpdateAttentionUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
 		return nil, nil, err
@@ -845,6 +859,12 @@ func ParseEndpoint(
 			case "restore-design-revision":
 				epf = highbayRestoreDesignRevisionFlags
 
+			case "take-design-update":
+				epf = highbayTakeDesignUpdateFlags
+
+			case "report-design-update-attention":
+				epf = highbayReportDesignUpdateAttentionFlags
+
 			}
 
 		}
@@ -1118,6 +1138,12 @@ func ParseEndpoint(
 			case "restore-design-revision":
 				endpoint = c.RestoreDesignRevision()
 				data, err = highbayc.BuildRestoreDesignRevisionPayload(highbayRestoreDesignRevisionBodyFlag.value, highbayRestoreDesignRevisionChangeIDFlag.value)
+			case "take-design-update":
+				endpoint = c.TakeDesignUpdate()
+				data, err = highbayc.BuildTakeDesignUpdatePayload(highbayTakeDesignUpdateChangeIDFlag.value)
+			case "report-design-update-attention":
+				endpoint = c.ReportDesignUpdateAttention()
+				data, err = highbayc.BuildReportDesignUpdateAttentionPayload(highbayReportDesignUpdateAttentionBodyFlag.value, highbayReportDesignUpdateAttentionChangeIDFlag.value, highbayReportDesignUpdateAttentionUpdateIDFlag.value)
 			}
 		}
 	}
@@ -1386,7 +1412,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-build-queue: The user replaces the build queue's order on the views page. Highbay builds one change at a time: when no open build holds the queue and the queue is not paused, it starts the first queued change without a last_error at its pinned agreed revision, as start_build does. Confirming a change adds it to the end of the queue, or updates its pinned revision in place, and starting it removes it. Each listed change keeps its pinned revision, or pins its agreed revision when it was not queued; every listed change's last_error is cleared so the queue tries it again. Returns the change list, whose build_queue shows the result.`)
 	fmt.Fprintln(os.Stderr, `    set-build-paused: The user pauses or resumes the build queue on the views page. While paused, Highbay starts no queued change automatically; the open build and its agents keep working unless the user drops the build. Resuming lets the queue start its next change at once when no open build holds it. Returns the change list, whose build_paused shows the result.`)
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
-	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.`)
+	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 	fmt.Fprintln(os.Stderr, `    answer-decision: Save the person's answer to a Decision on the current proposal. The server refuses an answer to an older revision. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes. An exploratory choice or an answer in the person's own words asks the Architect to prepare a declared option for confirmation.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
@@ -1398,6 +1424,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    resolve-design-update: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.`)
 	fmt.Fprintln(os.Stderr, `    undo-design-update: Queue a reversal of one applied update while preserving edits accepted after it.`)
 	fmt.Fprintln(os.Stderr, `    restore-design-revision: Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.`)
+	fmt.Fprintln(os.Stderr, `    take-design-update: Take the oldest available Design update and prepare its source against the change's current revision. An update waiting for the person keeps later updates in order.`)
+	fmt.Fprintln(os.Stderr, `    report-design-update-attention: Record the question or constraint that keeps the Architect from applying the named update.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s highbay COMMAND --help\n", os.Args[0])
@@ -1467,7 +1495,7 @@ func highbayReviseChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay revise-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"ku0\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay revise-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U00010dd9\",\n               \"input_summary\": \"\U00090c97\",\n               \"prior_id\": \"p\",\n               \"scenario\": \"\U0007cc86\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U0003e8fb\",\n            \"\U0005bd4d\",\n            \"\U000ae368\"\n         ],\n         \"removed_example_ids\": [\n            \"xi\",\n            \"ug\"\n         ],\n         \"summary\": \"ku0\"\n      },\n      \"change_id\": \"Ad sed sit consectetur exercitationem.\",\n      \"design_update_id\": \"uq6\",\n      \"prompt\": \"Recusandae voluptatem.\",\n      \"request_revision\": \"Dolores consequatur dicta minus.\",\n      \"revision_note\": \"Qui commodi voluptatem est sed neque.\",\n      \"story_refresh_op_id\": \"Sint laborum neque dolor sit qui.\"\n   }'")
 }
 
 func highbayConfirmIntentUsage() {
@@ -2639,7 +2667,7 @@ func highbayGetStudioSnapshotUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.`)
+	fmt.Fprintln(os.Stderr, `Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
@@ -2868,4 +2896,44 @@ func highbayRestoreDesignRevisionUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restore-design-revision --body '{\n      \"base_revision\": \"r\",\n      \"idempotency_key\": \"a1\",\n      \"target_revision\": \"f\"\n   }' --change-id \"lof\"")
+}
+
+func highbayTakeDesignUpdateUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay take-design-update", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Take the oldest available Design update and prepare its source against the change's current revision. An update waiting for the person keeps later updates in order.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card with an accepted Design update.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay take-design-update --change-id \"pc\"")
+}
+
+func highbayReportDesignUpdateAttentionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay report-design-update-attention", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Record the question or constraint that keeps the Architect from applying the named update.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the update.`)
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: Saved Design update to act on.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay report-design-update-attention --body '{\n      \"attention\": {\n         \"kind\": \"opened_question\",\n         \"question_id\": \"3l\"\n      },\n      \"request_revision\": \"3\"\n   }' --change-id \"3g3\" --update-id \"h3\"")
 }

@@ -678,10 +678,10 @@ var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
 // studioMethods declares the System Studio HTTP and MCP endpoints on Service("highbay").
 func studioMethods() {
 	Method("get_studio_snapshot", func() {
-		Description("Return the evaluated design for repository HEAD, the agreed revision, the waiting proposal, or the accepted proposal whose review was waived.")
+		Description("Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.")
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
-			Attribute("request_revision", String, "Optional agreed revision, waiting proposal, or proposal_revision of the waived review on change_id.")
+			Attribute("request_revision", String, "Exact saved revision on change_id. Omit to open the latest revision.")
 		})
 		Result(StudioSnapshotResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")

@@ -658,8 +658,8 @@ type Service interface {
 	// observation. This read records no approval and changes no workflow state.
 	// Agents use get_verification instead.
 	ReviewVerification(context.Context, *GetVerificationPayload) (res *VerificationReviewResult, err error)
-	// Return the evaluated design for repository HEAD, the agreed revision, the
-	// waiting proposal, or the accepted proposal whose review was waived.
+	// Return the evaluated design for repository HEAD or an exact saved revision
+	// of a change, including previously applied Design updates.
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshotResult, err error)
 	// Save the person's answer to a Decision on the current proposal. The server
 	// refuses an answer to an older revision. Selecting an option authorizes its
@@ -703,6 +703,13 @@ type Service interface {
 	// Queue an earlier evaluated design as a further proposal on this change. An
 	// existing agreement and build remain readable at their original revisions.
 	RestoreDesignRevision(context.Context, *RestoreDesignRevisionPayload) (res *DesignUpdateItem, err error)
+	// Take the oldest available Design update and prepare its source against the
+	// change's current revision. An update waiting for the person keeps later
+	// updates in order.
+	TakeDesignUpdate(context.Context, *TakeDesignUpdatePayload) (res *DesignUpdateAssignment, err error)
+	// Record the question or constraint that keeps the Architect from applying the
+	// named update.
+	ReportDesignUpdateAttention(context.Context, *ReportDesignUpdateAttentionPayload) (res *DesignUpdateAcknowledged, err error)
 }
 
 // APIName is the name of the API as defined in the design.
@@ -719,7 +726,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [80]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision"}
+var MethodNames = [82]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1827,14 +1834,44 @@ type DesignSnapshot struct {
 	Files map[string]string
 }
 
+// DesignUpdateAcknowledged is the result type of the highbay service
+// report_design_update_attention method.
+type DesignUpdateAcknowledged struct {
+	// Identifier of the saved Design update.
+	UpdateID string
+}
+
 // The Architect is applying the edit in an isolated draft.
 type DesignUpdateApplying struct {
+}
+
+// DesignUpdateAssignment is the result type of the highbay service
+// take_design_update method.
+type DesignUpdateAssignment struct {
+	// Whether the Architect can apply an update now.
+	Work DesignUpdateWork
+}
+
+// There is no Design update waiting for the Architect.
+type DesignUpdateAssignmentIdle struct {
 }
 
 // An edit the Architect could not apply without the person's input.
 type DesignUpdateAttention struct {
 	// The reason the queue is waiting for a specific response.
 	Attention Attention
+}
+
+// A concrete constraint preventing the edit from being applied as asked.
+type DesignUpdateAttentionReportBranchCannotApply struct {
+	// Reason and what the person can do next.
+	Reason string
+}
+
+// An existing question the person needs to answer.
+type DesignUpdateAttentionReportBranchOpenedQuestion struct {
+	// Question ID on the current proposal.
+	QuestionID string
 }
 
 // The saved revision or previously accepted edit that supplied the document's
@@ -1871,6 +1908,19 @@ type DesignUpdateNotApplied struct {
 
 // The edit is saved and waiting for its turn.
 type DesignUpdatePending struct {
+}
+
+// The update assigned to the Architect against an exact revision.
+type DesignUpdateWorkBranchApplying struct {
+	// Identifier of the accepted update to apply.
+	UpdateID string
+	// Current revision on which to prepare the result.
+	RequestRevision string
+	// Local, private folder containing the prepared source to apply in the
+	// Architect's draft.
+	InputDirectory string
+	// Local JSON file with the person's exact accepted input.
+	AcceptedInputPath string
 }
 
 // The Design updates saved for one change, ordered by acceptance.
@@ -2097,8 +2147,7 @@ type GetChangePayload struct {
 type GetStudioSnapshotPayload struct {
 	// Optional Change Card identifier; omit to read repository HEAD.
 	ChangeID *string
-	// Optional agreed revision, waiting proposal, or proposal_revision of the
-	// waived review on change_id.
+	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string
 }
 
@@ -2774,6 +2823,19 @@ type ReplacedBuild struct {
 	StartedAt string
 }
 
+// ReportDesignUpdateAttentionPayload is the payload type of the highbay
+// service report_design_update_attention method.
+type ReportDesignUpdateAttentionPayload struct {
+	// Change Card owning the update.
+	ChangeID string
+	// Saved Design update to act on.
+	UpdateID string
+	// Revision named by the assignment.
+	RequestRevision string
+	// Why the assigned update is waiting for the person.
+	Attention DesignUpdateAttentionReport
+}
+
 // ReportTestsFinishedPayload is the payload type of the highbay service
 // report_tests_finished method.
 type ReportTestsFinishedPayload struct {
@@ -2885,6 +2947,10 @@ type ReviseChangePayload struct {
 	// list, even with zero Stories. A project with a go.mod refuses an omitted
 	// op_id when that revision has no design. Highbay reads no file.
 	StoryRefreshOpID *string
+	// Assigned update_id from take_design_update when this evaluated revision
+	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+	// with it.
+	DesignUpdateID *string
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
 	Analysis *CP1RevisionAnalysis
@@ -4187,6 +4253,13 @@ type SubmittedBrief struct {
 	Outcomes *BriefOutcomes
 }
 
+// TakeDesignUpdatePayload is the payload type of the highbay service
+// take_design_update method.
+type TakeDesignUpdatePayload struct {
+	// Change Card with an accepted Design update.
+	ChangeID string
+}
+
 // TeamConversation is the result type of the highbay service
 // get_team_conversation method.
 type TeamConversation struct {
@@ -4959,6 +5032,18 @@ type WorkspaceChange struct {
 	State string
 }
 
+// A saved Design update awaiting the person's input on the current proposal.
+type WorkspaceDesignUpdate struct {
+	// Design update to open on the addressed change.
+	UpdateID string
+	// Identifier of the change with this proposal.
+	ChangeID string
+	// Plain-English summary of the proposed revision.
+	Summary string
+	// The exact proposed revision being reviewed.
+	RequestRevision string
+}
+
 // The exact started build holding the queue, with progress when it contains
 // service slices.
 type WorkspaceOpenBuild struct {
@@ -5049,7 +5134,8 @@ type WorkspaceVerdict struct {
 
 // One request for the project owner's attention.
 type WorkspaceWaitingItem struct {
-	// The proposal, design question, agent request, or passing verdict.
+	// The proposal, design question, Design update, agent request, or passing
+	// verdict.
 	Request WorkspaceRequest
 }
 
@@ -8040,6 +8126,23 @@ func validatejsonDesignSnapshotTransport(value *jsonDesignSnapshotTransport) (er
 	return err
 }
 
+// jsonDesignUpdateAcknowledgedTransport stores JSON fields until they have been validated.
+type jsonDesignUpdateAcknowledgedTransport struct {
+	// Identifier of the saved Design update.
+	UpdateID *string `json:"update_id"`
+}
+
+// validatejsonDesignUpdateAcknowledgedTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignUpdateAcknowledgedTransport(value *jsonDesignUpdateAcknowledgedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	return err
+}
+
 // jsonDesignUpdateApplyingTransport stores JSON fields until they have been validated.
 type jsonDesignUpdateApplyingTransport struct {
 }
@@ -8050,6 +8153,60 @@ func validatejsonDesignUpdateApplyingTransport(value *jsonDesignUpdateApplyingTr
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonDesignUpdateAssignmentIdleTransport stores JSON fields until they have been validated.
+type jsonDesignUpdateAssignmentIdleTransport struct {
+}
+
+// validatejsonDesignUpdateAssignmentIdleTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignUpdateAssignmentIdleTransport(value *jsonDesignUpdateAssignmentIdleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonDesignUpdateAssignmentTransport stores JSON fields until they have been validated.
+type jsonDesignUpdateAssignmentTransport struct {
+	// Whether the Architect can apply an update now.
+	Work *jsonDesignUpdateWorkTransport `json:"work"`
+}
+
+// validatejsonDesignUpdateAssignmentTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignUpdateAssignmentTransport(value *jsonDesignUpdateAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := validatejsonDesignUpdateAcknowledgedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applying":
+				actual, _ := value.Work.AsApplying()
+				if actual != nil {
+					if err2 := validatejsonDesignUpdateWorkBranchApplyingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return err
 }
 
@@ -8295,6 +8452,39 @@ func validatejsonDesignUpdatePendingTransport(value *jsonDesignUpdatePendingTran
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonDesignUpdateWorkBranchApplyingTransport stores JSON fields until they have been validated.
+type jsonDesignUpdateWorkBranchApplyingTransport struct {
+	// Identifier of the accepted update to apply.
+	UpdateID *string `json:"update_id"`
+	// Current revision on which to prepare the result.
+	RequestRevision *string `json:"request_revision"`
+	// Local, private folder containing the prepared source to apply in the
+	// Architect's draft.
+	InputDirectory *string `json:"input_directory"`
+	// Local JSON file with the person's exact accepted input.
+	AcceptedInputPath *string `json:"accepted_input_path"`
+}
+
+// validatejsonDesignUpdateWorkBranchApplyingTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignUpdateWorkBranchApplyingTransport(value *jsonDesignUpdateWorkBranchApplyingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.InputDirectory == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
+	}
+	if value.AcceptedInputPath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
 	return err
 }
 
@@ -10644,6 +10834,10 @@ type jsonReviseChangePayloadTransport struct {
 	// list, even with zero Stories. A project with a go.mod refuses an omitted
 	// op_id when that revision has no design. Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
+	// Assigned update_id from take_design_update when this evaluated revision
+	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+	// with it.
+	DesignUpdateID *string `json:"design_update_id,omitempty"`
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
 	Analysis *jsonCP1RevisionAnalysisTransport `json:"analysis"`
@@ -10668,6 +10862,11 @@ func validatejsonReviseChangePayloadTransport(value *jsonReviseChangePayloadTran
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
+	}
+	if value.DesignUpdateID != nil {
+		if utf8.RuneCountInString(*value.DesignUpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_update_id", *value.DesignUpdateID, utf8.RuneCountInString(*value.DesignUpdateID), 1, true))
+		}
 	}
 	if value.Analysis != nil {
 		if err2 := validatejsonCP1RevisionAnalysisTransport(value.Analysis); err2 != nil {
@@ -16807,6 +17006,38 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 	return err
 }
 
+// jsonWorkspaceDesignUpdateTransport stores JSON fields until they have been validated.
+type jsonWorkspaceDesignUpdateTransport struct {
+	// Design update to open on the addressed change.
+	UpdateID *string `json:"update_id"`
+	// Identifier of the change with this proposal.
+	ChangeID *string `json:"change_id"`
+	// Plain-English summary of the proposed revision.
+	Summary *string `json:"summary"`
+	// The exact proposed revision being reviewed.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// validatejsonWorkspaceDesignUpdateTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkspaceDesignUpdateTransport(value *jsonWorkspaceDesignUpdateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	return err
+}
+
 // jsonWorkspaceOpenBuildTransport stores JSON fields until they have been validated.
 type jsonWorkspaceOpenBuildTransport struct {
 	// The number of service slices whose checks passed; omitted when the build has
@@ -17066,7 +17297,8 @@ func validatejsonWorkspaceVerdictTransport(value *jsonWorkspaceVerdictTransport)
 
 // jsonWorkspaceWaitingItemTransport stores JSON fields until they have been validated.
 type jsonWorkspaceWaitingItemTransport struct {
-	// The proposal, design question, agent request, or passing verdict.
+	// The proposal, design question, Design update, agent request, or passing
+	// verdict.
 	Request *jsonWorkspaceRequestTransport `json:"request"`
 }
 
@@ -17095,6 +17327,13 @@ func validatejsonWorkspaceWaitingItemTransport(value *jsonWorkspaceWaitingItemTr
 				actual, _ := value.Request.AsQuestion()
 				if actual != nil {
 					if err2 := validatejsonWorkspaceQuestionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "design_update":
+				actual, _ := value.Request.AsDesignUpdate()
+				if actual != nil {
+					if err2 := validatejsonWorkspaceDesignUpdateTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -19005,6 +19244,19 @@ func validateDesignSnapshotOriginal(value *DesignSnapshot) (err error) {
 	return err
 }
 
+// validateDesignUpdateAssignmentOriginal checks the original typed value before JSON conversion.
+func validateDesignUpdateAssignmentOriginal(value *DesignUpdateAssignment) (err error) {
+	if value.Work.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "value"))
+	}
+
+	if err2 := value.Work.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	}
+
+	return err
+}
+
 // validateDiffPayloadOriginal checks the original typed value before JSON conversion.
 func validateDiffPayloadOriginal(value *DiffPayload) (err error) {
 	if value.Old == nil {
@@ -19689,6 +19941,11 @@ func validateReviseAnswersContextOriginal(value *ReviseAnswersContext) (err erro
 func validateReviseChangePayloadOriginal(value *ReviseChangePayload) (err error) {
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "value"))
+	}
+	if value.DesignUpdateID != nil {
+		if utf8.RuneCountInString(*value.DesignUpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.design_update_id", *value.DesignUpdateID, utf8.RuneCountInString(*value.DesignUpdateID), 1, true))
+		}
 	}
 	if value.Analysis != nil {
 		if err2 := validateCP1RevisionAnalysisOriginal(value.Analysis); err2 != nil {
@@ -23850,6 +24107,208 @@ func (u *jsonContextTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonDesignUpdateWorkTransport stores exactly one selected Goa OneOf branch.
+type jsonDesignUpdateWorkTransport struct {
+	kind     jsonDesignUpdateWorkTransportKind
+	Idle     *jsonDesignUpdateAssignmentIdleTransport
+	Waiting  *jsonDesignUpdateAcknowledgedTransport
+	Applying *jsonDesignUpdateWorkBranchApplyingTransport
+}
+
+// jsonDesignUpdateWorkTransportKind identifies the selected branch of jsonDesignUpdateWorkTransport.
+type jsonDesignUpdateWorkTransportKind string
+
+const (
+	jsonDesignUpdateWorkTransportKindIdle     jsonDesignUpdateWorkTransportKind = "idle"
+	jsonDesignUpdateWorkTransportKindWaiting  jsonDesignUpdateWorkTransportKind = "waiting"
+	jsonDesignUpdateWorkTransportKindApplying jsonDesignUpdateWorkTransportKind = "applying"
+)
+
+// Kind returns the selected branch.
+func (u jsonDesignUpdateWorkTransport) Kind() jsonDesignUpdateWorkTransportKind {
+	return u.kind
+}
+
+// newjsonDesignUpdateWorkTransportIdle creates jsonDesignUpdateWorkTransport with its idle branch selected.
+func newjsonDesignUpdateWorkTransportIdle(value *jsonDesignUpdateAssignmentIdleTransport) jsonDesignUpdateWorkTransport {
+	return jsonDesignUpdateWorkTransport{kind: jsonDesignUpdateWorkTransportKindIdle, Idle: value}
+}
+
+// AsIdle returns the idle branch when it is selected.
+func (u jsonDesignUpdateWorkTransport) AsIdle() (_ *jsonDesignUpdateAssignmentIdleTransport, ok bool) {
+	if u.kind != jsonDesignUpdateWorkTransportKindIdle {
+		return
+	}
+	return u.Idle, true
+}
+
+// SetIdle selects the idle branch.
+func (u *jsonDesignUpdateWorkTransport) SetIdle(value *jsonDesignUpdateAssignmentIdleTransport) {
+	u.kind = jsonDesignUpdateWorkTransportKindIdle
+	u.Idle = value
+}
+
+// newjsonDesignUpdateWorkTransportWaiting creates jsonDesignUpdateWorkTransport with its waiting branch selected.
+func newjsonDesignUpdateWorkTransportWaiting(value *jsonDesignUpdateAcknowledgedTransport) jsonDesignUpdateWorkTransport {
+	return jsonDesignUpdateWorkTransport{kind: jsonDesignUpdateWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u jsonDesignUpdateWorkTransport) AsWaiting() (_ *jsonDesignUpdateAcknowledgedTransport, ok bool) {
+	if u.kind != jsonDesignUpdateWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *jsonDesignUpdateWorkTransport) SetWaiting(value *jsonDesignUpdateAcknowledgedTransport) {
+	u.kind = jsonDesignUpdateWorkTransportKindWaiting
+	u.Waiting = value
+}
+
+// newjsonDesignUpdateWorkTransportApplying creates jsonDesignUpdateWorkTransport with its applying branch selected.
+func newjsonDesignUpdateWorkTransportApplying(value *jsonDesignUpdateWorkBranchApplyingTransport) jsonDesignUpdateWorkTransport {
+	return jsonDesignUpdateWorkTransport{kind: jsonDesignUpdateWorkTransportKindApplying, Applying: value}
+}
+
+// AsApplying returns the applying branch when it is selected.
+func (u jsonDesignUpdateWorkTransport) AsApplying() (_ *jsonDesignUpdateWorkBranchApplyingTransport, ok bool) {
+	if u.kind != jsonDesignUpdateWorkTransportKindApplying {
+		return
+	}
+	return u.Applying, true
+}
+
+// SetApplying selects the applying branch.
+func (u *jsonDesignUpdateWorkTransport) SetApplying(value *jsonDesignUpdateWorkBranchApplyingTransport) {
+	u.kind = jsonDesignUpdateWorkTransportKindApplying
+	u.Applying = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonDesignUpdateWorkTransport) Validate() error {
+	switch u.kind {
+	case jsonDesignUpdateWorkTransportKindIdle:
+		if u.Idle == nil {
+			return goa.MissingFieldError("value", "jsonDesignUpdateWorkTransport")
+		}
+		return nil
+	case jsonDesignUpdateWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "jsonDesignUpdateWorkTransport")
+		}
+		return nil
+	case jsonDesignUpdateWorkTransportKindApplying:
+		if u.Applying == nil {
+			return goa.MissingFieldError("value", "jsonDesignUpdateWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "jsonDesignUpdateWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonDesignUpdateWorkTransportKindIdle), string(jsonDesignUpdateWorkTransportKindWaiting), string(jsonDesignUpdateWorkTransportKindApplying)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonDesignUpdateWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonDesignUpdateWorkTransportKindIdle:
+		value = u.Idle
+	case jsonDesignUpdateWorkTransportKindWaiting:
+		value = u.Waiting
+	case jsonDesignUpdateWorkTransportKindApplying:
+		value = u.Applying
+	default:
+		return nil, fmt.Errorf("unexpected jsonDesignUpdateWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("jsonDesignUpdateWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonDesignUpdateWorkTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "jsonDesignUpdateWorkTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonDesignUpdateWorkTransportKindIdle):
+		var value *jsonDesignUpdateAssignmentIdleTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignUpdateWorkTransportKindIdle
+		u.Idle = value
+	case string(jsonDesignUpdateWorkTransportKindWaiting):
+		var value *jsonDesignUpdateAcknowledgedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignUpdateWorkTransportKindWaiting
+		u.Waiting = value
+	case string(jsonDesignUpdateWorkTransportKindApplying):
+		var value *jsonDesignUpdateWorkBranchApplyingTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignUpdateWorkTransportKindApplying
+		u.Applying = value
+	default:
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonDesignUpdateWorkTransportKindIdle), string(jsonDesignUpdateWorkTransportKindWaiting), string(jsonDesignUpdateWorkTransportKindApplying)})
+	}
+	return u.Validate()
+}
+
 // jsonFromTransport stores exactly one selected Goa OneOf branch.
 type jsonFromTransport struct {
 	kind     jsonFromTransportKind
@@ -26520,21 +26979,23 @@ func (u *jsonTestsTransport) UnmarshalJSON(data []byte) error {
 
 // jsonWorkspaceRequestTransport stores exactly one selected Goa OneOf branch.
 type jsonWorkspaceRequestTransport struct {
-	kind     jsonWorkspaceRequestTransportKind
-	Proposal *jsonWorkspaceProposalTransport
-	Question *jsonWorkspaceQuestionTransport
-	Agent    *jsonWorkspaceAgentRequestTransport
-	Verdict  *jsonWorkspaceVerdictTransport
+	kind         jsonWorkspaceRequestTransportKind
+	Proposal     *jsonWorkspaceProposalTransport
+	Question     *jsonWorkspaceQuestionTransport
+	DesignUpdate *jsonWorkspaceDesignUpdateTransport
+	Agent        *jsonWorkspaceAgentRequestTransport
+	Verdict      *jsonWorkspaceVerdictTransport
 }
 
 // jsonWorkspaceRequestTransportKind identifies the selected branch of jsonWorkspaceRequestTransport.
 type jsonWorkspaceRequestTransportKind string
 
 const (
-	jsonWorkspaceRequestTransportKindProposal jsonWorkspaceRequestTransportKind = "proposal"
-	jsonWorkspaceRequestTransportKindQuestion jsonWorkspaceRequestTransportKind = "question"
-	jsonWorkspaceRequestTransportKindAgent    jsonWorkspaceRequestTransportKind = "agent"
-	jsonWorkspaceRequestTransportKindVerdict  jsonWorkspaceRequestTransportKind = "verdict"
+	jsonWorkspaceRequestTransportKindProposal     jsonWorkspaceRequestTransportKind = "proposal"
+	jsonWorkspaceRequestTransportKindQuestion     jsonWorkspaceRequestTransportKind = "question"
+	jsonWorkspaceRequestTransportKindDesignUpdate jsonWorkspaceRequestTransportKind = "design_update"
+	jsonWorkspaceRequestTransportKindAgent        jsonWorkspaceRequestTransportKind = "agent"
+	jsonWorkspaceRequestTransportKindVerdict      jsonWorkspaceRequestTransportKind = "verdict"
 )
 
 // Kind returns the selected branch.
@@ -26578,6 +27039,25 @@ func (u jsonWorkspaceRequestTransport) AsQuestion() (_ *jsonWorkspaceQuestionTra
 func (u *jsonWorkspaceRequestTransport) SetQuestion(value *jsonWorkspaceQuestionTransport) {
 	u.kind = jsonWorkspaceRequestTransportKindQuestion
 	u.Question = value
+}
+
+// newjsonWorkspaceRequestTransportDesignUpdate creates jsonWorkspaceRequestTransport with its design_update branch selected.
+func newjsonWorkspaceRequestTransportDesignUpdate(value *jsonWorkspaceDesignUpdateTransport) jsonWorkspaceRequestTransport {
+	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindDesignUpdate, DesignUpdate: value}
+}
+
+// AsDesignUpdate returns the design_update branch when it is selected.
+func (u jsonWorkspaceRequestTransport) AsDesignUpdate() (_ *jsonWorkspaceDesignUpdateTransport, ok bool) {
+	if u.kind != jsonWorkspaceRequestTransportKindDesignUpdate {
+		return
+	}
+	return u.DesignUpdate, true
+}
+
+// SetDesignUpdate selects the design_update branch.
+func (u *jsonWorkspaceRequestTransport) SetDesignUpdate(value *jsonWorkspaceDesignUpdateTransport) {
+	u.kind = jsonWorkspaceRequestTransportKindDesignUpdate
+	u.DesignUpdate = value
 }
 
 // newjsonWorkspaceRequestTransportAgent creates jsonWorkspaceRequestTransport with its agent branch selected.
@@ -26631,6 +27111,11 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
 		}
 		return nil
+	case jsonWorkspaceRequestTransportKindDesignUpdate:
+		if u.DesignUpdate == nil {
+			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
+		}
+		return nil
 	case jsonWorkspaceRequestTransportKindAgent:
 		if u.Agent == nil {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
@@ -26644,7 +27129,7 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceRequestTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindVerdict)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindVerdict)})
 	}
 }
 
@@ -26659,6 +27144,8 @@ func (u jsonWorkspaceRequestTransport) MarshalJSON() ([]byte, error) {
 		value = u.Proposal
 	case jsonWorkspaceRequestTransportKindQuestion:
 		value = u.Question
+	case jsonWorkspaceRequestTransportKindDesignUpdate:
+		value = u.DesignUpdate
 	case jsonWorkspaceRequestTransportKindAgent:
 		value = u.Agent
 	case jsonWorkspaceRequestTransportKindVerdict:
@@ -26717,6 +27204,15 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceRequestTransportKindQuestion
 		u.Question = value
+	case string(jsonWorkspaceRequestTransportKindDesignUpdate):
+		var value *jsonWorkspaceDesignUpdateTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkspaceRequestTransportKindDesignUpdate
+		u.DesignUpdate = value
 	case string(jsonWorkspaceRequestTransportKindAgent):
 		var value *jsonWorkspaceAgentRequestTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -26736,7 +27232,7 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonWorkspaceRequestTransportKindVerdict
 		u.Verdict = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindVerdict)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindVerdict)})
 	}
 	return u.Validate()
 }
@@ -32833,6 +33329,83 @@ func DecodeDesignSnapshot(data []byte) (out *DesignSnapshot, err error) {
 	return out, nil
 }
 
+// EncodeDesignUpdateAcknowledged turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignUpdateAcknowledged(in *DesignUpdateAcknowledged) ([]byte, error) {
+	if err := checkDesignUpdateAcknowledgedValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignUpdateAcknowledged JSON: %w", err)
+	}
+	var body *jsonDesignUpdateAcknowledgedTransport
+	{
+		body = &jsonDesignUpdateAcknowledgedTransport{
+			UpdateID: &in.UpdateID,
+		}
+	}
+	if err := validatejsonDesignUpdateAcknowledgedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignUpdateAcknowledged JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignUpdateAcknowledged JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignUpdateAcknowledgedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignUpdateAcknowledgedValue(in *DesignUpdateAcknowledged) error {
+	if err := checkDesignUpdateAcknowledgedValue(in); err != nil {
+		return fmt.Errorf("validate DesignUpdateAcknowledged value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignUpdateAcknowledged")
+	}
+
+	var body *jsonDesignUpdateAcknowledgedTransport
+	{
+		body = &jsonDesignUpdateAcknowledgedTransport{
+			UpdateID: &in.UpdateID,
+		}
+	}
+	if err := validatejsonDesignUpdateAcknowledgedTransport(body); err != nil {
+		return fmt.Errorf("validate DesignUpdateAcknowledged value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignUpdateAcknowledged checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignUpdateAcknowledged(data []byte) (out *DesignUpdateAcknowledged, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAcknowledged JSON: %w", err)
+	}
+	if err := validateDesignUpdateAcknowledgedJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAcknowledged JSON: %w", err)
+	}
+	var body *jsonDesignUpdateAcknowledgedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAcknowledged JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignUpdateAcknowledged JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignUpdateAcknowledged JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignUpdateAcknowledgedTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignUpdateAcknowledged JSON: %w", err)
+	}
+	{
+		out = &DesignUpdateAcknowledged{
+			UpdateID: *body.UpdateID,
+		}
+	}
+	return out, nil
+}
+
 // EncodeDesignUpdateApplying turns a service value into JSON using the field names in the Goa design.
 func EncodeDesignUpdateApplying(in *DesignUpdateApplying) ([]byte, error) {
 	if err := checkDesignUpdateApplyingValue(in); err != nil {
@@ -32900,6 +33473,245 @@ func DecodeDesignUpdateApplying(data []byte) (out *DesignUpdateApplying, err err
 	}
 	{
 		out = &DesignUpdateApplying{}
+	}
+	return out, nil
+}
+
+// EncodeDesignUpdateAssignment turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignUpdateAssignment(in *DesignUpdateAssignment) ([]byte, error) {
+	if err := checkDesignUpdateAssignmentValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignUpdateAssignment JSON: %w", err)
+	}
+	if err := validateDesignUpdateAssignmentOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignUpdateAssignment value: %w", err)
+	}
+	var body *jsonDesignUpdateAssignmentTransport
+	{
+		body = &jsonDesignUpdateAssignmentTransport{}
+		var workValue jsonDesignUpdateWorkTransport
+		switch string(in.Work.Kind()) {
+		case "idle":
+			actual, _ := in.Work.AsIdle()
+			var obj *jsonDesignUpdateAssignmentIdleTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAssignmentIdleToDesignUpdateAssignmentIdleTransport(actual)
+			}
+			u := workValue
+			u.SetIdle((*jsonDesignUpdateAssignmentIdleTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *jsonDesignUpdateAcknowledgedTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAcknowledgedToDesignUpdateAcknowledgedTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*jsonDesignUpdateAcknowledgedTransport)(obj))
+			workValue = u
+		case "applying":
+			actual, _ := in.Work.AsApplying()
+			var obj *jsonDesignUpdateWorkBranchApplyingTransport
+			if actual != nil {
+				obj = encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(actual)
+			}
+			u := workValue
+			u.SetApplying((*jsonDesignUpdateWorkBranchApplyingTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+	}
+	if err := validatejsonDesignUpdateAssignmentTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignUpdateAssignment JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignUpdateAssignment JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignUpdateAssignmentValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignUpdateAssignmentValue(in *DesignUpdateAssignment) error {
+	if err := checkDesignUpdateAssignmentValue(in); err != nil {
+		return fmt.Errorf("validate DesignUpdateAssignment value: %w", err)
+	}
+	if err := validateDesignUpdateAssignmentOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignUpdateAssignment value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignUpdateAssignment")
+	}
+
+	var body *jsonDesignUpdateAssignmentTransport
+	{
+		body = &jsonDesignUpdateAssignmentTransport{}
+		var workValue jsonDesignUpdateWorkTransport
+		switch string(in.Work.Kind()) {
+		case "idle":
+			actual, _ := in.Work.AsIdle()
+			var obj *jsonDesignUpdateAssignmentIdleTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAssignmentIdleToDesignUpdateAssignmentIdleTransport(actual)
+			}
+			u := workValue
+			u.SetIdle((*jsonDesignUpdateAssignmentIdleTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *jsonDesignUpdateAcknowledgedTransport
+			if actual != nil {
+				obj = encodeDesignUpdateAcknowledgedToDesignUpdateAcknowledgedTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*jsonDesignUpdateAcknowledgedTransport)(obj))
+			workValue = u
+		case "applying":
+			actual, _ := in.Work.AsApplying()
+			var obj *jsonDesignUpdateWorkBranchApplyingTransport
+			if actual != nil {
+				obj = encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(actual)
+			}
+			u := workValue
+			u.SetApplying((*jsonDesignUpdateWorkBranchApplyingTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+	}
+	if err := validatejsonDesignUpdateAssignmentTransport(body); err != nil {
+		return fmt.Errorf("validate DesignUpdateAssignment value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignUpdateAssignment checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignUpdateAssignment(data []byte) (out *DesignUpdateAssignment, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAssignment JSON: %w", err)
+	}
+	if err := validateDesignUpdateAssignmentJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAssignment JSON: %w", err)
+	}
+	var body *jsonDesignUpdateAssignmentTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAssignment JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignUpdateAssignment JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignUpdateAssignment JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignUpdateAssignmentTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignUpdateAssignment JSON: %w", err)
+	}
+	{
+		out = &DesignUpdateAssignment{}
+		switch string(body.Work.Kind()) {
+		case "idle":
+			actual, _ := body.Work.AsIdle()
+			var obj *DesignUpdateAssignmentIdle
+			if actual != nil {
+				obj = decodeDesignUpdateAssignmentIdleTransportToDesignUpdateAssignmentIdle(actual)
+			}
+			u := out.Work
+			u.SetIdle((*DesignUpdateAssignmentIdle)(obj))
+			out.Work = u
+		case "waiting":
+			actual, _ := body.Work.AsWaiting()
+			var obj *DesignUpdateAcknowledged
+			if actual != nil {
+				obj = decodeDesignUpdateAcknowledgedTransportToDesignUpdateAcknowledged(actual)
+			}
+			u := out.Work
+			u.SetWaiting((*DesignUpdateAcknowledged)(obj))
+			out.Work = u
+		case "applying":
+			actual, _ := body.Work.AsApplying()
+			var obj *DesignUpdateWorkBranchApplying
+			if actual != nil {
+				obj = decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(actual)
+			}
+			u := out.Work
+			u.SetApplying((*DesignUpdateWorkBranchApplying)(obj))
+			out.Work = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignUpdateAssignmentIdle turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignUpdateAssignmentIdle(in *DesignUpdateAssignmentIdle) ([]byte, error) {
+	if err := checkDesignUpdateAssignmentIdleValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	var body *jsonDesignUpdateAssignmentIdleTransport
+	{
+		body = &jsonDesignUpdateAssignmentIdleTransport{}
+	}
+	if err := validatejsonDesignUpdateAssignmentIdleTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignUpdateAssignmentIdleValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignUpdateAssignmentIdleValue(in *DesignUpdateAssignmentIdle) error {
+	if err := checkDesignUpdateAssignmentIdleValue(in); err != nil {
+		return fmt.Errorf("validate DesignUpdateAssignmentIdle value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignUpdateAssignmentIdle")
+	}
+
+	var body *jsonDesignUpdateAssignmentIdleTransport
+	{
+		body = &jsonDesignUpdateAssignmentIdleTransport{}
+	}
+	if err := validatejsonDesignUpdateAssignmentIdleTransport(body); err != nil {
+		return fmt.Errorf("validate DesignUpdateAssignmentIdle value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignUpdateAssignmentIdle checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignUpdateAssignmentIdle(data []byte) (out *DesignUpdateAssignmentIdle, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	if err := validateDesignUpdateAssignmentJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	var body *jsonDesignUpdateAssignmentIdleTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignUpdateAssignmentIdleTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignUpdateAssignmentIdle JSON: %w", err)
+	}
+	{
+		out = &DesignUpdateAssignmentIdle{}
 	}
 	return out, nil
 }
@@ -39928,6 +40740,7 @@ func EncodeReviseChangePayload(in *ReviseChangePayload) ([]byte, error) {
 			Prompt:           &in.Prompt,
 			RevisionNote:     &in.RevisionNote,
 			StoryRefreshOpID: in.StoryRefreshOpID,
+			DesignUpdateID:   in.DesignUpdateID,
 		}
 		body.Analysis = encodeCP1RevisionAnalysisToCP1RevisionAnalysisTransport(in.Analysis)
 	}
@@ -39964,6 +40777,7 @@ func ValidateReviseChangePayloadValue(in *ReviseChangePayload) error {
 			Prompt:           &in.Prompt,
 			RevisionNote:     &in.RevisionNote,
 			StoryRefreshOpID: in.StoryRefreshOpID,
+			DesignUpdateID:   in.DesignUpdateID,
 		}
 		body.Analysis = encodeCP1RevisionAnalysisToCP1RevisionAnalysisTransport(in.Analysis)
 	}
@@ -40004,6 +40818,7 @@ func DecodeReviseChangePayload(data []byte) (out *ReviseChangePayload, err error
 			Prompt:           *body.Prompt,
 			RevisionNote:     *body.RevisionNote,
 			StoryRefreshOpID: body.StoryRefreshOpID,
+			DesignUpdateID:   body.DesignUpdateID,
 		}
 		out.Analysis = decodeCP1RevisionAnalysisTransportToCP1RevisionAnalysis(body.Analysis)
 	}
@@ -55075,6 +55890,92 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 	return out, nil
 }
 
+// EncodeWorkspaceDesignUpdate turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkspaceDesignUpdate(in *WorkspaceDesignUpdate) ([]byte, error) {
+	if err := checkWorkspaceDesignUpdateValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkspaceDesignUpdate JSON: %w", err)
+	}
+	var body *jsonWorkspaceDesignUpdateTransport
+	{
+		body = &jsonWorkspaceDesignUpdateTransport{
+			UpdateID:        &in.UpdateID,
+			ChangeID:        &in.ChangeID,
+			Summary:         &in.Summary,
+			RequestRevision: &in.RequestRevision,
+		}
+	}
+	if err := validatejsonWorkspaceDesignUpdateTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkspaceDesignUpdate JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkspaceDesignUpdate JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkspaceDesignUpdateValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkspaceDesignUpdateValue(in *WorkspaceDesignUpdate) error {
+	if err := checkWorkspaceDesignUpdateValue(in); err != nil {
+		return fmt.Errorf("validate WorkspaceDesignUpdate value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkspaceDesignUpdate")
+	}
+
+	var body *jsonWorkspaceDesignUpdateTransport
+	{
+		body = &jsonWorkspaceDesignUpdateTransport{
+			UpdateID:        &in.UpdateID,
+			ChangeID:        &in.ChangeID,
+			Summary:         &in.Summary,
+			RequestRevision: &in.RequestRevision,
+		}
+	}
+	if err := validatejsonWorkspaceDesignUpdateTransport(body); err != nil {
+		return fmt.Errorf("validate WorkspaceDesignUpdate value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkspaceDesignUpdate checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkspaceDesignUpdate(data []byte) (out *WorkspaceDesignUpdate, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkspaceDesignUpdate JSON: %w", err)
+	}
+	if err := validateWorkspaceDesignUpdateJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkspaceDesignUpdate JSON: %w", err)
+	}
+	var body *jsonWorkspaceDesignUpdateTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkspaceDesignUpdate JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkspaceDesignUpdate JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkspaceDesignUpdate JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkspaceDesignUpdateTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkspaceDesignUpdate JSON: %w", err)
+	}
+	{
+		out = &WorkspaceDesignUpdate{
+			UpdateID:        *body.UpdateID,
+			ChangeID:        *body.ChangeID,
+			Summary:         *body.Summary,
+			RequestRevision: *body.RequestRevision,
+		}
+	}
+	return out, nil
+}
+
 // EncodeWorkspaceOpenBuild turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkspaceOpenBuild(in *WorkspaceOpenBuild) ([]byte, error) {
 	if err := checkWorkspaceOpenBuildValue(in); err != nil {
@@ -55719,6 +56620,15 @@ func EncodeWorkspaceWaitingItem(in *WorkspaceWaitingItem) ([]byte, error) {
 			u := requestValue
 			u.SetQuestion((*jsonWorkspaceQuestionTransport)(obj))
 			requestValue = u
+		case "design_update":
+			actual, _ := in.Request.AsDesignUpdate()
+			var obj *jsonWorkspaceDesignUpdateTransport
+			if actual != nil {
+				obj = encodeWorkspaceDesignUpdateToWorkspaceDesignUpdateTransport(actual)
+			}
+			u := requestValue
+			u.SetDesignUpdate((*jsonWorkspaceDesignUpdateTransport)(obj))
+			requestValue = u
 		case "agent":
 			actual, _ := in.Request.AsAgent()
 			var obj *jsonWorkspaceAgentRequestTransport
@@ -55787,6 +56697,15 @@ func ValidateWorkspaceWaitingItemValue(in *WorkspaceWaitingItem) error {
 			}
 			u := requestValue
 			u.SetQuestion((*jsonWorkspaceQuestionTransport)(obj))
+			requestValue = u
+		case "design_update":
+			actual, _ := in.Request.AsDesignUpdate()
+			var obj *jsonWorkspaceDesignUpdateTransport
+			if actual != nil {
+				obj = encodeWorkspaceDesignUpdateToWorkspaceDesignUpdateTransport(actual)
+			}
+			u := requestValue
+			u.SetDesignUpdate((*jsonWorkspaceDesignUpdateTransport)(obj))
 			requestValue = u
 		case "agent":
 			actual, _ := in.Request.AsAgent()
@@ -55859,6 +56778,15 @@ func DecodeWorkspaceWaitingItem(data []byte) (out *WorkspaceWaitingItem, err err
 			}
 			u := out.Request
 			u.SetQuestion((*WorkspaceQuestion)(obj))
+			out.Request = u
+		case "design_update":
+			actual, _ := body.Request.AsDesignUpdate()
+			var obj *WorkspaceDesignUpdate
+			if actual != nil {
+				obj = decodeWorkspaceDesignUpdateTransportToWorkspaceDesignUpdate(actual)
+			}
+			u := out.Request
+			u.SetDesignUpdate((*WorkspaceDesignUpdate)(obj))
 			out.Request = u
 		case "agent":
 			actual, _ := body.Request.AsAgent()
@@ -56488,8 +57416,22 @@ func decodeDesignSnapshotTransportToDesignSnapshot(v *jsonDesignSnapshotTranspor
 	return res
 }
 
+func decodeDesignUpdateAcknowledgedTransportToDesignUpdateAcknowledged(v *jsonDesignUpdateAcknowledgedTransport) *DesignUpdateAcknowledged {
+	res := &DesignUpdateAcknowledged{
+		UpdateID: *v.UpdateID,
+	}
+
+	return res
+}
+
 func decodeDesignUpdateApplyingTransportToDesignUpdateApplying(v *jsonDesignUpdateApplyingTransport) *DesignUpdateApplying {
 	res := &DesignUpdateApplying{}
+
+	return res
+}
+
+func decodeDesignUpdateAssignmentIdleTransportToDesignUpdateAssignmentIdle(v *jsonDesignUpdateAssignmentIdleTransport) *DesignUpdateAssignmentIdle {
+	res := &DesignUpdateAssignmentIdle{}
 
 	return res
 }
@@ -56674,6 +57616,17 @@ func decodeDesignUpdateNotAppliedTransportToDesignUpdateNotApplied(v *jsonDesign
 
 func decodeDesignUpdatePendingTransportToDesignUpdatePending(v *jsonDesignUpdatePendingTransport) *DesignUpdatePending {
 	res := &DesignUpdatePending{}
+
+	return res
+}
+
+func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *jsonDesignUpdateWorkBranchApplyingTransport) *DesignUpdateWorkBranchApplying {
+	res := &DesignUpdateWorkBranchApplying{
+		UpdateID:          *v.UpdateID,
+		RequestRevision:   *v.RequestRevision,
+		InputDirectory:    *v.InputDirectory,
+		AcceptedInputPath: *v.AcceptedInputPath,
+	}
 
 	return res
 }
@@ -59048,6 +60001,17 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 	return res
 }
 
+func decodeWorkspaceDesignUpdateTransportToWorkspaceDesignUpdate(v *jsonWorkspaceDesignUpdateTransport) *WorkspaceDesignUpdate {
+	res := &WorkspaceDesignUpdate{
+		UpdateID:        *v.UpdateID,
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
 func decodeWorkspaceOpenBuildTransportToWorkspaceOpenBuild(v *jsonWorkspaceOpenBuildTransport) *WorkspaceOpenBuild {
 	res := &WorkspaceOpenBuild{
 		ChangeID:        *v.ChangeID,
@@ -59123,6 +60087,15 @@ func decodeWorkspaceWaitingItemTransportToWorkspaceWaitingItem(v *jsonWorkspaceW
 		}
 		u := res.Request
 		u.SetQuestion((*WorkspaceQuestion)(obj))
+		res.Request = u
+	case "design_update":
+		actual, _ := v.Request.AsDesignUpdate()
+		var obj *WorkspaceDesignUpdate
+		if actual != nil {
+			obj = decodeWorkspaceDesignUpdateTransportToWorkspaceDesignUpdate(actual)
+		}
+		u := res.Request
+		u.SetDesignUpdate((*WorkspaceDesignUpdate)(obj))
 		res.Request = u
 	case "agent":
 		actual, _ := v.Request.AsAgent()
@@ -59802,8 +60775,22 @@ func encodeDesignSnapshotToDesignSnapshotTransport2(v *DesignSnapshot) *jsonDesi
 	return res
 }
 
+func encodeDesignUpdateAcknowledgedToDesignUpdateAcknowledgedTransport(v *DesignUpdateAcknowledged) *jsonDesignUpdateAcknowledgedTransport {
+	res := &jsonDesignUpdateAcknowledgedTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateApplyingToDesignUpdateApplyingTransport(v *DesignUpdateApplying) *jsonDesignUpdateApplyingTransport {
 	res := &jsonDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateAssignmentIdleToDesignUpdateAssignmentIdleTransport(v *DesignUpdateAssignmentIdle) *jsonDesignUpdateAssignmentIdleTransport {
+	res := &jsonDesignUpdateAssignmentIdleTransport{}
 
 	return res
 }
@@ -60024,6 +61011,17 @@ func encodeDesignUpdateNotAppliedToDesignUpdateNotAppliedTransport(v *DesignUpda
 
 func encodeDesignUpdatePendingToDesignUpdatePendingTransport(v *DesignUpdatePending) *jsonDesignUpdatePendingTransport {
 	res := &jsonDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *DesignUpdateWorkBranchApplying) *jsonDesignUpdateWorkBranchApplyingTransport {
+	res := &jsonDesignUpdateWorkBranchApplyingTransport{
+		UpdateID:          &v.UpdateID,
+		RequestRevision:   &v.RequestRevision,
+		InputDirectory:    &v.InputDirectory,
+		AcceptedInputPath: &v.AcceptedInputPath,
+	}
 
 	return res
 }
@@ -63598,6 +64596,17 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 	return res
 }
 
+func encodeWorkspaceDesignUpdateToWorkspaceDesignUpdateTransport(v *WorkspaceDesignUpdate) *jsonWorkspaceDesignUpdateTransport {
+	res := &jsonWorkspaceDesignUpdateTransport{
+		UpdateID:        &v.UpdateID,
+		ChangeID:        &v.ChangeID,
+		Summary:         &v.Summary,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeWorkspaceOpenBuildToWorkspaceOpenBuildTransport(v *WorkspaceOpenBuild) *jsonWorkspaceOpenBuildTransport {
 	res := &jsonWorkspaceOpenBuildTransport{
 		ChangeID:        &v.ChangeID,
@@ -63674,6 +64683,15 @@ func encodeWorkspaceWaitingItemToWorkspaceWaitingItemTransport(v *WorkspaceWaiti
 		}
 		u := requestValue
 		u.SetQuestion((*jsonWorkspaceQuestionTransport)(obj))
+		requestValue = u
+	case "design_update":
+		actual, _ := v.Request.AsDesignUpdate()
+		var obj *jsonWorkspaceDesignUpdateTransport
+		if actual != nil {
+			obj = encodeWorkspaceDesignUpdateToWorkspaceDesignUpdateTransport(actual)
+		}
+		u := requestValue
+		u.SetDesignUpdate((*jsonWorkspaceDesignUpdateTransport)(obj))
 		requestValue = u
 	case "agent":
 		actual, _ := v.Request.AsAgent()
@@ -72135,6 +73153,200 @@ func validateDesignSnapshotJSONValue2(path string, value any, description string
 	return nil
 }
 
+// validateDesignUpdateAcknowledgedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAcknowledgedJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "update_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the saved Design update.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignUpdateAssignmentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "work":
+			if err := validateDesignUpdateAssignmentJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the Architect can apply an update now.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"work",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignUpdateAssignmentJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["state"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "idle":
+		return validateDesignUpdateAssignmentJSONValue3(path, branch, "")
+	case "waiting":
+		return validateDesignUpdateAcknowledgedJSONValue(path, branch, "")
+	case "applying":
+		return validateDesignUpdateAssignmentJSONValue4(path, branch, "The update assigned to the Architect against an exact revision.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateDesignUpdateAssignmentJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateDesignUpdateAssignmentJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepted_input_path":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local JSON file with the person's exact accepted input.",
+			); err != nil {
+				return err
+			}
+		case "input_directory":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local, private folder containing the prepared source to apply in the Architect's draft.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current revision on which to prepare the result.",
+			); err != nil {
+				return err
+			}
+		case "update_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the accepted update to apply.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepted_input_path",
+				"input_directory",
+				"request_revision",
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
 // validateDiffPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateDiffPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -75620,6 +76832,13 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "design_update_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.",
+			); err != nil {
+				return err
+			}
 		case "prompt":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -75652,6 +76871,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 			return unknownJSONFieldError(path, key, []string{
 				"analysis",
 				"change_id",
+				"design_update_id",
 				"prompt",
 				"request_revision",
 				"revision_note",
@@ -84591,6 +85811,66 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 	return nil
 }
 
+// validateWorkspaceDesignUpdateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkspaceDesignUpdateJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the change with this proposal.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact proposed revision being reviewed.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English summary of the proposed revision.",
+			); err != nil {
+				return err
+			}
+		case "update_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Design update to open on the addressed change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+				"summary",
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
 // validateWorkspaceOpenBuildJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkspaceOpenBuildJSONValue(path string, value any, description string) error {
 	field := path
@@ -84933,7 +86213,7 @@ func validateWorkspaceOverviewJSONValue8(path string, value any, description str
 		case "request":
 			if err := validateWorkspaceOverviewJSONValue9(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The proposal, design question, agent request, or passing verdict.",
+				typed[key], "The proposal, design question, Design update, agent request, or passing verdict.",
 			); err != nil {
 				return err
 			}
@@ -84977,6 +86257,8 @@ func validateWorkspaceOverviewJSONValue9(path string, value any, description str
 		return validateWorkspaceOverviewJSONValue10(generatedJSONChildPath(path, "value", false), branch, "")
 	case "question":
 		return validateWorkspaceOverviewJSONValue11(generatedJSONChildPath(path, "value", false), branch, "")
+	case "design_update":
+		return validateWorkspaceDesignUpdateJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "agent":
 		return validateWorkspaceAgentRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "verdict":
@@ -89354,6 +90636,36 @@ func checkDesignSnapshotDesignSnapshotValue(in *DesignSnapshot, field string, ac
 	return nil
 }
 
+// checkDesignUpdateAcknowledgedValue checks text and cycles before conversion.
+func checkDesignUpdateAcknowledgedValue(in *DesignUpdateAcknowledged) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkDesignUpdateAcknowledgedDesignUpdateAcknowledgedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkDesignUpdateAcknowledgedDesignUpdateAcknowledgedValue checks one generated value on the active path.
+func checkDesignUpdateAcknowledgedDesignUpdateAcknowledgedValue(in *DesignUpdateAcknowledged, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.UpdateID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "update_id", false))
+		}
+	}
+	return nil
+}
+
 // checkDesignUpdateApplyingValue checks text and cycles before conversion.
 func checkDesignUpdateApplyingValue(in *DesignUpdateApplying) error {
 	if in == nil {
@@ -89361,6 +90673,111 @@ func checkDesignUpdateApplyingValue(in *DesignUpdateApplying) error {
 	}
 	active := make(map[any]bool)
 	if err := checkChangeCardResultDesignUpdateApplyingValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkDesignUpdateAssignmentValue checks text and cycles before conversion.
+func checkDesignUpdateAssignmentValue(in *DesignUpdateAssignment) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkDesignUpdateAssignmentDesignUpdateAssignmentValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkDesignUpdateAssignmentDesignUpdateAssignmentValue checks one generated value on the active path.
+func checkDesignUpdateAssignmentDesignUpdateAssignmentValue(in *DesignUpdateAssignment, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Work.AsIdle(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkDesignUpdateAssignmentDesignUpdateAssignmentIdleValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsWaiting(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkDesignUpdateAcknowledgedDesignUpdateAcknowledgedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsApplying(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkDesignUpdateAssignmentDesignUpdateWorkApplyingValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkDesignUpdateAssignmentDesignUpdateAssignmentIdleValue checks one generated value on the active path.
+func checkDesignUpdateAssignmentDesignUpdateAssignmentIdleValue(in *DesignUpdateAssignmentIdle, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return nil
+}
+
+// checkDesignUpdateAssignmentDesignUpdateWorkApplyingValue checks one generated value on the active path.
+func checkDesignUpdateAssignmentDesignUpdateWorkApplyingValue(in *DesignUpdateWorkBranchApplying, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.UpdateID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "update_id", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.InputDirectory)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "input_directory", false))
+		}
+		if !utf8.ValidString(string(in.AcceptedInputPath)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "accepted_input_path", false))
+		}
+	}
+	return nil
+}
+
+// checkDesignUpdateAssignmentIdleValue checks text and cycles before conversion.
+func checkDesignUpdateAssignmentIdleValue(in *DesignUpdateAssignmentIdle) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkDesignUpdateAssignmentDesignUpdateAssignmentIdleValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -91612,6 +93029,11 @@ func checkReviseChangePayloadReviseChangePayloadValue(in *ReviseChangePayload, f
 		if in.StoryRefreshOpID != nil {
 			if !utf8.ValidString(string(*in.StoryRefreshOpID)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "story_refresh_op_id", false))
+			}
+		}
+		if in.DesignUpdateID != nil {
+			if !utf8.ValidString(string(*in.DesignUpdateID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "design_update_id", false))
 			}
 		}
 		if err := checkCP1RevisionAnalysisCP1RevisionAnalysisValue(in.Analysis, generatedJSONChildPath(field, "analysis", false), active); err != nil {
@@ -96412,6 +97834,45 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, field string,
 	return nil
 }
 
+// checkWorkspaceDesignUpdateValue checks text and cycles before conversion.
+func checkWorkspaceDesignUpdateValue(in *WorkspaceDesignUpdate) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkWorkspaceDesignUpdateWorkspaceDesignUpdateValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkWorkspaceDesignUpdateWorkspaceDesignUpdateValue checks one generated value on the active path.
+func checkWorkspaceDesignUpdateWorkspaceDesignUpdateValue(in *WorkspaceDesignUpdate, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.UpdateID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "update_id", false))
+		}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.Summary)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+	}
+	return nil
+}
+
 // checkWorkspaceOpenBuildValue checks text and cycles before conversion.
 func checkWorkspaceOpenBuildValue(in *WorkspaceOpenBuild) error {
 	if in == nil {
@@ -96549,6 +98010,12 @@ func checkWorkspaceOverviewWorkspaceWaitingItemValue(in *WorkspaceWaitingItem, f
 		if branch1, ok := in.Request.AsQuestion(); ok {
 			_ = branch1
 			if err := checkWorkspaceOverviewWorkspaceQuestionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "request", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Request.AsDesignUpdate(); ok {
+			_ = branch1
+			if err := checkWorkspaceDesignUpdateWorkspaceDesignUpdateValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "request", false), "value", false), active); err != nil {
 				return err
 			}
 		}

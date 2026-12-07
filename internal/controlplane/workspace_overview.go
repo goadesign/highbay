@@ -60,6 +60,18 @@ func workspaceOverview(state *projectChanges) *genhighbay.WorkspaceOverview {
 	for _, record := range state.records {
 		card := record.card
 		row := &genhighbay.WorkspaceChange{ChangeID: card.ChangeID, Summary: card.Summary}
+		for _, update := range record.designUpdates {
+			if update.Item.Status.Kind() != genhighbay.StatusKindNeedsAttention {
+				continue
+			}
+			latest := record.latest().card
+			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+				Request: genhighbay.NewWorkspaceRequestDesignUpdate(&genhighbay.WorkspaceDesignUpdate{
+					ChangeID: card.ChangeID, RequestRevision: latest.RequestRevision,
+					Summary: latest.Summary, UpdateID: update.Item.UpdateID,
+				}),
+			})
+		}
 		if proposed := record.latest(); proposed.card.Status == StatusNeedsConfirmation {
 			appendProposalRequests(overview, proposed, record.answers)
 		}

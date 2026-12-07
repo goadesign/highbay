@@ -95,6 +95,8 @@ type Endpoints struct {
 	ResolveDesignUpdate         goa.Endpoint
 	UndoDesignUpdate            goa.Endpoint
 	RestoreDesignRevision       goa.Endpoint
+	TakeDesignUpdate            goa.Endpoint
+	ReportDesignUpdateAttention goa.Endpoint
 }
 
 // AttachRoleTerminalEndpointInput holds both the payload and the server stream
@@ -190,6 +192,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ResolveDesignUpdate:         NewResolveDesignUpdateEndpoint(s),
 		UndoDesignUpdate:            NewUndoDesignUpdateEndpoint(s),
 		RestoreDesignRevision:       NewRestoreDesignRevisionEndpoint(s),
+		TakeDesignUpdate:            NewTakeDesignUpdateEndpoint(s),
+		ReportDesignUpdateAttention: NewReportDesignUpdateAttentionEndpoint(s),
 	}
 }
 
@@ -275,6 +279,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ResolveDesignUpdate = m(e.ResolveDesignUpdate)
 	e.UndoDesignUpdate = m(e.UndoDesignUpdate)
 	e.RestoreDesignRevision = m(e.RestoreDesignRevision)
+	e.TakeDesignUpdate = m(e.TakeDesignUpdate)
+	e.ReportDesignUpdateAttention = m(e.ReportDesignUpdateAttention)
 }
 
 // NewGoldenPathEndpoint returns an endpoint function that calls the method
@@ -975,5 +981,23 @@ func NewRestoreDesignRevisionEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RestoreDesignRevisionPayload)
 		return s.RestoreDesignRevision(ctx, p)
+	}
+}
+
+// NewTakeDesignUpdateEndpoint returns an endpoint function that calls the
+// method "take_design_update" of service "highbay".
+func NewTakeDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*TakeDesignUpdatePayload)
+		return s.TakeDesignUpdate(ctx, p)
+	}
+}
+
+// NewReportDesignUpdateAttentionEndpoint returns an endpoint function that
+// calls the method "report_design_update_attention" of service "highbay".
+func NewReportDesignUpdateAttentionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ReportDesignUpdateAttentionPayload)
+		return s.ReportDesignUpdateAttention(ctx, p)
 	}
 }

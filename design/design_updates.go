@@ -1,7 +1,10 @@
 // This file declares the Design updates a change owner can save and review.
 package design
 
-import . "goa.design/goa/v3/dsl"
+import (
+	. "goa.design/goa-ai/dsl"
+	. "goa.design/goa/v3/dsl"
+)
 
 // DesignUpdateBase declares which exact words an edit started from.
 var DesignUpdateBase = Type("DesignUpdateBase", func() {
@@ -142,6 +145,39 @@ var OpenDesignDocumentResult = Type("OpenDesignDocumentResult", func() {
 	Required("editable_path", "base")
 })
 
+// DesignUpdateAssignment tells the Architect what to apply and where its input is.
+var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
+	Description("The oldest available Design update or a reason the change has no work to take.")
+	OneOf("work", "Whether the Architect can apply an update now.", func() {
+		TypeName("DesignUpdateWork")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "state")
+		Attribute("idle", DesignUpdateAssignmentIdle)
+		Attribute("waiting", DesignUpdateAcknowledged)
+		Attribute("applying", func() {
+			Description("The update assigned to the Architect against an exact revision.")
+			Attribute("update_id", String, "Identifier of the accepted update to apply.")
+			Attribute("request_revision", String, "Current revision on which to prepare the result.")
+			Attribute("input_directory", String, "Local, private folder containing the prepared source to apply in the Architect's draft.")
+			Attribute("accepted_input_path", String, "Local JSON file with the person's exact accepted input.")
+			Required("update_id", "request_revision", "input_directory", "accepted_input_path")
+		})
+	})
+	Required("work")
+})
+
+// DesignUpdateAssignmentIdle reports that the change has no unfinished edits.
+var DesignUpdateAssignmentIdle = Type("DesignUpdateAssignmentIdle", func() {
+	Description("There is no Design update waiting for the Architect.")
+})
+
+// DesignUpdateAcknowledged identifies the saved update waiting for the person's response.
+var DesignUpdateAcknowledged = Type("DesignUpdateAcknowledged", func() {
+	Description("The update whose next step requires the person's input.")
+	Attribute("update_id", String, "Identifier of the saved Design update.")
+	Required("update_id")
+})
+
 // designUpdateMethods declares the browser's writes to the change owner.
 func designUpdateMethods() {
 	Method("submit_design_update", func() {
@@ -238,6 +274,52 @@ func designUpdateMethods() {
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/restore")
 			Response(StatusAccepted)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("take_design_update", func() {
+		Description("Take the oldest available Design update and prepare its source against the change's current revision. An update waiting for the person keeps later updates in order.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card with an accepted Design update.", func() { MinLength(1) })
+			Required("change_id")
+		})
+		Result(DesignUpdateAssignment)
+		designUpdateWriteErrors()
+		Tool("take_design_update", "Take the next saved Design update for the addressed change. Use its prepared source and update input to edit the Architect's separate draft. Run refresh_story, then use revise_change with the assignment's request_revision and design_update_id to record a successful new proposal.")
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/take")
+			Response(StatusOK)
+			designUpdateErrorResponses()
+		})
+	})
+	Method("report_design_update_attention", func() {
+		Description("Record the question or constraint that keeps the Architect from applying the named update.")
+		Payload(func() {
+			designUpdateIdentity()
+			Attribute("request_revision", String, "Revision named by the assignment.", func() { MinLength(1) })
+			OneOf("attention", "Why the assigned update is waiting for the person.", func() {
+				TypeName("DesignUpdateAttentionReport")
+				Meta("oneof:json:flatten")
+				Meta("oneof:type:field", "kind")
+				Attribute("opened_question", func() {
+					Description("An existing question the person needs to answer.")
+					Attribute("question_id", String, "Question ID on the current proposal.", func() { MinLength(1) })
+					Required("question_id")
+				})
+				Attribute("cannot_apply", func() {
+					Description("A concrete constraint preventing the edit from being applied as asked.")
+					Attribute("reason", String, "Reason and what the person can do next.", func() { MinLength(1) })
+					Required("reason")
+				})
+			})
+			Required("change_id", "update_id", "request_revision", "attention")
+		})
+		Result(DesignUpdateAcknowledged)
+		designUpdateWriteErrors()
+		Tool("report_design_update_attention", "Report why the Design update assigned by take_design_update cannot be applied. Name the existing question or the concrete reason the person needs to resolve.")
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/{update_id}/attention")
+			Response(StatusOK)
 			designUpdateErrorResponses()
 		})
 	})

@@ -149,7 +149,7 @@ func TestProposedRevisionMetadataIsCheckedOnLoad(t *testing.T) {
 	next := nextMetadataRevision(t, cp, record, "b")
 	_, err := cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
 		Principal{ID: "alice@example.com", Kind: CallerGuide},
-		&genhighbay.ReviseChangePayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision}, next, nil, preparedDesignCommit{}, preparedDesignCommit{})
+		&genhighbay.ReviseChangePayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision}, next, nil, preparedDesignCommit{}, preparedDesignCommit{}, nil)
 	require.NoError(t, err)
 	raw, err := os.ReadFile(cp.cards.path("chg"))
 	require.NoError(t, err)
@@ -236,7 +236,7 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 				ChangeID: "chg", RequestRevision: record.card.RequestRevision, StoryRefreshOpID: &selectedOperation,
 			}
 			_, err = cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
-				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, files, prepared, preparedDesignCommit{})
+				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, files, prepared, preparedDesignCommit{}, nil)
 			require.NoError(t, err)
 			loaded := loadMetadataRecord(t, cp, "chg")
 			assert.Equal(t, next.architecture, loaded.latest().architecture)
@@ -257,7 +257,7 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			assert.Equal(t, record.designCommit, declined.designCommit)
 			assert.Equal(t, record.madeFrom, declined.madeFrom)
 			_, err = cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
-				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, files, prepared, preparedDesignCommit{})
+				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, files, prepared, preparedDesignCommit{}, nil)
 			require.NoError(t, err)
 			_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 				ChangeID: "chg", RequestRevision: next.card.RequestRevision, Examples: next.card.Examples,

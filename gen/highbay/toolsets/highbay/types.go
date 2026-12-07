@@ -659,8 +659,7 @@ type (
 	GetStudioSnapshotPayload = struct {
 		// Optional Change Card identifier; omit to read repository HEAD.
 		ChangeID *string
-		// Optional agreed revision, waiting proposal, or proposal_revision of the
-		// waived review on change_id.
+		// Exact saved revision on change_id. Omit to open the latest revision.
 		RequestRevision *string
 	}
 	// GetStudioSnapshotResult defines the JSON result for the highbay.get_studio_snapshot tool.
@@ -1236,6 +1235,22 @@ type (
 		// naming the dropped change and saying that edits made before then are gone.
 		Message string
 	}
+	// ReportDesignUpdateAttentionPayload defines the JSON payload for the highbay.report_design_update_attention tool.
+	ReportDesignUpdateAttentionPayload = struct {
+		// Change Card owning the update.
+		ChangeID string
+		// Saved Design update to act on.
+		UpdateID string
+		// Revision named by the assignment.
+		RequestRevision string
+		// Why the assigned update is waiting for the person.
+		Attention DesignUpdateAttentionReport
+	}
+	// ReportDesignUpdateAttentionResult defines the JSON result for the highbay.report_design_update_attention tool.
+	ReportDesignUpdateAttentionResult = struct {
+		// Identifier of the saved Design update.
+		UpdateID string
+	}
 	// ReportTestsFinishedPayload defines the JSON payload for the highbay.report_tests_finished tool.
 	ReportTestsFinishedPayload = struct {
 		// Change Card identifier from your test assignment.
@@ -1326,6 +1341,10 @@ type (
 		// list, even with zero Stories. A project with a go.mod refuses an omitted
 		// op_id when that revision has no design. Highbay reads no file.
 		StoryRefreshOpID *string
+		// Assigned update_id from take_design_update when this evaluated revision
+		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
+		// with it.
+		DesignUpdateID *string
 		// Your analysis of the revised prompt against the current card and the
 		// target's current design.
 		Analysis *CP1RevisionAnalysis
@@ -1468,6 +1487,16 @@ type (
 		SkepticStatus string
 		// Active findings after carry-forward.
 		Findings []*SkepticFindingItem
+	}
+	// TakeDesignUpdatePayload defines the JSON payload for the highbay.take_design_update tool.
+	TakeDesignUpdatePayload = struct {
+		// Change Card with an accepted Design update.
+		ChangeID string
+	}
+	// TakeDesignUpdateResult defines the JSON result for the highbay.take_design_update tool.
+	TakeDesignUpdateResult = struct {
+		// Whether the Architect can apply an update now.
+		Work DesignUpdateWork
 	}
 	// UpdateDependenciesPayload defines the JSON payload for the highbay.update_dependencies tool.
 	UpdateDependenciesPayload = struct {
@@ -2038,13 +2067,31 @@ type (
 		// go.mod.
 		Files map[string]string
 	}
+	// DesignUpdateAcknowledged is a nested type used by the generated JSON contract.
+	DesignUpdateAcknowledged = struct {
+		// Identifier of the saved Design update.
+		UpdateID string
+	}
 	// DesignUpdateApplying is a nested type used by the generated JSON contract.
 	DesignUpdateApplying = struct {
+	}
+	// DesignUpdateAssignmentIdle is a nested type used by the generated JSON contract.
+	DesignUpdateAssignmentIdle = struct {
 	}
 	// DesignUpdateAttention is a nested type used by the generated JSON contract.
 	DesignUpdateAttention = struct {
 		// The reason the queue is waiting for a specific response.
 		Attention Attention
+	}
+	// DesignUpdateAttentionReportCannotApply is a nested type used by the generated JSON contract.
+	DesignUpdateAttentionReportCannotApply = struct {
+		// Reason and what the person can do next.
+		Reason string
+	}
+	// DesignUpdateAttentionReportOpenedQuestion is a nested type used by the generated JSON contract.
+	DesignUpdateAttentionReportOpenedQuestion = struct {
+		// Question ID on the current proposal.
+		QuestionID string
 	}
 	// DesignUpdateBase is a nested type used by the generated JSON contract.
 	DesignUpdateBase = struct {
@@ -2074,6 +2121,18 @@ type (
 	}
 	// DesignUpdatePending is a nested type used by the generated JSON contract.
 	DesignUpdatePending = struct {
+	}
+	// DesignUpdateWorkApplying is a nested type used by the generated JSON contract.
+	DesignUpdateWorkApplying = struct {
+		// Identifier of the accepted update to apply.
+		UpdateID string
+		// Current revision on which to prepare the result.
+		RequestRevision string
+		// Local, private folder containing the prepared source to apply in the
+		// Architect's draft.
+		InputDirectory string
+		// Local JSON file with the person's exact accepted input.
+		AcceptedInputPath string
 	}
 	// DesignUpdates is a nested type used by the generated JSON contract.
 	DesignUpdates = struct {
