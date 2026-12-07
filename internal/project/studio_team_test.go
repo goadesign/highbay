@@ -53,9 +53,27 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 		return currentAssignments, nil
 	})
 
-	_, err := server.StartAgents(userContext(server.state), nil)
+	user := userContext(server.state)
+	service := "correlator"
+	start := &genhighbay.StartTeamRolePayload{Role: "builder", ServiceKey: &service}
+	require.NoError(t, server.StartRole(user, start))
+	require.Len(t, fakes.core.runs, 1)
+	assert.Equal(t, h2, fakes.core.runs[0].Labels["chorus.handle"])
+	_, err := server.StartAgents(user, nil)
 	require.NoError(t, err)
 	require.Len(t, fakes.core.runs, 4, "3 parallel builders + 1 test_writer")
+	running, found := fakes.core.record("t1")
+	require.True(t, found, "the launch above created t1")
+	require.Equal(t, h2, running.Labels["chorus.handle"])
+	require.Equal(t, "true", running.Labels[labelManaged])
+	require.Equal(t, hc.StateLive, running.State)
+	running.Foreground = &hc.Foreground{Argv: []string{"/bin/codex"}}
+	fakes.core.change(running, hc.ForegroundChanged{Foreground: running.Foreground})
+	err = server.StartRole(user, start)
+	assert.Equal(t, "conflict", errorName(err))
+	assert.ErrorContains(t, err, "this agent is already running")
+	assert.Empty(t, fakes.core.kills, "a stale start cannot stop the running Builder")
+	assert.Len(t, fakes.core.runs, 4)
 
 	// Feed observed terminals and verify per-handle activity isolation.
 	var snap []hc.Terminal
@@ -87,7 +105,10 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 
 	// RestartBuilderSlice("correlator") replaces only h2's terminal, keeping h1 and h3 untouched.
 	runsBeforeRestart := len(fakes.core.runs)
-	require.NoError(t, server.RestartBuilderSlice(userContext(server.state), "correlator", nil))
+	model, effort := "sonnet", "high"
+	require.NoError(t, server.RestartBuilderSlice(userContext(server.state), "correlator", &genhighbay.RoleAgentChoice{
+		Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort, Yolo: true,
+	}))
 	assert.Len(t, fakes.core.runs, runsBeforeRestart+1)
 	assert.Equal(t, h2, fakes.core.runs[len(fakes.core.runs)-1].Labels["chorus.handle"])
 	liveHandles := map[string]int{}
@@ -97,6 +118,22 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 		}
 	}
 	assert.Equal(t, map[string]int{h1: 1, h2: 1, h3: 1}, liveHandles)
+	observeCore(t, server, fakes)
+	after, err := server.ReadTeam(t.Context())
+	require.NoError(t, err)
+	require.Contains(t, after.SavedChoices, "builder")
+	assert.Equal(t, "claude", after.SavedChoices["builder"].Client)
+	launched := map[string]*genhighbay.ManagedAgentLaunch{}
+	for _, role := range after.Roles {
+		if role.Role == "builder" {
+			launched[role.Handle] = role.Launched
+		}
+	}
+	assert.Equal(t, map[string]*genhighbay.ManagedAgentLaunch{
+		h1: {Client: "codex"},
+		h2: {Client: "claude", Model: &model, Thinking: &effort, SkipPermissions: true},
+		h3: {Client: "codex"},
+	}, launched)
 
 	// 2. Replace in-place with a 1-Builder build (slot 0 -> builder-<id>).
 	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{

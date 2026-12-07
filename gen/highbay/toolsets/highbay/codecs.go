@@ -2874,6 +2874,41 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		JSONType:    "boolean",
 		Description: "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices")},
+		JSONType:    "object",
+		Description: "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("client")},
+		JSONType:    "string",
+		Description: "Installed coding-agent client family.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("program")},
+		JSONType:    "string",
+		Description: "Installed executable selected from list_team_agent_options.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("model")},
+		JSONType:    "string",
+		Description: "Optional client-supported model.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("thinking")},
+		JSONType:    "string",
+		Description: "Optional client-supported reasoning effort.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build_choices"), tools.DynamicField{}, tools.FixedField("yolo")},
+		JSONType:    "boolean",
+		Description: "Whether to enable this client's advertised unattended permission mode.",
+	},
 }
 var confirmIntentResultFields = []tools.FieldMetadata{
 	{
@@ -21985,6 +22020,17 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		}
 		out.Examples[i] = encodeExampleItemToExampleItemTransport(val)
 	}
+	if in.BuildChoices != nil {
+		out.BuildChoices = make(map[string]*toolhttp.RoleAgentChoiceTransport, len(in.BuildChoices))
+		for key, val := range in.BuildChoices {
+			tk := key
+			if val == nil {
+				out.BuildChoices[tk] = nil
+				continue
+			}
+			out.BuildChoices[tk] = encodeRoleAgentChoiceToRoleAgentChoiceTransport(val)
+		}
+	}
 	return json.Marshal(out)
 }
 
@@ -22031,6 +22077,17 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 	}
 	if in.WaiveSkeptic == nil {
 		out.WaiveSkeptic = false
+	}
+	if in.BuildChoices != nil {
+		out.BuildChoices = make(map[string]*RoleAgentChoice, len(in.BuildChoices))
+		for key, val := range in.BuildChoices {
+			tk := key
+			if val == nil {
+				out.BuildChoices[tk] = nil
+				continue
+			}
+			out.BuildChoices[tk] = decodeRoleAgentChoiceTransportToRoleAgentChoice(val)
+		}
 	}
 	return out, nil
 }
@@ -29745,6 +29802,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "build_choices":
+			if err := validateConfirmIntentPayloadRootBuildChoicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.",
+			); err != nil {
+				return err
+			}
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -29776,10 +29840,108 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answers",
+				"build_choices",
 				"change_id",
 				"examples",
 				"request_revision",
 				"waive_skeptic",
+			})
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadRootBuildChoicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadRootBuildChoicesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateConfirmIntentPayloadRoleAgentChoiceTransportJSONValue(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadRoleAgentChoiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadRoleAgentChoiceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "model":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported model.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Installed executable selected from list_team_agent_options.",
+			); err != nil {
+				return err
+			}
+		case "thinking":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional client-supported reasoning effort.",
+			); err != nil {
+				return err
+			}
+		case "yolo":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether to enable this client's advertised unattended permission mode.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"model",
+				"program",
+				"thinking",
+				"yolo",
 			})
 		}
 	}
@@ -39929,6 +40091,28 @@ func encodeProposedRevisionItemToProposedRevisionItemTransport(v *ProposedRevisi
 	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
 	for i, val := range v.ChangedDesignFiles {
 		res.ChangedDesignFiles[i] = val
+	}
+
+	return res
+}
+func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *toolhttp.RoleAgentChoiceTransport) *RoleAgentChoice {
+	res := &RoleAgentChoice{
+		Client:   *v.Client,
+		Program:  *v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+		Yolo:     *v.Yolo,
+	}
+
+	return res
+}
+func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *toolhttp.RoleAgentChoiceTransport {
+	res := &toolhttp.RoleAgentChoiceTransport{
+		Client:   &v.Client,
+		Program:  &v.Program,
+		Model:    v.Model,
+		Thinking: v.Thinking,
+		Yolo:     &v.Yolo,
 	}
 
 	return res

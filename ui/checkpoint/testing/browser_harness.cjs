@@ -832,6 +832,8 @@ async function runFirstBriefScenario(dt, input, facts) {
   })()`);
   const files = await until(tab, "document.querySelector('.brief-files')?.textContent.includes('parcel-notes.txt')");
   await captureBriefScreens(tab, input.capture_directory, "brief-with-file");
+  const canLaunch = await until(tab, "!document.querySelector('[data-brief-form] button[type=submit]').disabled");
+  if (canLaunch.timed_out) throw new Error("Installed agent discovery did not enable Start designing");
   await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
   const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Brief saved.' && location.search.startsWith('?change=')");
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
@@ -845,11 +847,33 @@ async function runFirstBriefScenario(dt, input, facts) {
   const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Reading your brief.'");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (!read.timed_out) {
-    await evaluate(tab, "document.querySelector('.workspace-channel-note button').click(), true");
+    if (await evaluate(tab, "Array.from(document.querySelectorAll('.brief-activity button')).some((item) => item.textContent === 'Open terminal')")) {
+      throw new Error("The brief activity exposed terminal controls before opening the Project channel");
+    }
+    await evaluate(tab, "document.querySelector('.workspace-channel-note button').focus(), document.querySelector('.workspace-channel-note button').click(), true");
     const channel = await until(tab,
-      "document.querySelector('.workspace-channel header p')?.textContent.includes('Where your agents coordinate')");
+      `document.querySelector('#highbay-agents [aria-selected="true"][role="tab"]')?.textContent === "Project channel" &&
+        document.querySelector('.channel-intro p')?.textContent === "Where your agents coordinate" &&
+        document.querySelector('.workspace-channel h2') === null`);
     if (channel.timed_out) throw new Error("The brief activity link did not open the project channel");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
+    await evaluate(tab, `document.querySelector('[title="Open Architect terminal"]').click(), true`);
+    const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`);
+    if (terminal.timed_out) throw new Error("Selecting the Architect did not open its terminal");
+    await evaluate(tab, "Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) => item.textContent === 'Models').focus(), true");
+    const models = await until(tab, `document.querySelector('.models-controls [aria-label="Architect coding agent"]') !== null && !document.querySelector('.models-controls').closest('[role=tabpanel]').hidden`);
+    if (models.timed_out) throw new Error("The Models tab did not display the installed agent choices");
+    if (await evaluate(tab, "document.querySelector('.models-controls input[type=checkbox]') !== null")) {
+      throw new Error("The Models tab showed a launch-only permission control");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "agents-models");
+    await evaluate(tab, `document.querySelector('[aria-label="Maximize Agents"]').click(), true`);
+    const expanded = await until(tab, "document.querySelector('#highbay-agents').dataset.expanded === 'true' && getComputedStyle(document.querySelector('main')).display === 'none'");
+    if (expanded.timed_out) throw new Error("The expanded dock did not retain the workspace bar");
+    await captureBriefScreens(tab, input.capture_directory, "agents-expanded");
+    await evaluate(tab, `document.querySelector('[aria-label="Close Agents"]').click(), true`);
+    const restored = await until(tab, "document.activeElement === document.querySelector('.workspace-channel-note button')");
+    if (restored.timed_out) throw new Error("The Agents pane did not return focus to its opener");
   }
   facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });

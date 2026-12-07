@@ -45,15 +45,15 @@ func isStudioBuildCard(record storedChangeCard) bool {
 
 // studioWorkerCount implements the locked §0.3 / §3.2 cardinality rule:
 // |S| == 0 -> 0 Builders (Tester-only), 1 <= |S| <= 2 -> 1 sequential Builder,
-// |S| >= 3 -> min(|S|, 4) parallel Builders.
-func studioWorkerCount(affectedCount int) int {
+// |S| >= 3 -> min(|S|, the project's limit) parallel Builders.
+func studioWorkerCount(affectedCount, limit int) int {
 	switch {
 	case affectedCount <= 0:
 		return 0
 	case affectedCount <= 2:
 		return 1
 	default:
-		return min(affectedCount, testwriter.MaxParallelBuilders)
+		return min(affectedCount, limit)
 	}
 }
 
@@ -438,8 +438,7 @@ func (c *ControlPlane) startStudioBuild(
 		return nil, recordBuildError(span, buildStartError(work, workspace, genErr), "synthesize Studio base g0")
 	}
 
-	workerCount := studioWorkerCount(len(affected))
-	slots, err := c.planStudioWorkerSlots(work, team, workerCount)
+	slots, err := c.planStudioWorkerSlots(work, team, len(affected))
 	if err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "plan Studio worker slots")
 	}
@@ -506,6 +505,13 @@ func (c *ControlPlane) startStudioBuild(
 		assembled = g0Commit
 	}
 
+	var saveChoices func() error
+	if len(p.Choices) > 0 {
+		saveChoices, err = team.PrepareAgentChoices(work, p.Choices)
+		if err != nil {
+			return nil, err
+		}
+	}
 	c.mu.Lock()
 	if turn != nil {
 		qErr := c.checkQueueTurn(*turn)
@@ -594,6 +600,12 @@ func (c *ControlPlane) startStudioBuild(
 	if err != nil {
 		c.mu.Unlock()
 		return nil, err
+	}
+	if saveChoices != nil {
+		if err := saveChoices(); err != nil {
+			c.mu.Unlock()
+			return nil, err
+		}
 	}
 	err = c.cards.saveOpenBuild(saved)
 	if err == nil {
@@ -704,7 +716,7 @@ func (c *ControlPlane) startStudioBuild(
 		result.Team = buildAgainTeamOutcome()
 		return result, nil
 	}
-	prepared, err := team.StartAgents(accepted, p.Choices)
+	prepared, err := team.StartAgents(accepted, nil)
 	result.Team = buildTeamOutcome(prepared, err)
 	return result, nil
 }
@@ -770,15 +782,16 @@ func (c *ControlPlane) synthesizeStudioBaseZero(
 // planStudioWorkerSlots assigns slot numbers and initial handles before saving
 // buildFile; syncStudioWorkerHandles refreshes exact handles after RegisterBuildRoles.
 func (c *ControlPlane) planStudioWorkerSlots(
-	ctx context.Context, team Team, count int,
+	ctx context.Context, team Team, affectedCount int,
 ) ([]savedBuilderWorkerSlot, error) {
-	if count == 0 {
+	if affectedCount == 0 {
 		return nil, nil
 	}
 	snap, err := team.ReadTeam(ctx)
 	if err != nil {
 		return nil, err
 	}
+	count := studioWorkerCount(affectedCount, snap.MaxParallelBuilders)
 	if count == 1 {
 		handle := "builder"
 		var existingBuilders []string

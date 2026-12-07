@@ -49,3 +49,18 @@ export function FileInput(props: Omit<React.ComponentPropsWithRef<"input">, "cla
 export function Textarea(props: Omit<React.ComponentPropsWithRef<"textarea">, "className">) {
   return <textarea {...props} />;
 }
+
+// Select keeps select and optgroup behavior native while applying the workspace field style.
+export function Select(props: Omit<React.ComponentPropsWithRef<"select">, "className">) {
+  return <select className="ui-select" {...props} />;
+}
+
+// TextInput edits a single text value with its ordinary browser controls.
+export function TextInput(props: Omit<React.ComponentPropsWithRef<"input">, "className" | "type">) {
+  return <input className="ui-text-input" type="text" {...props} />;
+}
+
+// Checkbox changes an explicitly labeled boolean choice.
+export function Checkbox(props: Omit<React.ComponentPropsWithRef<"input">, "className" | "type">) {
+  return <input className="ui-checkbox" type="checkbox" {...props} />;
+}

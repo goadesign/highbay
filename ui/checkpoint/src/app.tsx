@@ -10,21 +10,25 @@ import { NeedsYou, ProjectHome, WorkspaceReference } from "./features/project/pr
 import { SessionEndedNotice, SignedOutView, type SignedOutReason } from "./features/project/session-view";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
-import { Button, Icon, ModalDialog, TerminalPane, WorkspaceBar } from "./ui";
-import { ROLE_TITLES } from "./domain/roles";
+import { ModelsView } from "./features/agents/models-view";
+import { Button, Dock, Icon, LaunchChoicesBox, ModalDialog, TerminalPane, WorkspaceBar } from "./ui";
+import { ROLE_TITLES, type AgentRole } from "./domain/roles";
+import { agentIsRunning, choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { encodeAttachments } from "./domain/attachments";
 import { send } from "./transport";
 import type {
-  BrowserSessionResult, ChangeCardResult, OperationName, Operations,
-  SubmittedBrief, TeamConversation, TeamRoleState, TraceSpan, UpdateStatusResult, WorkspaceOverview,
+  BrowserSessionResult, ChangeCardResult, ListTeamAgentOptionsResponseBody, OperationName, Operations,
+  RoleAgentChoice, SubmittedBrief, TeamConversation, TeamRoleState, TraceSpan, UpdateStatusResult, WorkspaceOverview,
 } from "./types";
 const sessionKey = "highbay.session";
 const channelDraftKey = "highbay.channel-draft";
+const channelReplyKey = "highbay.channel-reply";
 const waitRetryMS = 4000;
 const updateDeadlineMS = 30000;
 
 type SessionStatus = "starting" | "active" | "ended" | "signed-out";
+type AgentsTab = "channel" | "terminals" | "models";
 
 function browserLink(): string | null {
   return new URLSearchParams(window.location.hash.slice(1)).get("link") || null;
@@ -80,13 +84,24 @@ export function bootstrapViewsPage() {
   let waking = false;
   let wakeMessage: string | null = null;
   let agentsOpen = false;
+  let agentsTab: AgentsTab = "channel";
+  let agentsOpener: HTMLElement | null = null;
+  let agentOptionsChecked = false;
+  let agentOptions: ListTeamAgentOptionsResponseBody | null = null;
+  let refreshingOptions = false;
+  let optionsError: string | null = null;
+  let modelDraft: AgentChoices = {};
+  let teamActionPending = false;
+  let teamActionError: string | null = null;
   let channelWords = storedValue(channelDraftKey) ?? "";
+  const restoredReply = Number(storedValue(channelReplyKey));
+  let channelReply = Number.isSafeInteger(restoredReply) && restoredReply > 0 ? restoredReply : undefined;
   let channelFiles: File[] = [];
   let channelRecipient: "team" | "guide" = "team";
   let sendingMessage = false;
   let channelError: string | null = null;
+  let channelReadError: string | null = null;
   let terminal: TeamRoleState | null = null;
-  let terminalReturnFocus: HTMLElement | null = null;
   let terminalAutoFocus = false;
   let restartRole = false;
   let terminalRevision = 0;
@@ -153,11 +168,16 @@ export function bootstrapViewsPage() {
     const chat = agentsOpen ? request("get_team_conversation", {}, controller.signal) : null;
     const [overview, latestChat] = await Promise.all([request("get_workspace", {}, controller.signal), chat]);
     if (controller.signal.aborted) return false;
-    if (!overview.ok || (latestChat !== null && !latestChat.ok)) {
-      const failure = !overview.ok ? overview : latestChat;
-      if (failure !== null && !failure.ok && failure.kind !== "session") {
+    if (latestChat?.ok) {
+      conversation = latestChat.result;
+      channelReadError = conversation.chorus_status === "unavailable" ? "Project channel is offline." : null;
+    } else if (latestChat !== null && latestChat.kind !== "session" && latestChat.kind !== "aborted") {
+      channelReadError = latestChat.message;
+    }
+    if (!overview.ok) {
+      if (overview.kind !== "session") {
         reconnecting = true;
-        readError = failure.message;
+        readError = overview.message;
       }
       render();
       return false;
@@ -195,11 +215,36 @@ export function bootstrapViewsPage() {
       }
     }
     workspace = latest;
-    if (latestChat?.ok) conversation = latestChat.result;
     reconnecting = false;
     readError = null;
     render();
+    if (current.kind === "project" && !agentOptionsChecked) void refreshAgentOptions();
     return true;
+  }
+
+  async function refreshAgentOptions() {
+    if (refreshingOptions || sessionStatus !== "active") return;
+    agentOptionsChecked = true;
+    refreshingOptions = true;
+    optionsError = null;
+    render();
+    const result = await request("list_team_agent_options", {});
+    refreshingOptions = false;
+    if (result.ok) agentOptions = result.result;
+    else optionsError = result.message;
+    render();
+  }
+
+  function briefLaunch() {
+    const team = workspace?.team;
+    const guide = team?.roles.find((role) => role.role === "guide");
+    const roles: AgentRole[] = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"];
+    const choices: AgentChoices = {
+      guide: draft.architectChoice ?? agentOptions?.suggested_choices.guide,
+      skeptic: draft.skepticChoice ?? agentOptions?.suggested_choices.skeptic,
+    };
+    const agents = agentOptions?.agents ?? [];
+    return { roles, choices, agents };
   }
 
   async function recoverDraft(openAccepted: boolean): Promise<boolean> {
@@ -233,7 +278,14 @@ export function bootstrapViewsPage() {
         draftMessage = "Attach the selected files again or remove them before starting.";
         return;
       }
-      const payload = await briefSubmission(draft, files);
+      const launch = briefLaunch();
+      if (launch.roles.includes("guide") && installedClient(launch.agents, launch.choices.guide) === undefined) return;
+      const choices = choicesForLaunch(launch.roles, launch.choices, launch.agents, draft.skipPermissions);
+      const payload = {
+        ...await briefSubmission(draft, files),
+        architect_choice: choices.guide,
+        skeptic_choice: choices.skeptic,
+      };
       saveDraft({ ...draft, attempted: true });
       const result = await request("submit_brief", payload);
       if (result.ok) acceptBrief(result.result);
@@ -270,12 +322,16 @@ export function bootstrapViewsPage() {
     render();
     try {
       const attachments = await encodeAttachments(channelFiles);
-      const result = await request("send_team_message", { to: channelRecipient, text: channelWords, attachments });
+      const result = await request("send_team_message", {
+        to: channelRecipient, text: channelWords, attachments, reply_to: channelReply,
+      });
       if (result.ok) {
         channelWords = "";
         channelFiles = [];
         channelRecipient = "team";
+        channelReply = undefined;
         saveStoredValue(channelDraftKey, null);
+        saveStoredValue(channelReplyKey, null);
         void refresh();
       } else channelError = result.message;
     } catch {
@@ -287,9 +343,44 @@ export function bootstrapViewsPage() {
   }
 
   function openAgents() {
+    revealAgents("channel");
+  }
+
+  function revealAgents(tab: AgentsTab) {
+    if (!agentsOpen) {
+      agentsOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     agentsOpen = true;
+    agentsTab = tab;
     render();
     void refresh();
+  }
+
+  function closeAgents() {
+    agentsOpen = false;
+    const opener = agentsOpener;
+    agentsOpener = null;
+    terminalAutoFocus = false;
+    render();
+    window.requestAnimationFrame(() => {
+      if (opener?.isConnected) opener.focus();
+      else document.getElementById("highbay-agents-toggle")?.focus();
+    });
+  }
+
+  async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
+    operation: K, payload: Operations[K]["request"],
+  ) {
+    if (teamActionPending || reconnecting || sessionStatus !== "active") return false;
+    teamActionPending = true;
+    teamActionError = null;
+    render();
+    const result = await request(operation, payload);
+    teamActionPending = false;
+    if (result.ok) await refresh();
+    else teamActionError = result.message;
+    render();
+    return result.ok;
   }
 
   async function follow() {
@@ -417,31 +508,30 @@ export function bootstrapViewsPage() {
   }
 
   function openTerminal(role: TeamRoleState) {
-    if (!role.has_terminal || !role.terminal_managed) {
-      openAgents();
-      return;
-    }
-    terminalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    terminalAutoFocus = true;
+    terminalAutoFocus = role.has_terminal;
     terminalError = null;
     terminal = role;
-    render();
+    revealAgents("terminals");
   }
 
   function closeTerminal() {
     terminal = null;
     render();
-    terminalReturnFocus?.focus();
-    terminalReturnFocus = null;
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus();
+    });
   }
 
-  async function restartTerminal(role: TeamRoleState) {
+  async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
     restartRole = true;
     terminalError = null;
     render();
-    const out = await request("restart_team_role", { role: role.role, service_key: role.service_key });
+    const out = await request("restart_team_role", { role: role.role, service_key: role.service_key, choice });
     restartRole = false;
-    if (out.ok) terminalRevision++;
+    if (out.ok) {
+      terminalRevision++;
+      if (modelDraft[role.role] === choice) delete modelDraft[role.role];
+    } else if (agentsTab === "models") teamActionError = out.message;
     else terminalError = out.message;
     render();
     void refresh();
@@ -484,7 +574,9 @@ export function bootstrapViewsPage() {
               files = [];
               channelWords = "";
               channelFiles = [];
+              channelReply = undefined;
               saveStoredValue(channelDraftKey, null);
+              saveStoredValue(channelReplyKey, null);
               void signIn(link);
             }}>Open link and discard unsent text</Button>
             <Button variant="ghost" onClick={() => { pendingLink = null; render(); }}>Stay on this page</Button>
@@ -518,17 +610,38 @@ export function bootstrapViewsPage() {
     const projectHasChanges = changes.length > 0 || unreadable.length > 0;
     const hasActiveAgent = team.roles.some((role) => role.has_terminal || role.active_change_id !== undefined);
     const role = team.roles.find((item) => item.handle === terminal?.handle) ?? terminal;
+    const terminals = team.roles.filter((item) => item.has_terminal || item.state === "ended" || item.state === "error");
     const guide = team.roles.find((item) => item.role === "guide");
-    const savedChoice = team.saved_choices.guide;
-    const architect = guide?.has_terminal && !guide.terminal_managed
+    const architect = agentIsRunning(guide) && !guide?.terminal_managed
       ? "Architect is attached in your terminal"
-      : savedChoice === undefined ? undefined : "Architect · " + (savedChoice.model ?? savedChoice.client);
+      : undefined;
+    const launch = briefLaunch();
+    const missingArchitect = launch.roles.includes("guide") &&
+      installedClient(launch.agents, launch.choices.guide) === undefined;
     const current = address.kind === "change" ? address.id : null;
     const subject = changes.find((change) => change.change_id === current)?.summary ??
       unreadable.find((change) => change.change_id === current)?.summary;
     const composer = (
       <BriefComposer first={!projectHasChanges}
-        draft={draft} files={files} saving={saving} disabled={disabled} architect={architect}
+        draft={draft} files={files} saving={saving} disabled={disabled || !draft.attempted && missingArchitect}
+        architect={architect}
+        launchOptions={agentOptions !== null && launch.agents.length > 0 ? (
+          <LaunchChoicesBox roles={launch.roles} choices={launch.choices} agents={launch.agents}
+            skipPermissions={draft.skipPermissions}
+            onChoice={(role, choice) => saveDraft(role === "guide"
+              ? { ...draft, architectChoice: choice } : { ...draft, skepticChoice: choice })}
+            onPermissions={(skipPermissions) => saveDraft({ ...draft, skipPermissions })}
+            onRefresh={() => void refreshAgentOptions()} refreshing={refreshingOptions} refreshError={optionsError} />
+        ) : missingArchitect ? (
+          <div className="model-install" role="status">
+            <p>{refreshingOptions || !agentOptionsChecked ? "Checking installed coding agents…" : optionsError ??
+              "No supported coding agent was found. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode."}</p>
+            {!refreshingOptions && agentOptionsChecked ?
+              <Button variant="ghost" onClick={() => void refreshAgentOptions()}>
+                {optionsError === null ? "Refresh installed" : "Retry"}
+              </Button> : null}
+          </div>
+        ) : null}
         message={draftMessage}
         onWords={(words) => saveDraft({ ...draft, words })}
         onFiles={(next) => { files = next; saveDraft({ ...draft, fileNames: next.map((file) => file.name) }); }}
@@ -548,8 +661,7 @@ export function bootstrapViewsPage() {
       body = <BriefView key={changeID} brief={selected.brief} proposal={selected.proposal}
         team={team} disabled={disabled || subjectError !== null} sending={waking} message={wakeMessage}
         onSend={() => void sendBrief(changeID)}
-        onOpenChannel={openAgents}
-        onOpenTerminal={() => { if (guide !== undefined) openTerminal(guide); }} />;
+        onOpenChannel={openAgents} />;
     } else {
       body = <main className="workspace-main">
         {subjectError === null ? <p>Opening change…</p> : (
@@ -595,7 +707,7 @@ export function bootstrapViewsPage() {
         onSupport={() => void openSupport()}
         onReference={() => { referenceOpen = true; render(); }}
         onAgents={() => {
-          if (agentsOpen) { agentsOpen = false; render(); }
+          if (agentsOpen) closeAgents();
           else openAgents();
         }} />
       {body}
@@ -622,9 +734,23 @@ export function bootstrapViewsPage() {
           </>
         )}
       </ModalDialog>
-      {agentsOpen ? (
-        <ProjectChannel conversation={conversation} team={team} onTerminal={openTerminal}
-          words={channelWords} files={channelFiles} busy={sendingMessage} disabled={disabled} message={channelError}
+      {agentsOpen ? <Dock<AgentsTab> label="Agents" value={agentsTab} onClose={closeAgents}
+        onChange={(tab) => {
+          agentsTab = tab;
+          if (tab === "models" && !agentOptionsChecked) void refreshAgentOptions();
+          render();
+        }}
+        tabs={[
+          { id: "channel", label: "Project channel", content: <ProjectChannel
+          conversation={conversation} team={team} onTerminal={openTerminal}
+          words={channelWords} files={channelFiles} busy={sendingMessage}
+          disabled={disabled || channelReadError !== null} message={channelError}
+          readError={channelReadError} onRefresh={() => void refresh()}
+          replyTo={channelReply} onReply={(seq) => {
+            channelReply = seq;
+            saveStoredValue(channelReplyKey, seq === undefined ? null : String(seq));
+            render();
+          }}
           recipient={channelRecipient}
           onFiles={(files) => { channelFiles = files; render(); }}
           onWords={(words) => {
@@ -632,11 +758,18 @@ export function bootstrapViewsPage() {
             saveStoredValue(channelDraftKey, words === "" ? null : words);
             render();
           }}
-          onSend={() => void sendChannelMessage()}
-          onClose={() => { agentsOpen = false; render(); }} />
-      ) : null}
-      {role === null ? null : (
-        <section className="workspace-terminal" aria-label={ROLE_TITLES[role.role] + " terminal"}>
+          onSend={() => void sendChannelMessage()} /> },
+          { id: "terminals", label: "Terminals", content: agentsTab !== "terminals" ? null : role === null ? (
+            terminals.length === 0 ? <p>Start an agent in Models to open its terminal.</p> : (
+              <ul className="terminal-roster">
+                {terminals.map((item) => (
+                  <li key={item.handle}><Button variant="ghost" onClick={() => openTerminal(item)}>
+                    {ROLE_TITLES[item.role]}{item.service_key === undefined ? "" : " · " + item.service_key}
+                  </Button></li>
+                ))}
+              </ul>
+            )
+          ) : <section className="workspace-terminal" aria-label={ROLE_TITLES[role.role] + " terminal"}>
           <div className="workspace-terminal-actions">
             {terminalError === null ? null : <p role="alert">{terminalError}</p>}
             <Button id="highbay-terminal-close" variant="ghost" onClick={closeTerminal}>Close terminal</Button>
@@ -651,8 +784,27 @@ export function bootstrapViewsPage() {
             }}
             onRestart={() => void restartTerminal(role)}
             onFocusEscape={() => document.getElementById("highbay-terminal-close")?.focus()} />
-        </section>
-      )}
+        </section> },
+          { id: "models", label: "Models", content: <ModelsView team={team} options={agentOptions} draft={modelDraft}
+            discoveryError={optionsError} actionError={teamActionError} refreshing={refreshingOptions}
+            working={disabled || teamActionPending || restartRole}
+            onRefresh={() => void refreshAgentOptions()}
+            onChoice={(role, choice) => { modelDraft = { ...modelDraft, [role]: choice }; render(); }}
+            onSave={async (role, choice) => {
+              if (await applyAgentChange("set_team_agent_choice", { role, choice }) && modelDraft[role] === choice) {
+                delete modelDraft[role];
+                render();
+              }
+            }}
+            onStart={async (role, service_key, choice) => {
+              if (await applyAgentChange("start_team_role", { role, service_key, choice }) && modelDraft[role] === choice) {
+                delete modelDraft[role];
+                render();
+              }
+            }}
+            onRestart={(role, choice) => void restartTerminal(role, choice)}
+            onLimit={(limit) => void applyAgentChange("set_parallel_builder_limit", { limit })} /> },
+        ]} /> : null}
     </>);
   }
 

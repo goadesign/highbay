@@ -51,6 +51,15 @@ type (
 		) (*genhighbay.TeamMessage, error)
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
 		WakeArchitect(context.Context, string) error
+		// PrepareAgentChoices validates preferences against installed clients.
+		// The returned write saves them without probing processes or reading
+		// assignments, so the caller can commit them under the change lock.
+		PrepareAgentChoices(context.Context, map[string]*genhighbay.RoleAgentChoice) (func() error, error)
+		// StartRole starts only the selected eligible role. A stale call
+		// cannot replace a running or attached terminal.
+		StartRole(context.Context, *genhighbay.StartTeamRolePayload) error
+		// SaveParallelBuilderLimit sets the cap future build plans read.
+		SaveParallelBuilderLimit(context.Context, int) error
 		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
 		// EnsureSkeptic starts the project's read-only Skeptic role when missing
 		// so a pending 4-layer Studio revision can be reviewed independently.
@@ -68,7 +77,7 @@ type (
 		// scoped to the Builder worker currently assigned to serviceKey.
 		CreateBuilderSliceTerminalTicket(ctx context.Context, serviceKey string) (*genhighbay.TerminalTicketResult, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
-		ListAgentOptions(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+		ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error)
 
 		// ListInstalledAgentClients reads families for independence checks.
 		ListInstalledAgentClients(context.Context) ([]string, error)
@@ -306,6 +315,47 @@ func (c *ControlPlane) SendTeamMessage(
 	return message, nil
 }
 
+// SetParallelBuilderLimit saves the maximum for future builds without
+// reassigning work or stopping a running agent.
+func (c *ControlPlane) SetParallelBuilderLimit(
+	ctx context.Context, p *genhighbay.SetParallelBuilderLimitPayload,
+) error {
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return err
+	}
+	return team.SaveParallelBuilderLimit(ctx, p.Limit)
+}
+
+// SetTeamAgentChoice saves the supplied preference without touching a terminal.
+func (c *ControlPlane) SetTeamAgentChoice(
+	ctx context.Context, p *genhighbay.SetTeamAgentChoicePayload,
+) error {
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return err
+	}
+	save, err := team.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{p.Role: p.Choice})
+	if err != nil {
+		return err
+	}
+	return save()
+}
+
+// StartTeamRole lets the project owner start one eligible selected role.
+func (c *ControlPlane) StartTeamRole(ctx context.Context, p *genhighbay.StartTeamRolePayload) error {
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return err
+	}
+	err = team.StartRole(ctx, p)
+	var policy *TeamPolicyRefusal
+	if errors.As(err, &policy) {
+		return genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Start again.")))
+	}
+	return err
+}
+
 // RestartTeamRole ends the role's managed terminal and starts the role
 // again for the user, and maps a coding client's setting that blocks the
 // start to an actionable error.
@@ -448,7 +498,7 @@ func (c *ControlPlane) ListTeamAgentOptions(ctx context.Context) (*genhighbay.Li
 	if err != nil {
 		return nil, err
 	}
-	agents, err := team.ListAgentOptions(ctx)
+	result, err := team.ListAgentOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -456,7 +506,8 @@ func (c *ControlPlane) ListTeamAgentOptions(ctx context.Context) (*genhighbay.Li
 	if !c.storedEvaluator() {
 		roles = append(roles, "test_writer")
 	}
-	return &genhighbay.ListTeamAgentOptionsResult{Agents: agents, BuildRoles: roles}, nil
+	result.BuildRoles = roles
+	return result, nil
 }
 
 // DismissTeamNotice persists a project notice preference through its team owner.
@@ -530,6 +581,25 @@ func (c *ControlPlane) ownedTeam(ctx context.Context) (Team, error) {
 		return nil, genhighbay.MakeForbidden(errors.New("caller may not access this project team"))
 	}
 	return c.team.Service, nil
+}
+
+// prepareAgentChoices checks installed clients before the change lock is held.
+// The caller applies the write or returns its refusal only if a new request wins.
+func (c *ControlPlane) prepareAgentChoices(
+	ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice,
+) func() error {
+	if len(choices) == 0 {
+		return nil
+	}
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return func() error { return err }
+	}
+	save, err := team.PrepareAgentChoices(ctx, choices)
+	if err != nil {
+		return func() error { return err }
+	}
+	return save
 }
 
 // startTeamSupervisor binds the assignment reader synchronously before New

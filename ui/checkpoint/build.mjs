@@ -37,10 +37,15 @@ const PAGE_OPERATIONS = [
   "highbay#recover_brief_submission",
   "highbay#read_submitted_brief",
   "highbay#send_brief_to_architect",
+  "highbay#confirm_intent",
   "highbay#get_change",
   "highbay#get_team_conversation",
   "highbay#send_team_message",
   "highbay#restart_team_role",
+  "highbay#start_team_role",
+  "highbay#set_parallel_builder_limit",
+  "highbay#set_team_agent_choice",
+  "highbay#list_team_agent_options",
   "highbay#create_terminal_ticket",
   "highbay#list_traces",
 ];
@@ -503,6 +508,8 @@ export function generateTypesModule(openApi) {
       ...operations.flatMap((op) => [...op.failureRefs].map(tsName)),
       ...wsOperations.flatMap((op) => [...op.failureRefs].map(tsName)),
       tsName(ERROR_SCHEMA),
+      // The saved browser draft also reads an untrusted launch choice.
+      "RoleAgentChoice",
     ]),
   ].sort();
 

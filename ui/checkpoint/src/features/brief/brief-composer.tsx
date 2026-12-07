@@ -12,6 +12,7 @@ interface BriefComposerProps {
   disabled: boolean;
   message: string | null;
   architect: string | undefined;
+  launchOptions: React.ReactNode;
   onWords: (words: string) => void;
   onFiles: (files: File[]) => void;
   onSubmit: () => void;
@@ -19,7 +20,7 @@ interface BriefComposerProps {
 
 // BriefComposer uses the same form for the first brief and a later request.
 export function BriefComposer({
-  first, draft, files, saving, disabled, message, architect, onWords, onFiles, onSubmit,
+  first, draft, files, saving, disabled, message, architect, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -95,6 +96,7 @@ export function BriefComposer({
           {saving ? "Saving brief…" : pending ? "Check saved brief" : "Start designing"}
         </Button>
       </div>
+      {pending ? null : launchOptions}
     </form>
   );
 }

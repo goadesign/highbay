@@ -4,6 +4,18 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
+// ManagedAgentLaunch is the selection used to start one managed terminal.
+var ManagedAgentLaunch = Type("ManagedAgentLaunch", func() {
+	Description("The coding client and launch options of one managed terminal. Omitted model or effort means the client chose its own default.")
+	Attribute("client", String, "Family of the coding client that Highbay started.", func() {
+		Enum("claude", "codex", "antigravity", "cursor", "opencode")
+	})
+	Attribute("model", String, "Model or alias passed when starting this client.", func() { MinLength(1) })
+	Attribute("thinking", String, "Reasoning effort passed when starting this client.", func() { MinLength(1) })
+	Attribute("skip_permissions", Boolean, "Whether this launch enabled the client's unattended permission setting.")
+	Required("client", "skip_permissions")
+})
+
 // TeamRoleState contains the observed runtime state of one project role.
 var TeamRoleState = Type("TeamRoleState", func() {
 	Description("Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.")
@@ -24,6 +36,7 @@ var TeamRoleState = Type("TeamRoleState", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")
 	})
 	Attribute("choice", RoleAgentChoice, "Configured coding-agent CLI selection for this role when saved.")
+	Attribute("launched", ManagedAgentLaunch, "Options used to start this live managed terminal, when observed. Absent for a user-attached session.")
 	Attribute("active_change_id", String, "Saved change the role is currently working on, when Highbay knows it.")
 	Attribute("activity", String, "Latest observed work step for an active role, when Highbay knows it.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
@@ -36,11 +49,15 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 	Attribute("channel", String, "Primary Chorus #channel for this project.")
 	Attribute("roles", ArrayOf(TeamRoleState), "Registered roles in guide, builder, test_writer order; empty before registration.")
 	Attribute("saved_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Saved client choices by role.")
+	Attribute("max_parallel_builders", Int, "Maximum number of Builder terminals a new build may use.", func() {
+		Minimum(1)
+		Maximum(4)
+	})
 	Attribute("dismissed_notices", ArrayOf(String, func() { Enum("single_agent_family") }), "Dismissed project notices.")
 	Attribute("chorus_status", String, "Whether Highbay's local Chorus connection is healthy.", func() {
 		Enum("connected", "unavailable")
 	})
-	Required("team", "channel", "roles", "saved_choices", "dismissed_notices", "chorus_status")
+	Required("team", "channel", "roles", "saved_choices", "max_parallel_builders", "dismissed_notices", "chorus_status")
 })
 
 // TeamMessage is one structured message in the project's Chorus conversation.
@@ -287,6 +304,55 @@ func teamMethods() {
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
+	Method("start_team_role", func() {
+		Description("Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.")
+		Payload(func() {
+			Attribute("role", String, "Role the user selected.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("service_key", String, "Service assigned to the Builder. Required for Builder starts and omitted for other roles.", func() { MinLength(1) })
+			Attribute("choice", RoleAgentChoice, "New preference for this role. Otherwise use the project's current preference or installed default.")
+			Required("role")
+		})
+		Error("conflict", ErrorResult, "The role is already running, attached, or the worker no longer has this assignment. Read the team again.")
+		Error("unprocessable", ErrorResult, "The role and service selection or the chosen client options are invalid.")
+		Error("team_unavailable", ErrorResult, "Highbay could not read the assignments or start the terminal.")
+		HTTP(func() {
+			POST("/team/roles/{role}/start")
+			Param("service_key")
+			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("set_parallel_builder_limit", func() {
+		Description("Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.")
+		Payload(func() {
+			Attribute("limit", Int, "Parallel Builder maximum for future builds.", func() { Minimum(1); Maximum(4) })
+			Required("limit")
+		})
+		Error("team_unavailable", ErrorResult, "The project could not save the new Builder limit.")
+		HTTP(func() {
+			PUT("/team/parallel-builders")
+			Response(StatusNoContent)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("set_team_agent_choice", func() {
+		Description("Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.")
+		Payload(func() {
+			Attribute("role", String, "Project role to configure for its next launch.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("choice", RoleAgentChoice, "New launch preference for the selected role.")
+			Required("role", "choice")
+		})
+		Error("unprocessable", ErrorResult, "The choice names an unavailable client or an unsupported option.")
+		Error("team_unavailable", ErrorResult, "The project could not save the new launch preference.")
+		HTTP(func() {
+			PUT("/team/roles/{role}/choice")
+			Response(StatusNoContent)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
 	Method("restart_team_role", func() {
 		Description("Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.")
 		Payload(func() {
@@ -355,7 +421,8 @@ func teamMethods() {
 		Result(func() {
 			Attribute("agents", ArrayOf(InstalledAgentOption), "Installed coding agents.")
 			Attribute("build_roles", ArrayOf(String, func() { Enum("skeptic", "builder", "test_writer") }), "Worker roles a new review or build uses with the project's current verification settings.", func() { MinLength(1); MaxLength(3) })
-			Required("agents", "build_roles")
+			Attribute("suggested_choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Choices Highbay would use for newly started roles with this installed inventory. Empty when no suitable client is installed.")
+			Required("agents", "build_roles", "suggested_choices")
 		})
 		Error("team_unavailable", ErrorResult, "Installed coding-agent discovery could not be completed.")
 		HTTP(func() {

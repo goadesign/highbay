@@ -73,6 +73,11 @@ const (
 	labelProject = "highbay.project"
 	labelRole    = "highbay.role"
 	labelManaged = "highbay.managed"
+	// Launch labels bind the client and its options to the terminal that used them.
+	labelLaunchClient          = "highbay.launch.client"
+	labelLaunchModel           = "highbay.launch.model"
+	labelLaunchEffort          = "highbay.launch.effort"
+	labelLaunchSkipPermissions = "highbay.launch.skip-permissions"
 	// teamSilentBound is how long a started agent may run without reporting
 	// any status before the user is told it may need them.
 	teamSilentBound = 60 * time.Second
@@ -294,6 +299,9 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 	case len(live) == 1:
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
+		if state.TerminalManaged {
+			state.Launched = readManagedLaunch(live[0].Labels)
+		}
 		state.State, state.Attention = terminalState(now, live[0], shell)
 		// Waiting on Chorus can keep the terminal's current turn open after
 		// the role has finished its assigned work.
@@ -324,6 +332,25 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		o.applyRoleActivity(state)
 	}
 	return state
+}
+
+// readManagedLaunch reports the selection from the observed terminal. A terminal
+// with no launch facts cannot establish which default or explicit choice was used.
+func readManagedLaunch(labels map[string]string) *genhighbay.ManagedAgentLaunch {
+	client := labels[labelLaunchClient]
+	if client == "" {
+		return nil
+	}
+	launched := &genhighbay.ManagedAgentLaunch{
+		Client: client, SkipPermissions: labels[labelLaunchSkipPermissions] == "true",
+	}
+	if model := labels[labelLaunchModel]; model != "" {
+		launched.Model = &model
+	}
+	if effort := labels[labelLaunchEffort]; effort != "" {
+		launched.Thinking = &effort
+	}
+	return launched
 }
 
 // recordRoleActivity publishes the build identity read by the control plane,

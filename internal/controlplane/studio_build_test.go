@@ -398,6 +398,28 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		"dropped build 2 must never publish refs/heads/%s", testwriter.BuilderRole.Branch(2))
 }
 
+// TestStudioWorkerPlanUsesTheCurrentParallelLimit checks the slot planner
+// before it assigns queued services. The plan for an existing build stays
+// separate from the next read of the project's preference.
+func TestStudioWorkerPlanUsesTheCurrentParallelLimit(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	team := &teamServiceFixture{}
+	first, err := cp.planStudioWorkerSlots(t.Context(), team, 5)
+	require.NoError(t, err)
+	require.Len(t, first, 4)
+
+	require.NoError(t, team.SaveParallelBuilderLimit(t.Context(), 2))
+	second, err := cp.planStudioWorkerSlots(t.Context(), team, 5)
+	require.NoError(t, err)
+	require.Len(t, second, 2)
+	assert.Len(t, first, 4)
+
+	testOnly, err := cp.planStudioWorkerSlots(t.Context(), team, 0)
+	require.NoError(t, err)
+	assert.Empty(t, testOnly)
+}
+
 // TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery verifies:
 //   - |S| == 5 spawns min(|S|, 4) = 4 parallel Builder workers (.highbay-build-1..4)
 //     with s5 queued and pulled automatically by the first finishing worker;

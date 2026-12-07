@@ -341,14 +341,23 @@ read their role's assignments. The server uses Chorus messages to notify
 agents about unread assignments. A message records communication. The control
 plane owns assignment and build state.
 
+The project record owns one saved launch preference per role and the Builder
+limit for future plans. A new brief or agreement writes supplied preferences
+before publishing the request. A replay of a saved brief leaves the current
+preferences intact. Each new worker plan reads the limit and queues services
+beyond its available slots. The managed terminal records the client and
+launch options it received so a Builder restarted on one service can report
+different options from its siblings.
+
 To open a role's Terminal, the browser requests a role-bound one-use
 ticket, then upgrades to a WebSocket to the project server. Herdr Core
 owns the PTY. The project server forwards its output and the browser's
 keyboard input, focus, and resize events. The browser returns credit after
-rendering output to bound data in flight. A separate HTTP role-control endpoint
-(`restart_team_role`) stops and replaces a Highbay-managed role terminal when
-invoked by the browser session while refusing to replace external user-started
-sessions.
+rendering output to bound data in flight. For an attached session, the browser
+can watch output while the person keeps control in the original window.
+`start_team_role` checks the selected role and refuses a stale request when
+the agent has already started. `restart_team_role` replaces only the selected
+managed role. Builder actions use the service's current assignment.
 
 ### The design evaluator
 

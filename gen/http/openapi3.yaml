@@ -5722,18 +5722,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'unavailable: The server is stopping or the start''s time limit ended before saving; call again on a running server. Nothing was saved.'
+                    description: |-
+                        unavailable: The server is stopping or the start's time limit ended before saving; call again on a running server. Nothing was saved.
+
+                        team_unavailable: The requested worker preferences could not be saved before accepting the build.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: unavailable
-                                temporary: false
-                                timeout: false
+                            examples:
+                                team_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: team_unavailable
+                                        temporary: false
+                                        timeout: false
+                                unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: unavailable
+                                        temporary: false
+                                        timeout: false
     /changes/{change_id}/build/drop:
         post:
             tags:
@@ -11528,7 +11541,7 @@ paths:
             tags:
                 - highbay
             summary: submit_brief highbay
-            description: Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.
+            description: Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.
             operationId: highbay#submit_brief
             requestBody:
                 description: Request body for submit_brief.
@@ -11538,6 +11551,12 @@ paths:
                         schema:
                             $ref: '#/components/schemas/SubmitBriefRequestBody'
                         example:
+                            architect_choice:
+                                client: antigravity
+                                model: Et voluptates occaecati consequatur eos.
+                                program: f
+                                thinking: Sapiente vero ut impedit.
+                                yolo: true
                             attachments:
                                 - data: djZ4
                                   media_type: xj9
@@ -11549,6 +11568,12 @@ paths:
                                   media_type: xj9
                                   name: i76
                             brief: "\U000201A1"
+                            skeptic_choice:
+                                client: antigravity
+                                model: Et voluptates occaecati consequatur eos.
+                                program: f
+                                thinking: Sapiente vero ut impedit.
+                                yolo: true
                             submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
             responses:
                 "201":
@@ -11599,6 +11624,32 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: A supplied design agent choice does not match a supported installed client and its options.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not save the supplied design agent preferences before accepting the brief.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
                                 temporary: false
                                 timeout: false
     /changes/briefs/{change_id}:
@@ -11732,7 +11783,7 @@ paths:
             tags:
                 - highbay
             summary: send_brief_to_architect highbay
-            description: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.
+            description: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.
             operationId: highbay#send_brief_to_architect
             parameters:
                 - name: change_id
@@ -11818,6 +11869,13 @@ paths:
                             answers:
                                 Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                                 Itaque aut.: Quo ipsum ipsum odit.
+                            build_choices:
+                                test_writer:
+                                    client: antigravity
+                                    model: Et voluptates occaecati consequatur eos.
+                                    program: f
+                                    thinking: Sapiente vero ut impedit.
+                                    yolo: true
                             change_id: Non et dicta.
                             examples:
                                 - expected_outcome: Excepturi at deleniti quia.
@@ -15051,6 +15109,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: The requested worker preferences could not be saved before accepting the agreement.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
                                 temporary: false
                                 timeout: false
     /changes/decline:
@@ -23689,6 +23760,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -23705,6 +23781,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -23721,6 +23802,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -23737,6 +23823,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -26037,6 +26128,7 @@ paths:
                                 dismissed_notices:
                                     - single_agent_family
                                     - single_agent_family
+                                max_parallel_builders: 3
                                 roles:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
@@ -26050,6 +26142,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -26066,6 +26163,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -26082,6 +26184,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -26098,6 +26205,11 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
                                       role: skeptic
                                       service_key: cd
                                       state: ended
@@ -26213,6 +26325,25 @@ paths:
                                       yolo_supported: false
                                 build_roles:
                                     - test_writer
+                                suggested_choices:
+                                    builder:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
+                                    skeptic:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
+                                    test_writer:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -26554,6 +26685,129 @@ paths:
                                 name: team_unavailable
                                 temporary: false
                                 timeout: false
+    /team/parallel-builders:
+        put:
+            tags:
+                - highbay
+            summary: set_parallel_builder_limit highbay
+            description: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.
+            operationId: highbay#set_parallel_builder_limit
+            requestBody:
+                description: Request body for set_parallel_builder_limit.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetParallelBuilderLimitRequestBody'
+                        example:
+                            limit: 1
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: The project could not save the new Builder limit.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
+    /team/roles/{role}/choice:
+        put:
+            tags:
+                - highbay
+            summary: set_team_agent_choice highbay
+            description: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.
+            operationId: highbay#set_team_agent_choice
+            parameters:
+                - name: role
+                  in: path
+                  description: Project role to configure for its next launch.
+                  required: true
+                  schema:
+                    type: string
+                    description: Project role to configure for its next launch.
+                    example: skeptic
+                    enum:
+                        - guide
+                        - skeptic
+                        - builder
+                        - test_writer
+                  example: skeptic
+            requestBody:
+                description: Request body for set_team_agent_choice.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetTeamAgentChoiceRequestBody'
+                        example:
+                            choice:
+                                client: antigravity
+                                model: Et voluptates occaecati consequatur eos.
+                                program: f
+                                thinking: Sapiente vero ut impedit.
+                                yolo: true
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The choice names an unavailable client or an unsupported option.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: The project could not save the new launch preference.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
     /team/roles/{role}/restart:
         post:
             tags:
@@ -26592,7 +26846,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/RestartTeamRoleRequestBody'
+                            $ref: '#/components/schemas/StartTeamRoleRequestBody'
                         example:
                             choice:
                                 client: antigravity
@@ -26644,6 +26898,107 @@ paths:
                                 timeout: false
                 "503":
                     description: 'team_unavailable: herdr-core or Chorus could not stop or start the role''s terminal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
+    /team/roles/{role}/start:
+        post:
+            tags:
+                - highbay
+            summary: start_team_role highbay
+            description: Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.
+            operationId: highbay#start_team_role
+            parameters:
+                - name: service_key
+                  in: query
+                  description: Service assigned to the Builder. Required for Builder starts and omitted for other roles.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Service assigned to the Builder. Required for Builder starts and omitted for other roles.
+                    example: 1hl
+                    minLength: 1
+                  example: 1hl
+                - name: role
+                  in: path
+                  description: Role the user selected.
+                  required: true
+                  schema:
+                    type: string
+                    description: Role the user selected.
+                    example: builder
+                    enum:
+                        - guide
+                        - skeptic
+                        - builder
+                        - test_writer
+                  example: builder
+            requestBody:
+                description: Request body for start_team_role.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartTeamRoleRequestBody'
+                        example:
+                            choice:
+                                client: antigravity
+                                model: Et voluptates occaecati consequatur eos.
+                                program: f
+                                thinking: Sapiente vero ut impedit.
+                                yolo: true
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The role is already running, attached, or the worker no longer has this assignment. Read the team again.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The role and service selection or the chosen client options are invalid.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the assignments or start the terminal.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -27935,6 +28290,7 @@ paths:
                                         - single_agent_family
                                         - single_agent_family
                                         - single_agent_family
+                                    max_parallel_builders: 3
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
@@ -27948,6 +28304,11 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
+                                          launched:
+                                            client: opencode
+                                            model: "9"
+                                            skip_permissions: true
+                                            thinking: 7yt
                                           role: skeptic
                                           service_key: cd
                                           state: ended
@@ -27964,6 +28325,11 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
+                                          launched:
+                                            client: opencode
+                                            model: "9"
+                                            skip_permissions: true
+                                            thinking: 7yt
                                           role: skeptic
                                           service_key: cd
                                           state: ended
@@ -35812,6 +36178,18 @@ components:
                     additionalProperties:
                         type: string
                         example: Nostrum repellendus suscipit inventore reprehenderit explicabo.
+                build_choices:
+                    type: object
+                    description: Project preferences for Builder and Tester launches. A new agreement saves the supplied choices before it is published. The next launch reads the current preference.
+                    example:
+                        test_writer:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                    additionalProperties:
+                        $ref: '#/components/schemas/RoleAgentChoice'
                 change_id:
                     type: string
                     description: Change identifier.
@@ -35851,6 +36229,13 @@ components:
                 answers:
                     Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                     Itaque aut.: Quo ipsum ipsum odit.
+                build_choices:
+                    test_writer:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
                 change_id: Non et dicta.
                 examples:
                     - expected_outcome: Excepturi at deleniti quia.
@@ -36874,6 +37259,30 @@ components:
                         - test_writer
                     minItems: 1
                     maxItems: 3
+                suggested_choices:
+                    type: object
+                    description: Choices Highbay would use for newly started roles with this installed inventory. Empty when no suitable client is installed.
+                    example:
+                        builder:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                        skeptic:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                        test_writer:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                    additionalProperties:
+                        $ref: '#/components/schemas/RoleAgentChoice'
             example:
                 agents:
                     - catalog_status: unavailable
@@ -36944,9 +37353,29 @@ components:
                       yolo_supported: false
                 build_roles:
                     - test_writer
+                suggested_choices:
+                    builder:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                    skeptic:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                    test_writer:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
             required:
                 - agents
                 - build_roles
+                - suggested_choices
         LivePromptItem:
             type: object
             properties:
@@ -37319,6 +37748,42 @@ components:
                     url: Sit rerum commodi esse.
             required:
                 - live_target
+        ManagedAgentLaunch:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Family of the coding client that Highbay started.
+                    example: opencode
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                model:
+                    type: string
+                    description: Model or alias passed when starting this client.
+                    example: "9"
+                    minLength: 1
+                skip_permissions:
+                    type: boolean
+                    description: Whether this launch enabled the client's unattended permission setting.
+                    example: true
+                thinking:
+                    type: string
+                    description: Reasoning effort passed when starting this client.
+                    example: 7yt
+                    minLength: 1
+            description: The coding client and launch options of one managed terminal. Omitted model or effort means the client chose its own default.
+            example:
+                client: opencode
+                model: "9"
+                skip_permissions: true
+                thinking: 7yt
+            required:
+                - client
+                - skip_permissions
         MergeChangePayload:
             type: object
             properties:
@@ -37888,6 +38353,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -37904,6 +38374,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -37920,6 +38395,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -37936,6 +38416,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -37975,6 +38460,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -37991,6 +38481,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -38007,6 +38502,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -38023,6 +38523,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -41644,19 +42149,6 @@ components:
                 - flow_key
                 - scenario
                 - hook
-        RestartTeamRoleRequestBody:
-            type: object
-            properties:
-                choice:
-                    $ref: '#/components/schemas/RoleAgentChoice'
-            description: Request body for restart_team_role.
-            example:
-                choice:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
         ReviseAnswersContext:
             type: object
             properties:
@@ -42017,6 +42509,36 @@ components:
                     - t
             required:
                 - change_ids
+        SetParallelBuilderLimitRequestBody:
+            type: object
+            properties:
+                limit:
+                    type: integer
+                    description: Parallel Builder maximum for future builds.
+                    example: 1
+                    format: int64
+                    minimum: 1
+                    maximum: 4
+            description: Request body for set_parallel_builder_limit.
+            example:
+                limit: 1
+            required:
+                - limit
+        SetTeamAgentChoiceRequestBody:
+            type: object
+            properties:
+                choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
+            description: Request body for set_team_agent_choice.
+            example:
+                choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+            required:
+                - choice
         SkepticFindingInput:
             type: object
             properties:
@@ -42121,7 +42643,7 @@ components:
             properties:
                 choices:
                     type: object
-                    description: Choices for missing workers. Omitted and empty both use saved choices then installed cross-family defaults. Never launches or changes the guide.
+                    description: Builder and Tester preferences saved before the build is published. Missing workers launch with the current preferences or installed cross-family defaults. This input never changes or starts a design role.
                     example:
                         builder:
                             client: antigravity
@@ -42473,6 +42995,19 @@ components:
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
+        StartTeamRoleRequestBody:
+            type: object
+            properties:
+                choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
+            description: Request body for start_team_role.
+            example:
+                choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
         StartedBuild:
             type: object
             properties:
@@ -51486,6 +52021,8 @@ components:
         SubmitBriefRequestBody:
             type: object
             properties:
+                architect_choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
                 attachments:
                     type: array
                     items:
@@ -51507,6 +52044,8 @@ components:
                     description: The person's words describing the change.
                     example: "\U000201A1"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                skeptic_choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
                 submission_key:
                     type: string
                     description: Browser-generated UUID kept with this draft until the save is confirmed.
@@ -51514,6 +52053,12 @@ components:
                     format: uuid
             description: Request body for submit_brief.
             example:
+                architect_choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
                 attachments:
                     - data: djZ4
                       media_type: xj9
@@ -51525,6 +52070,12 @@ components:
                       media_type: xj9
                       name: i76
                 brief: "\U000201A1"
+                skeptic_choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
                 submission_key: 067ac0bd-9e5d-4f72-9345-3f54531dfad9
             required:
                 - submission_key
@@ -51937,6 +52488,8 @@ components:
                     type: boolean
                     description: True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.
                     example: false
+                launched:
+                    $ref: '#/components/schemas/ManagedAgentLaunch'
                 role:
                     type: string
                     description: Registered role.
@@ -51982,6 +52535,11 @@ components:
                     yolo: true
                 handle: Libero at velit sunt quae.
                 has_terminal: false
+                launched:
+                    client: opencode
+                    model: "9"
+                    skip_permissions: true
+                    thinking: 7yt
                 role: skeptic
                 service_key: cd
                 state: ended
@@ -52019,6 +52577,13 @@ components:
                     example:
                         - single_agent_family
                         - single_agent_family
+                max_parallel_builders:
+                    type: integer
+                    description: Maximum number of Builder terminals a new build may use.
+                    example: 3
+                    format: int64
+                    minimum: 1
+                    maximum: 4
                 roles:
                     type: array
                     items:
@@ -52037,6 +52602,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -52053,6 +52623,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -52069,6 +52644,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -52085,6 +52665,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -52118,6 +52703,7 @@ components:
                 dismissed_notices:
                     - single_agent_family
                     - single_agent_family
+                max_parallel_builders: 3
                 roles:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
@@ -52131,6 +52717,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -52147,6 +52738,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -52163,6 +52759,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -52179,6 +52780,11 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
                       role: skeptic
                       service_key: cd
                       state: ended
@@ -52202,6 +52808,7 @@ components:
                 - channel
                 - roles
                 - saved_choices
+                - max_parallel_builders
                 - dismissed_notices
                 - chorus_status
         TeamUnavailable:
@@ -59772,6 +60379,7 @@ components:
                         - single_agent_family
                         - single_agent_family
                         - single_agent_family
+                    max_parallel_builders: 3
                     roles:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
@@ -59785,6 +60393,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended
@@ -59801,6 +60414,11 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
                           role: skeptic
                           service_key: cd
                           state: ended

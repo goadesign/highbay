@@ -1,5 +1,5 @@
 // The browser keeps the brief draft until Highbay confirms its saved change.
-import { isPlainObject, type SubmitBriefRequestBody } from "../../types";
+import { isPlainObject, isRoleAgentChoice, type RoleAgentChoice, type SubmitBriefRequestBody } from "../../types";
 import { encodeAttachments } from "../../domain/attachments";
 
 const draftKey = "highbay.brief";
@@ -10,6 +10,9 @@ export interface BriefDraft {
   words: string;
   fileNames: string[];
   attempted: boolean;
+  architectChoice?: RoleAgentChoice;
+  skepticChoice?: RoleAgentChoice;
+  skipPermissions: boolean;
 }
 
 // restoreBriefDraft reads the current draft kept by this browser for this project.
@@ -22,12 +25,17 @@ export function restoreBriefDraft(): BriefDraft {
       Array.isArray(value.fileNames) &&
       value.fileNames.every((name): name is string => typeof name === "string") &&
       typeof value.attempted === "boolean") {
-      return { key: value.key, words: value.words, fileNames: value.fileNames, attempted: value.attempted };
+      return {
+        key: value.key, words: value.words, fileNames: value.fileNames, attempted: value.attempted,
+        architectChoice: isRoleAgentChoice(value.architectChoice) ? value.architectChoice : undefined,
+        skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : undefined,
+        skipPermissions: value.skipPermissions !== false,
+      };
     }
   } catch {
     // The workspace still works when draft storage is unavailable.
   }
-  return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: false };
+  return { key: crypto.randomUUID(), words: "", fileNames: [], attempted: false, skipPermissions: true };
 }
 
 // storeBriefDraft saves the current draft without touching an accepted change.

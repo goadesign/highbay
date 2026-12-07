@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|save-diagram-layout|write-baseline-layout)",
+		"highbay (golden-path|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|open-views|merge-change|approve-and-merge|get-workspace|list-changes|wait-for-changes|submit-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|start-build|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|set-build-queue|set-build-paused|review-verification|get-studio-snapshot|answer-decision|submit-design-review|save-diagram-layout|write-baseline-layout)",
 	}
 }
 
@@ -182,6 +182,18 @@ func ParseEndpoint(
 		highbayStartTeamAgentsFlags    = flag.NewFlagSet("start-team-agents", flag.ExitOnError)
 		highbayStartTeamAgentsBodyFlag = new(cliStringFlag)
 
+		highbayStartTeamRoleFlags          = flag.NewFlagSet("start-team-role", flag.ExitOnError)
+		highbayStartTeamRoleBodyFlag       = new(cliStringFlag)
+		highbayStartTeamRoleRoleFlag       = new(cliStringFlag)
+		highbayStartTeamRoleServiceKeyFlag = new(cliStringFlag)
+
+		highbaySetParallelBuilderLimitFlags    = flag.NewFlagSet("set-parallel-builder-limit", flag.ExitOnError)
+		highbaySetParallelBuilderLimitBodyFlag = new(cliStringFlag)
+
+		highbaySetTeamAgentChoiceFlags    = flag.NewFlagSet("set-team-agent-choice", flag.ExitOnError)
+		highbaySetTeamAgentChoiceBodyFlag = new(cliStringFlag)
+		highbaySetTeamAgentChoiceRoleFlag = new(cliStringFlag)
+
 		highbayRestartTeamRoleFlags          = flag.NewFlagSet("restart-team-role", flag.ExitOnError)
 		highbayRestartTeamRoleBodyFlag       = new(cliStringFlag)
 		highbayRestartTeamRoleRoleFlag       = new(cliStringFlag)
@@ -324,6 +336,12 @@ func ParseEndpoint(
 	highbayListTracesFlags.Var(highbayListTracesCursorFlag, "cursor", "")
 	highbaySendTeamMessageFlags.Var(highbaySendTeamMessageBodyFlag, "body", "")
 	highbayStartTeamAgentsFlags.Var(highbayStartTeamAgentsBodyFlag, "body", "")
+	highbayStartTeamRoleFlags.Var(highbayStartTeamRoleBodyFlag, "body", "")
+	highbayStartTeamRoleFlags.Var(highbayStartTeamRoleRoleFlag, "role", "Role the user selected.")
+	highbayStartTeamRoleFlags.Var(highbayStartTeamRoleServiceKeyFlag, "service-key", "")
+	highbaySetParallelBuilderLimitFlags.Var(highbaySetParallelBuilderLimitBodyFlag, "body", "")
+	highbaySetTeamAgentChoiceFlags.Var(highbaySetTeamAgentChoiceBodyFlag, "body", "")
+	highbaySetTeamAgentChoiceFlags.Var(highbaySetTeamAgentChoiceRoleFlag, "role", "Project role to configure for its next launch.")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleBodyFlag, "body", "")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleRoleFlag, "role", "Registered role whose managed herdr-core terminal is being restarted.")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleServiceKeyFlag, "service-key", "")
@@ -412,6 +430,9 @@ func ParseEndpoint(
 	highbayGetTeamConversationFlags.Usage = highbayGetTeamConversationUsage
 	highbaySendTeamMessageFlags.Usage = highbaySendTeamMessageUsage
 	highbayStartTeamAgentsFlags.Usage = highbayStartTeamAgentsUsage
+	highbayStartTeamRoleFlags.Usage = highbayStartTeamRoleUsage
+	highbaySetParallelBuilderLimitFlags.Usage = highbaySetParallelBuilderLimitUsage
+	highbaySetTeamAgentChoiceFlags.Usage = highbaySetTeamAgentChoiceUsage
 	highbayRestartTeamRoleFlags.Usage = highbayRestartTeamRoleUsage
 	highbayCreateTerminalTicketFlags.Usage = highbayCreateTerminalTicketUsage
 	highbayAttachRoleTerminalFlags.Usage = highbayAttachRoleTerminalUsage
@@ -614,6 +635,15 @@ func ParseEndpoint(
 
 			case "start-team-agents":
 				epf = highbayStartTeamAgentsFlags
+
+			case "start-team-role":
+				epf = highbayStartTeamRoleFlags
+
+			case "set-parallel-builder-limit":
+				epf = highbaySetParallelBuilderLimitFlags
+
+			case "set-team-agent-choice":
+				epf = highbaySetTeamAgentChoiceFlags
 
 			case "restart-team-role":
 				epf = highbayRestartTeamRoleFlags
@@ -860,6 +890,15 @@ func ParseEndpoint(
 			case "start-team-agents":
 				endpoint = c.StartTeamAgents()
 				data, err = highbayc.BuildStartTeamAgentsPayload(highbayStartTeamAgentsBodyFlag.value)
+			case "start-team-role":
+				endpoint = c.StartTeamRole()
+				data, err = highbayc.BuildStartTeamRolePayload(highbayStartTeamRoleBodyFlag.value, highbayStartTeamRoleRoleFlag.value, highbayStartTeamRoleServiceKeyFlag.value)
+			case "set-parallel-builder-limit":
+				endpoint = c.SetParallelBuilderLimit()
+				data, err = highbayc.BuildSetParallelBuilderLimitPayload(highbaySetParallelBuilderLimitBodyFlag.value)
+			case "set-team-agent-choice":
+				endpoint = c.SetTeamAgentChoice()
+				data, err = highbayc.BuildSetTeamAgentChoicePayload(highbaySetTeamAgentChoiceBodyFlag.value, highbaySetTeamAgentChoiceRoleFlag.value)
 			case "restart-team-role":
 				endpoint = c.RestartTeamRole()
 				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value, highbayRestartTeamRoleServiceKeyFlag.value)
@@ -1193,6 +1232,9 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-team-conversation: Read the project's Chorus conversation messages and active pin for the browser workspace. Only the user's browser session may call it; wait_for_changes advances whenever new Chorus messages arrive.`)
 	fmt.Fprintln(os.Stderr, `    send-team-message: Post a message from the user in the browser workspace to the project's Chorus channel (mentioning the target role when directed), saving any attached files or screenshots into the project's isolated attachment folder so coding agents can read them directly. If the message targets guide or team and no guide is currently active, Highbay starts a managed guide terminal in herdr-core first so the user never leaves the browser. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.`)
 	fmt.Fprintln(os.Stderr, `    start-team-agents: Start missing project agents in herdr-core using explicit choices, otherwise saved choices and installed cross-family defaults. Never replaces a running guide. Only the user's browser session may call it.`)
+	fmt.Fprintln(os.Stderr, `    start-team-role: Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.`)
+	fmt.Fprintln(os.Stderr, `    set-parallel-builder-limit: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
+	fmt.Fprintln(os.Stderr, `    set-team-agent-choice: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.`)
 	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for attaching the browser workspace to a role's herdr-core terminal.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
@@ -1204,10 +1246,10 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
-	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.`)
+	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.`)
 	fmt.Fprintln(os.Stderr, `    recover-brief-submission: Find the brief the browser saved with this draft key. After a lost reply the browser can reopen the accepted change without uploading its files again.`)
 	fmt.Fprintln(os.Stderr, `    read-submitted-brief: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.`)
-	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.`)
+	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.`)
 	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request for a new change when they give it to the Architect directly in their coding session. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the saved brief and its local attachment paths for the Architect. The first read records when the Architect opened the brief so the workspace can report it.`)
 	fmt.Fprintln(os.Stderr, `    start-build: Start a build of the confirmed change’s agreed revision. The project can have one open build. Merge a passed result or drop the open build before building another change. To rebuild the open change before any verification passes, supply replaces naming the build shown by get_build. Highbay checks the agreed draft against the project commit, generates contracts at highbay/base-<n>-g0, and saves the build and its assignments. It then makes missing copies and registers workers. Builders work on highbay/build-<n>-<service_key> branches. The Tester uses .highbay-tests for written tests. A change limited to Flows or Examples can have just a Tester. Existing copies join their assigned branch when the worker first reads the assignment. A refusal before saving leaves no build. If setup stops after saving, start the build again to finish setup. Read the saved result with get_build.`)
@@ -1300,7 +1342,7 @@ func highbayConfirmIntentUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-intent --body '{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay confirm-intent --body '{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"build_choices\": {\n         \"test_writer\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"Excepturi at deleniti quia.\",\n            \"id\": \"Facilis minima.\",\n            \"input_summary\": \"Amet voluptate asperiores.\",\n            \"scenario\": \"Praesentium et harum sed.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_skeptic\": false\n   }'")
 }
 
 func highbayGetChangeUsage() {
@@ -1793,6 +1835,66 @@ func highbayStartTeamAgentsUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-agents --body '{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
 }
 
+func highbayStartTeamRoleUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-team-role", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprint(os.Stderr, " -service-key STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -role STRING: Role the user selected.`)
+	fmt.Fprintln(os.Stderr, `    -service-key STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-team-role --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"builder\" --service-key \"1hl\"")
+}
+
+func highbaySetParallelBuilderLimitUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay set-parallel-builder-limit", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay set-parallel-builder-limit --body '{\n      \"limit\": 1\n   }'")
+}
+
+func highbaySetTeamAgentChoiceUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay set-team-agent-choice", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -role STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -role STRING: Project role to configure for its next launch.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay set-team-agent-choice --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\"")
+}
+
 func highbayRestartTeamRoleUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay restart-team-role", os.Args[0])
@@ -2011,14 +2113,14 @@ func highbaySubmitBriefUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Accept a new change from the browser. Highbay saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief. A wake failure does not undo the save.`)
+	fmt.Fprintln(os.Stderr, `Accept a new change from the browser. On a new submission Highbay saves any supplied design role preferences, then saves the person's brief and files before attempting to wake the Architect. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again. A wake failure does not undo the save.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief --body '{\n      \"architect_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"brief\": \"𠆡\",\n      \"skeptic_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"submission_key\": \"067ac0bd-9e5d-4f72-9345-3f54531dfad9\"\n   }'")
 }
 
 func highbayRecoverBriefSubmissionUsage() {
@@ -2065,7 +2167,7 @@ func highbaySendBriefToArchitectUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief.`)
+	fmt.Fprintln(os.Stderr, `Wake the Architect for a change the user already saved. Highbay starts a missing managed Architect with the current project preference or notifies the existing Architect. Repeating this action can send another notice for the same change without changing its brief or its project preferences.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)

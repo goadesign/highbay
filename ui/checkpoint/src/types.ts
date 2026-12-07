@@ -86,6 +86,15 @@ export interface ChangeListVersion {
   version: string;
 }
 
+export interface ConfirmIntentPayload {
+  answers: Record<string, string>;
+  build_choices?: Record<string, RoleAgentChoice>;
+  change_id: string;
+  examples: ExampleItem[];
+  request_revision: string;
+  waive_skeptic?: boolean;
+}
+
 export interface ExampleItem {
   expected_outcome: string;
   id: string;
@@ -96,6 +105,42 @@ export interface ExampleItem {
 
 export interface ExchangeBrowserLinkRequestBody {
   link: string;
+}
+
+export interface InstalledAgentModel {
+  default_effort?: string;
+  display_name: string;
+  efforts: string[];
+  id: string;
+  resolved_model?: string;
+}
+
+export interface InstalledAgentOption {
+  catalog_status: "reported" | "fallback" | "unavailable";
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  default_efforts: string[];
+  login_command?: string;
+  model_supported: boolean;
+  models: InstalledAgentModel[];
+  program: string;
+  sign_in_status: "signed_in" | "signed_out" | "unknown";
+  thinking_supported: boolean;
+  title: string;
+  yolo_effect?: string;
+  yolo_supported: boolean;
+}
+
+export interface ListTeamAgentOptionsResponseBody {
+  agents: InstalledAgentOption[];
+  build_roles: ("skeptic" | "builder" | "test_writer")[];
+  suggested_choices: Record<string, RoleAgentChoice>;
+}
+
+export interface ManagedAgentLaunch {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  model?: string;
+  skip_permissions: boolean;
+  thinking?: string;
 }
 
 export interface ProposedRevisionItem {
@@ -117,10 +162,6 @@ export interface ProposedRevisionItem {
 export interface RefineChangeContext {
   change_id: string;
   request_revision: string;
-}
-
-export interface RestartTeamRoleRequestBody {
-  choice?: RoleAgentChoice;
 }
 
 export interface ReviseAnswersContext {
@@ -156,6 +197,14 @@ export interface ServerError {
   timeout: boolean;
 }
 
+export interface SetParallelBuilderLimitRequestBody {
+  limit: number;
+}
+
+export interface SetTeamAgentChoiceRequestBody {
+  choice: RoleAgentChoice;
+}
+
 export interface SkepticFindingItem {
   addressed_by_decision_key?: string;
   id: string;
@@ -165,6 +214,10 @@ export interface SkepticFindingItem {
   status: "needs_decision" | "model_reviewed";
   target_key: string;
   title: string;
+}
+
+export interface StartTeamRoleRequestBody {
+  choice?: RoleAgentChoice;
 }
 
 export interface StoryActorItem {
@@ -212,8 +265,10 @@ export interface StorySummaryItem {
 }
 
 export interface SubmitBriefRequestBody {
+  architect_choice?: RoleAgentChoice;
   attachments: TeamMessageAttachment[];
   brief: string;
+  skeptic_choice?: RoleAgentChoice;
   submission_key: string;
 }
 
@@ -259,6 +314,7 @@ export interface TeamRoleState {
   choice?: RoleAgentChoice;
   handle: string;
   has_terminal: boolean;
+  launched?: ManagedAgentLaunch;
   role: "guide" | "skeptic" | "builder" | "test_writer";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
@@ -269,6 +325,7 @@ export interface TeamSnapshot {
   channel: string;
   chorus_status: "connected" | "unavailable";
   dismissed_notices: "single_agent_family"[];
+  max_parallel_builders: number;
   roles: TeamRoleState[];
   saved_choices: Record<string, RoleAgentChoice>;
   team: string;
@@ -418,6 +475,8 @@ export interface SendBriefToArchitectRequest {
   "change_id": string;
 }
 
+export type ConfirmIntentRequest = ConfirmIntentPayload;
+
 export interface GetChangeRequest {
   "change_id": string;
 }
@@ -426,7 +485,15 @@ export type GetTeamConversationRequest = Record<string, never>;
 
 export type SendTeamMessageRequest = SendTeamMessagePayload;
 
-export type RestartTeamRoleRequest = RestartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
+export type RestartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
+
+export type StartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
+
+export type SetParallelBuilderLimitRequest = SetParallelBuilderLimitRequestBody;
+
+export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role": "guide" | "skeptic" | "builder" | "test_writer" };
+
+export type ListTeamAgentOptionsRequest = Record<string, never>;
 
 export interface CreateTerminalTicketRequest {
   "service_key"?: string;
@@ -461,10 +528,15 @@ export interface Operations {
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionLookup; failure: ServerError };
   read_submitted_brief: { request: ReadSubmittedBriefRequest; result: SubmittedBrief; failure: ServerError };
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
+  confirm_intent: { request: ConfirmIntentRequest; result: ChangeCardResult; failure: ServerError };
   get_change: { request: GetChangeRequest; result: ChangeCardResult; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
+  start_team_role: { request: StartTeamRoleRequest; result: undefined; failure: ServerError };
+  set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
+  set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
+  list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
 }
@@ -559,6 +631,10 @@ function encodeSendBriefToArchitect(request: SendBriefToArchitectRequest): Encod
   return { path: "/changes/briefs/" + encodeURIComponent(String(request.change_id)) + "/send", body: undefined };
 }
 
+function encodeConfirmIntent(request: ConfirmIntentRequest): EncodedRequest {
+  return { path: "/changes/confirm", body: JSON.stringify(request) };
+}
+
 function encodeGetChange(request: GetChangeRequest): EncodedRequest {
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)), body: undefined };
 }
@@ -579,6 +655,29 @@ function encodeRestartTeamRole(request: RestartTeamRoleRequest): EncodedRequest 
   const search = query.toString();
   const { role: _role, service_key: _service_key, ...payload } = request;
   return { path: "/team/roles/" + encodeURIComponent(String(request.role)) + "/restart" + (search === "" ? "" : "?" + search), body: JSON.stringify(payload) };
+}
+
+function encodeStartTeamRole(request: StartTeamRoleRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.service_key !== undefined) {
+    query.set("service_key", String(request.service_key));
+  }
+  const search = query.toString();
+  const { role: _role, service_key: _service_key, ...payload } = request;
+  return { path: "/team/roles/" + encodeURIComponent(String(request.role)) + "/start" + (search === "" ? "" : "?" + search), body: JSON.stringify(payload) };
+}
+
+function encodeSetParallelBuilderLimit(request: SetParallelBuilderLimitRequest): EncodedRequest {
+  return { path: "/team/parallel-builders", body: JSON.stringify(request) };
+}
+
+function encodeSetTeamAgentChoice(request: SetTeamAgentChoiceRequest): EncodedRequest {
+  const { role: _role, ...payload } = request;
+  return { path: "/team/roles/" + encodeURIComponent(String(request.role)) + "/choice", body: JSON.stringify(payload) };
+}
+
+function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): EncodedRequest {
+  return { path: "/team/agent-options", body: undefined };
 }
 
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
@@ -664,6 +763,10 @@ function decodeSendBriefToArchitectFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeConfirmIntentFailure(_status: number, value: unknown): value is Operations["confirm_intent"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetChangeFailure(_status: number, value: unknown): value is Operations["get_change"]["failure"] {
   return isServerError(value);
 }
@@ -677,6 +780,22 @@ function decodeSendTeamMessageFailure(_status: number, value: unknown): value is
 }
 
 function decodeRestartTeamRoleFailure(_status: number, value: unknown): value is Operations["restart_team_role"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStartTeamRoleFailure(_status: number, value: unknown): value is Operations["start_team_role"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeSetParallelBuilderLimitFailure(_status: number, value: unknown): value is Operations["set_parallel_builder_limit"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeSetTeamAgentChoiceFailure(_status: number, value: unknown): value is Operations["set_team_agent_choice"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeListTeamAgentOptionsFailure(_status: number, value: unknown): value is Operations["list_team_agent_options"]["failure"] {
   return isServerError(value);
 }
 
@@ -704,10 +823,15 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   recover_brief_submission: { method: "GET", success: 200, encode: encodeRecoverBriefSubmission, decode: isBriefSubmissionLookup, decodeFailure: decodeRecoverBriefSubmissionFailure },
   read_submitted_brief: { method: "GET", success: 200, encode: encodeReadSubmittedBrief, decode: isSubmittedBrief, decodeFailure: decodeReadSubmittedBriefFailure },
   send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
+  confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCardResult, decodeFailure: decodeConfirmIntentFailure },
   get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCardResult, decodeFailure: decodeGetChangeFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
+  start_team_role: { method: "POST", success: 204, encode: encodeStartTeamRole, decode: isNoContent, decodeFailure: decodeStartTeamRoleFailure },
+  set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
+  set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
+  list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
 };
@@ -1118,6 +1242,45 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ConfirmIntentPayload": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision",
+      "answers",
+      "examples"
+    ],
+    "properties": {
+      "answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "build_choices": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/RoleAgentChoice"
+        }
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ExampleItem"
+        }
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "waive_skeptic": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
   "ExampleItem": {
     "type": "object",
     "required": [
@@ -1157,6 +1320,175 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "link": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "InstalledAgentModel": {
+    "type": "object",
+    "required": [
+      "id",
+      "display_name",
+      "efforts"
+    ],
+    "properties": {
+      "default_effort": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "efforts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "id": {
+        "type": "string"
+      },
+      "resolved_model": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "InstalledAgentOption": {
+    "type": "object",
+    "required": [
+      "client",
+      "program",
+      "title",
+      "models",
+      "default_efforts",
+      "catalog_status",
+      "sign_in_status",
+      "model_supported",
+      "thinking_supported",
+      "yolo_supported"
+    ],
+    "properties": {
+      "catalog_status": {
+        "type": "string",
+        "enum": [
+          "reported",
+          "fallback",
+          "unavailable"
+        ]
+      },
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "default_efforts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "login_command": {
+        "type": "string"
+      },
+      "model_supported": {
+        "type": "boolean"
+      },
+      "models": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/InstalledAgentModel"
+        }
+      },
+      "program": {
+        "type": "string"
+      },
+      "sign_in_status": {
+        "type": "string",
+        "enum": [
+          "signed_in",
+          "signed_out",
+          "unknown"
+        ]
+      },
+      "thinking_supported": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      },
+      "yolo_effect": {
+        "type": "string"
+      },
+      "yolo_supported": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ListTeamAgentOptionsResponseBody": {
+    "type": "object",
+    "required": [
+      "agents",
+      "build_roles",
+      "suggested_choices"
+    ],
+    "properties": {
+      "agents": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/InstalledAgentOption"
+        }
+      },
+      "build_roles": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "skeptic",
+            "builder",
+            "test_writer"
+          ]
+        }
+      },
+      "suggested_choices": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/RoleAgentChoice"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "ManagedAgentLaunch": {
+    "type": "object",
+    "required": [
+      "client",
+      "skip_permissions"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "model": {
+        "type": "string"
+      },
+      "skip_permissions": {
+        "type": "boolean"
+      },
+      "thinking": {
         "type": "string"
       }
     },
@@ -1259,15 +1591,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "RestartTeamRoleRequestBody": {
-    "type": "object",
-    "properties": {
-      "choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
       }
     },
     "additionalProperties": false
@@ -1480,6 +1803,32 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SetParallelBuilderLimitRequestBody": {
+    "type": "object",
+    "required": [
+      "limit"
+    ],
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+      }
+    },
+    "additionalProperties": false
+  },
+  "SetTeamAgentChoiceRequestBody": {
+    "type": "object",
+    "required": [
+      "choice"
+    ],
+    "properties": {
+      "choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
+      }
+    },
+    "additionalProperties": false
+  },
   "SkepticFindingItem": {
     "type": "object",
     "required": [
@@ -1519,6 +1868,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "title": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartTeamRoleRequestBody": {
+    "type": "object",
+    "properties": {
+      "choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
       }
     },
     "additionalProperties": false
@@ -1699,6 +2057,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "attachments"
     ],
     "properties": {
+      "architect_choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
+      },
       "attachments": {
         "type": "array",
         "items": {
@@ -1707,6 +2068,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "brief": {
         "type": "string"
+      },
+      "skeptic_choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
       },
       "submission_key": {
         "type": "string",
@@ -1901,6 +2265,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "has_terminal": {
         "type": "boolean"
       },
+      "launched": {
+        "$ref": "#/$defs/ManagedAgentLaunch"
+      },
       "role": {
         "type": "string",
         "enum": [
@@ -1939,6 +2306,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "channel",
       "roles",
       "saved_choices",
+      "max_parallel_builders",
       "dismissed_notices",
       "chorus_status"
     ],
@@ -1961,6 +2329,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "single_agent_family"
           ]
         }
+      },
+      "max_parallel_builders": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
       },
       "roles": {
         "type": "array",
@@ -2773,6 +3146,16 @@ export function isChangeCardResult(value: unknown): value is ChangeCardResult {
 // isChangeListVersion validates a parsed answer against the generated ChangeListVersion schema.
 export function isChangeListVersion(value: unknown): value is ChangeListVersion {
   return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
+}
+
+// isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.
+export function isListTeamAgentOptionsResponseBody(value: unknown): value is ListTeamAgentOptionsResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
+}
+
+// isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.
+export function isRoleAgentChoice(value: unknown): value is RoleAgentChoice {
+  return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
 }
 
 // isServerError validates a parsed answer against the generated ServerError schema.

@@ -66,7 +66,7 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	record, changed, err := c.confirm(principal, p, wsDir, wsDev, wsIno)
+	record, changed, err := c.confirm(ctx, principal, p, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
 	}
@@ -449,14 +449,16 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 // can never be replaced by an earlier one's. When the queue cannot be saved,
 // the confirmation is still saved and the error says so.
 func (c *ControlPlane) confirm(
+	ctx context.Context,
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
 	wsDir string,
 	wsDev, wsIno uint64,
 ) (storedChangeCard, bool, error) {
+	saveChoices := c.prepareAgentChoices(ctx, p.BuildChoices)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno)
+	record, changed, err := c.confirmLocked(principal, p, wsDir, wsDev, wsIno, saveChoices)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -476,6 +478,7 @@ func (c *ControlPlane) confirmLocked(
 	p *genhighbay.ConfirmIntentPayload,
 	wsDir string,
 	wsDev, wsIno uint64,
+	saveChoices func() error,
 ) (storedChangeCard, bool, error) {
 	record, ok, err := c.cards.load(p.ChangeID)
 	if err != nil {
@@ -611,6 +614,13 @@ func (c *ControlPlane) confirmLocked(
 		revisionOrder:        revOrder,
 		draftSeq:             base.draftSeq,
 		diagramLayouts:       cloneRawMessageMap(record.diagramLayouts),
+	}
+	// A replay of an already agreed revision returned above. Only a new
+	// agreement writes preferences before the queue can act on it.
+	if saveChoices != nil {
+		if err := saveChoices(); err != nil {
+			return storedChangeCard{}, false, err
+		}
 	}
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err

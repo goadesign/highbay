@@ -9,6 +9,8 @@ const paths = {
   warn: "m12 3 9 17H3L12 3Zm0 6v4m0 3h.01",
   pause: "M9 5v14M15 5v14",
   close: "m6 6 12 12M18 6 6 18",
+  maximize: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
+  restore: "M4 9h5V4m6 0v5h5M9 20v-5H4m11 5v-5h5",
   arrow: "M4 12h15m-6-6 6 6-6 6",
 } as const;
 

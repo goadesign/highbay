@@ -47,6 +47,9 @@ type Client struct {
 	GetTeamConversationEndpoint         goa.Endpoint
 	SendTeamMessageEndpoint             goa.Endpoint
 	StartTeamAgentsEndpoint             goa.Endpoint
+	StartTeamRoleEndpoint               goa.Endpoint
+	SetParallelBuilderLimitEndpoint     goa.Endpoint
+	SetTeamAgentChoiceEndpoint          goa.Endpoint
 	RestartTeamRoleEndpoint             goa.Endpoint
 	CreateTerminalTicketEndpoint        goa.Endpoint
 	AttachRoleTerminalEndpoint          goa.Endpoint
@@ -86,7 +89,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
+func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, getWorkspace, listChanges, waitForChanges, submitBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, startBuild, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, setBuildQueue, setBuildPaused, reviewVerification, getStudioSnapshot, answerDecision, submitDesignReview, saveDiagramLayout, writeBaselineLayout goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ProposeChangeEndpoint:               proposeChange,
@@ -120,6 +123,9 @@ func NewClient(goldenPath, proposeChange, reviseChange, confirmIntent, getChange
 		GetTeamConversationEndpoint:         getTeamConversation,
 		SendTeamMessageEndpoint:             sendTeamMessage,
 		StartTeamAgentsEndpoint:             startTeamAgents,
+		StartTeamRoleEndpoint:               startTeamRole,
+		SetParallelBuilderLimitEndpoint:     setParallelBuilderLimit,
+		SetTeamAgentChoiceEndpoint:          setTeamAgentChoice,
 		RestartTeamRoleEndpoint:             restartTeamRole,
 		CreateTerminalTicketEndpoint:        createTerminalTicket,
 		AttachRoleTerminalEndpoint:          attachRoleTerminal,
@@ -211,6 +217,7 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.
 //   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
+//   - "team_unavailable" (type *goa.ServiceError): The requested worker preferences could not be saved before accepting the agreement.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (res *ChangeCardResult, err error) {
@@ -687,6 +694,41 @@ func (c *Client) StartTeamAgents(ctx context.Context, p *StartTeamAgentsPayload)
 	return ires.(*ProjectTeam), nil
 }
 
+// StartTeamRole calls the "start_team_role" endpoint of the "highbay" service.
+// StartTeamRole may return the following errors:
+//   - "conflict" (type *goa.ServiceError): The role is already running, attached, or the worker no longer has this assignment. Read the team again.
+//   - "unprocessable" (type *goa.ServiceError): The role and service selection or the chosen client options are invalid.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not read the assignments or start the terminal.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartTeamRole(ctx context.Context, p *StartTeamRolePayload) (err error) {
+	_, err = c.StartTeamRoleEndpoint(ctx, p)
+	return
+}
+
+// SetParallelBuilderLimit calls the "set_parallel_builder_limit" endpoint of
+// the "highbay" service.
+// SetParallelBuilderLimit may return the following errors:
+//   - "team_unavailable" (type *goa.ServiceError): The project could not save the new Builder limit.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SetParallelBuilderLimit(ctx context.Context, p *SetParallelBuilderLimitPayload) (err error) {
+	_, err = c.SetParallelBuilderLimitEndpoint(ctx, p)
+	return
+}
+
+// SetTeamAgentChoice calls the "set_team_agent_choice" endpoint of the
+// "highbay" service.
+// SetTeamAgentChoice may return the following errors:
+//   - "unprocessable" (type *goa.ServiceError): The choice names an unavailable client or an unsupported option.
+//   - "team_unavailable" (type *goa.ServiceError): The project could not save the new launch preference.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePayload) (err error) {
+	_, err = c.SetTeamAgentChoiceEndpoint(ctx, p)
+	return
+}
+
 // RestartTeamRole calls the "restart_team_role" endpoint of the "highbay"
 // service.
 // RestartTeamRole may return the following errors:
@@ -860,6 +902,8 @@ func (c *Client) WaitForChanges(ctx context.Context, p *WaitForChangesPayload) (
 // SubmitBrief calls the "submit_brief" endpoint of the "highbay" service.
 // SubmitBrief may return the following errors:
 //   - "conflict" (type *goa.ServiceError): This submission key already saved different words or files.
+//   - "unprocessable" (type *goa.ServiceError): A supplied design agent choice does not match a supported installed client and its options.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not save the supplied design agent preferences before accepting the brief.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SubmitBrief(ctx context.Context, p *SubmitBriefPayload) (res *SubmittedBrief, err error) {
@@ -957,6 +1001,7 @@ func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *Archite
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, request_revision is not its agreed revision (a waiting proposal's revision cannot be built), the agreed revision records no design to build from, or replaces names a build that is no longer the current open build; nothing changed.
 //   - "unprocessable" (type *goa.ServiceError): The agreed Story has a finished flow whose key gives its required test an empty name, or two finished flows whose required tests would have the same name; revise the Story. Nothing changed.
+//   - "team_unavailable" (type *goa.ServiceError): The requested worker preferences could not be saved before accepting the build.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartBuild(ctx context.Context, p *StartBuildPayload) (res *StartBuildResult, err error) {
