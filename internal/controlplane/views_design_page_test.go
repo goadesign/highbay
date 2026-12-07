@@ -184,6 +184,25 @@ const section = await until(() => reopened.$$("main a").find((entry) => entry.te
 section.click();
 await until(() => reopened.win.document.activeElement.id === "design-section-failed-reports", "the section link did not focus its heading");
 expect(reopened.win.location.search.includes("revision=" + input.agreed), "the document section lost its agreement");
+const passage = reopened.$$("article p").find((paragraph) => paragraph.textContent === "Reject a report without an incident ID.");
+const selection = reopened.win.getSelection();
+const range = reopened.win.document.createRange();
+range.selectNodeContents(passage);
+selection.removeAllRanges();
+selection.addRange(range);
+reopened.win.document.dispatchEvent(new reopened.win.Event("selectionchange"));
+const ask = await until(() => reopened.$$("article button").find((button) => button.textContent === "Ask Architect"),
+  "selecting a document passage did not offer an Architect question");
+ask.click();
+const question = await until(() => reopened.$('textarea[aria-label="Question"]'), "the question composer did not open");
+reopened.type(question, "Where does the incident ID come from?");
+reopened.$("button[form=workspace-design-note-form]").click();
+await until(() => reopened.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question was not sent");
+const message = reopened.sent("POST", "/team/messages")[0].body;
+expect(message.to === "guide" && message.text.includes("Where does the incident ID come from?") &&
+  message.text.includes("> Reject a report without an incident ID.") && message.text.includes("revision=" + input.agreed) &&
+  message.text.includes("file=docs%2Fdesign%2Fintake.md"), "the question did not retain the selected passage and saved document");
+expect(reopened.win.location.search.includes("revision=" + input.agreed), "asking changed the addressed revision");
 reopened.close();
 agreedContracts.close();
 const stale = await openPage(origin, { search: base + input.newer + "&view=contracts&service=intake&exposure=grpc%2FIngest", storage: page.win.localStorage });
@@ -193,6 +212,73 @@ stale.close();
 const draft = await openPage(origin, { search: "?change=" + input.draft + "&revision=" + input.draftRevision + "&view=contracts", storage: page.win.localStorage });
 await until(() => draft.text("main").includes("no evaluated service contracts"), "a never-evaluated proposal implied a contract was available");
 draft.close();
+page.close();
+`)
+}
+
+// TestViewsPageKeepsDocumentEdits reads the editor's accepted words from the
+// real Change Card and keeps generated text read-only in Markdown.
+func TestViewsPageKeepsDocumentEdits(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = nil
+	const file = "docs/design/index.md"
+	const generated = "<!-- highbay:generated services -->\nShipping service\n<!-- /highbay:generated -->\n"
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "editable", evaluation, map[string]string{
+		file: "## Delivery updates\n\nNotify the customer after 5 minutes.\n\n" + generated,
+	})
+	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+		ChangeID: "delivery", Prompt: "Explain when a customer gets an update.",
+		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "file": file, "generated": generated}, `
+const route = "/changes/" + input.change + "/design-updates";
+const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "document", file: input.file });
+const page = await openPage(origin, { link: input.link, search });
+const edit = await until(() => page.$('article button[aria-label="Edit paragraph"]'), "the authored paragraph did not open for editing");
+edit.click();
+const editor = await until(() => page.$('textarea[aria-label="Edit paragraph"]'), "the paragraph editor did not open");
+page.type(editor, "Notify the customer after 10 minutes.");
+await until(() => page.text("main").includes("Design updates · 1 pending"), "the first accepted update did not appear");
+const first = page.sent("POST", route)[0].body;
+expect(first.base.from.kind === "revision" && first.base.from.request_revision === input.revision &&
+  first.markdown.includes(input.generated), "the first save changed its revision or generated words");
+page.type(editor, "Notify the customer after 15 minutes.");
+await until(() => page.text("main").includes("Design updates · 2 pending"), "the second accepted update did not appear");
+const later = page.sent("POST", route)[1].body;
+expect(later.base.from.kind === "update" && later.base.from.update_id && first.idempotency_key !== later.idempotency_key &&
+  later.markdown.includes("15 minutes"), "the second save did not build on the accepted edit");
+const reopened = await openPage(origin, { search: search + "&format=markdown", storage: page.win.localStorage });
+await until(() => reopened.$('textarea[aria-label="Authored Markdown"]')?.value.includes("15 minutes"),
+  "reopening did not read the accepted words");
+expect(reopened.text(".document-source pre").includes("Shipping service") &&
+  !reopened.$('textarea[aria-label="Authored Markdown"]').value.includes("Shipping service"), "the generated block became editable");
+reopened.$$("main button").find((button) => button.textContent === "Design updates · 2 pending").click();
+const cancel = await until(() => reopened.$$('dialog[open] button').find((button) => button.textContent === "Cancel update"),
+  "a pending edit could not be cancelled");
+cancel.click();
+await until(() => reopened.text("dialog[open]").includes("Cancelled") && reopened.text("main").includes("Design updates · 1 pending"),
+  "the cancelled edit did not appear in history");
+reopened.$("#highbay-workspace-design-updates-close").click();
+await until(() => !reopened.$("dialog[open]"), "the design update history stayed open");
+const words = await until(() => reopened.$('textarea[aria-label="Authored Markdown"]'), "the editable text did not reopen");
+words.focus();
+reopened.type(words, "These words belong to the old link.");
+const newLink = input.link + "-editor";
+reopened.win.history.replaceState(null, "", reopened.win.location.pathname + reopened.win.location.search + "#link=" + newLink);
+reopened.win.dispatchEvent(new reopened.win.Event("hashchange"));
+const discard = await until(() => reopened.$("#highbay-open-pending-link"), "opening a new link did not protect the document draft");
+words.blur();
+expect(reopened.sent("POST", route).length === 0, "leaving the editor to choose what to do sent the unsent words");
+discard.click();
+await until(() => reopened.sent("POST", "/project/browser-session").some(({ body }) => body.link === newLink), "the new link did not open");
+expect(reopened.win.sessionStorage.getItem("highbay.document-drafts") === null, "the link change retained discarded document text");
+expect(reopened.sent("POST", route).length === 0, "discard sent an extra design update");
+reopened.close();
 page.close();
 `)
 }

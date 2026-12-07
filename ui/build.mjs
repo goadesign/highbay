@@ -520,8 +520,9 @@ export function generateTypesModule(openApi) {
       ...operations.flatMap((op) => [...op.failureRefs].map(tsName)),
       ...wsOperations.flatMap((op) => [...op.failureRefs].map(tsName)),
       tsName(ERROR_SCHEMA),
-      // The saved browser draft also reads an untrusted launch choice.
+      // The saved browser drafts restore launch choices and exact edit bases.
       "RoleAgentChoice",
+      "DesignUpdateBase",
     ]),
   ].sort();
 

@@ -1,5 +1,5 @@
 // The selected case and branch identify the evaluated trace and diagram to show.
-import type { WalkPath, WalkPosition } from "./journey";
+import type { DesignPosition, WalkPath, WalkPosition } from "./journey";
 import type { StudioChangeItem, StudioFlowItem, StudioSnapshotResult, TraceTickItem } from "../types";
 
 // startFlow opens a flow at its first authored case, or at its main path.
@@ -46,4 +46,23 @@ export function diagramChanges(snapshot: StudioSnapshotResult): Record<string, S
     }
   }
   return Object.fromEntries(marks);
+}
+
+/** designChangePosition opens a changed record in its owning view on the result revision. */
+export function designChangePosition(change: StudioChangeItem): DesignPosition {
+  if (change.change === "removed") return { kind: "changes" };
+  switch (change.kind) {
+    case "flow":
+      return { kind: "overview", flowKey: change.key };
+    case "step": case "branch": case "example": case "decision":
+      return { kind: "overview", flowKey: change.parent_key };
+    case "service":
+      return { kind: "contracts", serviceKey: change.key };
+    case "method": case "agent": case "tool": case "client":
+      return { kind: "contracts", serviceKey: change.parent_key };
+    case "doc":
+      return { kind: "document", file: change.key };
+    default:
+      return { kind: "changes" };
+  }
 }

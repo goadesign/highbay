@@ -86,6 +86,26 @@ Select **Where the Architect looked** to read any source notes the Architect
 saved privately with the change. A source may document a contract for a
 specific version. Deployment requires its own evidence.
 
+### Editing the design document
+
+Open **Design doc** on the current proposal. Use the pencil beside a paragraph
+to edit it in place, or open **Markdown** to edit the authored text of the file.
+Highbay saves the words as a pending update. Generated sections stay readable
+while you edit. **Copy path** gives you the proposal's editable file for your
+own editor. Select a passage and use **Ask Architect** to send a question with
+the passage and its revision to the Project channel.
+
+When the current design has already been agreed, **Edit document** opens the
+editable text. **Read agreed design** returns to the saved version.
+
+Open **Design updates** to follow what Highbay has saved. You can cancel an
+edit while it is pending, waiting for an answer, or blocked by a constraint.
+If you and the Architect changed the same lines, the update shows both
+versions and the original text before you choose.
+An applied update links to the design it produced. **Undo** requests a reversal
+of one update. **Restore this version** requests a new proposal based on that
+version. The agreement in use and its build keep their saved addresses.
+
 ### Decisions
 
 A **Decision** is a choice that changes behavior you can review. For example,
@@ -111,8 +131,10 @@ continue reading. Use **Agree and build** when you want to start.
 
 Open **Inspect** to read the architecture, service contracts, and design
 document for the revision you are reading. For example, a method exposed over
-HTTP and gRPC has a separate contract for each transport. Once the system has
-merged, **Design** on the project page opens the merged version. In its
+HTTP and gRPC has a separate contract for each transport. Use **Download SVG**
+to export the selected diagram from an agreement, including an earlier
+agreement. Architecture exports use that revision's saved arrangement.
+Once the system has merged, **Design** on the project page opens the merged version. In its
 architecture view, **Arrange layout** lets you move items. **Save layout**
 writes the arrangement to `diagram/layout.json` when the working tree is clean.
 

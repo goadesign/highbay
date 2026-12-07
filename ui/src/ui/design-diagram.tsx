@@ -2,14 +2,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ModelViewer, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
-import type { StudioSnapshotResult } from "../types";
+import type { Outcome } from "../transport";
+import type { Operations, StudioSnapshotResult } from "../types";
 import { Button } from "./primitives";
 import { WorkspaceLink } from "./workspace-bar";
 
+type ExportView = Operations["export_agreed_design_view"];
+
+// AgreedDiagramExport renders the chosen view from the recorded agreement.
+export type AgreedDiagramExport = (input: ExportView["request"]) => Promise<Outcome<ExportView["result"]>>;
+
 interface DesignDiagramProps extends Pick<ModelViewerProps,
-  "viewKey" | "presentation" | "highlightedKeys" | "dimUnhighlighted" | "diffMarks" | "proposed"> {
+  "presentation" | "highlightedKeys" | "dimUnhighlighted" | "diffMarks" | "proposed"> {
   scope: string;
-  snapshot: Pick<StudioSnapshotResult, "model_json" | "service_contracts">;
+  viewKey: string;
+  snapshot: Pick<StudioSnapshotResult, "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision">;
+  exportAgreed?: AgreedDiagramExport;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   selection?: { key?: string; onChange: (key?: string) => void };
@@ -19,16 +27,18 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
 // DesignDiagram fits the named scope on entry and keeps its chosen form as
 // the person pans, zooms, or selects a part of the design.
 export function DesignDiagram(props: DesignDiagramProps) {
-  return <FittedDiagram key={JSON.stringify([props.viewKey, props.presentation, props.arrangement?.editing])} {...props} />;
+  return <FittedDiagram key={JSON.stringify([props.snapshot.request_revision, props.viewKey, props.presentation, props.arrangement?.editing])}
+    {...props} />;
 }
 
-function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrangement, ...props }: DesignDiagramProps) {
+function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrangement, exportAgreed, ...props }: DesignDiagramProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const viewer = useRef<ModelViewerHandle | null>(null);
   const [mode, setMode] = useState<"fit" | "compact" | "details">(arrangement?.editing ? "details" : "fit");
   const [ready, setReady] = useState(false);
   const [smallNames, setSmallNames] = useState(false);
-  const [exportError, setExportError] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string>();
   const selectedKey = selection === undefined ? previewKey : selection.key;
   const select = selection === undefined ? setPreviewKey : selection.onChange;
@@ -64,9 +74,27 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
     return () => observer.disconnect();
   }, [mode, sequence, snapshot.model_json]);
 
-  function download() {
+  async function download() {
+    setExportError(null);
+    setExporting(true);
     try {
-      const svg = viewer.current?.exportSVG();
+      let svg: string | undefined;
+      if (snapshot.subject_kind === "confirmed") {
+        if (exportAgreed === undefined || snapshot.change_id === undefined || snapshot.request_revision === undefined) {
+          throw new Error("the agreed design has no export address");
+        }
+        const exported = await exportAgreed({
+          change_id: snapshot.change_id, request_revision: snapshot.request_revision,
+          view_key: props.viewKey, presentation: sequence ? "sequence" : "spatial",
+        });
+        if (!exported.ok) {
+          setExportError(exported.message);
+          return;
+        }
+        svg = exported.result.svg;
+      } else {
+        svg = viewer.current?.exportSVG();
+      }
       if (svg === undefined) throw new Error("the diagram has not finished opening");
       const blob = new Blob([svg], { type: "image/svg+xml" });
       const url = URL.createObjectURL(blob);
@@ -75,9 +103,10 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
       link.download = "highbay-diagram.svg";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
-      setExportError(false);
     } catch {
-      setExportError(true);
+      setExportError("The diagram could not be downloaded. Try again.");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -91,7 +120,9 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
             setMode(compact ? "details" : "compact");
           }}>Full details</Button>
         )}
-        <Button variant="ghost" disabled={!ready} onClick={download}>Download SVG</Button>
+        <Button variant="ghost" disabled={!ready || exporting} onClick={() => void download()}>
+          {exporting ? "Preparing SVG…" : "Download SVG"}
+        </Button>
       </div>
       {(compact || sequence) && smallNames && record === undefined && service === undefined ? <p>Zoom or select to read names</p> : null}
       <div className="ui-design-diagram-stage" ref={host}>
@@ -103,7 +134,7 @@ function FittedDiagram({ scope, snapshot, address, onNavigate, selection, arrang
             captureArrangement(view, JSON.stringify(layout));
           }} />
       </div>
-      {exportError ? <p role="alert">The diagram could not be downloaded. Try again.</p> : null}
+      {exportError === null ? null : <p role="alert">{exportError}</p>}
       {selectedKey === undefined || (record === undefined && service === undefined) ? null : (
         <DiagramSelection itemKey={selectedKey} record={record} service={service} contracts={snapshot.service_contracts}
           address={address} onNavigate={onNavigate} onClear={() => select(undefined)} />

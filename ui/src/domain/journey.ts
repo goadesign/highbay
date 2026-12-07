@@ -12,7 +12,7 @@ export type DesignPosition =
   | { kind: "overview"; flowKey?: string }
   | { kind: "architecture"; viewKey?: string; selection?: string }
   | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string }
-  | { kind: "document"; file?: string; section?: string; format?: "markdown" | "go" }
+  | { kind: "document"; file?: string; section?: string; format?: "markdown" | "go"; update?: string }
   | { kind: "changes" };
 
 type ProposalAddress = { revision: string } & (
@@ -101,6 +101,7 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
       if (design.file !== undefined) query.set("file", design.file);
       if (design.section !== undefined) query.set("section", design.section);
       if (design.format !== undefined) query.set("format", design.format);
+      if (design.update !== undefined) query.set("update", design.update);
       break;
   }
 }
@@ -114,7 +115,7 @@ function designFromURL(query: URLSearchParams): DesignPosition | undefined {
       exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined };
     case "document": {
       const format = query.get("format");
-      return { kind: "document", file: query.get("file") || undefined, section: query.get("section") || undefined,
+      return { kind: "document", file: query.get("file") || undefined, section: query.get("section") || undefined, update: query.get("update") || undefined,
         format: format === "markdown" || format === "go" ? format : undefined };
     }
     case "changes": return { kind: "changes" };
