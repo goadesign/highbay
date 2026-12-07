@@ -261,7 +261,7 @@ func (r *reportChecker) judge(ctx context.Context, changeID string) {
 	trigger, shouldVerify := r.judgeReport(ctx, changeID)
 	if shouldVerify {
 		// Run TestWriterOnly verification after releasing both reportMu and
-		// workingCopyTurn so lock ordering matches StartBuild and MergeChange.
+		// workingCopyTurn so lock ordering matches target preparation and merge.
 		r.cp.triggerTestWriterOnlyVerification(ctx, trigger)
 	}
 }

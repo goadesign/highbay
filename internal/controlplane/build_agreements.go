@@ -101,14 +101,19 @@ func projectAgreements(
 		basis := changeRevisions(record.card.BasedOn)
 		coversMerge := false
 		// A merged prefix now belongs to the project. Its exact agreement IDs
-		// still identify the design the Architect and Skeptic combined.
-		if len(merged) != 0 && len(basis) >= len(merged) {
-			reconciled, err := designBasisMatches(basis[:len(merged)], merged, cards)
+		// identify the combined design. A follow-up of the final change
+		// already names the same Change Card, so its basis names the others.
+		predecessors := merged
+		if len(merged) != 0 && merged[len(merged)-1].ChangeID == agreement.ChangeID {
+			predecessors = merged[:len(merged)-1]
+		}
+		if len(merged) != 0 && len(basis) >= len(predecessors) {
+			reconciled, err := designBasisMatches(basis[:len(predecessors)], predecessors, cards)
 			if err != nil {
 				return agreementPlacements{}, err
 			}
 			if reconciled {
-				basis = basis[len(merged):]
+				basis = basis[len(predecessors):]
 				coversMerge = true
 			}
 		}

@@ -606,7 +606,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 	}
 	srv := httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(credentials)))
 	t.Cleanup(srv.Close)
-	revision := `{"request_revision":"` + card.RequestRevision + `"}`
+	add := fmt.Sprintf(`{"agreements":[{"change_id":"chg","request_revision":%q}],"base":{"kind":"no_open_build"}}`, card.RequestRevision)
 
 	notStarted := `{"change_id":"chg","drafted_before_drop":false,"build":{"state":"not_started"}}`
 	readStatus, readBody := httpCall(t, srv.URL, "user", http.MethodGet, "/changes/chg/build", "")
@@ -617,11 +617,11 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 	assert.JSONEq(t, notStarted, string(result))
 
 	for _, token := range []string{"guide", "builder", "tests"} {
-		status, _ := httpCall(t, srv.URL, token, http.MethodPost, "/changes/chg/build", revision)
+		status, _ := httpCall(t, srv.URL, token, http.MethodPost, "/build/target", add)
 		assert.Equal(t, http.StatusForbidden, status, token)
 	}
 	assertNoBuildSaved(t, cp, "chg")
-	status, body := httpCall(t, srv.URL, "user", http.MethodPost, "/changes/chg/build", revision)
+	status, body := httpCall(t, srv.URL, "user", http.MethodPost, "/build/target", add)
 	require.Equal(t, http.StatusUnprocessableEntity, status, body)
 	assert.Contains(t, body, "The agreed revision has no evaluated system services")
 	assertNoBuildSaved(t, cp, "chg")

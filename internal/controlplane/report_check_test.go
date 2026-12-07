@@ -474,10 +474,9 @@ func TestRetriesAfterAFailedReadAreBounded(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, reported, 0o600))
 }
 
-// TestABuildStartIsRefusedDuringACheck holds a check open: starting the
-// build again is refused as busy, because the check holds the working-copy
-// turn, and succeeds once the check has ended.
-func TestABuildStartIsRefusedDuringACheck(t *testing.T) {
+// TestRepeatingAddDuringATestCheckKeepsTheTarget holds a check open while
+// the owner repeats the original request to add the same agreement.
+func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 	t.Parallel()
 	checking, release := make(chan int, 1), make(chan struct{})
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {

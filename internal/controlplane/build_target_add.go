@@ -19,9 +19,6 @@ func (c *ControlPlane) AddToBuild(
 		return nil, err
 	}
 	principal, _ := PrincipalFromContext(ctx)
-	if len(p.Agreements) == 0 {
-		return nil, genhighbay.MakeUnprocessable(errors.New("Choose at least one ready agreement."))
-	}
 	agreements := buildAgreements(p.Agreements)
 	if err := validateBuildAgreements(agreements); err != nil {
 		return nil, genhighbay.MakeConflict(err)
@@ -95,7 +92,7 @@ func (c *ControlPlane) addToOpenBuild(
 	if err != nil {
 		return nil, err
 	}
-	saved, err := c.acceptAddedAgreements(principal, targetID, agreements)
+	saved, err := c.acceptAddedAgreements(accepted, principal, targetID, agreements)
 	if err != nil {
 		finish()
 		return nil, err
@@ -107,11 +104,12 @@ func (c *ControlPlane) addToOpenBuild(
 // acceptAddedAgreements updates one project build record after checking both
 // the base target and the agreements against current state.
 func (c *ControlPlane) acceptAddedAgreements(
-	principal Principal, targetID string, agreements []buildAgreement,
+	ctx context.Context, principal Principal, targetID string, agreements []buildAgreement,
 ) (buildFile, error) {
+	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	saved, err := c.buildAtTarget(targetID)
+	saved, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}

@@ -372,7 +372,7 @@ func studioBranchTips(ctx context.Context, repo string, number int, tips map[str
 }
 
 // acquireAllBuilderSlotTurns reserves builderCopyTurn (slot 0) and parallel
-// builderSlotTurns[1..4] without blocking so StartBuild never races any active
+// builderSlotTurns[1..4] without blocking so first-target setup never races active
 // Studio slice operation.
 func (c *ControlPlane) acquireAllBuilderSlotTurns() (func(), bool) {
 	acquired := make([]int, 0, testwriter.MaxParallelBuilders+1)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -18,7 +19,7 @@ func (c *ControlPlane) PauseBuild(
 	if err != nil {
 		return nil, err
 	}
-	saved, err := c.pauseBuildTarget(string(p.TargetID))
+	saved, err := c.pauseBuildTarget(ctx, string(p.TargetID))
 	if err != nil {
 		return nil, err
 	}
@@ -31,10 +32,11 @@ func (c *ControlPlane) PauseBuild(
 
 // pauseBuildTarget compares the newest accepted target, including pending
 // work, before pausing the numbered build. It changes no Git state.
-func (c *ControlPlane) pauseBuildTarget(targetID string) (buildFile, error) {
+func (c *ControlPlane) pauseBuildTarget(ctx context.Context, targetID string) (buildFile, error) {
+	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	saved, err := c.buildAtTarget(targetID)
+	saved, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}
@@ -47,25 +49,63 @@ func (c *ControlPlane) pauseBuildTarget(targetID string) (buildFile, error) {
 	return saved, nil
 }
 
-// buildAtTarget checks an owner action against the latest accepted target.
-// The caller holds the card lock from this comparison through any write.
-func (c *ControlPlane) buildAtTarget(targetID string) (buildFile, error) {
+// buildAtTarget checks an owner action against the latest unmerged target.
+// The caller resolves the workspace before taking the card lock and holds
+// that lock from the comparison through any write.
+func (c *ControlPlane) buildAtTarget(ctx context.Context, workspace, targetID string) (buildFile, error) {
 	saved, found, err := c.cards.loadOpenBuild()
 	if err != nil {
 		return buildFile{}, err
 	}
-	active, err := c.activeBuildFound(saved, found)
+	if !found {
+		return buildFile{}, buildTargetChanged(nil)
+	}
+	current, err := c.openTargetInProject(ctx, workspace, saved)
 	if err != nil {
 		return buildFile{}, err
 	}
-	current := saved.newestAcceptedTarget()
-	if active && current != nil && current.ID == targetID {
+	if current != nil && current.ID == targetID {
 		return saved, nil
 	}
-	if !active {
-		current = nil
-	}
 	return buildFile{}, buildTargetChanged(current)
+}
+
+// openTargetInProject returns the saved target if its build still accepts
+// work. It uses the same proof and Git history as get_build, including merges
+// performed outside Highbay. The caller holds the card lock.
+func (c *ControlPlane) openTargetInProject(ctx context.Context, workspace string, saved buildFile) (*buildTarget, error) {
+	active, err := c.activeBuildFound(saved, true)
+	target := saved.newestAcceptedTarget()
+	if err != nil || !active || target == nil {
+		return nil, err
+	}
+	runs, err := c.eligibleBuildRuns(ctx, c.team.Owner, saved)
+	if err != nil {
+		return nil, genhighbay.MakeUnavailable(err)
+	}
+	if len(runs) == 0 {
+		return target, nil
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_target_merge")
+	defer span.End()
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo, _, err := resolveStarterRepo(work, workspace)
+	if err != nil {
+		return nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "open the project repository"))
+	}
+	head, err := runGitRead(work, repo, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "read the project checkout"))
+	}
+	merged, err := buildRunsTaken(work, repo, strings.TrimSpace(string(head)), runs)
+	if err != nil {
+		return nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "check merged verification runs"))
+	}
+	if merged {
+		return nil, nil
+	}
+	return target, nil
 }
 
 // buildTargetChanged returns the target the owner can review after a stale action.

@@ -607,7 +607,7 @@ func (c *ControlPlane) ownedBuilds(owner string) ([]heldBuild, error) {
 // started without a writer remains usable only while stored verification
 // settings still supply its tests. A writer build retains its saved copy,
 // snapshots and unread work even when its revision is no longer in force.
-// Callers pass a build validated by decodeBuild or constructed at StartBuild.
+// Callers pass a build validated by the project record owner.
 func (c *ControlPlane) usableBuild(saved buildFile) bool {
 	return saved.Roles == buildRolesBuilderAndTestWriter ||
 		saved.Roles == buildRolesBuilderOnly && c.storedEvaluator() ||
@@ -702,14 +702,12 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		}
 		project = strings.TrimSpace(string(projectBytes))
 	}
-	for _, candidate := range runs {
-		merged, err := runTaken(work, repo, project, candidate)
-		if err != nil {
-			return nil, err
-		}
-		if merged {
-			return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}))
-		}
+	merged, err := buildRunsTaken(work, repo, project, runs)
+	if err != nil {
+		return nil, err
+	}
+	if merged {
+		return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}))
 	}
 	run := runs[0]
 	candidateBranch := testwriter.BuilderRole.Branch(held.file.Number)

@@ -24,7 +24,7 @@ func (c *ControlPlane) SetAsideChange(
 	if err != nil {
 		return nil, err
 	}
-	transition, ended, err := c.setAsideAgreement(principal, agreement, p.From)
+	transition, ended, err := c.setAsideAgreement(accepted, principal, agreement, p.From)
 	if err != nil {
 		finish()
 		return nil, err
@@ -59,8 +59,9 @@ func (c *ControlPlane) RestoreSetAsideChange(
 // setAsideAgreement writes the placement and any successor to the same record.
 // A removed prerequisite sends its dependent suffix back for reconciliation.
 func (c *ControlPlane) setAsideAgreement(
-	principal Principal, agreement buildAgreement, from genhighbay.AgreementPlacement,
+	ctx context.Context, principal Principal, agreement buildAgreement, from genhighbay.AgreementPlacement,
 ) (bool, *BuildIdentity, error) {
+	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, err := c.ownedCard(principal, agreement.ChangeID)
@@ -79,12 +80,9 @@ func (c *ControlPlane) setAsideAgreement(
 	}
 	var target *buildTarget
 	if state.Current != nil {
-		active, err := c.activeBuildFound(*state.Current, true)
+		target, err = c.openTargetInProject(ctx, workspace, *state.Current)
 		if err != nil {
-			return false, nil, err
-		}
-		if active {
-			target = state.Current.newestAcceptedTarget()
+			return false, nil, genhighbay.MakeConflict(err)
 		}
 	}
 	var ended *BuildIdentity

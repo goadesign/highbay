@@ -68,6 +68,18 @@ func (c *ControlPlane) RunChecksAgain(
 		}
 	}
 	if original == nil {
+		for _, finished := range state.Finished {
+			for _, target := range finished.Targets {
+				if target.ID == string(p.TargetID) {
+					return nil, checksAgainIneligible()
+				}
+			}
+		}
+		if current := state.Current; current != nil {
+			if target := current.newestAcceptedTarget(); target != nil && target.ID == string(p.TargetID) {
+				return nil, checksAgainIneligible()
+			}
+		}
 		return nil, genhighbay.MakeNotFound(errors.New("No eligible merged target has this ID."))
 	}
 	last := 0
@@ -88,6 +100,11 @@ func (c *ControlPlane) RunChecksAgain(
 	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
 	release()
 	return c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
+}
+
+// checksAgainIneligible names the required kind of merge when the target is known.
+func checksAgainIneligible() error {
+	return genhighbay.MakeConflict(errors.New("Run checks again requires an earlier merged target whose agreements changed no service."))
 }
 
 // checkableMerges derives the exact targets a caller may check again.

@@ -216,7 +216,7 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	})
 	card := confirmTwoServiceBuild(t, cp, workspace, "x")
 	user := asCaller("alice@example.com", CallerUser)
-	_, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
+	opened, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
@@ -253,6 +253,12 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	started, ok = read.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, genhighbay.BuildDispositionKindMerged, started.Taking.Kind())
+	beforeStaleAction := readBuildFile(t, cp, card.ChangeID)
+	_, err = cp.PauseBuild(user, &genhighbay.PauseBuildPayload{TargetID: opened.Progress.Target.ID})
+	var closedTarget *genhighbay.BuildTargetChanged
+	require.ErrorAs(t, err, &closedTarget)
+	assert.Nil(t, closedTarget.Target)
+	assert.Equal(t, beforeStaleAction, readBuildFile(t, cp, card.ChangeID))
 	afterMerged, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, beforeMerged.BuildIdentity, afterMerged.BuildIdentity)
@@ -271,6 +277,15 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	eval, err := cp.evaluator.EvaluateSystem(t.Context(), files, map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum})
 	require.NoError(t, err)
 	y := confirmStudioChange(t, cp, "y", project, files, goMod, eval.DesignDeps, eval)
+	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: y.ChangeID, RequestRevision: y.RequestRevision}},
+		Base: genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{
+			TargetID: opened.Progress.Target.ID,
+		}),
+	})
+	require.ErrorAs(t, err, &closedTarget)
+	assert.Nil(t, closedTarget.Target)
+	assert.Equal(t, beforeStaleAction, readBuildFile(t, cp, card.ChangeID))
 	_, err = addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "y", RequestRevision: y.RequestRevision})
 	require.NoError(t, err)
 	cp.mu.RLock()

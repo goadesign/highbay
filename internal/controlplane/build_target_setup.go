@@ -61,7 +61,7 @@ func (c *ControlPlane) FinishBuildSetup(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.restartBuildSetup(string(p.TargetID))
+	saved, err := c.restartBuildSetup(work, string(p.TargetID))
 	if err != nil {
 		release()
 		return nil, err
@@ -122,9 +122,10 @@ func (c *ControlPlane) readBuildTarget(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
+	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	saved, err := c.buildAtTarget(targetID)
+	saved, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return nil, err
 	}
@@ -134,10 +135,11 @@ func (c *ControlPlane) readBuildTarget(
 // restartBuildSetup records the owner's retry before resuming preparation.
 // Acquiring both copy turns before calling this also permits interrupted work
 // whose last on-disk state is still preparing to resume after restart.
-func (c *ControlPlane) restartBuildSetup(targetID string) (buildFile, error) {
+func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (buildFile, error) {
+	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	saved, err := c.buildAtTarget(targetID)
+	saved, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}

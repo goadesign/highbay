@@ -1,0 +1,200 @@
+// This file tests owner actions on saved targets using temporary Git copies.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestRebuildFromScratch checks each refusal before allowing the owner to
+// replace the selected copies. Earlier branch commits remain available.
+func TestRebuildFromScratch(t *testing.T) {
+	t.Parallel()
+	team := &mergeLifecycleTeam{teamServiceFixture: &teamServiceFixture{}}
+	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
+	user := asCaller("alice@example.com", CallerUser)
+	card := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	target := saved.newestAcceptedTarget()
+	ownerRequest := &genhighbay.RebuildFromScratchPayload{TargetID: genhighbay.BuildTargetID(target.ID)}
+	repo := cp.currentWorkspaceDir()
+	builder, err := testwriter.MakeCopy(user, repo, testwriter.BuilderSlotRole(0), testwriter.SliceBranch(1, "shop"), saved.Base)
+	require.NoError(t, err)
+	tester, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(1), saved.Base)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, builder.Project(), map[string]string{"kept.txt": "previous committed work\n"})
+	productionBuildGit(t, builder.Project(), "add", "kept.txt")
+	productionBuildGit(t, builder.Project(), "commit", "-m", "Keep the earlier Builder work")
+	kept := productionBuildGit(t, builder.Project(), "rev-parse", "HEAD")
+	writeWorkspaceFiles(t, builder.Project(), map[string]string{"unfinished.txt": "damaged Builder copy\n"})
+	writeWorkspaceFiles(t, tester.Project(), map[string]string{"unfinished.txt": "damaged Tester copy\n"})
+	writeWorkspaceFiles(t, repo, map[string]string{"operator.txt": "the project owner's file\n"})
+	parent := t
+
+	for _, tc := range []struct {
+		name    string
+		prepare func(*testing.T, *genhighbay.RebuildFromScratchPayload)
+		message string
+	}{
+		{name: "stale target", prepare: func(_ *testing.T, p *genhighbay.RebuildFromScratchPayload) {
+			p.TargetID = genhighbay.BuildTargetID(strings.Repeat("f", 32))
+		}},
+		{name: "incomplete setup", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
+			preparing := saved
+			preparing.TargetSetup.State = "preparing"
+			saveProjectTargetFixture(t, cp, projectBuilds{Current: &preparing})
+			t.Cleanup(func() { saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved}) })
+		}, message: "Finish setup for this target"},
+		{name: "attached worker", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
+			team.mu.Lock()
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", HasTerminal: true, State: "active"}}
+			team.mu.Unlock()
+			t.Cleanup(func() {
+				team.mu.Lock()
+				team.snapshot.Roles = nil
+				team.mu.Unlock()
+			})
+		}, message: "Close the attached workers"},
+		{name: "moved checkout", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
+			productionBuildGit(t, repo, "switch", "-c", "other")
+			t.Cleanup(func() { productionBuildGit(parent, repo, "switch", target.ProjectBranch) })
+		}, message: "The project checkout changed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := *ownerRequest
+			tc.prepare(t, &request)
+			before := readBuildFile(t, cp, card.ChangeID)
+			_, err := cp.RebuildFromScratch(user, &request)
+			if tc.message == "" {
+				var changed *genhighbay.BuildTargetChanged
+				require.ErrorAs(t, err, &changed)
+				assert.Equal(t, ownerRequest.TargetID, changed.Target.ID)
+			} else {
+				assertRefusalSays(t, err, "conflict", tc.message)
+			}
+			assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
+			assert.Empty(t, team.stopped)
+			assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
+			assert.FileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
+		})
+	}
+
+	team.onStop = func(context.Context) error { return errors.New("fixture could not stop managed workers") }
+	_, err = cp.RebuildFromScratch(user, ownerRequest)
+	assertRefusalSays(t, err, "unavailable", "could not stop managed workers")
+	assert.True(t, mustOpenBuildFile(t, cp).Paused)
+	assert.FileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
+	team.onStop = nil
+
+	progress, err := cp.RebuildFromScratch(user, ownerRequest)
+	require.NoError(t, err)
+	identity := BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
+	assert.Equal(t, []BuildIdentity{identity, identity}, team.stopped)
+	assert.NotEqual(t, ownerRequest.TargetID, progress.Target.ID)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, progress.Setup.Progress.Kind())
+	assert.Equal(t, target.Agreements, buildAgreements(progress.Target.Agreements))
+	current := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 2, current.Number)
+	assert.Equal(t, kept, productionBuildGit(t, repo, "rev-parse", testwriter.SliceBranch(1, "shop")))
+	assert.Equal(t, testwriter.SliceBranch(2, "shop"), productionBuildGit(t, builder.Project(), "branch", "--show-current"))
+	assert.Equal(t, testwriter.TestsRole.Branch(2), productionBuildGit(t, tester.Project(), "branch", "--show-current"))
+	assert.NoFileExists(t, filepath.Join(builder.Project(), "unfinished.txt"))
+	assert.NoFileExists(t, filepath.Join(tester.Project(), "unfinished.txt"))
+	assert.FileExists(t, filepath.Join(repo, "operator.txt"))
+}
+
+// TestRunChecksAgain recognizes exact prior merges and keeps the original
+// merge when the current checkout starts a new checks-only build.
+func TestRunChecksAgain(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	user := asCaller("alice@example.com", CallerUser)
+	checksCard := buildableChange(t, cp, "check-refunds")
+	serviceCard := buildableChange(t, cp, "implement-refunds")
+	checks := numberedTargetFixture(t, cp, checksCard, 1)
+	services := numberedTargetFixture(t, cp, serviceCard, 2)
+	prior := projectBuilds{Finished: []finishedBuild{
+		{Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, Merged: true, ChecksOnly: true,
+			Targets: []buildTarget{*checks.newestAcceptedTarget()}},
+		{Number: 2, ChangeID: services.ChangeID, StartedAt: services.StartedAt, Merged: true,
+			Targets: []buildTarget{*services.newestAcceptedTarget()}},
+	}}
+	saveProjectTargetFixture(t, cp, prior)
+	for _, tc := range []struct{ name, id, refusal string }{
+		{"missing", strings.Repeat("f", 32), "not_found"},
+		{"merged service", services.AttemptID, "conflict"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(tc.id)})
+			assertRefused(t, err, tc.refusal)
+			assertNoBuildSaved(t, cp, checks.ChangeID)
+		})
+	}
+	repo := cp.currentWorkspaceDir()
+	writeWorkspaceFiles(t, repo, map[string]string{"current.txt": "check the current project\n"})
+	productionBuildGit(t, repo, "add", "current.txt")
+	productionBuildGit(t, repo, "commit", "-m", "Advance the project after the merge")
+	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	request := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(checks.AttemptID)}
+	result, err := cp.RunChecksAgain(user, request)
+	require.NoError(t, err)
+	assert.NotEqual(t, request.TargetID, result.Target.ID)
+	assert.Equal(t, commit, result.Target.ProjectCommit)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Setup.Progress.Kind())
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Contains(t, view.Merged, &genhighbay.WorkspaceChange{ChangeID: checksCard.ChangeID, Summary: checksCard.Summary, State: "merged"})
+	current := mustOpenBuildFile(t, cp)
+	assert.Equal(t, 3, current.Number)
+	assert.True(t, current.TestWriterOnly)
+	assert.Equal(t, commit, current.AssembledCommit)
+	before := readBuildFile(t, cp, checks.ChangeID)
+	_, err = cp.RunChecksAgain(user, request)
+	assertRefusalSays(t, err, "conflict", "Finish the open build")
+	assert.Equal(t, before, readBuildFile(t, cp, checks.ChangeID))
+	require.NoError(t, cp.Close())
+	_, err = cp.RunChecksAgain(user, request)
+	assertRefusalSays(t, err, "unavailable", "the server is shutting down")
+}
+
+// numberedTargetFixture binds a ready single-slice target to the fixture's
+// actual checkout and saved agreement without compiling a service.
+func numberedTargetFixture(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, number int) buildFile {
+	t.Helper()
+	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
+	saved.StudioBuild, saved.Number = true, number
+	saved.Answers, saved.Examples = nonNilSlice(saved.Answers), nonNilSlice(saved.Examples)
+	saved.PreservedBehaviors = nonNilSlice(saved.PreservedBehaviors)
+	saved.BaseCommits = map[int]string{0: saved.Base}
+	saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder"}}
+	saved.Slices = []sliceAssignment{{ServiceKey: "shop", WorkerSlot: 0, WorkerHandle: "builder", State: "active"}}
+	id, err := newStudioAttemptID()
+	require.NoError(t, err)
+	saved.AttemptID = id
+	branch := productionBuildGit(t, cp.currentWorkspaceDir(), "branch", "--show-current")
+	saved.Targets = []publishedBuildTarget{{buildTarget: buildTarget{
+		ID: id, ProjectBranch: branch, ProjectCommit: saved.Base, DesignCommit: saved.DesignCommit,
+		Agreements: []buildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}}, Cause: buildTargetAgreement,
+	}, BaseCommit: saved.Base}}
+	saved.TargetSetup = buildTargetSetup{State: "ready"}
+	return saved
+}
+
+// saveProjectTargetFixture writes an explicit fixture record through the
+// same validation and persistence owner as production build actions.
+func saveProjectTargetFixture(t *testing.T, cp *ControlPlane, state projectBuilds) {
+	t.Helper()
+	cp.mu.Lock()
+	err := cp.cards.saveProjectBuilds(state)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+}

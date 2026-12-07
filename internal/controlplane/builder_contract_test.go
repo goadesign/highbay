@@ -159,6 +159,7 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 		{name: "single joined copy refusal", err: errors.Join(copyRefusal)},
 		{name: "open build refusal", err: openRefusal},
 		{name: "wrapped open build refusal", err: fmt.Errorf("start build: %w", openRefusal)},
+		{name: "stale target refusal", err: buildTargetChanged(nil)},
 		{name: "standard refusal", err: genhighbay.MakeConflict(errors.New("Read again."))},
 		{name: "wrapped standard refusal", err: fmt.Errorf("read assignment: %w",
 			genhighbay.MakeConflict(errors.New("Read again.")))},

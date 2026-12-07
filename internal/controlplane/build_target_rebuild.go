@@ -59,7 +59,7 @@ func (c *ControlPlane) RebuildFromScratch(
 	if err := checkProjectCheckout(work, repo, branch, initial.Target.ProjectCommit); err != nil {
 		return nil, err
 	}
-	paused, err := c.pauseBuildTarget(string(p.TargetID))
+	paused, err := c.pauseBuildTarget(work, string(p.TargetID))
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (c *ControlPlane) RebuildFromScratch(
 func (c *ControlPlane) saveFreshBuild(ctx context.Context, repo, targetID string, number int) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, err := c.buildAtTarget(targetID)
+	current, err := c.buildAtTarget(ctx, repo, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}
@@ -130,7 +130,7 @@ func (c *ControlPlane) saveFreshBuild(ctx context.Context, repo, targetID string
 func (c *ControlPlane) discardRebuiltCopies(ctx context.Context, saved buildFile, workspace, repo string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, err := c.buildAtTarget(saved.AttemptID)
+	current, err := c.buildAtTarget(ctx, workspace, saved.AttemptID)
 	if err != nil || !current.ReplaceCopies {
 		return err
 	}

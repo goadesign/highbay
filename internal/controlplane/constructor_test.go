@@ -74,7 +74,10 @@ func TestNewKeepsItsTeamBinding(t *testing.T) {
 		Roles: []*genhighbay.TeamRoleState{}, SavedChoices: map[string]*genhighbay.RoleAgentChoice{}, DismissedNotices: []string{},
 		MaxParallelBuilders: 2,
 	}
-	binding := &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{snapshot: snapshot}}
+	team := &teamServiceFixture{snapshot: snapshot}
+	want, err := team.ReadTeam(t.Context())
+	require.NoError(t, err)
+	binding := &TeamBinding{Owner: "alice@example.com", Service: team}
 	cp, err := New(Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: binding})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
@@ -83,7 +86,7 @@ func TestNewKeepsItsTeamBinding(t *testing.T) {
 	binding.Service = &teamServiceFixture{}
 	got, err := cp.GetTeam(asCaller("alice@example.com", CallerUser))
 	require.NoError(t, err)
-	assert.Equal(t, &snapshot, got)
+	assert.Equal(t, want, got)
 	_, err = cp.GetTeam(asCaller("bob@example.com", CallerUser))
 	assertServiceError(t, err, "forbidden")
 }

@@ -99,3 +99,15 @@ func runTaken(ctx context.Context, repo, project string, run verifyrun.Run) (boo
 	}
 	return commitTaken(ctx, repo, run.Request.Plan.SuiteCommit, project)
 }
+
+// buildRunsTaken reports whether the project's checked-out commit holds any
+// exact passing candidate and its corresponding written tests, if used.
+func buildRunsTaken(ctx context.Context, repo, project string, runs []verifyrun.Run) (bool, error) {
+	for _, run := range runs {
+		taken, err := runTaken(ctx, repo, project, run)
+		if err != nil || taken {
+			return taken, err
+		}
+	}
+	return false, nil
+}
