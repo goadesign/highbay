@@ -23,6 +23,16 @@ import (
 )
 
 type (
+	// savedSkepticPass identifies one assignment even when an earlier
+	// proposal's content returns. The receipt identifies an accepted report
+	// without storing its evidence a second time.
+	savedSkepticPass struct {
+		// DraftSeq is the Architect draft that triggered this assignment.
+		DraftSeq uint64 `json:"draft_seq"`
+		// ReportDigest is empty until this assignment's report is accepted.
+		ReportDigest string `json:"report_digest,omitempty"`
+	}
+
 	// studioCardVersionPayload captures the Studio-owned card fields included in
 	// ChangeList.Version so wait_for_changes wakes the browser whenever Skeptic
 	// status/findings, Decision answers, diagram layouts, or 4-layer outcomes change.
@@ -201,182 +211,189 @@ func (c *ControlPlane) AnswerDecision(
 	})
 }
 
-// SubmitDesignReview records the read-only Skeptic's findings for a Change Card
-// revision, carrying findings forward by target_key when a newer draft revision
-// landed while the Skeptic was reviewing.
+// SubmitDesignReview saves the Skeptic's observations on the inspected
+// revision and applies rechecks only to the proposal currently on offer.
 func (c *ControlPlane) SubmitDesignReview(
-	ctx context.Context,
-	p *genhighbay.SubmitDesignReviewPayload,
+	ctx context.Context, p *genhighbay.SubmitDesignReviewPayload,
 ) (*genhighbay.SubmitDesignReviewResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if err := genhighbay.ValidateSubmitDesignReviewPayloadValue(p); err != nil {
-		return nil, genhighbay.MakeUnprocessable(err)
-	}
-	for i, f := range p.Findings {
-		if f == nil {
-			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("findings[%d] is nil", i))
-		}
-		if strings.TrimSpace(f.TargetKey) == "" ||
-			strings.TrimSpace(f.Title) == "" ||
-			strings.TrimSpace(f.SkepticView) == "" {
-			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("findings[%d] requires non-blank target_key, title, and skeptic_view", i))
-		}
-	}
-
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.submit_design_review")
 	defer span.End()
 	span.SetAttributes(
 		attribute.String("highbay.change_id", p.ChangeID),
 		attribute.Int("highbay.finding_count", len(p.Findings)),
+		attribute.Int("highbay.recheck_count", len(p.Rechecks)),
 	)
-
 	reviewedStatus := c.skepticReviewedStatus(ctx, principal.ID)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	record, exists, err := c.cards.load(p.ChangeID)
+	record, err := c.ownedCard(principal, p.ChangeID)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "load change card")
 		return nil, err
 	}
-	if !exists {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
-	}
-	if record.owner != principal.ID {
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
-	}
-
 	latest := record.latest()
 	latestRev := latest.card.RequestRevision
-	isExactLatest := p.ReviewedRevision == latestRev
-	if isExactLatest && latest.systemEval != nil && !isCompleteStudioDraft(latest.systemEval) {
-		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-			"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
-			p.ReviewedRevision, p.ChangeID,
+	current := p.ReviewedRevision == latestRev
+	agreed := record.proposed == nil && record.card.Status == StatusConfirmed
+	if len(p.Rechecks) > 0 && (!current || agreed) {
+		return nil, genhighbay.MakeConflict(fmt.Errorf(
+			"reviewed revision %q is no longer the proposal on offer; read the current proposal before rechecking",
+			p.ReviewedRevision,
 		))
 	}
-	if p.ReviewedRevision == record.card.RequestRevision && record.systemEval != nil && !isCompleteStudioDraft(record.systemEval) {
-		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-			"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
-			p.ReviewedRevision, p.ChangeID,
-		))
+	reviewedTargets, known := record.revisionTargets[p.ReviewedRevision]
+	if current && (latest.systemEval == nil || isCompleteStudioDraft(latest.systemEval)) {
+		reviewedTargets, known = allTargetFingerprints(latest.systemEval), true
 	}
-
-	beforeTargets, hasBeforeTargets := record.revisionTargets[p.ReviewedRevision]
-	knownRevision := hasBeforeTargets
-	if !knownRevision {
-		switch {
-		case isExactLatest:
-			knownRevision = true
-			if latest.systemEval != nil {
-				beforeTargets = allTargetFingerprints(latest.systemEval)
-				hasBeforeTargets = true
-			}
-		case p.ReviewedRevision == record.card.RequestRevision:
-			knownRevision = true
-			if record.systemEval != nil {
-				beforeTargets = allTargetFingerprints(record.systemEval)
-				hasBeforeTargets = true
-			}
-		case slices.Contains(record.revisionOrder, p.ReviewedRevision):
+	if !known {
+		if current || slices.Contains(record.revisionOrder, p.ReviewedRevision) {
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-				"reviewed_revision %q of change_id %q was incomplete and not eligible for Skeptic review",
+				"reviewed_revision %q of change_id %q is incomplete and not yet eligible for Skeptic review",
 				p.ReviewedRevision, p.ChangeID,
 			))
 		}
-	}
-	if !knownRevision {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
-			"reviewed_revision %q does not belong to change_id %q",
-			p.ReviewedRevision, p.ChangeID,
+			"reviewed_revision %q does not belong to change_id %q", p.ReviewedRevision, p.ChangeID,
 		))
 	}
 
-	afterTargets := allTargetFingerprints(latest.systemEval)
-	baseExisting := latest.skepticFindings
-	if record.proposed == nil && record.card.Status == StatusConfirmed && len(record.deferredSkepticFindings) > 0 {
-		combined := make([]*genhighbay.SkepticFindingItem, 0, len(baseExisting)+len(record.deferredSkepticFindings))
-		combined = append(combined, cloneSkepticFindings(baseExisting)...)
-		combined = append(combined, cloneSkepticFindings(record.deferredSkepticFindings)...)
-		baseExisting = combined
+	// Retain the exact evidence of the accepted submission. A retry returns
+	// that evidence without creating another finding or recheck.
+	findings := cloneSkepticFindings(latest.skepticFindings)
+	agreedFindings := len(findings)
+	if agreed {
+		findings = append(findings, cloneSkepticFindings(record.deferredSkepticFindings)...)
 	}
-	mergedFindings, err := mergeSubmittedSkepticFindings(
-		baseExisting,
-		p.Findings,
-		p.ReviewedRevision,
-		record.revisionOrder,
-		beforeTargets,
-		afterTargets,
-		hasBeforeTargets,
-		isExactLatest,
-	)
+	status := latest.skepticStatus
+	pass := latest.skepticPass
+	var recorded, matches bool
+	var submitted string
+	if current && !agreed && pass.DraftSeq != 0 {
+		submitted, err = skepticReviewDigest(p)
+		if err != nil {
+			return nil, err
+		}
+		matches = submitted == pass.ReportDigest
+	} else {
+		recorded, matches = recordedSkepticReview(findings, p)
+	}
+	completed := current && (status == skepticStatusReviewed || status == skepticStatusSameModelFamily)
+	if recorded || completed {
+		if !matches {
+			return nil, genhighbay.MakeConflict(fmt.Errorf("revision %q does not have a pending review for this submission", p.ReviewedRevision))
+		}
+		return &genhighbay.SubmitDesignReviewResult{
+			ChangeID: p.ChangeID, RequestRevision: latestRev,
+			SkepticStatus: status, Findings: nonNilSlice(findings),
+		}, nil
+	}
+
+	// Apply the assigned rechecks before appending new findings. A defect
+	// found during this review belongs to the next repair assignment.
+	if current && !agreed {
+		if err := applySkepticRechecks(findings, p); err != nil {
+			return nil, genhighbay.MakeUnprocessable(err)
+		}
+	}
+	findings, err = appendSkepticFindings(findings, p, reviewedTargets, allTargetFingerprints(latest.systemEval), current)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
 	if latest.systemEval != nil {
-		linkSkepticFindingsToDecisions(mergedFindings, latest.systemEval.Decisions)
+		linkSkepticFindingsToDecisions(findings, latest.systemEval.Decisions)
 	}
-
-	effectiveStatus := latest.skepticStatus
+	if current && !agreed {
+		status = reviewedStatus
+		pass.ReportDigest = submitted
+	}
 	switch {
-	case record.proposed == nil && record.card.Status == StatusConfirmed:
-		// Post-Agreement arrival while no Proposed Revision exists yet: preserve
-		// the agreed revision's recorded skeptic_status and skeptic_findings in
-		// force untouched so neither request_revision, idempotent ConfirmIntent,
-		// nor an active build is altered, deferring new notes to the next proposal.
-		if effectiveStatus == "" {
-			effectiveStatus = reviewedStatus
-		}
-		existingIDs := make(map[string]bool, len(record.skepticFindings))
-		for _, f := range record.skepticFindings {
-			if f != nil {
-				existingIDs[f.ID] = true
-			}
-		}
-		var deferred []*genhighbay.SkepticFindingItem
-		for _, f := range mergedFindings {
-			if f != nil && !existingIDs[f.ID] {
-				deferred = append(deferred, cloneSingleSkepticFinding(f))
-			}
-		}
-		record.deferredSkepticFindings = deferred
-	case isExactLatest:
-		effectiveStatus = reviewedStatus
-		if record.proposed != nil {
-			record.proposed.skepticStatus = effectiveStatus
-			record.proposed.skepticFindings = mergedFindings
-		} else {
-			record.skepticStatus = effectiveStatus
-			record.skepticFindings = mergedFindings
-		}
+	case agreed:
+		record.deferredSkepticFindings = findings[agreedFindings:]
+	case record.proposed != nil:
+		record.proposed.skepticStatus = status
+		record.proposed.skepticPass = pass
+		record.proposed.skepticFindings = findings
 	default:
-		if effectiveStatus == "" {
-			effectiveStatus = skepticStatusPending
-		}
-		if record.proposed != nil {
-			record.proposed.skepticStatus = effectiveStatus
-			record.proposed.skepticFindings = mergedFindings
-		} else {
-			record.skepticStatus = effectiveStatus
-			record.skepticFindings = mergedFindings
-		}
+		record.skepticStatus = status
+		record.skepticPass = pass
+		record.skepticFindings = findings
 	}
 	if err := c.cards.save(record); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save skeptic design review")
 		return nil, err
 	}
-
 	return &genhighbay.SubmitDesignReviewResult{
-		ChangeID:        p.ChangeID,
-		RequestRevision: latestRev,
-		SkepticStatus:   effectiveStatus,
-		Findings:        cloneSkepticFindings(mergedFindings),
+		ChangeID: p.ChangeID, RequestRevision: latestRev,
+		SkepticStatus: status, Findings: nonNilSlice(findings),
 	}, nil
+}
+
+// skepticReviewDigest identifies the evidence accepted for one review pass.
+// A summary edit can change the proposal revision while retaining that pass.
+// Rechecks are keyed by finding so their submission order is immaterial.
+func skepticReviewDigest(report *genhighbay.SubmitDesignReviewPayload) (string, error) {
+	evidence := struct {
+		Findings []*genhighbay.SkepticFindingInput
+		Rechecks []*genhighbay.SkepticRecheckInput
+	}{
+		Findings: nonNilSlice(report.Findings),
+		Rechecks: nonNilSlice(slices.Clone(report.Rechecks)),
+	}
+	slices.SortFunc(evidence.Rechecks, func(a, b *genhighbay.SkepticRecheckInput) int {
+		return strings.Compare(a.FindingID, b.FindingID)
+	})
+	raw, err := json.Marshal(evidence)
+	if err != nil {
+		return "", fmt.Errorf("identify Skeptic report: %w", err)
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// RecordDissentResponse saves the Architect's reason on a dissent for the
+// proposal on offer. Defects and user choices have their own resolution paths.
+func (c *ControlPlane) RecordDissentResponse(
+	ctx context.Context, p *genhighbay.RecordDissentResponsePayload,
+) (*genhighbay.SkepticFindingItem, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, errors.New("authenticated principal is required")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	record, err := c.ownedCard(principal, p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
+		return nil, err
+	}
+	if record.proposed == nil && record.card.Status == StatusConfirmed {
+		return nil, genhighbay.MakeConflict(errors.New("this change is agreed and has no proposal to keep"))
+	}
+	latest := record.latest()
+	for _, finding := range latest.skepticFindings {
+		if finding.ID != p.FindingID {
+			continue
+		}
+		if finding.Kind != "dissent" {
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("finding %q is not a dissent", p.FindingID))
+		}
+		finding.KeptAsDesigned = &genhighbay.SkepticDissentResponse{
+			RequestRevision: p.RequestRevision,
+			Reason:          p.Reason,
+		}
+		if err := c.cards.save(record); err != nil {
+			return nil, err
+		}
+		return finding, nil
+	}
+	return nil, genhighbay.MakeNotFound(fmt.Errorf("proposal has no finding %q", p.FindingID))
 }
 
 // applyRevisionStudioTransitions carries forward Skeptic findings, verifies
@@ -389,6 +406,7 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 
 	if next.systemEval == nil {
 		next.skepticStatus = prior.skepticStatus
+		next.skepticPass = prior.skepticPass
 		next.skepticFindings = carriedFindings
 		next.decisionAnswers = cloneDecisionAnswers(prior.decisionAnswers)
 		next.pendingOptionChecks = pendingChecks
@@ -488,12 +506,15 @@ func applyRevisionStudioTransitions(prior storedRevision, next *storedRevision, 
 	switch {
 	case !isCompleteStudioDraft(next.systemEval):
 		next.skepticStatus = skepticStatusDidNotRun
-	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval):
+	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval) ||
+		refreshed && (skepticTriggerChanged(prior.systemEval, next.systemEval) ||
+			((prior.designSource != next.designSource || !maps.Equal(prior.designDeps, next.designDeps)) &&
+				slices.ContainsFunc(next.skepticFindings, openDefect))):
 		next.skepticStatus = skepticStatusPending
-	case refreshed && skepticTriggerChanged(prior.systemEval, next.systemEval):
-		next.skepticStatus = skepticStatusPending
+		next.skepticPass = savedSkepticPass{DraftSeq: next.draftSeq}
 	default:
 		next.skepticStatus = prior.skepticStatus
+		next.skepticPass = prior.skepticPass
 	}
 	if next.card != nil && next.skepticStatus != "" {
 		s := next.skepticStatus

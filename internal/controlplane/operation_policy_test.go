@@ -150,12 +150,13 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
 		"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},
 		"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
-		"report_tests_finished": {CallerTestWriter},
-		"get_studio_snapshot":   designReads,
-		"answer_decision":       {CallerUser},
-		"submit_design_review":  {CallerSkeptic},
-		"save_diagram_layout":   {CallerUser},
-		"write_baseline_layout": {CallerUser},
+		"report_tests_finished":   {CallerTestWriter},
+		"get_studio_snapshot":     designReads,
+		"answer_decision":         {CallerUser},
+		"submit_design_review":    {CallerSkeptic},
+		"record_dissent_response": {CallerGuide},
+		"save_diagram_layout":     {CallerUser},
+		"write_baseline_layout":   {CallerUser},
 	}
 	assert.Len(t, expected, len(genhighbay.MethodNames))
 	for _, name := range genhighbay.MethodNames {

@@ -606,6 +606,7 @@ func (c *ControlPlane) confirmLocked(
 		baselineDesignSource: base.baselineDesignSource,
 		baselineEval:         base.baselineEval,
 		skepticStatus:        effectiveSkepticStatus,
+		skepticPass:          base.skepticPass,
 		skepticFindings:      cloneSkepticFindings(base.skepticFindings),
 		decisionAnswers:      cloneDecisionAnswers(base.decisionAnswers),
 		pendingOptionChecks:  maps.Clone(base.pendingOptionChecks),

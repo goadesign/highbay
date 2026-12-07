@@ -88,6 +88,7 @@ type Server struct {
 	GetStudioSnapshot           http.Handler
 	AnswerDecision              http.Handler
 	SubmitDesignReview          http.Handler
+	RecordDissentResponse       http.Handler
 	SaveDiagramLayout           http.Handler
 	WriteBaselineLayout         http.Handler
 }
@@ -193,6 +194,7 @@ func New(
 			{"GetStudioSnapshot", "GET", "/studio/snapshot"},
 			{"AnswerDecision", "POST", "/changes/{change_id}/decisions/answer"},
 			{"SubmitDesignReview", "POST", "/changes/{change_id}/design-review"},
+			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
 			{"WriteBaselineLayout", "POST", "/studio/layout/write"},
 		},
@@ -265,6 +267,7 @@ func New(
 		GetStudioSnapshot:           NewGetStudioSnapshotHandler(e.GetStudioSnapshot, mux, decoder, encoder, errhandler, formatter),
 		AnswerDecision:              NewAnswerDecisionHandler(e.AnswerDecision, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignReview:          NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
+		RecordDissentResponse:       NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:           NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
 		WriteBaselineLayout:         NewWriteBaselineLayoutHandler(e.WriteBaselineLayout, mux, decoder, encoder, errhandler, formatter),
 	}
@@ -344,6 +347,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetStudioSnapshot = m(s.GetStudioSnapshot)
 	s.AnswerDecision = m(s.AnswerDecision)
 	s.SubmitDesignReview = m(s.SubmitDesignReview)
+	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
 	s.WriteBaselineLayout = m(s.WriteBaselineLayout)
 }
@@ -422,6 +426,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetStudioSnapshotHandler(mux, h.GetStudioSnapshot)
 	MountAnswerDecisionHandler(mux, h.AnswerDecision)
 	MountSubmitDesignReviewHandler(mux, h.SubmitDesignReview)
+	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
 	MountWriteBaselineLayoutHandler(mux, h.WriteBaselineLayout)
 }
@@ -3972,6 +3977,59 @@ func NewSubmitDesignReviewHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_review")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRecordDissentResponseHandler configures the mux to serve the "highbay"
+// service "record_dissent_response" endpoint.
+func MountRecordDissentResponseHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/design-review/{finding_id}/response", f)
+}
+
+// NewRecordDissentResponseHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "record_dissent_response" endpoint.
+func NewRecordDissentResponseHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRecordDissentResponseRequest(mux, decoder)
+		encodeResponse = EncodeRecordDissentResponseResponse(encoder)
+		encodeError    = EncodeRecordDissentResponseError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "record_dissent_response")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

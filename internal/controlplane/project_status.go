@@ -59,6 +59,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			Attention:       role.Attention,
 			Assignment:      role.Assignment,
 			Choice:          (*genproject.RoleAgentChoice)(role.Choice),
+			AttachedClient:  role.AttachedClient,
 			Launched:        (*genproject.ManagedAgentLaunch)(role.Launched),
 			ActiveChangeID:  role.ActiveChangeID,
 			Activity:        role.Activity,

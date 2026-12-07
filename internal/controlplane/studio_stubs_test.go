@@ -76,6 +76,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 
 	reviewRes, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		Rechecks:         []*genhighbay.SkepticRecheckInput{},
 		ChangeID:         card.ChangeID,
 		ReviewedRevision: card.RequestRevision,
 		Findings:         []*genhighbay.SkepticFindingInput{},

@@ -671,6 +671,8 @@ type TeamRoleStateResponseBody struct {
 	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoiceResponseBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Coding-agent client observed for a session the person attached, when known.
+	AttachedClient *string `form:"attached_client,omitempty" json:"attached_client,omitempty" xml:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
 	// a user-attached session.
 	Launched *ManagedAgentLaunchResponseBody `form:"launched,omitempty" json:"launched,omitempty" xml:"launched,omitempty"`
@@ -2201,6 +2203,11 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.AttachedClient != nil {
+		if !(*body.AttachedClient == "claude" || *body.AttachedClient == "codex" || *body.AttachedClient == "antigravity" || *body.AttachedClient == "cursor" || *body.AttachedClient == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attached_client", *body.AttachedClient, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
 	if body.Launched != nil {
 		if err2 := validateManagedAgentLaunchResponseBody(body.Launched, "body.launched"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -2261,6 +2268,11 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	if body.Choice != nil {
 		if err2 := validateRoleAgentChoiceResponseBody(body.Choice, path+".choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.AttachedClient != nil {
+		if !(*body.AttachedClient == "claude" || *body.AttachedClient == "codex" || *body.AttachedClient == "antigravity" || *body.AttachedClient == "cursor" || *body.AttachedClient == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attached_client", *body.AttachedClient, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if body.Launched != nil {

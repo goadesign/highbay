@@ -332,15 +332,19 @@ var StudioPulsePoolItem = Type("StudioPulsePoolItem", func() {
 	Required("key", "max_queued_jobs", "jobs")
 })
 
+// SkepticFindingKind determines who acts on an independent review finding.
+var SkepticFindingKind = Type("SkepticFindingKind", String, func() {
+	Description("A passed check is reviewed. A defect needs an Architect repair and a Skeptic recheck. The Architect decides how to respond to a dissent. A needs_decision finding needs a linked choice from the person.")
+	Enum("reviewed", "defect", "dissent", "needs_decision")
+})
+
 // SkepticFindingInput is one finding submitted by the read-only Skeptic via submit_design_review.
 var SkepticFindingInput = Type("SkepticFindingInput", func() {
 	Description("One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.")
 	Attribute("target_key", String, "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.", func() {
 		Pattern(nonBlank)
 	})
-	Attribute("status", String, "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).", func() {
-		Enum("needs_decision", "model_reviewed")
-	})
+	Attribute("kind", SkepticFindingKind, "What the review found and who acts on it.")
 	Attribute("title", String, "A short title that names the consequence in everyday product language.", func() {
 		Pattern(nonBlank)
 		MaxLength(200)
@@ -349,23 +353,57 @@ var SkepticFindingInput = Type("SkepticFindingInput", func() {
 		Pattern(nonBlank)
 		MaxLength(1200)
 	})
-	Required("target_key", "status", "title", "skeptic_view")
+	Required("target_key", "kind", "title", "skeptic_view")
+})
+
+// SkepticRecheckOutcome says whether the assigned repair addresses the defect.
+var SkepticRecheckOutcome = Type("SkepticRecheckOutcome", String, func() {
+	Description("A passed recheck confirms the repair addresses the original defect. A failed recheck leaves the defect open.")
+	Enum("passed", "failed")
+})
+
+// SkepticRecheckInput is the Skeptic's result for a previously filed defect.
+var SkepticRecheckInput = Type("SkepticRecheckInput", func() {
+	Description("The result of checking one assigned defect on the proposal under review.")
+	Attribute("finding_id", String, "Server-assigned ID of the open defect check.", func() { MinLength(1) })
+	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addresses the defect.")
+	Attribute("observation", String, "What the Skeptic checked and what still fails, if anything.", func() {
+		Pattern(nonBlank)
+	})
+	Required("finding_id", "outcome", "observation")
+})
+
+// SkepticRecheckItem preserves one result alongside the original observation.
+var SkepticRecheckItem = Type("SkepticRecheckItem", func() {
+	Description("A saved result of a Skeptic recheck of this finding on one exact proposal.")
+	Attribute("reviewed_revision", String, "Proposal revision inspected by the Skeptic.", func() { MinLength(1) })
+	Attribute("outcome", SkepticRecheckOutcome, "Whether the repair addressed the defect.")
+	Attribute("observation", String, "What the Skeptic verified or what still failed.", func() { MinLength(1) })
+	Required("reviewed_revision", "outcome", "observation")
+})
+
+// SkepticDissentResponse records the Architect's reason for keeping the proposal.
+var SkepticDissentResponse = Type("SkepticDissentResponse", func() {
+	Description("The Architect's reason for keeping the design as proposed in response to a dissent.")
+	Attribute("request_revision", String, "Proposal revision the Architect decided to keep.", func() { MinLength(1) })
+	Attribute("reason", String, "Why the Architect kept the proposal.", func() { MinLength(1) })
+	Required("request_revision", "reason")
 })
 
 // SkepticFindingItem is the server-owned Skeptic finding record stored on a Change Card revision.
 var SkepticFindingItem = Type("SkepticFindingItem", func() {
 	Description("Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.")
-	Attribute("id", String, "Server-assigned stable finding identifier (for example finding_01).", func() { MinLength(1) })
+	Attribute("id", String, "Server-assigned identifier that follows the finding across proposal revisions.", func() { MinLength(1) })
 	Attribute("target_key", String, "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.", func() { MinLength(1) })
-	Attribute("status", String, "needs_decision or model_reviewed.", func() {
-		Enum("needs_decision", "model_reviewed")
-	})
+	Attribute("kind", SkepticFindingKind, "What the Skeptic first observed and who acts on it.")
 	Attribute("title", String, "A short title that names the consequence in everyday product language.", func() { MinLength(1) })
 	Attribute("skeptic_view", String, "Plain-English failure scenario or review note.", func() { MinLength(1) })
 	Attribute("reviewed_revision", String, "request_revision the Skeptic originally inspected.", func() { MinLength(1) })
 	Attribute("addressed_by_decision_key", String, "Decision key whose AddressesFinding(id) links to this finding, when present.")
+	Attribute("rechecks", ArrayOfRequired(SkepticRecheckItem), "Results checked against the original defect, in the order the server saved them.")
+	Attribute("kept_as_designed", SkepticDissentResponse, "The Architect's recorded reason for keeping the design in response to this dissent.")
 	Attribute("stale_target", Boolean, "True when carry-forward detected that target_key was modified or removed after reviewed_revision.")
-	Required("id", "target_key", "status", "title", "skeptic_view", "reviewed_revision", "stale_target")
+	Required("id", "target_key", "kind", "title", "skeptic_view", "reviewed_revision", "rechecks", "stale_target")
 })
 
 // DecisionAnswerStateItem records the revision-bound state of a user's answer to one Studio Decision.
@@ -395,6 +433,7 @@ var StudioAgreementBlockerItem = Type("StudioAgreementBlockerItem", func() {
 			"missing_flow_or_example",
 			"decision",
 			"review_note",
+			"defect",
 			"skeptic_running",
 		)
 	})
@@ -409,7 +448,7 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 	Attribute("state", String, "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.", func() {
 		Enum("ready", "skeptic_running", "blocked")
 	})
-	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).")
+	Attribute("blockers", ArrayOf(StudioAgreementBlockerItem), "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).")
 	Required("state", "blockers")
 })
 
@@ -486,6 +525,7 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
 	})
 	Attribute("skeptic_findings", ArrayOf(SkepticFindingItem), "Server-owned Skeptic findings.")
+	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
 	Attribute("trace_ticks", ArrayOf(TraceTickItem), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContractItem), "Per-service Contract Sheet summaries.")
@@ -514,6 +554,7 @@ var StudioSnapshotResult = Type("StudioSnapshotResult", func() {
 		"decision_answers",
 		"skeptic_status",
 		"skeptic_findings",
+		"defects_to_recheck",
 		"trace_ticks",
 		"service_contracts",
 		"pulse_streams",
@@ -531,8 +572,23 @@ var SubmitDesignReviewPayload = Type("SubmitDesignReviewPayload", func() {
 	Attribute("reviewed_revision", String, "Exact request_revision inspected by the Skeptic.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
-	Attribute("findings", ArrayOfRequired(SkepticFindingInput), "Structured needs_decision and model_reviewed findings.")
-	Required("change_id", "reviewed_revision", "findings")
+	Attribute("findings", ArrayOfRequired(SkepticFindingInput), "New findings from this review. Empty if the review found nothing to record.")
+	Attribute("rechecks", ArrayOfRequired(SkepticRecheckInput), "Results for the defects assigned on this proposal. Empty when no defects were assigned.")
+	Required("change_id", "reviewed_revision", "findings", "rechecks")
+})
+
+// RecordDissentResponsePayload binds the Architect's reason to one current proposal.
+var RecordDissentResponsePayload = Type("RecordDissentResponsePayload", func() {
+	Description("The Architect explains why the proposal keeps its design after a nonblocking dissent.")
+	Attribute("change_id", String, "Change Card whose proposal was reviewed.", func() { MinLength(1) })
+	Attribute("request_revision", String, "Exact current proposal revision the Architect is keeping.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	Attribute("finding_id", String, "ID of the review finding classified as dissent.", func() { MinLength(1) })
+	Attribute("reason", String, "Give the reason in terms the person who requested the change can understand.", func() {
+		Pattern(nonBlank)
+	})
+	Required("change_id", "request_revision", "finding_id", "reason")
 })
 
 // SubmitDesignReviewResult reports the recorded Skeptic findings and status.
@@ -629,16 +685,35 @@ func studioMethods() {
 	})
 
 	Method("submit_design_review", func() {
-		Description("Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.")
+		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.")
 		Payload(SubmitDesignReviewPayload)
 		Result(SubmitDesignReviewResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("unprocessable", ErrorResult, "A finding status, target_key, title, or skeptic_view is invalid.")
-		Tool("submit_design_review", "Submit structured Skeptic review findings (status: needs_decision or model_reviewed; never claim compiler verification) for a Change Card's reviewed_revision.")
+		Error("conflict", ErrorResult, "The recheck names an earlier proposal or no review is outstanding for this submission.")
+		Error("unprocessable", ErrorResult, "A finding target or recheck does not match the reviewed proposal or assignment.")
+		Tool("submit_design_review", "Record the review of the exact proposal you inspected. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-review")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+
+	Method("record_dissent_response", func() {
+		Description("Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.")
+		Payload(RecordDissentResponsePayload)
+		Result(SkepticFindingItem)
+		Error("not_found", ErrorResult, "No such change or finding exists on this proposal.")
+		Error("conflict", ErrorResult, "This is no longer the current proposal.")
+		Error("unprocessable", ErrorResult, "The finding is not a dissent.")
+		Tool("record_dissent_response", "Tell the person why you kept the proposal in response to a dissent. Use the finding ID and the current proposal revision.")
+		HTTP(func() {
+			POST("/changes/{change_id}/design-review/{finding_id}/response")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})

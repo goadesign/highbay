@@ -6975,6 +6975,19 @@ func EncodeSubmitDesignReviewError(encoder func(context.Context, http.ResponseWr
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSubmitDesignReviewConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -6997,6 +7010,134 @@ func EncodeSubmitDesignReviewError(encoder func(context.Context, http.ResponseWr
 				body = formatter(ctx, res)
 			} else {
 				body = NewSubmitDesignReviewForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeRecordDissentResponseResponse returns an encoder for responses
+// returned by the highbay record_dissent_response endpoint.
+func EncodeRecordDissentResponseResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.SkepticFindingItem)
+		enc := encoder(ctx, w)
+		body := NewRecordDissentResponseResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeRecordDissentResponseRequest returns a decoder for requests sent to
+// the highbay record_dissent_response endpoint.
+func DecodeRecordDissentResponseRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RecordDissentResponsePayload, error) {
+	return func(r *http.Request) (*highbay.RecordDissentResponsePayload, error) {
+		var payload *highbay.RecordDissentResponsePayload
+		var (
+			body RecordDissentResponseRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRecordDissentResponseRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID  string
+			findingID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		findingID = params["finding_id"]
+		if utf8.RuneCountInString(findingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("finding_id", findingID, utf8.RuneCountInString(findingID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRecordDissentResponsePayload(&body, changeID, findingID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRecordDissentResponseError returns an encoder for errors returned by
+// the record_dissent_response highbay endpoint.
+func EncodeRecordDissentResponseError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecordDissentResponseNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecordDissentResponseConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecordDissentResponseUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecordDissentResponseForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -7408,12 +7549,52 @@ func marshalHighbaySkepticFindingItemToSkepticFindingItemResponseBody(v *highbay
 	res := &SkepticFindingItemResponseBody{
 		ID:                     v.ID,
 		TargetKey:              v.TargetKey,
-		Status:                 v.Status,
+		Kind:                   string(v.Kind),
 		Title:                  v.Title,
 		SkepticView:            v.SkepticView,
 		ReviewedRevision:       v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            v.StaleTarget,
+	}
+	if v.Rechecks != nil {
+		res.Rechecks = make([]*SkepticRecheckItemResponseBody, len(v.Rechecks))
+		for i, val := range v.Rechecks {
+			if val == nil {
+				res.Rechecks[i] = nil
+				continue
+			}
+			res.Rechecks[i] = marshalHighbaySkepticRecheckItemToSkepticRecheckItemResponseBody(val)
+		}
+	} else {
+		res.Rechecks = []*SkepticRecheckItemResponseBody{}
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = marshalHighbaySkepticDissentResponseToSkepticDissentResponseResponseBody(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+// marshalHighbaySkepticRecheckItemToSkepticRecheckItemResponseBody builds a
+// value of type *SkepticRecheckItemResponseBody from a value of type
+// *highbay.SkepticRecheckItem.
+func marshalHighbaySkepticRecheckItemToSkepticRecheckItemResponseBody(v *highbay.SkepticRecheckItem) *SkepticRecheckItemResponseBody {
+	res := &SkepticRecheckItemResponseBody{
+		ReviewedRevision: v.ReviewedRevision,
+		Outcome:          string(v.Outcome),
+		Observation:      v.Observation,
+	}
+
+	return res
+}
+
+// marshalHighbaySkepticDissentResponseToSkepticDissentResponseResponseBody
+// builds a value of type *SkepticDissentResponseResponseBody from a value of
+// type *highbay.SkepticDissentResponse.
+func marshalHighbaySkepticDissentResponseToSkepticDissentResponseResponseBody(v *highbay.SkepticDissentResponse) *SkepticDissentResponseResponseBody {
+	res := &SkepticDissentResponseResponseBody{
+		RequestRevision: v.RequestRevision,
+		Reason:          v.Reason,
 	}
 
 	return res
@@ -8181,6 +8362,7 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		State:           v.State,
 		Attention:       v.Attention,
 		Assignment:      v.Assignment,
+		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
@@ -10371,9 +10553,22 @@ func marshalHighbayStudioChangeItemToStudioChangeItemResponseBody(v *highbay.Stu
 func unmarshalSkepticFindingInputRequestBodyToHighbaySkepticFindingInput(v *SkepticFindingInputRequestBody) *highbay.SkepticFindingInput {
 	res := &highbay.SkepticFindingInput{
 		TargetKey:   *v.TargetKey,
-		Status:      *v.Status,
+		Kind:        highbay.SkepticFindingKind(*v.Kind),
 		Title:       *v.Title,
 		SkepticView: *v.SkepticView,
+	}
+
+	return res
+}
+
+// unmarshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput builds a
+// value of type *highbay.SkepticRecheckInput from a value of type
+// *SkepticRecheckInputRequestBody.
+func unmarshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput(v *SkepticRecheckInputRequestBody) *highbay.SkepticRecheckInput {
+	res := &highbay.SkepticRecheckInput{
+		FindingID:   *v.FindingID,
+		Outcome:     highbay.SkepticRecheckOutcome(*v.Outcome),
+		Observation: *v.Observation,
 	}
 
 	return res

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genprojectclient "github.com/goadesign/highbay/gen/http/project/client"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -356,6 +357,27 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 			}
 		})
 	}
+	// The page can read an attached Guide even when the user has saved no launch choice.
+	attached, err := client.AttachGuide(t.Context(), &genproject.AttachGuidePayload{Client: new("claude")})
+	require.NoError(t, err)
+	teamTransport := genhighbayclient.NewClient(
+		"http", state.Address(), headerDoer{client: api.Client(), token: session.Session, browser: true},
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil,
+	)
+	teamReader := &genhighbay.Client{GetTeamEndpoint: teamTransport.GetTeam()}
+	team, err := teamReader.GetTeam(t.Context())
+	require.NoError(t, err)
+	var attachedRole *genhighbay.TeamRoleState
+	for _, role := range team.Roles {
+		if role.Handle == attached.Handle {
+			attachedRole = role
+			break
+		}
+	}
+	require.NotNil(t, attachedRole)
+	assert.Equal(t, new("claude"), attachedRole.AttachedClient)
+	assert.Nil(t, attachedRole.Choice)
+
 	// Restart discards user sessions while keeping the agent file and role.
 	fresh, err := NewServer(state, func() {}, fixtureTeamDependencies(state))
 	require.NoError(t, err)
@@ -547,7 +569,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCardResult, propose, confirm stri
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
 		{"answer_decision", "POST", "/changes/change/decisions/answer", fmt.Sprintf(`{"request_revision":%q,"decision_key":"dec","answer":{"type":"selected_option","value":"opt"}}`, revision)},
-		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[]}`, revision)},
+		{"submit_design_review", "POST", "/changes/change/design-review", fmt.Sprintf(`{"reviewed_revision":%q,"findings":[],"rechecks":[]}`, revision)},
+		{"record_dissent_response", "POST", "/changes/change/design-review/finding_1/response", fmt.Sprintf(`{"request_revision":%q,"reason":"The design meets the brief."}`, revision)},
 		{"save_diagram_layout", "POST", "/studio/layout", `{"view_key":"containers","view_layout_json":"{}"}`},
 		{"write_baseline_layout", "POST", "/studio/layout/write", ""},
 	}

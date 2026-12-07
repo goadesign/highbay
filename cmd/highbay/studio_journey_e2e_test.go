@@ -161,6 +161,7 @@ func (j *wholeJourney) reviewStudioJourney(t *testing.T, revision string) {
 	require.NoError(t, err)
 	skeptic, _ := journeyAgentByHandle(t, state, handle)
 	args, err := genhighbay.EncodeSubmitDesignReviewPayload(&genhighbay.SubmitDesignReviewPayload{
+		Rechecks: []*genhighbay.SkepticRecheckInput{},
 		ChangeID: j.changeID, ReviewedRevision: revision, Findings: []*genhighbay.SkepticFindingInput{},
 	})
 	require.NoError(t, err)

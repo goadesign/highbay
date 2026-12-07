@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -669,9 +670,14 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			switch latest.skepticStatus {
 			case skepticStatusPending, skepticStatusRunning:
-				generation, err := assignmentGeneration(struct{ Change, Revision string }{
+				// The draft that triggered this pass survives summary edits.
+				// Restoring an older design can still create a new pass.
+				generation, err := assignmentGeneration(struct {
+					Change   string
+					DraftSeq uint64
+				}{
 					Change:   rec.card.ChangeID,
-					Revision: latest.card.RequestRevision,
+					DraftSeq: cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
 				})
 				if err != nil {
 					loadErr = err

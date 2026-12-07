@@ -72,6 +72,7 @@ func buildStudioSnapshotFromEval(
 		DecisionAnswers:     nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
 		SkepticStatus:       cmp.Or(skepticStatus, skepticStatusDidNotRun),
 		SkepticFindings:     nonNilSlice(cloneSkepticFindings(skepticFindings)),
+		DefectsToRecheck:    []string{},
 		TraceTicks:          []*genhighbay.TraceTickItem{},
 		ServiceContracts:    []*genhighbay.StudioServiceContractItem{},
 		PulseStreams:        []*genhighbay.StudioPulseStreamItem{},
@@ -101,6 +102,13 @@ func buildStudioSnapshotFromEval(
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
 	linkSkepticFindingsToDecisions(res.SkepticFindings, res.Decisions)
+	if subjectKind == "proposal" && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
+		for _, finding := range res.SkepticFindings {
+			if openDefect(finding) {
+				res.DefectsToRecheck = append(res.DefectsToRecheck, finding.ID)
+			}
+		}
+	}
 	return res
 }
 

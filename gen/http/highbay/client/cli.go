@@ -1967,10 +1967,13 @@ func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highb
 		}
 		err = json.Unmarshal([]byte(*highbaySubmitDesignReviewBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"findings\": [\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"skeptic_view\": \"f2f\",\n            \"status\": \"model_reviewed\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"findings\": [\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"f2f\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"f2f\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         },\n         {\n            \"kind\": \"defect\",\n            \"skeptic_view\": \"f2f\",\n            \"target_key\": \"\U0008e6f7\",\n            \"title\": \"hcc\"\n         }\n      ],\n      \"rechecks\": [\n         {\n            \"finding_id\": \"k1\",\n            \"observation\": \"\U000f70d0\",\n            \"outcome\": \"passed\"\n         },\n         {\n            \"finding_id\": \"k1\",\n            \"observation\": \"\U000f70d0\",\n            \"outcome\": \"passed\"\n         }\n      ],\n      \"reviewed_revision\": \"994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b\"\n   }'")
 		}
 		if body.Findings == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+		}
+		if body.Rechecks == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", body.ReviewedRevision, "^[0-9a-f]{64}$"))
 		for _, e := range body.Findings {
@@ -1979,6 +1982,16 @@ func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highb
 			}
 			if e != nil {
 				if err2 := validateSkepticFindingInputRequestBody(e, "body.findings[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		for _, e := range body.Rechecks {
+			if e == nil {
+				err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+			}
+			if e != nil {
+				if err2 := validateSkepticRecheckInputRequestBody(e, "body.rechecks[*]"); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -2015,7 +2028,74 @@ func BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBody *string, highb
 	} else {
 		v.Findings = []*highbay.SkepticFindingInput{}
 	}
+	if body.Rechecks != nil {
+		v.Rechecks = make([]*highbay.SkepticRecheckInput, len(body.Rechecks))
+		for i, val := range body.Rechecks {
+			if val == nil {
+				v.Rechecks[i] = nil
+				continue
+			}
+			v.Rechecks[i] = marshalSkepticRecheckInputRequestBodyToHighbaySkepticRecheckInput(val)
+		}
+	} else {
+		v.Rechecks = []*highbay.SkepticRecheckInput{}
+	}
 	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildRecordDissentResponsePayload builds the payload for the highbay
+// record_dissent_response endpoint from CLI flags.
+func BuildRecordDissentResponsePayload(highbayRecordDissentResponseBody *string, highbayRecordDissentResponseChangeID *string, highbayRecordDissentResponseFindingID *string) (*highbay.RecordDissentResponsePayload, error) {
+	var err error
+	var body RecordDissentResponseRequestBody
+	{
+		if highbayRecordDissentResponseBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRecordDissentResponseBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"reason\": \"\U00060e35\",\n      \"request_revision\": \"a15689b2e426e69039efe6a6c728a81c8952123cea316e4d97f9c7ad9b73f3a6\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayRecordDissentResponseChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRecordDissentResponseChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var findingID string
+	{
+		if highbayRecordDissentResponseFindingID == nil {
+			return nil, fmt.Errorf("missing required flag --finding-id")
+		}
+		findingID = *highbayRecordDissentResponseFindingID
+		if utf8.RuneCountInString(findingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("finding_id", findingID, utf8.RuneCountInString(findingID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RecordDissentResponsePayload{
+		RequestRevision: body.RequestRevision,
+		Reason:          body.Reason,
+	}
+	v.ChangeID = changeID
+	v.FindingID = findingID
 
 	return v, nil
 }

@@ -128,8 +128,9 @@ func effectiveProposalRefreshState(
 // computeStudioAgreementReadiness computes the canonical StudioAgreementReadiness
 // for a proposed revision, ordering blockers by priority: user choices first
 // (decision, review_note), then evaluation state (evaluation_failed,
-// evaluation_not_run), then team obligations (diagnostic, missing_specification,
-// missing_flow_or_example), and skeptic_running last only when no other blocker exists.
+// evaluation_not_run), then team obligations (defect, diagnostic,
+// missing_specification, missing_flow_or_example), and skeptic_running last
+// only when no other blocker exists.
 func computeStudioAgreementReadiness(
 	base storedRevision,
 	baselineEval *designeval.SystemEvaluation,
@@ -174,13 +175,16 @@ func computeStudioAgreementReadiness(
 		})
 	}
 
-	// 2. Landed non-stale Skeptic needs_decision review notes (never waived by waive_skeptic).
+	// 2. Keep unresolved user choices separate from repairs the team owes.
 	findings := cloneSkepticFindings(base.skepticFindings)
 	if base.systemEval != nil {
 		linkSkepticFindingsToDecisions(findings, base.systemEval.Decisions)
 	}
 	for _, f := range findings {
-		if f == nil || f.Status != "needs_decision" || f.StaleTarget {
+		if f == nil {
+			continue
+		}
+		if f.Kind != "needs_decision" || f.StaleTarget {
 			continue
 		}
 		if f.AddressedByDecisionKey != nil && isDecisionResolvedForAgreement(answersByKey[*f.AddressedByDecisionKey], answersByKey) {
@@ -224,6 +228,17 @@ func computeStudioAgreementReadiness(
 			Kind:    "evaluation_not_run",
 			Message: msg,
 		})
+	}
+
+	// A review waiver only applies to pending review. A filed defect requires a passed recheck.
+	for _, finding := range findings {
+		if openDefect(finding) {
+			blockers = append(blockers, &genhighbay.StudioAgreementBlockerItem{
+				Kind:      "defect",
+				TargetKey: &finding.ID,
+				Message:   fmt.Sprintf("The Architect must repair %q and the Skeptic must pass its recheck before Agreement.", finding.Title),
+			})
+		}
 	}
 
 	// 5 & 6. Non-exempt system design diagnostics and missing service specifications.

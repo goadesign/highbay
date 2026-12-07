@@ -859,6 +859,9 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	if body.SkepticFindings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_findings", "body"))
 	}
+	if body.DefectsToRecheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defects_to_recheck", "body"))
+	}
 	if body.TraceTicks == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("trace_ticks", "body"))
 	}
@@ -1581,6 +1584,113 @@ func ValidateReadCheckOutputResultTransport(body *ReadCheckOutputResultTransport
 	return
 }
 
+// ValidateRecordDissentResponsePayloadTransport runs the validations defined on RecordDissentResponsePayloadTransport.
+func ValidateRecordDissentResponsePayloadTransport(body *RecordDissentResponsePayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.FindingID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.FindingID != nil {
+		if utf8.RuneCountInString(*body.FindingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", *body.FindingID, utf8.RuneCountInString(*body.FindingID), 1, true))
+		}
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateRecordDissentResponseResultTransport runs the validations defined on RecordDissentResponseResultTransport.
+func ValidateRecordDissentResponseResultTransport(body *RecordDissentResponseResultTransport) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.TargetKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.SkepticView == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_view", "body"))
+	}
+	if body.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if body.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
+	if body.StaleTarget == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
+	}
+	if body.ID != nil {
+		if utf8.RuneCountInString(*body.ID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *body.ID, utf8.RuneCountInString(*body.ID), 1, true))
+		}
+	}
+	if body.TargetKey != nil {
+		if utf8.RuneCountInString(*body.TargetKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *body.TargetKey, utf8.RuneCountInString(*body.TargetKey), 1, true))
+		}
+	}
+	if body.Kind != nil {
+		if !(string(*body.Kind) == "reviewed" || string(*body.Kind) == "defect" || string(*body.Kind) == "dissent" || string(*body.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+		}
+	}
+	if body.Title != nil {
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+	}
+	if body.SkepticView != nil {
+		if utf8.RuneCountInString(*body.SkepticView) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.skeptic_view", *body.SkepticView, utf8.RuneCountInString(*body.SkepticView), 1, true))
+		}
+	}
+	if body.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*body.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *body.ReviewedRevision, utf8.RuneCountInString(*body.ReviewedRevision), 1, true))
+		}
+	}
+	for _, e := range body.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.KeptAsDesigned != nil {
+		if err2 := ValidateSkepticDissentResponseTransport(body.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateRefreshStoryResultTransport runs the validations defined on RefreshStoryResultTransport.
 func ValidateRefreshStoryResultTransport(body *RefreshStoryResultTransport) (err error) {
 	if body.State == nil {
@@ -1944,6 +2054,9 @@ func ValidateSubmitDesignReviewPayloadTransport(body *SubmitDesignReviewPayloadT
 	if body.Findings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
 	}
+	if body.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
 	if body.ChangeID != nil {
 		if utf8.RuneCountInString(*body.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
@@ -1958,6 +2071,16 @@ func ValidateSubmitDesignReviewPayloadTransport(body *SubmitDesignReviewPayloadT
 		}
 		if e != nil {
 			if err2 := ValidateSkepticFindingInputTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateSkepticRecheckInputTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -3350,13 +3473,34 @@ func ValidateRunningLiveTargetTransport(body *RunningLiveTargetTransport) (err e
 	return
 }
 
+// ValidateSkepticDissentResponseTransport runs the validations defined on SkepticDissentResponseTransport.
+func ValidateSkepticDissentResponseTransport(body *SkepticDissentResponseTransport) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateSkepticFindingInputTransport runs the validations defined on SkepticFindingInputTransport.
 func ValidateSkepticFindingInputTransport(body *SkepticFindingInputTransport) (err error) {
 	if body.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -3367,9 +3511,9 @@ func ValidateSkepticFindingInputTransport(body *SkepticFindingInputTransport) (e
 	if body.TargetKey != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_key", *body.TargetKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
-	if body.Status != nil {
-		if !(*body.Status == "needs_decision" || *body.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_decision", "model_reviewed"}))
+	if body.Kind != nil {
+		if !(string(*body.Kind) == "reviewed" || string(*body.Kind) == "defect" || string(*body.Kind) == "dissent" || string(*body.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if body.Title != nil {
@@ -3395,8 +3539,8 @@ func ValidateSkepticFindingItemTransport(body *SkepticFindingItemTransport) (err
 	if body.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -3406,6 +3550,9 @@ func ValidateSkepticFindingItemTransport(body *SkepticFindingItemTransport) (err
 	}
 	if body.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if body.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if body.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -3420,9 +3567,9 @@ func ValidateSkepticFindingItemTransport(body *SkepticFindingItemTransport) (err
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *body.TargetKey, utf8.RuneCountInString(*body.TargetKey), 1, true))
 		}
 	}
-	if body.Status != nil {
-		if !(*body.Status == "needs_decision" || *body.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_decision", "model_reviewed"}))
+	if body.Kind != nil {
+		if !(string(*body.Kind) == "reviewed" || string(*body.Kind) == "defect" || string(*body.Kind) == "dissent" || string(*body.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*body.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if body.Title != nil {
@@ -3439,6 +3586,93 @@ func ValidateSkepticFindingItemTransport(body *SkepticFindingItemTransport) (err
 		if utf8.RuneCountInString(*body.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *body.ReviewedRevision, utf8.RuneCountInString(*body.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range body.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.KeptAsDesigned != nil {
+		if err2 := ValidateSkepticDissentResponseTransport(body.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateSkepticFindingKindTransport runs the validations defined on SkepticFindingKindTransport.
+func ValidateSkepticFindingKindTransport(body SkepticFindingKindTransport) (err error) {
+	if !(string(body) == "reviewed" || string(body) == "defect" || string(body) == "dissent" || string(body) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return
+}
+
+// ValidateSkepticRecheckInputTransport runs the validations defined on SkepticRecheckInputTransport.
+func ValidateSkepticRecheckInputTransport(body *SkepticRecheckInputTransport) (err error) {
+	if body.FindingID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if body.FindingID != nil {
+		if utf8.RuneCountInString(*body.FindingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", *body.FindingID, utf8.RuneCountInString(*body.FindingID), 1, true))
+		}
+	}
+	if body.Outcome != nil {
+		if !(string(*body.Outcome) == "passed" || string(*body.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*body.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if body.Observation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observation", *body.Observation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateSkepticRecheckItemTransport runs the validations defined on SkepticRecheckItemTransport.
+func ValidateSkepticRecheckItemTransport(body *SkepticRecheckItemTransport) (err error) {
+	if body.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if body.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*body.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *body.ReviewedRevision, utf8.RuneCountInString(*body.ReviewedRevision), 1, true))
+		}
+	}
+	if body.Outcome != nil {
+		if !(string(*body.Outcome) == "passed" || string(*body.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*body.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if body.Observation != nil {
+		if utf8.RuneCountInString(*body.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *body.Observation, utf8.RuneCountInString(*body.Observation), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateSkepticRecheckOutcomeTransport runs the validations defined on SkepticRecheckOutcomeTransport.
+func ValidateSkepticRecheckOutcomeTransport(body SkepticRecheckOutcomeTransport) (err error) {
+	if !(string(body) == "passed" || string(body) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"passed", "failed"}))
 	}
 	return
 }
@@ -3700,8 +3934,8 @@ func ValidateStudioAgreementBlockerItemTransport(body *StudioAgreementBlockerIte
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		if !(*body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {

@@ -27,7 +27,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Flow** | One causal path through a Story. It starts with one `Trigger` and continues with `Happens` and `Reaction` steps linked by `After` and `When`. It can declare branches. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every branch has steps and an outcome, and every step is reachable from the trigger. Each finished flow requires one test. It can still have open Decisions. |
 | **Example** | A concrete case declared on a flow with `Example`: its `Input`, optional `StepValue`s, the `Expect`ed outcome and its `Kind` (`deterministic` or `model_judged`). |
 | **Decision** | An open choice declared on a flow or step. Each finalized option states what the person authorizes in `Commitment(...)` and declares its structural changes or `NoStructuralChange()`. [`answer_decision`](#answer_decision) binds the answer to the revision they saw. |
-| **Review note** | A finding the Skeptic submitted (`skeptic_findings`). A `needs_decision` note blocks agreement until a Decision that addresses it is settled or the user dismisses it with a reason; a note whose target changed since the review no longer blocks. |
+| **Review note** | The Skeptic's original observation on a specified proposal. A defect requires a passed recheck. A required domain choice needs a linked Decision. Dissent and passed checks are part of the record. |
 | **Change Card** | The saved record of one change: the request, the Architect's summary, examples, preserved behaviors, the design and Story it was made from, the user's Decision answers, review notes and any approval. |
 | **`request_revision`** | The SHA-256 hex digest of a Change Card's content, including its design source and Story. Previews, builds, verification runs and approvals name the revision they are for, so editing the agreed answers or examples, or adopting another revision, leaves them attached to the earlier revision. |
 | **Agreed revision** | The confirmed revision of a change, the one *in force* (`in_force: true` on builds and assignments). It stays in force while the Architect's proposed revision waits beside it. |
@@ -1503,6 +1503,7 @@ and the `blockers` in the order `confirm_intent` checks them.
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
 | `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
+| `defect` | The Architect owes a repair and the Skeptic owes a passed recheck. An open defect keeps the proposal out of **Needs you** while any unanswered questions stay visible. | `The Architect must repair "<title>" and the Skeptic must pass its recheck before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | A service has no `docs/design/<svc>.md`, that file lacks `@service:<svc>`, or `docs/design/index.md` is missing or empty. | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service; no flow is finished; or, compared with the baseline, no finished flow, flow example or service contract changed, or a changed service is exercised by no new or structurally changed finished flow and by no changed example on a finished flow. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
@@ -1616,52 +1617,40 @@ answer saved.
 
 #### `submit_design_review`
 
-`POST /changes/{change_id}/design-review` or MCP tool `submit_design_review`,
-the Skeptic only. **Input:** `change_id`, `reviewed_revision` (the revision it
-read), `findings`. **Output:** `SubmitDesignReviewResult` (`change_id`,
-`request_revision`, `skeptic_status`, `findings`).
+`POST /changes/{change_id}/design-review` or the MCP tool of the same name.
+The Skeptic sends the `change_id` and exact `reviewed_revision` it inspected.
+The results include the current revision, review status and saved notes.
 
-**When the Skeptic runs.** When `propose_change` saves a complete system
-revision—or `revise_change` saves a complete revision whose prior revision was
-incomplete or whose structure/flows changed—Highbay sets `skeptic_status` to
-`pending`. Highbay decides whether to start the Skeptic when saving that
-revision, for the project owner's team: it starts the Skeptic with the saved
-choice or an installed agent of another family than the Architect's when one
-exists, and sets `running`; if it cannot start one, it sets `did_not_run`. When
-the saved revision's evaluation has a diagnostic that blocks agreement (or has
-flows with none finished), `skeptic_status` is `did_not_run` until a later
-revision completes the draft. Findings the [agreement gate](#agreement-gate)
-does not count, such as `unresolved_key` on an unfinished flow, do not keep it
-from starting. The Skeptic works in a private folder outside the repository and
-may only read: its tools are `list_changes`, `get_change`, `get_story_refresh`,
-`get_studio_snapshot`, `preview_architecture`, `diff`, the Golden Path and
-`submit_design_review`.
+- Each new finding in `findings` names its `target_key`, `kind`, `title` and
+  `skeptic_view`. The server assigns its ID and preserves the original
+  observation.
+- Each item in `rechecks` gives a `finding_id`, `outcome` (`passed` or
+  `failed`) and an `observation`. Return one item for each ID in the
+  proposal snapshot's `defects_to_recheck`. Use an empty array when no
+  defects were assigned for recheck.
 
-Each finding names the `target_key` it examined (a flow, step, Area, service,
-container, Decision, stream, pool or C4 relationship of `reviewed_revision`),
-its `status`, a `title` (at most 200 characters) and the `skeptic_view` (at most
-1,200 characters):
-
-| `status` | Meaning |
+| Finding kind | Who acts |
 | --- | --- |
-| `needs_decision` | A failure mode or tradeoff the user must settle: it blocks agreement until a Decision that declares `AddressesFinding("<id>")` is settled or the user dismisses it with a reason. |
-| `model_reviewed` | An area the Skeptic examined and found sound. It is a model's judgment, never a compiler's verification. |
+| `reviewed` | The Skeptic records what it checked and found sound. |
+| `defect` | The Architect repairs the issue. The Skeptic closes it with a passed recheck on the proposal on offer. |
+| `dissent` | The Architect may record why the proposal keeps its design. The finding does not block Agreement. |
+| `needs_decision` | The Architect links a Decision with `AddressesFinding("<id>")`. The person answers it before Agreement. |
 
-Highbay numbers new findings `finding_01`, `finding_02`, …. A finding with the
-same `target_key` and `title` as an earlier one updates it instead. Findings
-always land on the latest revision: when `reviewed_revision` is older, a
-finding whose target changed since is marked `stale_target`, and the status
-does not advance. A review of the exact latest revision sets `skeptic_status`
-to `reviewed`, or `same_model_family` when the Architect and the Skeptic run
-the same agent family (or only one family is installed). On an agreed card
-with no proposed revision, new findings are held for the next revision and
-the card in force does not change.
+A complete draft can start a full review. When a revised draft changes authored
+design files and has open defects, the same Skeptic gets a focused assignment.
+That includes changes confined to `docs/design/`. Retrying the same review
+returns the saved findings and rechecks. A stale recheck returns `conflict`
+(`409`). An unknown target, missing recheck, or unexpected recheck returns
+`unprocessable` (`422`).
 
-| Refusal | When |
-| --- | --- |
-| `not_found` (`404`) | No card has this `change_id`. |
-| `forbidden` (`403`) | The card belongs to another owner. |
-| `unprocessable` (`422`) | A blank `target_key`, `title` or `skeptic_view`; a `reviewed_revision` that is not a revision of this card; an incomplete Studio revision whose evaluation still blocks agreement or has no finished flow (historical intermediate revisions saved before complete-draft tracking retain their recorded target map); or a `target_key` that names nothing in `reviewed_revision`. |
+#### `record_dissent_response`
+
+`POST /changes/{change_id}/design-review/{finding_id}/response` or MCP tool
+`record_dissent_response`, the Architect only. Pass the note's `finding_id`,
+the `request_revision` on offer and the `reason` for keeping that proposal.
+The result is the finding with its original observation and the recorded
+`kept_as_designed` reason. An older proposal returns `conflict` (`409`).
+A finding of another kind returns `unprocessable` (`422`).
 
 #### `save_diagram_layout`
 

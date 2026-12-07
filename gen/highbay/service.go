@@ -660,10 +660,14 @@ type Service interface {
 	// changes. An exploratory choice or an answer in the person's own words asks
 	// the Architect to prepare a declared option for confirmation.
 	AnswerDecision(context.Context, *AnswerDecisionPayload) (res *StudioSnapshotResult, err error)
-	// Record the read-only Skeptic's domain, failure-mode, and trust-boundary
-	// review findings for a Change Card revision, carrying findings forward by
-	// target_key if a newer draft revision landed concurrently.
+	// Save the Skeptic's findings and assigned defect rechecks for the revision
+	// inspected. The server issues IDs for new findings and retains the original
+	// observations. Only a passed recheck on the current proposal can close a
+	// defect.
 	SubmitDesignReview(context.Context, *SubmitDesignReviewPayload) (res *SubmitDesignReviewResult, err error)
+	// Record the Architect's reason for keeping a proposal after a dissent. The
+	// saved finding keeps the Skeptic's original observation.
+	RecordDissentResponse(context.Context, *RecordDissentResponsePayload) (res *SkepticFindingItem, err error)
 	// Save C4 element coordinates, edge bend points, and deleted flags for
 	// view_key into the Change Card's server-owned layout map (merged key-by-key
 	// at merge_change) or into baseline_layout.json when viewing repository HEAD.
@@ -688,7 +692,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [71]string{"golden_path", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "save_diagram_layout", "write_baseline_layout"}
+var MethodNames = [72]string{"golden_path", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "start_build", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "set_build_queue", "set_build_paused", "review_verification", "get_studio_snapshot", "answer_decision", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2448,6 +2452,19 @@ type ReadSubmittedBriefPayload struct {
 	ChangeID string
 }
 
+// RecordDissentResponsePayload is the payload type of the highbay service
+// record_dissent_response method.
+type RecordDissentResponsePayload struct {
+	// Change Card whose proposal was reviewed.
+	ChangeID string
+	// Exact current proposal revision the Architect is keeping.
+	RequestRevision string
+	// ID of the review finding classified as dissent.
+	FindingID string
+	// Give the reason in terms the person who requested the change can understand.
+	Reason string
+}
+
 // The Story copied from this run's accepted build, independent of later
 // revisions or builds.
 type RecordedRunStory struct {
@@ -2746,16 +2763,23 @@ type SetTeamAgentChoicePayload struct {
 	Choice *RoleAgentChoice
 }
 
+// The Architect's reason for keeping the design as proposed in response to a
+// dissent.
+type SkepticDissentResponse struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision string
+	// Why the Architect kept the proposal.
+	Reason string
+}
+
 // One adversarial domain, failure-mode, or trust-boundary finding submitted by
 // the Skeptic for a reviewed revision.
 type SkepticFindingInput struct {
 	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
 	// Stream, or Pool examined.
 	TargetKey string
-	// Finding classification: needs_decision requires a Decision resolution or
-	// explicit user dismissal before Agreement; model_reviewed records an examined
-	// area that passed review (never compiler_verified).
-	Status string
+	// What the review found and who acts on it.
+	Kind SkepticFindingKind
 	// A short title that names the consequence in everyday product language.
 	Title string
 	// Explain when the problem can happen and what it means for the user in one or
@@ -2764,16 +2788,17 @@ type SkepticFindingInput struct {
 	SkepticView string
 }
 
-// Saved Skeptic review note for a revision, shown with linked Decisions and
-// other review notes.
+// SkepticFindingItem is the result type of the highbay service
+// record_dissent_response method.
 type SkepticFindingItem struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID string
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey string
-	// needs_decision or model_reviewed.
-	Status string
+	// What the Skeptic first observed and who acts on it.
+	Kind SkepticFindingKind
 	// A short title that names the consequence in everyday product language.
 	Title string
 	// Plain-English failure scenario or review note.
@@ -2782,10 +2807,45 @@ type SkepticFindingItem struct {
 	ReviewedRevision string
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*SkepticRecheckItem
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *SkepticDissentResponse
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget bool
 }
+
+// A passed check is reviewed. A defect needs an Architect repair and a Skeptic
+// recheck. The Architect decides how to respond to a dissent. A needs_decision
+// finding needs a linked choice from the person.
+type SkepticFindingKind string
+
+// The result of checking one assigned defect on the proposal under review.
+type SkepticRecheckInput struct {
+	// Server-assigned ID of the open defect check.
+	FindingID string
+	// Whether the repair addresses the defect.
+	Outcome SkepticRecheckOutcome
+	// What the Skeptic checked and what still fails, if anything.
+	Observation string
+}
+
+// A saved result of a Skeptic recheck of this finding on one exact proposal.
+type SkepticRecheckItem struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision string
+	// Whether the repair addressed the defect.
+	Outcome SkepticRecheckOutcome
+	// What the Skeptic verified or what still failed.
+	Observation string
+}
+
+// A passed recheck confirms the repair addresses the original defect. A failed
+// recheck leaves the defect open.
+type SkepticRecheckOutcome string
 
 // StartBuildPayload is the payload type of the highbay service start_build
 // method.
@@ -3046,8 +3106,9 @@ type StudioAgreementReadiness struct {
 	State string
 	// Conditions ordered by priority: user choices first (decision, review_note),
 	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (diagnostic, missing_specification, missing_flow_or_example),
-	// and skeptic_running last (only when no other blocker exists).
+	// obligations (defect, diagnostic, missing_specification,
+	// missing_flow_or_example), and skeptic_running last (only when no other
+	// blocker exists).
 	Blockers []*StudioAgreementBlockerItem
 }
 
@@ -3459,6 +3520,9 @@ type StudioSnapshotResult struct {
 	SkepticStatus string
 	// Server-owned Skeptic findings.
 	SkepticFindings []*SkepticFindingItem
+	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
+	// is owed.
+	DefectsToRecheck []string
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadiness
@@ -3509,8 +3573,11 @@ type SubmitDesignReviewPayload struct {
 	ChangeID string
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision string
-	// Structured needs_decision and model_reviewed findings.
+	// New findings from this review. Empty if the review found nothing to record.
 	Findings []*SkepticFindingInput
+	// Results for the defects assigned on this proposal. Empty when no defects
+	// were assigned.
+	Rechecks []*SkepticRecheckInput
 }
 
 // SubmitDesignReviewResult is the result type of the highbay service
@@ -3624,6 +3691,8 @@ type TeamRoleState struct {
 	Assignment string
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoice
+	// Coding-agent client observed for a session the person attached, when known.
+	AttachedClient *string
 	// Options used to start this live managed terminal, when observed. Absent for
 	// a user-attached session.
 	Launched *ManagedAgentLaunch
@@ -8850,6 +8919,54 @@ func validatejsonReadCheckOutputPayloadTransport(value *jsonReadCheckOutputPaylo
 	return err
 }
 
+// jsonRecordDissentResponsePayloadTransport stores JSON fields until they have been validated.
+type jsonRecordDissentResponsePayloadTransport struct {
+	// Change Card whose proposal was reviewed.
+	ChangeID *string `json:"change_id"`
+	// Exact current proposal revision the Architect is keeping.
+	RequestRevision *string `json:"request_revision"`
+	// ID of the review finding classified as dissent.
+	FindingID *string `json:"finding_id"`
+	// Give the reason in terms the person who requested the change can understand.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonRecordDissentResponsePayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonRecordDissentResponsePayloadTransport(value *jsonRecordDissentResponsePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.FindingID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.FindingID != nil {
+		if utf8.RuneCountInString(*value.FindingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", *value.FindingID, utf8.RuneCountInString(*value.FindingID), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
 // jsonRecordedRunStoryTransport stores JSON fields until they have been validated.
 type jsonRecordedRunStoryTransport struct {
 	// Number of the build this run was accepted for.
@@ -9607,15 +9724,45 @@ func validatejsonSetBuildQueuePayloadTransport(value *jsonSetBuildQueuePayloadTr
 	return err
 }
 
+// jsonSkepticDissentResponseTransport stores JSON fields until they have been validated.
+type jsonSkepticDissentResponseTransport struct {
+	// Proposal revision the Architect decided to keep.
+	RequestRevision *string `json:"request_revision"`
+	// Why the Architect kept the proposal.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticDissentResponseTransport(value *jsonSkepticDissentResponseTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonSkepticFindingInputTransport stores JSON fields until they have been validated.
 type jsonSkepticFindingInputTransport struct {
 	// Key of the Flow, Step, Decision, Area, Service, Container, Relationship,
 	// Stream, or Pool examined.
 	TargetKey *string `json:"target_key"`
-	// Finding classification: needs_decision requires a Decision resolution or
-	// explicit user dismissal before Agreement; model_reviewed records an examined
-	// area that passed review (never compiler_verified).
-	Status *string `json:"status"`
+	// What the review found and who acts on it.
+	Kind *jsonSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Explain when the problem can happen and what it means for the user in one or
@@ -9632,8 +9779,8 @@ func validatejsonSkepticFindingInputTransport(value *jsonSkepticFindingInputTran
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -9644,9 +9791,9 @@ func validatejsonSkepticFindingInputTransport(value *jsonSkepticFindingInputTran
 	if value.TargetKey != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_key", *value.TargetKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -9666,13 +9813,14 @@ func validatejsonSkepticFindingInputTransport(value *jsonSkepticFindingInputTran
 
 // jsonSkepticFindingItemTransport stores JSON fields until they have been validated.
 type jsonSkepticFindingItemTransport struct {
-	// Server-assigned stable finding identifier (for example finding_01).
+	// Server-assigned identifier that follows the finding across proposal
+	// revisions.
 	ID *string `json:"id"`
 	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
 	// Relationship, Stream, or Pool.
 	TargetKey *string `json:"target_key"`
-	// needs_decision or model_reviewed.
-	Status *string `json:"status"`
+	// What the Skeptic first observed and who acts on it.
+	Kind *jsonSkepticFindingKindTransport `json:"kind"`
 	// A short title that names the consequence in everyday product language.
 	Title *string `json:"title"`
 	// Plain-English failure scenario or review note.
@@ -9681,6 +9829,12 @@ type jsonSkepticFindingItemTransport struct {
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// Decision key whose AddressesFinding(id) links to this finding, when present.
 	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
+	// Results checked against the original defect, in the order the server saved
+	// them.
+	Rechecks []*jsonSkepticRecheckItemTransport `json:"rechecks"`
+	// The Architect's recorded reason for keeping the design in response to this
+	// dissent.
+	KeptAsDesigned *jsonSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
 	// True when carry-forward detected that target_key was modified or removed
 	// after reviewed_revision.
 	StaleTarget *bool `json:"stale_target"`
@@ -9697,8 +9851,8 @@ func validatejsonSkepticFindingItemTransport(value *jsonSkepticFindingItemTransp
 	if value.TargetKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
@@ -9708,6 +9862,9 @@ func validatejsonSkepticFindingItemTransport(value *jsonSkepticFindingItemTransp
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
 	}
 	if value.StaleTarget == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
@@ -9722,9 +9879,9 @@ func validatejsonSkepticFindingItemTransport(value *jsonSkepticFindingItemTransp
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
 		}
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_decision" || *value.Status == "model_reviewed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_decision", "model_reviewed"}))
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 		}
 	}
 	if value.Title != nil {
@@ -9741,6 +9898,125 @@ func validatejsonSkepticFindingItemTransport(value *jsonSkepticFindingItemTransp
 		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
 		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatejsonSkepticRecheckItemTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := validatejsonSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonSkepticFindingKindTransport stores JSON fields until they have been validated.
+type jsonSkepticFindingKindTransport string
+
+// validatejsonSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticFindingKindTransport(value jsonSkepticFindingKindTransport) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// jsonSkepticRecheckInputTransport stores JSON fields until they have been validated.
+type jsonSkepticRecheckInputTransport struct {
+	// Server-assigned ID of the open defect check.
+	FindingID *string `json:"finding_id"`
+	// Whether the repair addresses the defect.
+	Outcome *jsonSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic checked and what still fails, if anything.
+	Observation *string `json:"observation"`
+}
+
+// validatejsonSkepticRecheckInputTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticRecheckInputTransport(value *jsonSkepticRecheckInputTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FindingID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("finding_id", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.FindingID != nil {
+		if utf8.RuneCountInString(*value.FindingID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.finding_id", *value.FindingID, utf8.RuneCountInString(*value.FindingID), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observation", *value.Observation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
+// jsonSkepticRecheckItemTransport stores JSON fields until they have been validated.
+type jsonSkepticRecheckItemTransport struct {
+	// Proposal revision inspected by the Skeptic.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// Whether the repair addressed the defect.
+	Outcome *jsonSkepticRecheckOutcomeTransport `json:"outcome"`
+	// What the Skeptic verified or what still failed.
+	Observation *string `json:"observation"`
+}
+
+// validatejsonSkepticRecheckItemTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticRecheckItemTransport(value *jsonSkepticRecheckItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if value.Observation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		}
+	}
+	if value.Outcome != nil {
+		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+		}
+	}
+	if value.Observation != nil {
+		if utf8.RuneCountInString(*value.Observation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
+type jsonSkepticRecheckOutcomeTransport string
+
+// validatejsonSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticRecheckOutcomeTransport(value jsonSkepticRecheckOutcomeTransport) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -10363,8 +10639,8 @@ func validatejsonStudioAgreementBlockerItemTransport(value *jsonStudioAgreementB
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+		if !(*value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -10383,8 +10659,9 @@ type jsonStudioAgreementReadinessTransport struct {
 	State *string `json:"state"`
 	// Conditions ordered by priority: user choices first (decision, review_note),
 	// then evaluation state (evaluation_failed, evaluation_not_run), then team
-	// obligations (diagnostic, missing_specification, missing_flow_or_example),
-	// and skeptic_running last (only when no other blocker exists).
+	// obligations (defect, diagnostic, missing_specification,
+	// missing_flow_or_example), and skeptic_running last (only when no other
+	// blocker exists).
 	Blockers []*jsonStudioAgreementBlockerItemTransport `json:"blockers"`
 }
 
@@ -11634,6 +11911,9 @@ type jsonStudioSnapshotResultTransport struct {
 	SkepticStatus *string `json:"skeptic_status"`
 	// Server-owned Skeptic findings.
 	SkepticFindings []*jsonSkepticFindingItemTransport `json:"skeptic_findings"`
+	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
+	// is owed.
+	DefectsToRecheck []string `json:"defects_to_recheck"`
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *jsonStudioAgreementReadinessTransport `json:"agreement,omitempty"`
@@ -11706,6 +11986,9 @@ func validatejsonStudioSnapshotResultTransport(value *jsonStudioSnapshotResultTr
 	}
 	if value.SkepticFindings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_findings", "body"))
+	}
+	if value.DefectsToRecheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defects_to_recheck", "body"))
 	}
 	if value.TraceTicks == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("trace_ticks", "body"))
@@ -11847,8 +12130,11 @@ type jsonSubmitDesignReviewPayloadTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Exact request_revision inspected by the Skeptic.
 	ReviewedRevision *string `json:"reviewed_revision"`
-	// Structured needs_decision and model_reviewed findings.
+	// New findings from this review. Empty if the review found nothing to record.
 	Findings []*jsonSkepticFindingInputTransport `json:"findings"`
+	// Results for the defects assigned on this proposal. Empty when no defects
+	// were assigned.
+	Rechecks []*jsonSkepticRecheckInputTransport `json:"rechecks"`
 }
 
 // validatejsonSubmitDesignReviewPayloadTransport checks decoded JSON before it becomes a service value.
@@ -11865,6 +12151,9 @@ func validatejsonSubmitDesignReviewPayloadTransport(value *jsonSubmitDesignRevie
 	if value.Findings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
 	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
+	}
 	if value.ChangeID != nil {
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
@@ -11879,6 +12168,16 @@ func validatejsonSubmitDesignReviewPayloadTransport(value *jsonSubmitDesignRevie
 		}
 		if e != nil {
 			if err2 := validatejsonSkepticFindingInputTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatejsonSkepticRecheckInputTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -12180,6 +12479,8 @@ type jsonTeamRoleStateTransport struct {
 	Assignment *string `json:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// Coding-agent client observed for a session the person attached, when known.
+	AttachedClient *string `json:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
 	// a user-attached session.
 	Launched *jsonManagedAgentLaunchTransport `json:"launched,omitempty"`
@@ -12243,6 +12544,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.Choice != nil {
 		if err2 := validatejsonRoleAgentChoiceTransport(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.AttachedClient != nil {
+		if !(*value.AttachedClient == "claude" || *value.AttachedClient == "codex" || *value.AttachedClient == "antigravity" || *value.AttachedClient == "cursor" || *value.AttachedClient == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attached_client", *value.AttachedClient, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if value.Launched != nil {
@@ -15846,14 +16152,17 @@ func validateStoryQuestionItemOriginal(value *StoryQuestionItem) (err error) {
 
 // validateSkepticFindingItemOriginal checks the original typed value before JSON conversion.
 func validateSkepticFindingItemOriginal(value *SkepticFindingItem) (err error) {
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "value"))
+	}
 	if utf8.RuneCountInString(value.ID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.id", value.ID, utf8.RuneCountInString(value.ID), 1, true))
 	}
 	if utf8.RuneCountInString(value.TargetKey) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.target_key", value.TargetKey, utf8.RuneCountInString(value.TargetKey), 1, true))
 	}
-	if !(value.Status == "needs_decision" || value.Status == "model_reviewed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"needs_decision", "model_reviewed"}))
+	if !(string(value.Kind) == "reviewed" || string(value.Kind) == "defect" || string(value.Kind) == "dissent" || string(value.Kind) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 	}
 	if utf8.RuneCountInString(value.Title) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 1, true))
@@ -15863,6 +16172,46 @@ func validateSkepticFindingItemOriginal(value *SkepticFindingItem) (err error) {
 	}
 	if utf8.RuneCountInString(value.ReviewedRevision) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reviewed_revision", value.ReviewedRevision, utf8.RuneCountInString(value.ReviewedRevision), 1, true))
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("value.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateSkepticRecheckItemOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.KeptAsDesigned != nil {
+		if err2 := validateSkepticDissentResponseOriginal(value.KeptAsDesigned); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateSkepticRecheckItemOriginal checks the original typed value before JSON conversion.
+func validateSkepticRecheckItemOriginal(value *SkepticRecheckItem) (err error) {
+	if utf8.RuneCountInString(value.ReviewedRevision) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reviewed_revision", value.ReviewedRevision, utf8.RuneCountInString(value.ReviewedRevision), 1, true))
+	}
+	if !(string(value.Outcome) == "passed" || string(value.Outcome) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.outcome", string(value.Outcome), []any{"passed", "failed"}))
+	}
+	if utf8.RuneCountInString(value.Observation) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.observation", value.Observation, utf8.RuneCountInString(value.Observation), 1, true))
+	}
+	return err
+}
+
+// validateSkepticDissentResponseOriginal checks the original typed value before JSON conversion.
+func validateSkepticDissentResponseOriginal(value *SkepticDissentResponse) (err error) {
+	if utf8.RuneCountInString(value.RequestRevision) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.request_revision", value.RequestRevision, utf8.RuneCountInString(value.RequestRevision), 1, true))
+	}
+	if utf8.RuneCountInString(value.Reason) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1, true))
 	}
 	return err
 }
@@ -16618,6 +16967,19 @@ func validateProposeChangePayloadOriginal(value *ProposeChangePayload) (err erro
 	return err
 }
 
+// validateRecordDissentResponsePayloadOriginal checks the original typed value before JSON conversion.
+func validateRecordDissentResponsePayloadOriginal(value *RecordDissentResponsePayload) (err error) {
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
+	if utf8.RuneCountInString(value.FindingID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.finding_id", value.FindingID, utf8.RuneCountInString(value.FindingID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reason", value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
 // validateRecordedRunStoryOriginal checks the original typed value before JSON conversion.
 func validateRecordedRunStoryOriginal(value *RecordedRunStory) (err error) {
 	if value.Stories == nil {
@@ -16927,8 +17289,8 @@ func validateSetBuildQueuePayloadOriginal(value *SetBuildQueuePayload) (err erro
 // validateSkepticFindingInputOriginal checks the original typed value before JSON conversion.
 func validateSkepticFindingInputOriginal(value *SkepticFindingInput) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_key", value.TargetKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-	if !(value.Status == "needs_decision" || value.Status == "model_reviewed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"needs_decision", "model_reviewed"}))
+	if !(string(value.Kind) == "reviewed" || string(value.Kind) == "defect" || string(value.Kind) == "dissent" || string(value.Kind) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.title", value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	if utf8.RuneCountInString(value.Title) > 200 {
@@ -16937,6 +17299,34 @@ func validateSkepticFindingInputOriginal(value *SkepticFindingInput) (err error)
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.skeptic_view", value.SkepticView, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	if utf8.RuneCountInString(value.SkepticView) > 1200 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.skeptic_view", value.SkepticView, utf8.RuneCountInString(value.SkepticView), 1200, false))
+	}
+	return err
+}
+
+// validateSkepticFindingKindOriginal checks the original typed value before JSON conversion.
+func validateSkepticFindingKindOriginal(value SkepticFindingKind) (err error) {
+	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// validateSkepticRecheckInputOriginal checks the original typed value before JSON conversion.
+func validateSkepticRecheckInputOriginal(value *SkepticRecheckInput) (err error) {
+	if utf8.RuneCountInString(value.FindingID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.finding_id", value.FindingID, utf8.RuneCountInString(value.FindingID), 1, true))
+	}
+	if !(string(value.Outcome) == "passed" || string(value.Outcome) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.outcome", string(value.Outcome), []any{"passed", "failed"}))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.observation", value.Observation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
+// validateSkepticRecheckOutcomeOriginal checks the original typed value before JSON conversion.
+func validateSkepticRecheckOutcomeOriginal(value SkepticRecheckOutcome) (err error) {
+	if !(string(value) == "passed" || string(value) == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"passed", "failed"}))
 	}
 	return err
 }
@@ -17044,8 +17434,8 @@ func validateStudioDesignDiagnosticItemOriginal(value *StudioDesignDiagnosticIte
 
 // validateStudioAgreementBlockerItemOriginal checks the original typed value before JSON conversion.
 func validateStudioAgreementBlockerItemOriginal(value *StudioAgreementBlockerItem) (err error) {
-	if !(value.Kind == "evaluation_not_run" || value.Kind == "evaluation_failed" || value.Kind == "diagnostic" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "skeptic_running") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "skeptic_running"}))
+	if !(value.Kind == "evaluation_not_run" || value.Kind == "evaluation_failed" || value.Kind == "diagnostic" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "defect" || value.Kind == "skeptic_running") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 	}
 	if utf8.RuneCountInString(value.Message) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", value.Message, utf8.RuneCountInString(value.Message), 1, true))
@@ -17579,6 +17969,9 @@ func validateStudioSnapshotResultOriginal(value *StudioSnapshotResult) (err erro
 	if value.SkepticFindings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_findings", "value"))
 	}
+	if value.DefectsToRecheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defects_to_recheck", "value"))
+	}
 	if value.TraceTicks == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("trace_ticks", "value"))
 	}
@@ -17742,6 +18135,9 @@ func validateSubmitDesignReviewPayloadOriginal(value *SubmitDesignReviewPayload)
 	if value.Findings == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "value"))
 	}
+	if value.Rechecks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "value"))
+	}
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
@@ -17752,6 +18148,16 @@ func validateSubmitDesignReviewPayloadOriginal(value *SubmitDesignReviewPayload)
 		}
 		if e != nil {
 			if err2 := validateSkepticFindingInputOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Rechecks {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("value.rechecks", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateSkepticRecheckInputOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -17838,6 +18244,11 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if value.Choice != nil {
 		if err2 := validateRoleAgentChoiceOriginal(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.AttachedClient != nil {
+		if !(*value.AttachedClient == "claude" || *value.AttachedClient == "codex" || *value.AttachedClient == "antigravity" || *value.AttachedClient == "cursor" || *value.AttachedClient == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attached_client", *value.AttachedClient, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if value.Launched != nil {
@@ -32934,7 +33345,7 @@ func DecodeProposedRevisionItem(data []byte) (out *ProposedRevisionItem, err err
 	if err != nil {
 		return out, fmt.Errorf("decode ProposedRevisionItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue29("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue32("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ProposedRevisionItem JSON: %w", err)
 	}
 	var body *jsonProposedRevisionItemTransport
@@ -33184,6 +33595,98 @@ func DecodeReadCheckOutputPayload(data []byte) (out *ReadCheckOutputPayload, err
 		out = &ReadCheckOutputPayload{
 			OpID:   *body.OpID,
 			Cursor: body.Cursor,
+		}
+	}
+	return out, nil
+}
+
+// EncodeRecordDissentResponsePayload turns a service value into JSON using the field names in the Goa design.
+func EncodeRecordDissentResponsePayload(in *RecordDissentResponsePayload) ([]byte, error) {
+	if err := checkRecordDissentResponsePayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode RecordDissentResponsePayload JSON: %w", err)
+	}
+	if err := validateRecordDissentResponsePayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RecordDissentResponsePayload value: %w", err)
+	}
+	var body *jsonRecordDissentResponsePayloadTransport
+	{
+		body = &jsonRecordDissentResponsePayloadTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+			FindingID:       &in.FindingID,
+			Reason:          &in.Reason,
+		}
+	}
+	if err := validatejsonRecordDissentResponsePayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RecordDissentResponsePayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RecordDissentResponsePayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRecordDissentResponsePayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRecordDissentResponsePayloadValue(in *RecordDissentResponsePayload) error {
+	if err := checkRecordDissentResponsePayloadValue(in); err != nil {
+		return fmt.Errorf("validate RecordDissentResponsePayload value: %w", err)
+	}
+	if err := validateRecordDissentResponsePayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate RecordDissentResponsePayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RecordDissentResponsePayload")
+	}
+
+	var body *jsonRecordDissentResponsePayloadTransport
+	{
+		body = &jsonRecordDissentResponsePayloadTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+			FindingID:       &in.FindingID,
+			Reason:          &in.Reason,
+		}
+	}
+	if err := validatejsonRecordDissentResponsePayloadTransport(body); err != nil {
+		return fmt.Errorf("validate RecordDissentResponsePayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRecordDissentResponsePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeRecordDissentResponsePayload(data []byte) (out *RecordDissentResponsePayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RecordDissentResponsePayload JSON: %w", err)
+	}
+	if err := validateRecordDissentResponsePayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RecordDissentResponsePayload JSON: %w", err)
+	}
+	var body *jsonRecordDissentResponsePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RecordDissentResponsePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RecordDissentResponsePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RecordDissentResponsePayload JSON after first value: %w", err)
+	}
+	if err := validatejsonRecordDissentResponsePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate RecordDissentResponsePayload JSON: %w", err)
+	}
+	{
+		out = &RecordDissentResponsePayload{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+			FindingID:       *body.FindingID,
+			Reason:          *body.Reason,
 		}
 	}
 	return out, nil
@@ -35306,6 +35809,92 @@ func DecodeSetBuildQueuePayload(data []byte) (out *SetBuildQueuePayload, err err
 	return out, nil
 }
 
+// EncodeSkepticDissentResponse turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticDissentResponse(in *SkepticDissentResponse) ([]byte, error) {
+	if err := checkSkepticDissentResponseValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticDissentResponse JSON: %w", err)
+	}
+	if err := validateSkepticDissentResponseOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticDissentResponse value: %w", err)
+	}
+	var body *jsonSkepticDissentResponseTransport
+	{
+		body = &jsonSkepticDissentResponseTransport{
+			RequestRevision: &in.RequestRevision,
+			Reason:          &in.Reason,
+		}
+	}
+	if err := validatejsonSkepticDissentResponseTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticDissentResponse JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticDissentResponse JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticDissentResponseValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticDissentResponseValue(in *SkepticDissentResponse) error {
+	if err := checkSkepticDissentResponseValue(in); err != nil {
+		return fmt.Errorf("validate SkepticDissentResponse value: %w", err)
+	}
+	if err := validateSkepticDissentResponseOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticDissentResponse value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticDissentResponse")
+	}
+
+	var body *jsonSkepticDissentResponseTransport
+	{
+		body = &jsonSkepticDissentResponseTransport{
+			RequestRevision: &in.RequestRevision,
+			Reason:          &in.Reason,
+		}
+	}
+	if err := validatejsonSkepticDissentResponseTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticDissentResponse value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticDissentResponse checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticDissentResponse(data []byte) (out *SkepticDissentResponse, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticDissentResponse JSON: %w", err)
+	}
+	if err := validateChangeCardResultJSONValue9("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticDissentResponse JSON: %w", err)
+	}
+	var body *jsonSkepticDissentResponseTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticDissentResponse JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticDissentResponse JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticDissentResponse JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticDissentResponseTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticDissentResponse JSON: %w", err)
+	}
+	{
+		out = &SkepticDissentResponse{
+			RequestRevision: *body.RequestRevision,
+			Reason:          *body.Reason,
+		}
+	}
+	return out, nil
+}
+
 // EncodeSkepticFindingInput turns a service value into JSON using the field names in the Goa design.
 func EncodeSkepticFindingInput(in *SkepticFindingInput) ([]byte, error) {
 	if err := checkSkepticFindingInputValue(in); err != nil {
@@ -35318,10 +35907,11 @@ func EncodeSkepticFindingInput(in *SkepticFindingInput) ([]byte, error) {
 	{
 		body = &jsonSkepticFindingInputTransport{
 			TargetKey:   &in.TargetKey,
-			Status:      &in.Status,
 			Title:       &in.Title,
 			SkepticView: &in.SkepticView,
 		}
+		kind := jsonSkepticFindingKindTransport(in.Kind)
+		body.Kind = &kind
 	}
 	if err := validatejsonSkepticFindingInputTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SkepticFindingInput JSON: %w", err)
@@ -35352,10 +35942,11 @@ func ValidateSkepticFindingInputValue(in *SkepticFindingInput) error {
 	{
 		body = &jsonSkepticFindingInputTransport{
 			TargetKey:   &in.TargetKey,
-			Status:      &in.Status,
 			Title:       &in.Title,
 			SkepticView: &in.SkepticView,
 		}
+		kind := jsonSkepticFindingKindTransport(in.Kind)
+		body.Kind = &kind
 	}
 	if err := validatejsonSkepticFindingInputTransport(body); err != nil {
 		return fmt.Errorf("validate SkepticFindingInput value: %w", err)
@@ -35390,7 +35981,7 @@ func DecodeSkepticFindingInput(data []byte) (out *SkepticFindingInput, err error
 	{
 		out = &SkepticFindingInput{
 			TargetKey:   *body.TargetKey,
-			Status:      *body.Status,
+			Kind:        SkepticFindingKind(*body.Kind),
 			Title:       *body.Title,
 			SkepticView: *body.SkepticView,
 		}
@@ -35411,12 +36002,24 @@ func EncodeSkepticFindingItem(in *SkepticFindingItem) ([]byte, error) {
 		body = &jsonSkepticFindingItemTransport{
 			ID:                     &in.ID,
 			TargetKey:              &in.TargetKey,
-			Status:                 &in.Status,
 			Title:                  &in.Title,
 			SkepticView:            &in.SkepticView,
 			ReviewedRevision:       &in.ReviewedRevision,
 			AddressedByDecisionKey: in.AddressedByDecisionKey,
 			StaleTarget:            &in.StaleTarget,
+		}
+		kind := jsonSkepticFindingKindTransport(in.Kind)
+		body.Kind = &kind
+		body.Rechecks = make([]*jsonSkepticRecheckItemTransport, len(in.Rechecks))
+		for i, val := range in.Rechecks {
+			if val == nil {
+				body.Rechecks[i] = nil
+				continue
+			}
+			body.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+		}
+		if in.KeptAsDesigned != nil {
+			body.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(in.KeptAsDesigned)
 		}
 	}
 	if err := validatejsonSkepticFindingItemTransport(body); err != nil {
@@ -35449,12 +36052,24 @@ func ValidateSkepticFindingItemValue(in *SkepticFindingItem) error {
 		body = &jsonSkepticFindingItemTransport{
 			ID:                     &in.ID,
 			TargetKey:              &in.TargetKey,
-			Status:                 &in.Status,
 			Title:                  &in.Title,
 			SkepticView:            &in.SkepticView,
 			ReviewedRevision:       &in.ReviewedRevision,
 			AddressedByDecisionKey: in.AddressedByDecisionKey,
 			StaleTarget:            &in.StaleTarget,
+		}
+		kind := jsonSkepticFindingKindTransport(in.Kind)
+		body.Kind = &kind
+		body.Rechecks = make([]*jsonSkepticRecheckItemTransport, len(in.Rechecks))
+		for i, val := range in.Rechecks {
+			if val == nil {
+				body.Rechecks[i] = nil
+				continue
+			}
+			body.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+		}
+		if in.KeptAsDesigned != nil {
+			body.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(in.KeptAsDesigned)
 		}
 	}
 	if err := validatejsonSkepticFindingItemTransport(body); err != nil {
@@ -35491,13 +36106,352 @@ func DecodeSkepticFindingItem(data []byte) (out *SkepticFindingItem, err error) 
 		out = &SkepticFindingItem{
 			ID:                     *body.ID,
 			TargetKey:              *body.TargetKey,
-			Status:                 *body.Status,
+			Kind:                   SkepticFindingKind(*body.Kind),
 			Title:                  *body.Title,
 			SkepticView:            *body.SkepticView,
 			ReviewedRevision:       *body.ReviewedRevision,
 			AddressedByDecisionKey: body.AddressedByDecisionKey,
 			StaleTarget:            *body.StaleTarget,
 		}
+		out.Rechecks = make([]*SkepticRecheckItem, len(body.Rechecks))
+		for i, val := range body.Rechecks {
+			if val == nil {
+				out.Rechecks[i] = nil
+				continue
+			}
+			out.Rechecks[i] = decodeSkepticRecheckItemTransportToSkepticRecheckItem(val)
+		}
+		if body.KeptAsDesigned != nil {
+			out.KeptAsDesigned = decodeSkepticDissentResponseTransportToSkepticDissentResponse(body.KeptAsDesigned)
+		}
+	}
+	return out, nil
+}
+
+// EncodeSkepticFindingKind turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticFindingKind(in SkepticFindingKind) ([]byte, error) {
+	if err := checkSkepticFindingKindValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticFindingKind JSON: %w", err)
+	}
+	if err := validateSkepticFindingKindOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticFindingKind value: %w", err)
+	}
+	var body jsonSkepticFindingKindTransport
+	{
+		body = jsonSkepticFindingKindTransport(in)
+	}
+	if err := validatejsonSkepticFindingKindTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticFindingKind JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticFindingKind JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticFindingKindValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticFindingKindValue(in SkepticFindingKind) error {
+	if err := checkSkepticFindingKindValue(in); err != nil {
+		return fmt.Errorf("validate SkepticFindingKind value: %w", err)
+	}
+	if err := validateSkepticFindingKindOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticFindingKind value: %w", err)
+	}
+
+	var body jsonSkepticFindingKindTransport
+	{
+		body = jsonSkepticFindingKindTransport(in)
+	}
+	if err := validatejsonSkepticFindingKindTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticFindingKind value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticFindingKind checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticFindingKind(data []byte) (out SkepticFindingKind, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticFindingKind JSON: %w", err)
+	}
+	if err := validateAgentPolicyItemJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticFindingKind JSON: %w", err)
+	}
+	var body jsonSkepticFindingKindTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticFindingKind JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticFindingKind JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticFindingKind JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticFindingKindTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticFindingKind JSON: %w", err)
+	}
+	{
+		out = SkepticFindingKind(body)
+	}
+	return out, nil
+}
+
+// EncodeSkepticRecheckInput turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticRecheckInput(in *SkepticRecheckInput) ([]byte, error) {
+	if err := checkSkepticRecheckInputValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckInput JSON: %w", err)
+	}
+	if err := validateSkepticRecheckInputOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckInput value: %w", err)
+	}
+	var body *jsonSkepticRecheckInputTransport
+	{
+		body = &jsonSkepticRecheckInputTransport{
+			FindingID:   &in.FindingID,
+			Observation: &in.Observation,
+		}
+		outcome := jsonSkepticRecheckOutcomeTransport(in.Outcome)
+		body.Outcome = &outcome
+	}
+	if err := validatejsonSkepticRecheckInputTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckInput JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckInput JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticRecheckInputValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticRecheckInputValue(in *SkepticRecheckInput) error {
+	if err := checkSkepticRecheckInputValue(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckInput value: %w", err)
+	}
+	if err := validateSkepticRecheckInputOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckInput value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticRecheckInput")
+	}
+
+	var body *jsonSkepticRecheckInputTransport
+	{
+		body = &jsonSkepticRecheckInputTransport{
+			FindingID:   &in.FindingID,
+			Observation: &in.Observation,
+		}
+		outcome := jsonSkepticRecheckOutcomeTransport(in.Outcome)
+		body.Outcome = &outcome
+	}
+	if err := validatejsonSkepticRecheckInputTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticRecheckInput value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticRecheckInput checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticRecheckInput(data []byte) (out *SkepticRecheckInput, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckInput JSON: %w", err)
+	}
+	if err := validateSkepticRecheckInputJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckInput JSON: %w", err)
+	}
+	var body *jsonSkepticRecheckInputTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckInput JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticRecheckInput JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticRecheckInput JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticRecheckInputTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticRecheckInput JSON: %w", err)
+	}
+	{
+		out = &SkepticRecheckInput{
+			FindingID:   *body.FindingID,
+			Outcome:     SkepticRecheckOutcome(*body.Outcome),
+			Observation: *body.Observation,
+		}
+	}
+	return out, nil
+}
+
+// EncodeSkepticRecheckItem turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticRecheckItem(in *SkepticRecheckItem) ([]byte, error) {
+	if err := checkSkepticRecheckItemValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckItem JSON: %w", err)
+	}
+	if err := validateSkepticRecheckItemOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckItem value: %w", err)
+	}
+	var body *jsonSkepticRecheckItemTransport
+	{
+		body = &jsonSkepticRecheckItemTransport{
+			ReviewedRevision: &in.ReviewedRevision,
+			Observation:      &in.Observation,
+		}
+		outcome := jsonSkepticRecheckOutcomeTransport(in.Outcome)
+		body.Outcome = &outcome
+	}
+	if err := validatejsonSkepticRecheckItemTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckItem JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckItem JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticRecheckItemValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticRecheckItemValue(in *SkepticRecheckItem) error {
+	if err := checkSkepticRecheckItemValue(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckItem value: %w", err)
+	}
+	if err := validateSkepticRecheckItemOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckItem value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticRecheckItem")
+	}
+
+	var body *jsonSkepticRecheckItemTransport
+	{
+		body = &jsonSkepticRecheckItemTransport{
+			ReviewedRevision: &in.ReviewedRevision,
+			Observation:      &in.Observation,
+		}
+		outcome := jsonSkepticRecheckOutcomeTransport(in.Outcome)
+		body.Outcome = &outcome
+	}
+	if err := validatejsonSkepticRecheckItemTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticRecheckItem value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticRecheckItem checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticRecheckItem(data []byte) (out *SkepticRecheckItem, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckItem JSON: %w", err)
+	}
+	if err := validateChangeCardResultJSONValue11("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckItem JSON: %w", err)
+	}
+	var body *jsonSkepticRecheckItemTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckItem JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticRecheckItem JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticRecheckItem JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticRecheckItemTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticRecheckItem JSON: %w", err)
+	}
+	{
+		out = &SkepticRecheckItem{
+			ReviewedRevision: *body.ReviewedRevision,
+			Outcome:          SkepticRecheckOutcome(*body.Outcome),
+			Observation:      *body.Observation,
+		}
+	}
+	return out, nil
+}
+
+// EncodeSkepticRecheckOutcome turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticRecheckOutcome(in SkepticRecheckOutcome) ([]byte, error) {
+	if err := checkSkepticRecheckOutcomeValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckOutcome JSON: %w", err)
+	}
+	if err := validateSkepticRecheckOutcomeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckOutcome value: %w", err)
+	}
+	var body jsonSkepticRecheckOutcomeTransport
+	{
+		body = jsonSkepticRecheckOutcomeTransport(in)
+	}
+	if err := validatejsonSkepticRecheckOutcomeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckOutcome JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckOutcome JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticRecheckOutcomeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticRecheckOutcomeValue(in SkepticRecheckOutcome) error {
+	if err := checkSkepticRecheckOutcomeValue(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckOutcome value: %w", err)
+	}
+	if err := validateSkepticRecheckOutcomeOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckOutcome value: %w", err)
+	}
+
+	var body jsonSkepticRecheckOutcomeTransport
+	{
+		body = jsonSkepticRecheckOutcomeTransport(in)
+	}
+	if err := validatejsonSkepticRecheckOutcomeTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticRecheckOutcome value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticRecheckOutcome checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticRecheckOutcome(data []byte) (out SkepticRecheckOutcome, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckOutcome JSON: %w", err)
+	}
+	if err := validateAgentPolicyItemJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckOutcome JSON: %w", err)
+	}
+	var body jsonSkepticRecheckOutcomeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckOutcome JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticRecheckOutcome JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticRecheckOutcome JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticRecheckOutcomeTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticRecheckOutcome JSON: %w", err)
+	}
+	{
+		out = SkepticRecheckOutcome(body)
 	}
 	return out, nil
 }
@@ -36223,7 +37177,7 @@ func DecodeStoryActorItem(data []byte) (out *StoryActorItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryActorItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue12("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue16("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryActorItem JSON: %w", err)
 	}
 	var body *jsonStoryActorItemTransport
@@ -36435,7 +37389,7 @@ func DecodeStoryFlowItem(data []byte) (out *StoryFlowItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryFlowItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue15("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue18("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryFlowItem JSON: %w", err)
 	}
 	var body *jsonStoryFlowItemTransport
@@ -36549,7 +37503,7 @@ func DecodeStoryQuestionItem(data []byte) (out *StoryQuestionItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryQuestionItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue17("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue20("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryQuestionItem JSON: %w", err)
 	}
 	var body *jsonStoryQuestionItemTransport
@@ -36811,7 +37765,7 @@ func DecodeStoryStepItem(data []byte) (out *StoryStepItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryStepItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue20("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue23("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryStepItem JSON: %w", err)
 	}
 	var body *jsonStoryStepItemTransport
@@ -36940,7 +37894,7 @@ func DecodeStorySummaryItem(data []byte) (out *StorySummaryItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StorySummaryItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue10("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue14("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StorySummaryItem JSON: %w", err)
 	}
 	var body *jsonStorySummaryItemTransport
@@ -39848,6 +40802,10 @@ func EncodeStudioSnapshotResult(in *StudioSnapshotResult) ([]byte, error) {
 			}
 			body.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
 		}
+		body.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
+		for i, val := range in.DefectsToRecheck {
+			body.DefectsToRecheck[i] = val
+		}
 		if in.Agreement != nil {
 			body.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 		}
@@ -39982,6 +40940,10 @@ func ValidateStudioSnapshotResultValue(in *StudioSnapshotResult) error {
 				continue
 			}
 			body.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
+		}
+		body.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
+		for i, val := range in.DefectsToRecheck {
+			body.DefectsToRecheck[i] = val
 		}
 		if in.Agreement != nil {
 			body.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
@@ -40122,6 +41084,10 @@ func DecodeStudioSnapshotResult(data []byte) (out *StudioSnapshotResult, err err
 			}
 			out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
 		}
+		out.DefectsToRecheck = make([]string, len(body.DefectsToRecheck))
+		for i, val := range body.DefectsToRecheck {
+			out.DefectsToRecheck[i] = val
+		}
 		if body.Agreement != nil {
 			out.Agreement = decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(body.Agreement)
 		}
@@ -40192,6 +41158,14 @@ func EncodeSubmitDesignReviewPayload(in *SubmitDesignReviewPayload) ([]byte, err
 			}
 			body.Findings[i] = encodeSkepticFindingInputToSkepticFindingInputTransport(val)
 		}
+		body.Rechecks = make([]*jsonSkepticRecheckInputTransport, len(in.Rechecks))
+		for i, val := range in.Rechecks {
+			if val == nil {
+				body.Rechecks[i] = nil
+				continue
+			}
+			body.Rechecks[i] = encodeSkepticRecheckInputToSkepticRecheckInputTransport(val)
+		}
 	}
 	if err := validatejsonSubmitDesignReviewPayloadTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SubmitDesignReviewPayload JSON: %w", err)
@@ -40231,6 +41205,14 @@ func ValidateSubmitDesignReviewPayloadValue(in *SubmitDesignReviewPayload) error
 				continue
 			}
 			body.Findings[i] = encodeSkepticFindingInputToSkepticFindingInputTransport(val)
+		}
+		body.Rechecks = make([]*jsonSkepticRecheckInputTransport, len(in.Rechecks))
+		for i, val := range in.Rechecks {
+			if val == nil {
+				body.Rechecks[i] = nil
+				continue
+			}
+			body.Rechecks[i] = encodeSkepticRecheckInputToSkepticRecheckInputTransport(val)
 		}
 	}
 	if err := validatejsonSubmitDesignReviewPayloadTransport(body); err != nil {
@@ -40275,6 +41257,14 @@ func DecodeSubmitDesignReviewPayload(data []byte) (out *SubmitDesignReviewPayloa
 				continue
 			}
 			out.Findings[i] = decodeSkepticFindingInputTransportToSkepticFindingInput(val)
+		}
+		out.Rechecks = make([]*SkepticRecheckInput, len(body.Rechecks))
+		for i, val := range body.Rechecks {
+			if val == nil {
+				out.Rechecks[i] = nil
+				continue
+			}
+			out.Rechecks[i] = decodeSkepticRecheckInputTransportToSkepticRecheckInput(val)
 		}
 	}
 	return out, nil
@@ -40859,6 +41849,7 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			State:           &in.State,
 			Attention:       &in.Attention,
 			Assignment:      &in.Assignment,
+			AttachedClient:  in.AttachedClient,
 			ActiveChangeID:  in.ActiveChangeID,
 			Activity:        in.Activity,
 		}
@@ -40905,6 +41896,7 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			State:           &in.State,
 			Attention:       &in.Attention,
 			Assignment:      &in.Assignment,
+			AttachedClient:  in.AttachedClient,
 			ActiveChangeID:  in.ActiveChangeID,
 			Activity:        in.Activity,
 		}
@@ -40955,6 +41947,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			State:           *body.State,
 			Attention:       *body.Attention,
 			Assignment:      *body.Assignment,
+			AttachedClient:  body.AttachedClient,
 			ActiveChangeID:  body.ActiveChangeID,
 			Activity:        body.Activity,
 		}
@@ -44370,7 +45363,7 @@ func DecodeTraceStepCueItem(data []byte) (out *TraceStepCueItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue7("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCueItem JSON: %w", err)
 	}
 	var body *jsonTraceStepCueItemTransport
@@ -44486,7 +45479,7 @@ func DecodeTraceTickItem(data []byte) (out *TraceTickItem, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
-	if err := validateStudioSnapshotResultJSONValue5("", root, ""); err != nil {
+	if err := validateStudioSnapshotResultJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTickItem JSON: %w", err)
 	}
 	var body *jsonTraceTickItemTransport
@@ -44733,7 +45726,7 @@ func DecodeUnverifiedApprovalItem(data []byte) (out *UnverifiedApprovalItem, err
 	if err != nil {
 		return out, fmt.Errorf("decode UnverifiedApprovalItem JSON: %w", err)
 	}
-	if err := validateChangeCardResultJSONValue25("", root, ""); err != nil {
+	if err := validateChangeCardResultJSONValue28("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnverifiedApprovalItem JSON: %w", err)
 	}
 	var body *jsonUnverifiedApprovalItemTransport
@@ -48402,10 +49395,19 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *jsonRunningLiveTarge
 	return res
 }
 
+func decodeSkepticDissentResponseTransportToSkepticDissentResponse(v *jsonSkepticDissentResponseTransport) *SkepticDissentResponse {
+	res := &SkepticDissentResponse{
+		RequestRevision: *v.RequestRevision,
+		Reason:          *v.Reason,
+	}
+
+	return res
+}
+
 func decodeSkepticFindingInputTransportToSkepticFindingInput(v *jsonSkepticFindingInputTransport) *SkepticFindingInput {
 	res := &SkepticFindingInput{
 		TargetKey:   *v.TargetKey,
-		Status:      *v.Status,
+		Kind:        SkepticFindingKind(*v.Kind),
 		Title:       *v.Title,
 		SkepticView: *v.SkepticView,
 	}
@@ -48417,12 +49419,43 @@ func decodeSkepticFindingItemTransportToSkepticFindingItem(v *jsonSkepticFinding
 	res := &SkepticFindingItem{
 		ID:                     *v.ID,
 		TargetKey:              *v.TargetKey,
-		Status:                 *v.Status,
+		Kind:                   SkepticFindingKind(*v.Kind),
 		Title:                  *v.Title,
 		SkepticView:            *v.SkepticView,
 		ReviewedRevision:       *v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            *v.StaleTarget,
+	}
+	res.Rechecks = make([]*SkepticRecheckItem, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = decodeSkepticRecheckItemTransportToSkepticRecheckItem(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = decodeSkepticDissentResponseTransportToSkepticDissentResponse(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func decodeSkepticRecheckInputTransportToSkepticRecheckInput(v *jsonSkepticRecheckInputTransport) *SkepticRecheckInput {
+	res := &SkepticRecheckInput{
+		FindingID:   *v.FindingID,
+		Outcome:     SkepticRecheckOutcome(*v.Outcome),
+		Observation: *v.Observation,
+	}
+
+	return res
+}
+
+func decodeSkepticRecheckItemTransportToSkepticRecheckItem(v *jsonSkepticRecheckItemTransport) *SkepticRecheckItem {
+	res := &SkepticRecheckItem{
+		ReviewedRevision: *v.ReviewedRevision,
+		Outcome:          SkepticRecheckOutcome(*v.Outcome),
+		Observation:      *v.Observation,
 	}
 
 	return res
@@ -49185,6 +50218,7 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		State:           *v.State,
 		Attention:       *v.Attention,
 		Assignment:      *v.Assignment,
+		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
@@ -50974,13 +52008,23 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 	return res
 }
 
+func encodeSkepticDissentResponseToSkepticDissentResponseTransport(v *SkepticDissentResponse) *jsonSkepticDissentResponseTransport {
+	res := &jsonSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeSkepticFindingInputToSkepticFindingInputTransport(v *SkepticFindingInput) *jsonSkepticFindingInputTransport {
 	res := &jsonSkepticFindingInputTransport{
 		TargetKey:   &v.TargetKey,
-		Status:      &v.Status,
 		Title:       &v.Title,
 		SkepticView: &v.SkepticView,
 	}
+	kind := jsonSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
 
 	return res
 }
@@ -50989,13 +52033,47 @@ func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem
 	res := &jsonSkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
 	}
+	kind := jsonSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*jsonSkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticRecheckInputToSkepticRecheckInputTransport(v *SkepticRecheckInput) *jsonSkepticRecheckInputTransport {
+	res := &jsonSkepticRecheckInputTransport{
+		FindingID:   &v.FindingID,
+		Observation: &v.Observation,
+	}
+	outcome := jsonSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckItemToSkepticRecheckItemTransport(v *SkepticRecheckItem) *jsonSkepticRecheckItemTransport {
+	res := &jsonSkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := jsonSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
 
 	return res
 }
@@ -51986,6 +53064,7 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		State:           &v.State,
 		Attention:       &v.Attention,
 		Assignment:      &v.Assignment,
+		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
@@ -57225,21 +58304,21 @@ func validateChangeCardResultJSONValue(path string, value any, description strin
 				return err
 			}
 		case "examples":
-			if err := validateChangeCardResultJSONValue26(
+			if err := validateChangeCardResultJSONValue29(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete examples mapped to evaluator checks.",
 			); err != nil {
 				return err
 			}
 		case "pending_answers":
-			if err := validateChangeCardResultJSONValue27(
+			if err := validateChangeCardResultJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
 		case "preserved_behaviors":
-			if err := validateChangeCardResultJSONValue28(
+			if err := validateChangeCardResultJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Existing contract invariants preserved by this change.",
 			); err != nil {
@@ -57253,7 +58332,7 @@ func validateChangeCardResultJSONValue(path string, value any, description strin
 				return err
 			}
 		case "proposed_revision":
-			if err := validateChangeCardResultJSONValue29(
+			if err := validateChangeCardResultJSONValue32(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
 			); err != nil {
@@ -57274,7 +58353,7 @@ func validateChangeCardResultJSONValue(path string, value any, description strin
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateChangeCardResultJSONValue22(
+			if err := validateChangeCardResultJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 			); err != nil {
@@ -57295,7 +58374,7 @@ func validateChangeCardResultJSONValue(path string, value any, description strin
 				return err
 			}
 		case "stories":
-			if err := validateChangeCardResultJSONValue23(
+			if err := validateChangeCardResultJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.",
 			); err != nil {
@@ -57309,7 +58388,7 @@ func validateChangeCardResultJSONValue(path string, value any, description strin
 				return err
 			}
 		case "unverified_approval":
-			if err := validateChangeCardResultJSONValue25(
+			if err := validateChangeCardResultJSONValue28(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.",
 			); err != nil {
@@ -57427,8 +58506,8 @@ func validateChangeCardResultJSONValue24(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue26(path string, value any, description string) error {
+// validateChangeCardResultJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57454,8 +58533,8 @@ func validateChangeCardResultJSONValue26(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue27(path string, value any, description string) error {
+// validateChangeCardResultJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57483,8 +58562,8 @@ func validateChangeCardResultJSONValue27(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue28(path string, value any, description string) error {
+// validateChangeCardResultJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57507,8 +58586,8 @@ func validateChangeCardResultJSONValue28(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue29(path string, value any, description string) error {
+// validateChangeCardResultJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57528,14 +58607,14 @@ func validateChangeCardResultJSONValue29(path string, value any, description str
 	for _, key := range keys {
 		switch key {
 		case "ambiguities":
-			if err := validateChangeCardResultJSONValue30(
+			if err := validateChangeCardResultJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Domain questions the user answers when adopting this revision.",
 			); err != nil {
 				return err
 			}
 		case "changed_design_files":
-			if err := validateChangeCardResultJSONValue31(
+			if err := validateChangeCardResultJSONValue34(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 			); err != nil {
@@ -57605,7 +58684,7 @@ func validateChangeCardResultJSONValue29(path string, value any, description str
 				return err
 			}
 		case "stories":
-			if err := validateChangeCardResultJSONValue9(
+			if err := validateChangeCardResultJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.",
 			); err != nil {
@@ -57639,8 +58718,8 @@ func validateChangeCardResultJSONValue29(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue30(path string, value any, description string) error {
+// validateChangeCardResultJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57666,8 +58745,8 @@ func validateChangeCardResultJSONValue30(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue31(path string, value any, description string) error {
+// validateChangeCardResultJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue34(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57856,7 +58935,28 @@ func validateChangeCardResultJSONValue8(path string, value any, description stri
 		case "id":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-assigned stable finding identifier (for example finding_01).",
+				typed[key], "Server-assigned identifier that follows the finding across proposal revisions.",
+			); err != nil {
+				return err
+			}
+		case "kept_as_designed":
+			if err := validateChangeCardResultJSONValue9(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Architect's recorded reason for keeping the design in response to this dissent.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the Skeptic first observed and who acts on it.",
+			); err != nil {
+				return err
+			}
+		case "rechecks":
+			if err := validateChangeCardResultJSONValue10(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Results checked against the original defect, in the order the server saved them.",
 			); err != nil {
 				return err
 			}
@@ -57881,13 +58981,6 @@ func validateChangeCardResultJSONValue8(path string, value any, description stri
 			); err != nil {
 				return err
 			}
-		case "status":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "needs_decision or model_reviewed.",
-			); err != nil {
-				return err
-			}
 		case "target_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -57906,10 +58999,12 @@ func validateChangeCardResultJSONValue8(path string, value any, description stri
 			return unknownJSONFieldError(path, key, []string{
 				"addressed_by_decision_key",
 				"id",
+				"kept_as_designed",
+				"kind",
+				"rechecks",
 				"reviewed_revision",
 				"skeptic_view",
 				"stale_target",
-				"status",
 				"target_key",
 				"title",
 			})
@@ -57925,6 +59020,126 @@ func validateChangeCardResultJSONValue9(path string, value any, description stri
 		field = "$payload"
 	}
 	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the Architect kept the proposal.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Proposal revision the Architect decided to keep.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateChangeCardResultJSONValue11(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "observation":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the Skeptic verified or what still failed.",
+			); err != nil {
+				return err
+			}
+		case "outcome":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the repair addressed the defect.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Proposal revision inspected by the Skeptic.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"observation",
+				"outcome",
+				"reviewed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
 		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
 	typed, ok := value.([]any)
@@ -57935,7 +59150,7 @@ func validateChangeCardResultJSONValue9(path string, value any, description stri
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue10(
+		if err := validateChangeCardResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -57945,8 +59160,8 @@ func validateChangeCardResultJSONValue9(path string, value any, description stri
 	return nil
 }
 
-// validateChangeCardResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue10(path string, value any, description string) error {
+// validateChangeCardResultJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -57966,7 +59181,7 @@ func validateChangeCardResultJSONValue10(path string, value any, description str
 	for _, key := range keys {
 		switch key {
 		case "actors":
-			if err := validateChangeCardResultJSONValue11(
+			if err := validateChangeCardResultJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Domain roles declared in the Story in declaration order.",
 			); err != nil {
@@ -57980,7 +59195,7 @@ func validateChangeCardResultJSONValue10(path string, value any, description str
 				return err
 			}
 		case "flows":
-			if err := validateChangeCardResultJSONValue14(
+			if err := validateChangeCardResultJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Timeline paths declared in the Story in declaration order.",
 			); err != nil {
@@ -58005,8 +59220,8 @@ func validateChangeCardResultJSONValue10(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue11(path string, value any, description string) error {
+// validateChangeCardResultJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58022,7 +59237,7 @@ func validateChangeCardResultJSONValue11(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue12(
+		if err := validateChangeCardResultJSONValue16(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58032,8 +59247,8 @@ func validateChangeCardResultJSONValue11(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue12(path string, value any, description string) error {
+// validateChangeCardResultJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58084,8 +59299,8 @@ func validateChangeCardResultJSONValue12(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue14(path string, value any, description string) error {
+// validateChangeCardResultJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58101,7 +59316,7 @@ func validateChangeCardResultJSONValue14(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue15(
+		if err := validateChangeCardResultJSONValue18(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58111,8 +59326,8 @@ func validateChangeCardResultJSONValue14(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue15(path string, value any, description string) error {
+// validateChangeCardResultJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58153,14 +59368,14 @@ func validateChangeCardResultJSONValue15(path string, value any, description str
 				return err
 			}
 		case "questions":
-			if err := validateChangeCardResultJSONValue16(
+			if err := validateChangeCardResultJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unresolved flow-level decisions in declaration order.",
 			); err != nil {
 				return err
 			}
 		case "steps":
-			if err := validateChangeCardResultJSONValue19(
+			if err := validateChangeCardResultJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Starting, intermediate, and outcome steps in declaration order.",
 			); err != nil {
@@ -58182,117 +59397,6 @@ func validateChangeCardResultJSONValue15(path string, value any, description str
 				"steps",
 				"title",
 			})
-		}
-	}
-	return nil
-}
-
-// validateChangeCardResultJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue16(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardResultJSONValue17(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardResultJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue17(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "description":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional longer context for the question.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow-scoped question key.",
-			); err != nil {
-				return err
-			}
-		case "options":
-			if err := validateChangeCardResultJSONValue18(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Suggested choices in declaration order.",
-			); err != nil {
-				return err
-			}
-		case "prompt":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Human-facing question text.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"description",
-				"key",
-				"options",
-				"prompt",
-			})
-		}
-	}
-	return nil
-}
-
-// validateChangeCardResultJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue18(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAgentPolicyItemJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -58345,6 +59449,117 @@ func validateChangeCardResultJSONValue20(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "description":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional longer context for the question.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow-scoped question key.",
+			); err != nil {
+				return err
+			}
+		case "options":
+			if err := validateChangeCardResultJSONValue21(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Suggested choices in declaration order.",
+			); err != nil {
+				return err
+			}
+		case "prompt":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-facing question text.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"key",
+				"options",
+				"prompt",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardResultJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAgentPolicyItemJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardResultJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue22(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardResultJSONValue23(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardResultJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue23(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "actor_key":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -58374,7 +59589,7 @@ func validateChangeCardResultJSONValue20(path string, value any, description str
 				return err
 			}
 		case "questions":
-			if err := validateChangeCardResultJSONValue21(
+			if err := validateChangeCardResultJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Unresolved step-level decisions in declaration order.",
 			); err != nil {
@@ -58401,8 +59616,8 @@ func validateChangeCardResultJSONValue20(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue21(path string, value any, description string) error {
+// validateChangeCardResultJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58418,7 +59633,7 @@ func validateChangeCardResultJSONValue21(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue17(
+		if err := validateChangeCardResultJSONValue20(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58428,8 +59643,8 @@ func validateChangeCardResultJSONValue21(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue22(path string, value any, description string) error {
+// validateChangeCardResultJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58455,8 +59670,8 @@ func validateChangeCardResultJSONValue22(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue23(path string, value any, description string) error {
+// validateChangeCardResultJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58472,7 +59687,7 @@ func validateChangeCardResultJSONValue23(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue10(
+		if err := validateChangeCardResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58482,8 +59697,8 @@ func validateChangeCardResultJSONValue23(path string, value any, description str
 	return nil
 }
 
-// validateChangeCardResultJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardResultJSONValue25(path string, value any, description string) error {
+// validateChangeCardResultJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardResultJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -62516,6 +63731,66 @@ func validateReadCheckOutputPayloadJSONValue(path string, value any, description
 	return nil
 }
 
+// validateRecordDissentResponsePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordDissentResponsePayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card whose proposal was reviewed.",
+			); err != nil {
+				return err
+			}
+		case "finding_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ID of the review finding classified as dissent.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Give the reason in terms the person who requested the change can understand.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact current proposal revision the Architect is keeping.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"finding_id",
+				"reason",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
 // validateRecordedRunStoryJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateRecordedRunStoryJSONValue(path string, value any, description string) error {
 	field := path
@@ -62724,7 +63999,7 @@ func validateRecordedRunStoryJSONValue8(path string, value any, description stri
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue10(
+		if err := validateChangeCardResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -63744,17 +65019,17 @@ func validateSkepticFindingInputJSONValue(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "kind":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the review found and who acts on it.",
+			); err != nil {
+				return err
+			}
 		case "skeptic_view":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.",
-			); err != nil {
-				return err
-			}
-		case "status":
-			if err := validateAgentPolicyItemJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).",
 			); err != nil {
 				return err
 			}
@@ -63774,10 +65049,62 @@ func validateSkepticFindingInputJSONValue(path string, value any, description st
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"kind",
 				"skeptic_view",
-				"status",
 				"target_key",
 				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSkepticRecheckInputJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticRecheckInputJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "finding_id":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-assigned ID of the open defect check.",
+			); err != nil {
+				return err
+			}
+		case "observation":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the Skeptic checked and what still fails, if anything.",
+			); err != nil {
+				return err
+			}
+		case "outcome":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the repair addresses the defect.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"finding_id",
+				"observation",
+				"outcome",
 			})
 		}
 	}
@@ -64169,7 +65496,7 @@ func validateStoryRefreshResultJSONValue4(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue10(
+		if err := validateChangeCardResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -64254,7 +65581,7 @@ func validateStudioAgreementReadinessJSONValue(path string, value any, descripti
 		case "blockers":
 			if err := validateStudioAgreementReadinessJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 			); err != nil {
 				return err
 			}
@@ -66830,7 +68157,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotResultJSONValue9(
+			if err := validateStudioSnapshotResultJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -66844,16 +68171,23 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotResultJSONValue10(
+			if err := validateStudioSnapshotResultJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotResultJSONValue11(
+			if err := validateStudioSnapshotResultJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All declared Decisions across Flows.",
+			); err != nil {
+				return err
+			}
+		case "defects_to_recheck":
+			if err := validateStudioSnapshotResultJSONValue13(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
 				return err
 			}
@@ -66865,14 +68199,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotResultJSONValue12(
+			if err := validateStudioSnapshotResultJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
 		case "flows":
-			if err := validateStudioSnapshotResultJSONValue13(
+			if err := validateStudioSnapshotResultJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
 			); err != nil {
@@ -66907,14 +68241,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotResultJSONValue14(
+			if err := validateStudioSnapshotResultJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotResultJSONValue15(
+			if err := validateStudioSnapshotResultJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -66935,14 +68269,14 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "service_contracts":
-			if err := validateStudioSnapshotResultJSONValue16(
+			if err := validateStudioSnapshotResultJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Contract Sheet summaries.",
 			); err != nil {
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateStudioSnapshotResultJSONValue3(
+			if err := validateStudioSnapshotResultJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -66970,7 +68304,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				return err
 			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotResultJSONValue4(
+			if err := validateStudioSnapshotResultJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -66987,6 +68321,7 @@ func validateStudioSnapshotResultJSONValue(path string, value any, description s
 				"compared_with",
 				"decision_answers",
 				"decisions",
+				"defects_to_recheck",
 				"design_docs",
 				"diagnostics",
 				"flows",
@@ -67037,33 +68372,6 @@ func validateStudioSnapshotResultJSONValue2(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioChangeItemJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioSnapshotResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue10(path string, value any, description string) error {
 	field := path
@@ -67081,7 +68389,7 @@ func validateStudioSnapshotResultJSONValue10(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionAnswerStateItemJSONValue(
+		if err := validateStudioChangeItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67108,7 +68416,7 @@ func validateStudioSnapshotResultJSONValue11(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioDecisionItemJSONValue(
+		if err := validateDecisionAnswerStateItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67135,7 +68443,7 @@ func validateStudioSnapshotResultJSONValue12(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStoryRefreshResultJSONValue3(
+		if err := validateStudioDecisionItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67159,10 +68467,7 @@ func validateStudioSnapshotResultJSONValue13(path string, value any, description
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioFlowItemJSONValue(
+		if err := validateAgentPolicyItemJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67189,7 +68494,7 @@ func validateStudioSnapshotResultJSONValue14(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulsePoolItemJSONValue(
+		if err := validateStoryRefreshResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67216,7 +68521,7 @@ func validateStudioSnapshotResultJSONValue15(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulseStreamItemJSONValue(
+		if err := validateStudioFlowItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67243,7 +68548,34 @@ func validateStudioSnapshotResultJSONValue16(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateStudioServiceContractItemJSONValue(
+		if err := validateStudioPulsePoolItemJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue17(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioPulseStreamItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67270,7 +68602,7 @@ func validateStudioSnapshotResultJSONValue3(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue8(
+		if err := validateStudioServiceContractItemJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67297,7 +68629,7 @@ func validateStudioSnapshotResultJSONValue4(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue5(
+		if err := validateChangeCardResultJSONValue8(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67309,6 +68641,33 @@ func validateStudioSnapshotResultJSONValue4(path string, value any, description 
 
 // validateStudioSnapshotResultJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotResultJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotResultJSONValue6(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotResultJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -67349,7 +68708,7 @@ func validateStudioSnapshotResultJSONValue5(path string, value any, description 
 				return err
 			}
 		case "steps":
-			if err := validateStudioSnapshotResultJSONValue6(
+			if err := validateStudioSnapshotResultJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -67375,8 +68734,8 @@ func validateStudioSnapshotResultJSONValue5(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue6(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -67392,7 +68751,7 @@ func validateStudioSnapshotResultJSONValue6(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotResultJSONValue7(
+		if err := validateStudioSnapshotResultJSONValue8(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67402,8 +68761,8 @@ func validateStudioSnapshotResultJSONValue6(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue7(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -67430,7 +68789,7 @@ func validateStudioSnapshotResultJSONValue7(path string, value any, description 
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotResultJSONValue8(
+			if err := validateStudioSnapshotResultJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -67486,8 +68845,8 @@ func validateStudioSnapshotResultJSONValue7(path string, value any, description 
 	return nil
 }
 
-// validateStudioSnapshotResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotResultJSONValue8(path string, value any, description string) error {
+// validateStudioSnapshotResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotResultJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -67540,7 +68899,14 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 		case "findings":
 			if err := validateSubmitDesignReviewPayloadJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured needs_decision and model_reviewed findings.",
+				typed[key], "New findings from this review. Empty if the review found nothing to record.",
+			); err != nil {
+				return err
+			}
+		case "rechecks":
+			if err := validateSubmitDesignReviewPayloadJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Results for the defects assigned on this proposal. Empty when no defects were assigned.",
 			); err != nil {
 				return err
 			}
@@ -67555,6 +68921,7 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"findings",
+				"rechecks",
 				"reviewed_revision",
 			})
 		}
@@ -67577,6 +68944,30 @@ func validateSubmitDesignReviewPayloadJSONValue2(path string, value any, descrip
 	}
 	for index, item := range typed {
 		if err := validateSkepticFindingInputJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewPayloadJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateSkepticRecheckInputJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -67909,6 +69300,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "attached_client":
+			if err := validateAgentPolicyItemJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Coding-agent client observed for a session the person attached, when known.",
+			); err != nil {
+				return err
+			}
 		case "attention":
 			if err := validateAgentPolicyItemJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -67977,6 +69375,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"active_change_id",
 				"activity",
 				"assignment",
+				"attached_client",
 				"attention",
 				"choice",
 				"handle",
@@ -68989,7 +70388,7 @@ func validateTestWriterAssignmentJSONValue8(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardResultJSONValue10(
+		if err := validateChangeCardResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -70002,7 +71401,7 @@ func validateVerificationReviewJSONValue2(path string, value any, description st
 	case "recorded":
 		return validateApprovalItemJSONValue(path, branch, "")
 	case "unverified":
-		return validateChangeCardResultJSONValue25(path, branch, "")
+		return validateChangeCardResultJSONValue28(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -73578,8 +74977,8 @@ func checkChangeCardResultSkepticFindingItemValue(in *SkepticFindingItem, field 
 		if !utf8.ValidString(string(in.TargetKey)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target_key", false))
 		}
-		if !utf8.ValidString(string(in.Status)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+		if err := checkChangeCardResultSkepticFindingKindValue(in.Kind, generatedJSONChildPath(field, "kind", false), active); err != nil {
+			return err
 		}
 		if !utf8.ValidString(string(in.Title)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
@@ -73594,6 +74993,77 @@ func checkChangeCardResultSkepticFindingItemValue(in *SkepticFindingItem, field 
 			if !utf8.ValidString(string(*in.AddressedByDecisionKey)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "addressed_by_decision_key", false))
 			}
+		}
+		for index1, item1 := range in.Rechecks {
+			_ = index1
+			_ = item1
+			if err := checkChangeCardResultSkepticRecheckItemValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "rechecks", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if err := checkChangeCardResultSkepticDissentResponseValue(in.KeptAsDesigned, generatedJSONChildPath(field, "kept_as_designed", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkChangeCardResultSkepticFindingKindValue checks one generated value on the active path.
+func checkChangeCardResultSkepticFindingKindValue(in SkepticFindingKind, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkChangeCardResultSkepticRecheckItemValue checks one generated value on the active path.
+func checkChangeCardResultSkepticRecheckItemValue(in *SkepticRecheckItem, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ReviewedRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reviewed_revision", false))
+		}
+		if err := checkChangeCardResultSkepticRecheckOutcomeValue(in.Outcome, generatedJSONChildPath(field, "outcome", false), active); err != nil {
+			return err
+		}
+		if !utf8.ValidString(string(in.Observation)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "observation", false))
+		}
+	}
+	return nil
+}
+
+// checkChangeCardResultSkepticRecheckOutcomeValue checks one generated value on the active path.
+func checkChangeCardResultSkepticRecheckOutcomeValue(in SkepticRecheckOutcome, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkChangeCardResultSkepticDissentResponseValue checks one generated value on the active path.
+func checkChangeCardResultSkepticDissentResponseValue(in *SkepticDissentResponse, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
 		}
 	}
 	return nil
@@ -76101,6 +77571,45 @@ func checkReadCheckOutputPayloadReadCheckOutputPayloadValue(in *ReadCheckOutputP
 	return nil
 }
 
+// checkRecordDissentResponsePayloadValue checks text and cycles before conversion.
+func checkRecordDissentResponsePayloadValue(in *RecordDissentResponsePayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkRecordDissentResponsePayloadRecordDissentResponsePayloadValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkRecordDissentResponsePayloadRecordDissentResponsePayloadValue checks one generated value on the active path.
+func checkRecordDissentResponsePayloadRecordDissentResponsePayloadValue(in *RecordDissentResponsePayload, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.FindingID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "finding_id", false))
+		}
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
+		}
+	}
+	return nil
+}
+
 // checkRecordedRunStoryValue checks text and cycles before conversion.
 func checkRecordedRunStoryValue(in *RecordedRunStory) error {
 	if in == nil {
@@ -76819,6 +78328,18 @@ func checkSetBuildQueuePayloadSetBuildQueuePayloadValue(in *SetBuildQueuePayload
 	return nil
 }
 
+// checkSkepticDissentResponseValue checks text and cycles before conversion.
+func checkSkepticDissentResponseValue(in *SkepticDissentResponse) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkChangeCardResultSkepticDissentResponseValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
 // checkSkepticFindingInputValue checks text and cycles before conversion.
 func checkSkepticFindingInputValue(in *SkepticFindingInput) error {
 	if in == nil {
@@ -76845,8 +78366,8 @@ func checkSkepticFindingInputSkepticFindingInputValue(in *SkepticFindingInput, f
 		if !utf8.ValidString(string(in.TargetKey)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target_key", false))
 		}
-		if !utf8.ValidString(string(in.Status)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+		if err := checkChangeCardResultSkepticFindingKindValue(in.Kind, generatedJSONChildPath(field, "kind", false), active); err != nil {
+			return err
 		}
 		if !utf8.ValidString(string(in.Title)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
@@ -76865,6 +78386,72 @@ func checkSkepticFindingItemValue(in *SkepticFindingItem) error {
 	}
 	active := make(map[any]bool)
 	if err := checkChangeCardResultSkepticFindingItemValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticFindingKindValue checks text and cycles before conversion.
+func checkSkepticFindingKindValue(in SkepticFindingKind) error {
+	active := make(map[any]bool)
+	if err := checkChangeCardResultSkepticFindingKindValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticRecheckInputValue checks text and cycles before conversion.
+func checkSkepticRecheckInputValue(in *SkepticRecheckInput) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSkepticRecheckInputSkepticRecheckInputValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticRecheckInputSkepticRecheckInputValue checks one generated value on the active path.
+func checkSkepticRecheckInputSkepticRecheckInputValue(in *SkepticRecheckInput, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.FindingID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "finding_id", false))
+		}
+		if err := checkChangeCardResultSkepticRecheckOutcomeValue(in.Outcome, generatedJSONChildPath(field, "outcome", false), active); err != nil {
+			return err
+		}
+		if !utf8.ValidString(string(in.Observation)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "observation", false))
+		}
+	}
+	return nil
+}
+
+// checkSkepticRecheckItemValue checks text and cycles before conversion.
+func checkSkepticRecheckItemValue(in *SkepticRecheckItem) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkChangeCardResultSkepticRecheckItemValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticRecheckOutcomeValue checks text and cycles before conversion.
+func checkSkepticRecheckOutcomeValue(in SkepticRecheckOutcome) error {
+	active := make(map[any]bool)
+	if err := checkChangeCardResultSkepticRecheckOutcomeValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -78427,6 +80014,13 @@ func checkStudioSnapshotResultStudioSnapshotResultValue(in *StudioSnapshotResult
 				return err
 			}
 		}
+		for index1, item1 := range in.DefectsToRecheck {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "defects_to_recheck", false), strconv.Itoa(index1), true))
+			}
+		}
 		if err := checkStudioAgreementReadinessStudioAgreementReadinessValue(in.Agreement, generatedJSONChildPath(field, "agreement", false), active); err != nil {
 			return err
 		}
@@ -78593,6 +80187,13 @@ func checkSubmitDesignReviewPayloadSubmitDesignReviewPayloadValue(in *SubmitDesi
 			_ = index1
 			_ = item1
 			if err := checkSkepticFindingInputSkepticFindingInputValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "findings", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Rechecks {
+			_ = index1
+			_ = item1
+			if err := checkSkepticRecheckInputSkepticRecheckInputValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "rechecks", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
@@ -78805,6 +80406,11 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 		}
 		if err := checkConfirmIntentPayloadRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
 			return err
+		}
+		if in.AttachedClient != nil {
+			if !utf8.ValidString(string(*in.AttachedClient)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attached_client", false))
+			}
 		}
 		if err := checkManagedAgentLaunchManagedAgentLaunchValue(in.Launched, generatedJSONChildPath(field, "launched", false), active); err != nil {
 			return err

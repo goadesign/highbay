@@ -2478,34 +2478,86 @@ paths:
                                     skeptic_findings:
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                     skeptic_status: same_model_family
@@ -3996,34 +4048,86 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: running
@@ -6091,16 +6195,16 @@ paths:
                             example:
                                 agreement:
                                     blockers:
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
                                     state: blocked
@@ -6261,6 +6365,10 @@ paths:
                                           summary: Est et ipsa blanditiis debitis.
                                       prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                       step_key: At impedit dolor eos.
+                                defects_to_recheck:
+                                    - Eum corrupti deserunt ullam numquam et voluptas.
+                                    - Totam iusto consequuntur et quia.
+                                    - Incidunt voluptatem.
                                 design_docs:
                                     decision_docs:
                                         Unde ut excepturi distinctio aut voluptas neque.: Est repellendus nihil aut ex quas eos.
@@ -7816,26 +7924,65 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: running
@@ -7974,7 +8121,7 @@ paths:
             tags:
                 - highbay
             summary: submit_design_review highbay
-            description: Record the read-only Skeptic's domain, failure-mode, and trust-boundary review findings for a Change Card revision, carrying findings forward by target_key if a newer draft revision landed concurrently.
+            description: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect.
             operationId: highbay#submit_design_review
             parameters:
                 - name: change_id
@@ -7996,18 +8143,25 @@ paths:
                             $ref: '#/components/schemas/SubmitDesignReviewPayload'
                         example:
                             findings:
-                                - skeptic_view: f2f
-                                  status: model_reviewed
+                                - kind: defect
+                                  skeptic_view: f2f
                                   target_key: "\U0008E6F7"
                                   title: hcc
-                                - skeptic_view: f2f
-                                  status: model_reviewed
+                                - kind: defect
+                                  skeptic_view: f2f
                                   target_key: "\U0008E6F7"
                                   title: hcc
-                                - skeptic_view: f2f
-                                  status: model_reviewed
+                                - kind: defect
+                                  skeptic_view: f2f
                                   target_key: "\U0008E6F7"
                                   title: hcc
+                            rechecks:
+                                - finding_id: k1
+                                  observation: "\U000F70D0"
+                                  outcome: passed
+                                - finding_id: k1
+                                  observation: "\U000F70D0"
+                                  outcome: passed
                             reviewed_revision: 994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b
             responses:
                 "200":
@@ -8021,18 +8175,44 @@ paths:
                                 findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 request_revision: Nulla dolorum nostrum vitae aut debitis.
@@ -8063,8 +8243,137 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+                "409":
+                    description: 'conflict: The recheck names an earlier proposal or no review is outstanding for this submission.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
                 "422":
-                    description: 'unprocessable: A finding status, target_key, title, or skeptic_view is invalid.'
+                    description: 'unprocessable: A finding target or recheck does not match the reviewed proposal or assignment.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-review/{finding_id}/response:
+        post:
+            tags:
+                - highbay
+            summary: record_dissent_response highbay
+            description: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.
+            operationId: highbay#record_dissent_response
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card whose proposal was reviewed.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card whose proposal was reviewed.
+                    example: n2s
+                    minLength: 1
+                  example: n2s
+                - name: finding_id
+                  in: path
+                  description: ID of the review finding classified as dissent.
+                  required: true
+                  schema:
+                    type: string
+                    description: ID of the review finding classified as dissent.
+                    example: 6n2
+                    minLength: 1
+                  example: 6n2
+            requestBody:
+                description: Request body for record_dissent_response.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RecordDissentResponsePayload'
+                        example:
+                            reason: "\U00060E35"
+                            request_revision: a15689b2e426e69039efe6a6c728a81c8952123cea316e4d97f9c7ad9b73f3a6
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SkepticFindingItem'
+                            example:
+                                addressed_by_decision_key: Ipsa qui nobis.
+                                id: bs
+                                kept_as_designed:
+                                    reason: 8dh
+                                    request_revision: t
+                                kind: defect
+                                rechecks:
+                                    - observation: 5m
+                                      outcome: passed
+                                      reviewed_revision: 73e
+                                    - observation: 5m
+                                      outcome: passed
+                                      reviewed_revision: 73e
+                                reviewed_revision: 28l
+                                skeptic_view: htd
+                                stale_target: true
+                                target_key: hp
+                                title: "5"
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No such change or finding exists on this proposal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: This is no longer the current proposal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The finding is not a dissent.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -8689,34 +8998,86 @@ paths:
                                     skeptic_findings:
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                     skeptic_status: same_model_family
@@ -10207,26 +10568,65 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: running
@@ -12028,34 +12428,86 @@ paths:
                                     skeptic_findings:
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                     skeptic_status: same_model_family
@@ -13546,18 +13998,44 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: pending
@@ -15276,34 +15754,86 @@ paths:
                                     skeptic_findings:
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                     skeptic_status: same_model_family
@@ -16794,18 +17324,44 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: pending
@@ -18024,34 +18580,86 @@ paths:
                                     skeptic_findings:
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                     skeptic_status: same_model_family
@@ -19542,26 +20150,65 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: waived_while_running
@@ -20604,34 +21251,86 @@ paths:
                                     skeptic_findings:
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                           id: at
+                                          kept_as_designed:
+                                            reason: 8dh
+                                            request_revision: t
+                                          kind: defect
+                                          rechecks:
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
+                                            - observation: 5m
+                                              outcome: passed
+                                              reviewed_revision: 73e
                                           reviewed_revision: 1r5
                                           skeptic_view: s
                                           stale_target: true
-                                          status: model_reviewed
                                           target_key: z
                                           title: are
                                     skeptic_status: same_model_family
@@ -22122,34 +22821,86 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: running
@@ -23752,6 +24503,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -23773,6 +24525,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -23794,6 +24547,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -23815,6 +24569,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -24379,16 +25134,16 @@ paths:
                             example:
                                 agreement:
                                     blockers:
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                                        - kind: missing_flow_or_example
+                                        - kind: missing_specification
                                           message: t4x
                                           target_key: Delectus dicta excepturi quas molestiae veniam.
                                     state: blocked
@@ -24561,6 +25316,9 @@ paths:
                                           summary: Est et ipsa blanditiis debitis.
                                       prompt: Voluptatem rerum beatae ullam eum rerum quas.
                                       step_key: At impedit dolor eos.
+                                defects_to_recheck:
+                                    - Ullam eaque nemo.
+                                    - Provident corrupti reiciendis aut possimus possimus deserunt.
                                 design_docs:
                                     decision_docs:
                                         Unde ut excepturi distinctio aut voluptas neque.: Est repellendus nihil aut ex quas eos.
@@ -25969,26 +26727,65 @@ paths:
                                 skeptic_findings:
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                                       id: at
+                                      kept_as_designed:
+                                        reason: 8dh
+                                        request_revision: t
+                                      kind: defect
+                                      rechecks:
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
+                                        - observation: 5m
+                                          outcome: passed
+                                          reviewed_revision: 73e
                                       reviewed_revision: 1r5
                                       skeptic_view: s
                                       stale_target: true
-                                      status: model_reviewed
                                       target_key: z
                                       title: are
                                 skeptic_status: did_not_run
@@ -26134,6 +26931,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26155,6 +26953,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26176,6 +26975,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -26197,6 +26997,7 @@ paths:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
                                       assignment: nothing_owed
+                                      attached_client: cursor
                                       attention: permission
                                       choice:
                                         client: antigravity
@@ -28296,6 +29097,7 @@ paths:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
                                           assignment: nothing_owed
+                                          attached_client: cursor
                                           attention: permission
                                           choice:
                                             client: antigravity
@@ -28317,6 +29119,7 @@ paths:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
                                           assignment: nothing_owed
+                                          attached_client: cursor
                                           attention: permission
                                           choice:
                                             client: antigravity
@@ -32614,26 +33417,65 @@ components:
                     example:
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                 skeptic_status:
@@ -33538,34 +34380,86 @@ components:
                     skeptic_findings:
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                     skeptic_status: same_model_family
@@ -35056,26 +35950,65 @@ components:
                 skeptic_findings:
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                 skeptic_status: waived_while_running
@@ -38350,6 +39283,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -38371,6 +39305,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -38392,6 +39327,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -38413,6 +39349,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -38457,6 +39394,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -38478,6 +39416,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -38499,6 +39438,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -38520,6 +39460,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -38845,34 +39786,86 @@ components:
                     example:
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                 skeptic_status:
@@ -40435,34 +41428,86 @@ components:
                 skeptic_findings:
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                 skeptic_status: same_model_family
@@ -41995,6 +43040,26 @@ components:
                 op_id: Neque rem quaerat asperiores sequi.
             required:
                 - op_id
+        RecordDissentResponsePayload:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: Give the reason in terms the person who requested the change can understand.
+                    example: "\U00060E35"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                request_revision:
+                    type: string
+                    description: Exact current proposal revision the Architect is keeping.
+                    example: a15689b2e426e69039efe6a6c728a81c8952123cea316e4d97f9c7ad9b73f3a6
+                    pattern: ^[0-9a-f]{64}$
+            description: Request body for record_dissent_response.
+            example:
+                reason: "\U00060E35"
+                request_revision: a15689b2e426e69039efe6a6c728a81c8952123cea316e4d97f9c7ad9b73f3a6
+            required:
+                - request_revision
+                - reason
         RefineChangeContext:
             type: object
             properties:
@@ -42545,22 +43610,37 @@ components:
                     yolo: true
             required:
                 - choice
+        SkepticDissentResponse:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: Why the Architect kept the proposal.
+                    example: 8dh
+                    minLength: 1
+                request_revision:
+                    type: string
+                    description: Proposal revision the Architect decided to keep.
+                    example: t
+                    minLength: 1
+            description: The Architect's reason for keeping the design as proposed in response to a dissent.
+            example:
+                reason: 8dh
+                request_revision: t
+            required:
+                - request_revision
+                - reason
         SkepticFindingInput:
             type: object
             properties:
+                kind:
+                    $ref: '#/components/schemas/SkepticFindingKind'
                 skeptic_view:
                     type: string
                     description: Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.
                     example: f2f
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     maxLength: 1200
-                status:
-                    type: string
-                    description: 'Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).'
-                    example: model_reviewed
-                    enum:
-                        - needs_decision
-                        - model_reviewed
                 target_key:
                     type: string
                     description: Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.
@@ -42574,13 +43654,13 @@ components:
                     maxLength: 200
             description: One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.
             example:
+                kind: defect
                 skeptic_view: f2f
-                status: model_reviewed
                 target_key: "\U0008E6F7"
                 title: hcc
             required:
                 - target_key
-                - status
+                - kind
                 - title
                 - skeptic_view
         SkepticFindingItem:
@@ -42592,9 +43672,28 @@ components:
                     example: Voluptas a veritatis earum nihil vero.
                 id:
                     type: string
-                    description: Server-assigned stable finding identifier (for example finding_01).
+                    description: Server-assigned identifier that follows the finding across proposal revisions.
                     example: at
                     minLength: 1
+                kept_as_designed:
+                    $ref: '#/components/schemas/SkepticDissentResponse'
+                kind:
+                    $ref: '#/components/schemas/SkepticFindingKind'
+                rechecks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SkepticRecheckItem'
+                    description: Results checked against the original defect, in the order the server saved them.
+                    example:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                 reviewed_revision:
                     type: string
                     description: request_revision the Skeptic originally inspected.
@@ -42609,13 +43708,6 @@ components:
                     type: boolean
                     description: True when carry-forward detected that target_key was modified or removed after reviewed_revision.
                     example: true
-                status:
-                    type: string
-                    description: needs_decision or model_reviewed.
-                    example: model_reviewed
-                    enum:
-                        - needs_decision
-                        - model_reviewed
                 target_key:
                     type: string
                     description: Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.
@@ -42630,20 +43722,98 @@ components:
             example:
                 addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                 id: at
+                kept_as_designed:
+                    reason: 8dh
+                    request_revision: t
+                kind: defect
+                rechecks:
+                    - observation: 5m
+                      outcome: passed
+                      reviewed_revision: 73e
+                    - observation: 5m
+                      outcome: passed
+                      reviewed_revision: 73e
+                    - observation: 5m
+                      outcome: passed
+                      reviewed_revision: 73e
                 reviewed_revision: 1r5
                 skeptic_view: s
                 stale_target: true
-                status: model_reviewed
                 target_key: z
                 title: are
             required:
                 - id
                 - target_key
-                - status
+                - kind
                 - title
                 - skeptic_view
                 - reviewed_revision
+                - rechecks
                 - stale_target
+        SkepticFindingKind:
+            type: string
+            description: A passed check is reviewed. A defect needs an Architect repair and a Skeptic recheck. The Architect decides how to respond to a dissent. A needs_decision finding needs a linked choice from the person.
+            example: defect
+            enum:
+                - reviewed
+                - defect
+                - dissent
+                - needs_decision
+        SkepticRecheckInput:
+            type: object
+            properties:
+                finding_id:
+                    type: string
+                    description: Server-assigned ID of the open defect check.
+                    example: k1
+                    minLength: 1
+                observation:
+                    type: string
+                    description: What the Skeptic checked and what still fails, if anything.
+                    example: "\U000F70D0"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                outcome:
+                    $ref: '#/components/schemas/SkepticRecheckOutcome'
+            description: The result of checking one assigned defect on the proposal under review.
+            example:
+                finding_id: k1
+                observation: "\U000F70D0"
+                outcome: passed
+            required:
+                - finding_id
+                - outcome
+                - observation
+        SkepticRecheckItem:
+            type: object
+            properties:
+                observation:
+                    type: string
+                    description: What the Skeptic verified or what still failed.
+                    example: 5m
+                    minLength: 1
+                outcome:
+                    $ref: '#/components/schemas/SkepticRecheckOutcome'
+                reviewed_revision:
+                    type: string
+                    description: Proposal revision inspected by the Skeptic.
+                    example: 73e
+                    minLength: 1
+            description: A saved result of a Skeptic recheck of this finding on one exact proposal.
+            example:
+                observation: 5m
+                outcome: passed
+                reviewed_revision: 73e
+            required:
+                - reviewed_revision
+                - outcome
+                - observation
+        SkepticRecheckOutcome:
+            type: string
+            description: A passed recheck confirms the repair addresses the original defect. A failed recheck leaves the defect open.
+            example: passed
+            enum:
+                - passed
+                - failed
         StartBuildRequestBody:
             type: object
             properties:
@@ -46222,7 +47392,7 @@ components:
                 kind:
                     type: string
                     description: Blocker category.
-                    example: missing_flow_or_example
+                    example: missing_specification
                     enum:
                         - evaluation_not_run
                         - evaluation_failed
@@ -46231,6 +47401,7 @@ components:
                         - missing_flow_or_example
                         - decision
                         - review_note
+                        - defect
                         - skeptic_running
                 message:
                     type: string
@@ -46243,7 +47414,7 @@ components:
                     example: Delectus dicta excepturi quas molestiae veniam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
-                kind: missing_flow_or_example
+                kind: missing_specification
                 message: t4x
                 target_key: Delectus dicta excepturi quas molestiae veniam.
             required:
@@ -46256,18 +47427,18 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioAgreementBlockerItem'
-                    description: 'Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).'
+                    description: 'Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).'
                     example:
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
                 state:
@@ -46281,16 +47452,16 @@ components:
             description: 'Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent''s gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.'
             example:
                 blockers:
-                    - kind: missing_flow_or_example
+                    - kind: missing_specification
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
-                    - kind: missing_flow_or_example
+                    - kind: missing_specification
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
-                    - kind: missing_flow_or_example
+                    - kind: missing_specification
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
-                    - kind: missing_flow_or_example
+                    - kind: missing_specification
                       message: t4x
                       target_key: Delectus dicta excepturi quas molestiae veniam.
                 state: blocked
@@ -48747,6 +49918,15 @@ components:
                               summary: Est et ipsa blanditiis debitis.
                           prompt: Voluptatem rerum beatae ullam eum rerum quas.
                           step_key: At impedit dolor eos.
+                defects_to_recheck:
+                    type: array
+                    items:
+                        type: string
+                        example: Ullam eaque nemo.
+                    description: Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.
+                    example:
+                        - Ullam eaque nemo.
+                        - Provident corrupti reiciendis aut possimus possimus deserunt.
                 design_docs:
                     $ref: '#/components/schemas/StudioDesignDocsItem'
                 diagnostics:
@@ -50177,26 +51357,65 @@ components:
                     example:
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                 skeptic_status:
@@ -50307,16 +51526,16 @@ components:
             example:
                 agreement:
                     blockers:
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
-                        - kind: missing_flow_or_example
+                        - kind: missing_specification
                           message: t4x
                           target_key: Delectus dicta excepturi quas molestiae veniam.
                     state: blocked
@@ -50489,6 +51708,9 @@ components:
                           summary: Est et ipsa blanditiis debitis.
                       prompt: Voluptatem rerum beatae ullam eum rerum quas.
                       step_key: At impedit dolor eos.
+                defects_to_recheck:
+                    - Ullam eaque nemo.
+                    - Provident corrupti reiciendis aut possimus possimus deserunt.
                 design_docs:
                     decision_docs:
                         Unde ut excepturi distinctio aut voluptas neque.: Est repellendus nihil aut ex quas eos.
@@ -51897,26 +53119,65 @@ components:
                 skeptic_findings:
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                 skeptic_status: did_not_run
@@ -52013,6 +53274,7 @@ components:
                 - decision_answers
                 - skeptic_status
                 - skeptic_findings
+                - defects_to_recheck
                 - trace_ticks
                 - service_contracts
                 - pulse_streams
@@ -52090,20 +53352,32 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/SkepticFindingInput'
-                    description: Structured needs_decision and model_reviewed findings.
+                    description: New findings from this review. Empty if the review found nothing to record.
                     example:
-                        - skeptic_view: f2f
-                          status: model_reviewed
+                        - kind: defect
+                          skeptic_view: f2f
                           target_key: "\U0008E6F7"
                           title: hcc
-                        - skeptic_view: f2f
-                          status: model_reviewed
+                        - kind: defect
+                          skeptic_view: f2f
                           target_key: "\U0008E6F7"
                           title: hcc
-                        - skeptic_view: f2f
-                          status: model_reviewed
+                        - kind: defect
+                          skeptic_view: f2f
                           target_key: "\U0008E6F7"
                           title: hcc
+                rechecks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SkepticRecheckInput'
+                    description: Results for the defects assigned on this proposal. Empty when no defects were assigned.
+                    example:
+                        - finding_id: k1
+                          observation: "\U000F70D0"
+                          outcome: passed
+                        - finding_id: k1
+                          observation: "\U000F70D0"
+                          outcome: passed
                 reviewed_revision:
                     type: string
                     description: Exact request_revision inspected by the Skeptic.
@@ -52112,22 +53386,30 @@ components:
             description: Request body for submit_design_review.
             example:
                 findings:
-                    - skeptic_view: f2f
-                      status: model_reviewed
+                    - kind: defect
+                      skeptic_view: f2f
                       target_key: "\U0008E6F7"
                       title: hcc
-                    - skeptic_view: f2f
-                      status: model_reviewed
+                    - kind: defect
+                      skeptic_view: f2f
                       target_key: "\U0008E6F7"
                       title: hcc
-                    - skeptic_view: f2f
-                      status: model_reviewed
+                    - kind: defect
+                      skeptic_view: f2f
                       target_key: "\U0008E6F7"
                       title: hcc
+                rechecks:
+                    - finding_id: k1
+                      observation: "\U000F70D0"
+                      outcome: passed
+                    - finding_id: k1
+                      observation: "\U000F70D0"
+                      outcome: passed
                 reviewed_revision: 994fdf746705645fe42f047bb03e44a33140e381a51f9c9a341962e0210e1e9b
             required:
                 - reviewed_revision
                 - findings
+                - rechecks
         SubmitDesignReviewResult:
             type: object
             properties:
@@ -52143,18 +53425,44 @@ components:
                     example:
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                         - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                           id: at
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
+                            - observation: 5m
+                              outcome: passed
+                              reviewed_revision: 73e
                           reviewed_revision: 1r5
                           skeptic_view: s
                           stale_target: true
-                          status: model_reviewed
                           target_key: z
                           title: are
                 request_revision:
@@ -52178,18 +53486,44 @@ components:
                 findings:
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                     - addressed_by_decision_key: Voluptas a veritatis earum nihil vero.
                       id: at
+                      kept_as_designed:
+                        reason: 8dh
+                        request_revision: t
+                      kind: defect
+                      rechecks:
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
+                        - observation: 5m
+                          outcome: passed
+                          reviewed_revision: 73e
                       reviewed_revision: 1r5
                       skeptic_view: s
                       stale_target: true
-                      status: model_reviewed
                       target_key: z
                       title: are
                 request_revision: Nulla dolorum nostrum vitae aut debitis.
@@ -52469,6 +53803,16 @@ components:
                         - nothing_owed
                         - no_work
                         - unknown
+                attached_client:
+                    type: string
+                    description: Coding-agent client observed for a session the person attached, when known.
+                    example: cursor
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
                 attention:
                     type: string
                     description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
@@ -52528,6 +53872,7 @@ components:
                 active_change_id: Doloribus numquam aliquam.
                 activity: Error placeat amet atque et.
                 assignment: nothing_owed
+                attached_client: cursor
                 attention: permission
                 choice:
                     client: antigravity
@@ -52595,6 +53940,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -52616,6 +53962,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -52637,6 +53984,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -52658,6 +54006,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -52710,6 +54059,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -52731,6 +54081,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -52752,6 +54103,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -52773,6 +54125,7 @@ components:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       assignment: nothing_owed
+                      attached_client: cursor
                       attention: permission
                       choice:
                         client: antigravity
@@ -60383,6 +61736,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity
@@ -60404,6 +61758,7 @@ components:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
                           assignment: nothing_owed
+                          attached_client: cursor
                           attention: permission
                           choice:
                             client: antigravity

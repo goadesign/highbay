@@ -6,12 +6,12 @@ package controlplane
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 
 	"goa.design/model/mdl"
@@ -20,75 +20,104 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
-// mergeSubmittedSkepticFindings merges newly submitted Skeptic findings onto
-// existing findings, validating target_key against beforeTargets when available,
-// preserving stable finding_NN IDs when (target_key, title)
-// matches an earlier finding, skipping out-of-order replays from older
-// revisions, and computing stale_target on A -> B carry-forward.
-func mergeSubmittedSkepticFindings(
-	existing []*genhighbay.SkepticFindingItem,
-	submitted []*genhighbay.SkepticFindingInput,
-	reviewedRevision string,
-	revisionOrder []string,
-	beforeTargets, afterTargets map[string]string,
-	hasBeforeTargets, isExactLatest bool,
+// appendSkepticFindings records new observations without changing existing
+// evidence. Target keys must have been present in the proposal that was read.
+func appendSkepticFindings(
+	findings []*genhighbay.SkepticFindingItem,
+	review *genhighbay.SubmitDesignReviewPayload,
+	reviewedTargets, latestTargets map[string]string,
+	latest bool,
 ) ([]*genhighbay.SkepticFindingItem, error) {
-	if hasBeforeTargets {
-		for i, in := range submitted {
-			if _, ok := beforeTargets[in.TargetKey]; !ok {
-				return nil, fmt.Errorf(
-					"findings[%d].target_key %q does not match any Flow, Step, Area, Service, Container, Decision, Stream, Pool, or C4 Relationship in reviewed_revision %q",
-					i, in.TargetKey, reviewedRevision,
-				)
+	for _, observation := range review.Findings {
+		reviewedTarget, found := reviewedTargets[observation.TargetKey]
+		if !found {
+			return nil, fmt.Errorf("target %q is absent from reviewed revision %q", observation.TargetKey, review.ReviewedRevision)
+		}
+		findings = append(findings, &genhighbay.SkepticFindingItem{
+			ID:               "finding_" + strings.ToLower(rand.Text()),
+			TargetKey:        observation.TargetKey,
+			Kind:             observation.Kind,
+			Title:            observation.Title,
+			SkepticView:      observation.SkepticView,
+			ReviewedRevision: review.ReviewedRevision,
+			StaleTarget:      !latest && reviewedTarget != latestTargets[observation.TargetKey],
+			Rechecks:         []*genhighbay.SkepticRecheckItem{},
+		})
+	}
+	return findings, nil
+}
+
+// recordedSkepticReview compares a retry to the original observations and
+// rechecks saved for that revision. The Architect's later response to a
+// dissent does not change what the Skeptic submitted.
+func recordedSkepticReview(
+	findings []*genhighbay.SkepticFindingItem, review *genhighbay.SubmitDesignReviewPayload,
+) (recorded, matches bool) {
+	var observations []*genhighbay.SkepticFindingItem
+	checks := make(map[string]*genhighbay.SkepticRecheckItem)
+	for _, finding := range findings {
+		if finding.ReviewedRevision == review.ReviewedRevision {
+			observations = append(observations, finding)
+		}
+		for _, check := range finding.Rechecks {
+			if check.ReviewedRevision == review.ReviewedRevision {
+				checks[finding.ID] = check
 			}
 		}
 	}
-
-	out := make([]*genhighbay.SkepticFindingItem, 0, len(existing)+len(submitted))
-	byKeyTitle := make(map[[2]string]*genhighbay.SkepticFindingItem, len(existing))
-	for _, old := range existing {
-		if old == nil {
-			continue
-		}
-		cloned := cloneSingleSkepticFinding(old)
-		out = append(out, cloned)
-		byKeyTitle[[2]string{cloned.TargetKey, cloned.Title}] = cloned
+	recorded = len(observations) > 0 || len(checks) > 0
+	if len(observations) != len(review.Findings) || len(checks) != len(review.Rechecks) {
+		return recorded, false
 	}
-
-	nextNum := nextSkepticFindingNumber(out)
-	for _, in := range submitted {
-		stale := false
-		if !isExactLatest {
-			beforeFP, okBefore := beforeTargets[in.TargetKey]
-			afterFP, okAfter := afterTargets[in.TargetKey]
-			stale = !hasBeforeTargets || !okBefore || !okAfter || beforeFP == "" || beforeFP != afterFP
+	for i, observation := range review.Findings {
+		saved := observations[i]
+		if saved.TargetKey != observation.TargetKey || saved.Kind != observation.Kind ||
+			saved.Title != observation.Title || saved.SkepticView != observation.SkepticView {
+			return recorded, false
 		}
-		key := [2]string{in.TargetKey, in.Title}
-		if match, ok := byKeyTitle[key]; ok {
-			if isOlderRevision(revisionOrder, reviewedRevision, match.ReviewedRevision) {
-				continue
-			}
-			match.Status = in.Status
-			match.SkepticView = in.SkepticView
-			match.ReviewedRevision = reviewedRevision
-			match.StaleTarget = stale
-			continue
-		}
-		id := fmt.Sprintf("finding_%02d", nextNum)
-		nextNum++
-		item := &genhighbay.SkepticFindingItem{
-			ID:               id,
-			TargetKey:        in.TargetKey,
-			Status:           in.Status,
-			Title:            in.Title,
-			SkepticView:      in.SkepticView,
-			ReviewedRevision: reviewedRevision,
-			StaleTarget:      stale,
-		}
-		out = append(out, item)
-		byKeyTitle[key] = item
 	}
-	return out, nil
+	for _, check := range review.Rechecks {
+		saved, found := checks[check.FindingID]
+		if !found || saved.Outcome != check.Outcome || saved.Observation != check.Observation {
+			return recorded, false
+		}
+		delete(checks, check.FindingID)
+	}
+	return recorded, true
+}
+
+// applySkepticRechecks records a result for each open defect assigned on the
+// current proposal. It operates on the proposal's private write copy.
+func applySkepticRechecks(findings []*genhighbay.SkepticFindingItem, review *genhighbay.SubmitDesignReviewPayload) error {
+	open := make(map[string]*genhighbay.SkepticFindingItem)
+	for _, finding := range findings {
+		if openDefect(finding) {
+			open[finding.ID] = finding
+		}
+	}
+	if len(review.Rechecks) != len(open) {
+		return fmt.Errorf("this proposal needs %d defect recheck results, received %d", len(open), len(review.Rechecks))
+	}
+	for _, result := range review.Rechecks {
+		finding, owed := open[result.FindingID]
+		if !owed {
+			return fmt.Errorf("defect %q is not awaiting a recheck on this proposal", result.FindingID)
+		}
+		delete(open, result.FindingID)
+		finding.Rechecks = append(finding.Rechecks, &genhighbay.SkepticRecheckItem{
+			ReviewedRevision: review.ReviewedRevision,
+			Outcome:          result.Outcome,
+			Observation:      result.Observation,
+		})
+	}
+	return nil
+}
+
+// openDefect reports whether the Skeptic still owes confirmation of a repair.
+func openDefect(finding *genhighbay.SkepticFindingItem) bool {
+	return finding.Kind == "defect" && !slices.ContainsFunc(finding.Rechecks, func(check *genhighbay.SkepticRecheckItem) bool {
+		return check.Outcome == "passed"
+	})
 }
 
 // recordRevisionOrder appends rev at the end of order after removing any prior
@@ -106,33 +135,30 @@ func recordRevisionOrder(order []string, rev string) []string {
 	return append(out, rev)
 }
 
-// isOlderRevision reports whether candidateRev appeared strictly earlier than
-// existingRev in order.
-func isOlderRevision(order []string, candidateRev, existingRev string) bool {
-	if candidateRev == existingRev {
-		return false
-	}
-	candIdx := slices.Index(order, candidateRev)
-	existIdx := slices.Index(order, existingRev)
-	return candIdx >= 0 && existIdx >= 0 && candIdx < existIdx
-}
-
-// appendSkepticFollowupNotices identifies completed review notes the Architect
-// still needs to link to Decisions. The reviewed revision, rather than the
-// current draft revision, keeps notices stable when notes carry forward.
+// appendSkepticFollowupNotices identifies defects to repair and findings that
+// need the Architect to link a Decision. The original observation or most
+// recent failed recheck identifies the work across proposal changes.
 func appendSkepticFollowupNotices(
 	notices []AssignmentGeneration,
 	changeID string,
 	findings []*genhighbay.SkepticFindingItem,
 ) ([]AssignmentGeneration, error) {
 	for _, finding := range findings {
-		if finding == nil || finding.Status != "needs_decision" || finding.StaleTarget ||
-			finding.AddressedByDecisionKey != nil {
+		if finding == nil {
 			continue
+		}
+		needsLink := finding.Kind == "needs_decision" && !finding.StaleTarget &&
+			finding.AddressedByDecisionKey == nil
+		if !openDefect(finding) && !needsLink {
+			continue
+		}
+		revision := finding.ReviewedRevision
+		if len(finding.Rechecks) > 0 {
+			revision = finding.Rechecks[len(finding.Rechecks)-1].ReviewedRevision
 		}
 		generation, err := assignmentGeneration(struct{ Change, Revision, Finding string }{
 			Change:   changeID,
-			Revision: finding.ReviewedRevision,
+			Revision: revision,
 			Finding:  finding.ID,
 		})
 		if err != nil {
@@ -146,23 +172,6 @@ func appendSkepticFollowupNotices(
 		})
 	}
 	return notices, nil
-}
-
-// nextSkepticFindingNumber returns 1 plus the highest numeric suffix among
-// finding_NN identifiers in findings.
-func nextSkepticFindingNumber(findings []*genhighbay.SkepticFindingItem) int {
-	maxNum := 0
-	for _, f := range findings {
-		if f == nil {
-			continue
-		}
-		if numStr, ok := strings.CutPrefix(f.ID, "finding_"); ok {
-			if n, err := strconv.Atoi(numStr); err == nil && n > maxNum {
-				maxNum = n
-			}
-		}
-	}
-	return maxNum + 1
 }
 
 // linkSkepticFindingsToDecisions sets AddressedByDecisionKey on each finding
@@ -183,13 +192,33 @@ func linkSkepticFindingsToDecisions(
 		if f == nil {
 			continue
 		}
-		if decKey, ok := byFindingID[f.ID]; ok {
+		f.AddressedByDecisionKey = nil
+		if decKey, ok := byFindingID[f.ID]; ok && f.Kind == "needs_decision" {
 			k := decKey
 			f.AddressedByDecisionKey = &k
-		} else {
-			f.AddressedByDecisionKey = nil
 		}
 	}
+}
+
+// validateSkepticFindingLinks stops a reviewed defect or dissent from being
+// turned into a user Decision when the Architect saves a revised proposal.
+func validateSkepticFindingLinks(
+	findings []*genhighbay.SkepticFindingItem, eval *designeval.SystemEvaluation,
+) error {
+	if eval == nil || len(findings) == 0 {
+		return nil
+	}
+	kinds := make(map[string]genhighbay.SkepticFindingKind, len(findings))
+	for _, finding := range findings {
+		kinds[finding.ID] = finding.Kind
+	}
+	for _, decision := range eval.Decisions {
+		kind, known := kinds[derefStr(decision.AddressesFindingID)]
+		if known && kind != "needs_decision" {
+			return fmt.Errorf("decision %q links to a %s finding; only needs_decision findings accept a user answer", decision.Key, kind)
+		}
+	}
+	return nil
 }
 
 // allTargetFingerprints computes deterministic SHA-256 JSON digests for every
@@ -641,6 +670,15 @@ func cloneSkepticFindings(in []*genhighbay.SkepticFindingItem) []*genhighbay.Ske
 // cloneSingleSkepticFinding deep-copies one SkepticFindingItem.
 func cloneSingleSkepticFinding(in *genhighbay.SkepticFindingItem) *genhighbay.SkepticFindingItem {
 	cp := *in
+	cp.Rechecks = make([]*genhighbay.SkepticRecheckItem, 0, len(in.Rechecks))
+	for _, r := range in.Rechecks {
+		check := *r
+		cp.Rechecks = append(cp.Rechecks, &check)
+	}
+	if in.KeptAsDesigned != nil {
+		reason := *in.KeptAsDesigned
+		cp.KeptAsDesigned = &reason
+	}
 	if in.AddressedByDecisionKey != nil {
 		s := *in.AddressedByDecisionKey
 		cp.AddressedByDecisionKey = &s
@@ -689,6 +727,8 @@ func (c *ControlPlane) skepticReviewedStatus(ctx context.Context, owner string) 
 			var client string
 			if role.Launched != nil {
 				client = role.Launched.Client
+			} else if role.AttachedClient != nil {
+				client = *role.AttachedClient
 			} else if role.Choice != nil {
 				client = role.Choice.Client
 			}
@@ -755,7 +795,9 @@ func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeI
 		return nil, false
 	}
 	curLatest := current.latest()
-	if curLatest.card.RequestRevision != targetRev || curLatest.skepticStatus != skepticStatusPending {
+	if curLatest.card.RequestRevision != targetRev ||
+		curLatest.skepticPass.DraftSeq != latest.skepticPass.DraftSeq ||
+		curLatest.skepticStatus != skepticStatusPending {
 		c.mu.Unlock()
 		return nil, false
 	}

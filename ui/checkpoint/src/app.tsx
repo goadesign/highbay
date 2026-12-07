@@ -658,7 +658,11 @@ export function bootstrapViewsPage() {
         onRetry={() => void refresh()} />;
     } else if (selected?.brief && (subjectError === null || reconnecting)) {
       const changeID = selected.brief.change_id;
+      const revision = selected.proposal?.proposed_revision?.request_revision ?? selected.proposal?.request_revision;
+      const proposalReady = waiting.some(({ request }) => request.type === "proposal" &&
+        request.value.change_id === changeID && request.value.request_revision === revision);
       body = <BriefView key={changeID} brief={selected.brief} proposal={selected.proposal}
+        proposalReady={proposalReady}
         team={team} disabled={disabled || subjectError !== null} sending={waking} message={wakeMessage}
         onSend={() => void sendBrief(changeID)}
         onOpenChannel={openAgents} />;

@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -143,16 +144,18 @@ func addWorkspaceBuild(
 	}
 }
 
-// appendProposalRequests reports an exact saved proposal and its unanswered
-// questions. An answer that already belongs to the Architect's next revision
-// is no longer a request to the user.
+// appendProposalRequests invites the user to review the saved proposal once
+// open defects have passed recheck. Unanswered questions remain actionable
+// while the team works on repairs.
 func appendProposalRequests(overview *genhighbay.WorkspaceOverview, revision storedRevision, draft *answerDraft) {
 	card := revision.card
-	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
-		Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
-			ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
-		}),
-	})
+	if !slices.ContainsFunc(revision.skepticFindings, openDefect) {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
+			Request: genhighbay.NewWorkspaceRequestProposal(&genhighbay.WorkspaceProposal{
+				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
+			}),
+		})
+	}
 	question := func(key, prompt string) {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceWaitingItem{
 			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{

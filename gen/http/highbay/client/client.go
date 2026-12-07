@@ -292,6 +292,10 @@ type Client struct {
 	// submit_design_review endpoint.
 	SubmitDesignReviewDoer goahttp.Doer
 
+	// RecordDissentResponse Doer is the HTTP client used to make requests to the
+	// record_dissent_response endpoint.
+	RecordDissentResponseDoer goahttp.Doer
+
 	// SaveDiagramLayout Doer is the HTTP client used to make requests to the
 	// save_diagram_layout endpoint.
 	SaveDiagramLayoutDoer goahttp.Doer
@@ -396,6 +400,7 @@ func NewClient(
 		GetStudioSnapshotDoer:           doer,
 		AnswerDecisionDoer:              doer,
 		SubmitDesignReviewDoer:          doer,
+		RecordDissentResponseDoer:       doer,
 		SaveDiagramLayoutDoer:           doer,
 		WriteBaselineLayoutDoer:         doer,
 		RestoreResponseBody:             restoreBody,
@@ -1921,6 +1926,30 @@ func (c *Client) SubmitDesignReview() goa.Endpoint {
 		resp, err := c.SubmitDesignReviewDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "submit_design_review", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RecordDissentResponse returns an endpoint that makes HTTP requests to the
+// highbay service record_dissent_response server.
+func (c *Client) RecordDissentResponse() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRecordDissentResponseRequest(c.encoder)
+		decodeResponse = DecodeRecordDissentResponseResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRecordDissentResponseRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RecordDissentResponseDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "record_dissent_response", err)
 		}
 		return decodeResponse(resp)
 	}

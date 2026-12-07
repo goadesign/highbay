@@ -498,8 +498,9 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   const builder = await until(() => visibleTab.$$(".workspace-channel-agents button").find((button) => button.textContent === "Builder"),
     "the project channel did not offer the Builder terminal");
   builder.click();
-  await until(() => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 1,
-    "the explicit Builder selection did not open its terminal");
+  const builderTickets = () => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket");
+  await until(() => builderTickets().length === 1 && builderTickets()[0].status === 201,
+    "the server did not issue a terminal ticket for the selected Builder");
   expect(visibleTab.sent("POST", "/team/roles/guide/terminal-ticket").length === 0, "opening the Builder requested the Architect");
   visibleTab.$(".workspace-terminal-actions button").click();
   await until(() => !visibleTab.$(".workspace-terminal"), "closing the terminal did not return to the channel");

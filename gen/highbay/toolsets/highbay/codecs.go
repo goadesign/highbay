@@ -470,6 +470,22 @@ func ReadCheckOutputResultCodec() tools.JSONCodec[*ReadCheckOutputResult] {
 	}
 }
 
+// RecordDissentResponsePayloadCodec returns a fresh codec for *RecordDissentResponsePayload.
+func RecordDissentResponsePayloadCodec() tools.JSONCodec[*RecordDissentResponsePayload] {
+	return tools.JSONCodec[*RecordDissentResponsePayload]{
+		ToJSON:   MarshalRecordDissentResponsePayload,
+		FromJSON: UnmarshalRecordDissentResponsePayload,
+	}
+}
+
+// RecordDissentResponseResultCodec returns a fresh codec for *RecordDissentResponseResult.
+func RecordDissentResponseResultCodec() tools.JSONCodec[*RecordDissentResponseResult] {
+	return tools.JSONCodec[*RecordDissentResponseResult]{
+		ToJSON:   MarshalRecordDissentResponseResult,
+		FromJSON: UnmarshalRecordDissentResponseResult,
+	}
+}
+
 // RefreshStoryPayloadCodec returns a fresh codec for *RefreshStoryPayload.
 func RefreshStoryPayloadCodec() tools.JSONCodec[*RefreshStoryPayload] {
 	return tools.JSONCodec[*RefreshStoryPayload]{
@@ -1391,6 +1407,32 @@ var (
 			return UnmarshalReadCheckOutputResult(data)
 		},
 	}
+	// recordDissentResponsePayloadCodec provides an untyped codec for *RecordDissentResponsePayload.
+	recordDissentResponsePayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RecordDissentResponsePayload); ok {
+				return MarshalRecordDissentResponsePayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RecordDissentResponsePayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRecordDissentResponsePayload(data)
+		},
+	}
+	// recordDissentResponseResultCodec provides an untyped codec for *RecordDissentResponseResult.
+	recordDissentResponseResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RecordDissentResponseResult); ok {
+				return MarshalRecordDissentResponseResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RecordDissentResponseResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRecordDissentResponseResult(data)
+		},
+	}
 	// refreshStoryPayloadCodec provides an untyped codec for *RefreshStoryPayload.
 	refreshStoryPayloadCodec = tools.JSONCodec[any]{
 		ToJSON: func(v any) ([]byte, error) {
@@ -2063,7 +2105,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -2071,9 +2113,9 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -2094,6 +2136,46 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -2652,7 +2734,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -2660,9 +2742,9 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -2683,6 +2765,46 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -3243,7 +3365,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -3251,9 +3373,9 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -3274,6 +3396,46 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -3832,7 +3994,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -3840,9 +4002,9 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -3863,6 +4025,46 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -4249,7 +4451,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -4257,9 +4459,9 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -4280,6 +4482,46 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -4838,7 +5080,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -4846,9 +5088,9 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -4869,6 +5111,46 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -6792,7 +7074,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -6800,9 +7082,9 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -6823,6 +7105,46 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -7381,7 +7703,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -7389,9 +7711,9 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -7412,6 +7734,46 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -8778,7 +9140,7 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -8786,9 +9148,9 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -8811,9 +9173,59 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
 		JSONType:    "boolean",
 		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("defects_to_recheck")},
+		JSONType:    "array",
+		Description: "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("defects_to_recheck"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement")},
@@ -8828,12 +9240,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers")},
 		JSONType:    "array",
-		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+		Description: "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("agreement"), tools.FixedField("blockers"), tools.DynamicField{}, tools.FixedField("kind")},
@@ -12467,7 +12879,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -12475,9 +12887,9 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -12498,6 +12910,46 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -13056,7 +13508,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -13064,9 +13516,9 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -13087,6 +13539,46 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -13164,6 +13656,118 @@ var readCheckOutputResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dropped_bytes")},
 		JSONType:    "integer",
 		Description: "Bytes the operation produced beyond its capture limit and did not keep; nonzero means the output has a stated gap.",
+	},
+}
+var recordDissentResponsePayloadFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The Architect explains why the proposal keeps its design after a nonblocking dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card whose proposal was reviewed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact current proposal revision the Architect is keeping.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("finding_id")},
+		JSONType:    "string",
+		Description: "ID of the review finding classified as dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Give the reason in terms the person who requested the change can understand.",
+	},
+}
+var recordDissentResponseResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "What the Skeptic first observed and who acts on it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "A short title that names the consequence in everyday product language.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_view")},
+		JSONType:    "string",
+		Description: "Plain-English failure scenario or review note.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "request_revision the Skeptic originally inspected.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("addressed_by_decision_key")},
+		JSONType:    "string",
+		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stale_target")},
+		JSONType:    "boolean",
+		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
 	},
 }
 var refreshStoryPayloadFields = []tools.FieldMetadata{
@@ -16068,7 +16672,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -16076,9 +16680,9 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -16099,6 +16703,46 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -16657,7 +17301,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -16665,9 +17309,9 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -16688,6 +17332,46 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("skeptic_findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -16801,12 +17485,12 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings")},
 		JSONType:    "array",
-		Description: "Structured needs_decision and model_reviewed findings.",
+		Description: "New findings from this review. Empty if the review found nothing to record.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured needs_decision and model_reviewed findings.",
+		Description: "New findings from this review. Empty if the review found nothing to record.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -16814,9 +17498,9 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 		Description: "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).",
+		Description: "What the review found and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -16827,6 +17511,31 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
 		JSONType:    "string",
 		Description: "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results for the defects assigned on this proposal. Empty when no defects were assigned.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results for the defects assigned on this proposal. Empty when no defects were assigned.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("finding_id")},
+		JSONType:    "string",
+		Description: "Server-assigned ID of the open defect check.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addresses the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic checked and what still fails, if anything.",
 	},
 }
 var submitDesignReviewResultFields = []tools.FieldMetadata{
@@ -16862,7 +17571,7 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("id")},
 		JSONType:    "string",
-		Description: "Server-assigned stable finding identifier (for example finding_01).",
+		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -16870,9 +17579,9 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kind")},
 		JSONType:    "string",
-		Description: "needs_decision or model_reviewed.",
+		Description: "What the Skeptic first observed and who acts on it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
@@ -16893,6 +17602,46 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
 		JSONType:    "string",
 		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		JSONType:    "array",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Results checked against the original defect, in the order the server saved them.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision inspected by the Skeptic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
+		JSONType:    "string",
+		Description: "Whether the repair addressed the defect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
+		JSONType:    "string",
+		Description: "What the Skeptic verified or what still failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
+		JSONType:    "object",
+		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Proposal revision the Architect decided to keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Why the Architect kept the proposal.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
@@ -18673,6 +19422,40 @@ func enrichReadCheckOutputResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(readCheckOutputResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichRecordDissentResponsePayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(recordDissentResponsePayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichRecordDissentResponseResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(recordDissentResponseResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -20734,6 +21517,68 @@ func invalidReadCheckOutputResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(readCheckOutputResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRecordDissentResponsePayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RecordDissentResponsePayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(recordDissentResponsePayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRecordDissentResponseResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RecordDissentResponseResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(recordDissentResponseResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -23854,6 +24699,10 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		}
 		out.SkepticFindings[i] = encodeSkepticFindingItemToSkepticFindingItemTransport(val)
 	}
+	out.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
+	for i, val := range in.DefectsToRecheck {
+		out.DefectsToRecheck[i] = val
+	}
 	if in.Agreement != nil {
 		out.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 	}
@@ -23983,6 +24832,10 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.SkepticFindings[i] = decodeSkepticFindingItemTransportToSkepticFindingItem(val)
+	}
+	out.DefectsToRecheck = make([]string, len(in.DefectsToRecheck))
+	for i, val := range in.DefectsToRecheck {
+		out.DefectsToRecheck[i] = val
 	}
 	if in.Agreement != nil {
 		out.Agreement = decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(in.Agreement)
@@ -25592,6 +26445,129 @@ func UnmarshalReadCheckOutputResult(data []byte) (*ReadCheckOutputResult, error)
 	return out, nil
 }
 
+// MarshalRecordDissentResponsePayload serializes *RecordDissentResponsePayload into JSON.
+func MarshalRecordDissentResponsePayload(v *RecordDissentResponsePayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("recordDissentResponsePayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RecordDissentResponsePayloadTransport
+	out = &toolhttp.RecordDissentResponsePayloadTransport{
+		ChangeID:        &in.ChangeID,
+		RequestRevision: &in.RequestRevision,
+		FindingID:       &in.FindingID,
+		Reason:          &in.Reason,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalRecordDissentResponsePayload deserializes JSON into *RecordDissentResponsePayload.
+func UnmarshalRecordDissentResponsePayload(data []byte) (*RecordDissentResponsePayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("recordDissentResponsePayload JSON is empty")
+	}
+	var tv toolhttp.RecordDissentResponsePayloadTransport
+	if err := validateRecordDissentResponsePayloadJSON(data); err != nil {
+		return nil, invalidRecordDissentResponsePayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRecordDissentResponsePayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRecordDissentResponsePayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRecordDissentResponsePayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RecordDissentResponsePayload
+	out = &RecordDissentResponsePayload{
+		ChangeID:        *in.ChangeID,
+		RequestRevision: *in.RequestRevision,
+		FindingID:       *in.FindingID,
+		Reason:          *in.Reason,
+	}
+	return out, nil
+}
+
+// MarshalRecordDissentResponseResult serializes *RecordDissentResponseResult into JSON.
+func MarshalRecordDissentResponseResult(v *RecordDissentResponseResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("recordDissentResponseResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RecordDissentResponseResultTransport
+	out = &toolhttp.RecordDissentResponseResultTransport{
+		ID:                     &in.ID,
+		TargetKey:              &in.TargetKey,
+		Title:                  &in.Title,
+		SkepticView:            &in.SkepticView,
+		ReviewedRevision:       &in.ReviewedRevision,
+		AddressedByDecisionKey: in.AddressedByDecisionKey,
+		StaleTarget:            &in.StaleTarget,
+	}
+	kind := toolhttp.SkepticFindingKindTransport(in.Kind)
+	out.Kind = &kind
+	out.Rechecks = make([]*toolhttp.SkepticRecheckItemTransport, len(in.Rechecks))
+	for i, val := range in.Rechecks {
+		if val == nil {
+			out.Rechecks[i] = nil
+			continue
+		}
+		out.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+	}
+	if in.KeptAsDesigned != nil {
+		out.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(in.KeptAsDesigned)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalRecordDissentResponseResult deserializes JSON into *RecordDissentResponseResult.
+func UnmarshalRecordDissentResponseResult(data []byte) (*RecordDissentResponseResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("recordDissentResponseResult JSON is empty")
+	}
+	var tv toolhttp.RecordDissentResponseResultTransport
+	if err := validateRecordDissentResponseResultJSON(data); err != nil {
+		return nil, invalidRecordDissentResponseResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRecordDissentResponseResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRecordDissentResponseResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRecordDissentResponseResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RecordDissentResponseResult
+	out = &RecordDissentResponseResult{
+		ID:                     *in.ID,
+		TargetKey:              *in.TargetKey,
+		Kind:                   SkepticFindingKind(*in.Kind),
+		Title:                  *in.Title,
+		SkepticView:            *in.SkepticView,
+		ReviewedRevision:       *in.ReviewedRevision,
+		AddressedByDecisionKey: in.AddressedByDecisionKey,
+		StaleTarget:            *in.StaleTarget,
+	}
+	out.Rechecks = make([]*SkepticRecheckItem, len(in.Rechecks))
+	for i, val := range in.Rechecks {
+		if val == nil {
+			out.Rechecks[i] = nil
+			continue
+		}
+		out.Rechecks[i] = decodeSkepticRecheckItemTransportToSkepticRecheckItem(val)
+	}
+	if in.KeptAsDesigned != nil {
+		out.KeptAsDesigned = decodeSkepticDissentResponseTransportToSkepticDissentResponse(in.KeptAsDesigned)
+	}
+	return out, nil
+}
+
 // MarshalRefreshStoryPayload serializes *RefreshStoryPayload into JSON.
 func MarshalRefreshStoryPayload(v *RefreshStoryPayload) ([]byte, error) {
 	if v == nil {
@@ -26444,6 +27420,14 @@ func MarshalSubmitDesignReviewPayload(v *SubmitDesignReviewPayload) ([]byte, err
 		}
 		out.Findings[i] = encodeSkepticFindingInputToSkepticFindingInputTransport(val)
 	}
+	out.Rechecks = make([]*toolhttp.SkepticRecheckInputTransport, len(in.Rechecks))
+	for i, val := range in.Rechecks {
+		if val == nil {
+			out.Rechecks[i] = nil
+			continue
+		}
+		out.Rechecks[i] = encodeSkepticRecheckInputToSkepticRecheckInputTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -26478,6 +27462,14 @@ func UnmarshalSubmitDesignReviewPayload(data []byte) (*SubmitDesignReviewPayload
 			continue
 		}
 		out.Findings[i] = decodeSkepticFindingInputTransportToSkepticFindingInput(val)
+	}
+	out.Rechecks = make([]*SkepticRecheckInput, len(in.Rechecks))
+	for i, val := range in.Rechecks {
+		if val == nil {
+			out.Rechecks[i] = nil
+			continue
+		}
+		out.Rechecks[i] = decodeSkepticRecheckInputTransportToSkepticRecheckInput(val)
 	}
 	return out, nil
 }
@@ -27718,6 +28710,26 @@ func validateSubmitDesignReviewResultJSON(data []byte) error {
 		return err
 	}
 	return validateSubmitDesignReviewResultJSONValue("", root, "")
+}
+
+// validateRecordDissentResponsePayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRecordDissentResponsePayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateRecordDissentResponsePayloadJSONValue("", root, "")
+}
+
+// validateRecordDissentResponseResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRecordDissentResponseResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateProposeChangeResultSkepticFindingItemTransportJSONValue("", root, "")
 }
 
 // readStrictToolJSON checks the complete JSON document for malformed text and
@@ -28973,7 +29985,28 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 		case "id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Server-assigned stable finding identifier (for example finding_01).",
+				typed[key], "Server-assigned identifier that follows the finding across proposal revisions.",
+			); err != nil {
+				return err
+			}
+		case "kept_as_designed":
+			if err := validateProposeChangeResultSkepticDissentResponseTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Architect's recorded reason for keeping the design in response to this dissent.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the Skeptic first observed and who acts on it.",
+			); err != nil {
+				return err
+			}
+		case "rechecks":
+			if err := validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Results checked against the original defect, in the order the server saved them.",
 			); err != nil {
 				return err
 			}
@@ -28998,13 +30031,6 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
-		case "status":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "needs_decision or model_reviewed.",
-			); err != nil {
-				return err
-			}
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -29023,12 +30049,134 @@ func validateProposeChangeResultSkepticFindingItemTransportJSONValue(path string
 			return unknownJSONFieldError(path, key, []string{
 				"addressed_by_decision_key",
 				"id",
+				"kept_as_designed",
+				"kind",
+				"rechecks",
 				"reviewed_revision",
 				"skeptic_view",
 				"stale_target",
-				"status",
 				"target_key",
 				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultSkepticDissentResponseTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticDissentResponseTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the Architect kept the proposal.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Proposal revision the Architect decided to keep.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticFindingItemTransportRechecksJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultSkepticRecheckItemTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultSkepticRecheckItemTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultSkepticRecheckItemTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "observation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the Skeptic verified or what still failed.",
+			); err != nil {
+				return err
+			}
+		case "outcome":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the repair addressed the defect.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Proposal revision inspected by the Skeptic.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"observation",
+				"outcome",
+				"reviewed_revision",
 			})
 		}
 	}
@@ -36709,6 +37857,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "defects_to_recheck":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
+			); err != nil {
+				return err
+			}
 		case "design_docs":
 			if err := validateGetStudioSnapshotResultStudioDesignDocsItemTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -36839,6 +37994,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"compared_with",
 				"decision_answers",
 				"decisions",
+				"defects_to_recheck",
 				"design_docs",
 				"diagnostics",
 				"flows",
@@ -36885,7 +38041,7 @@ func validateGetStudioSnapshotResultStudioAgreementReadinessTransportJSONValue(p
 		case "blockers":
 			if err := validateGetStudioSnapshotResultStudioAgreementReadinessTransportBlockersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
+				typed[key], "Conditions ordered by priority: user choices first (decision, review_note), then evaluation state (evaluation_failed, evaluation_not_run), then team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running last (only when no other blocker exists).",
 			); err != nil {
 				return err
 			}
@@ -39268,7 +40424,14 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 		case "findings":
 			if err := validateSubmitDesignReviewPayloadRootFindingsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured needs_decision and model_reviewed findings.",
+				typed[key], "New findings from this review. Empty if the review found nothing to record.",
+			); err != nil {
+				return err
+			}
+		case "rechecks":
+			if err := validateSubmitDesignReviewPayloadRootRechecksJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Results for the defects assigned on this proposal. Empty when no defects were assigned.",
 			); err != nil {
 				return err
 			}
@@ -39283,6 +40446,7 @@ func validateSubmitDesignReviewPayloadJSONValue(path string, value any, descript
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"findings",
+				"rechecks",
 				"reviewed_revision",
 			})
 		}
@@ -39334,17 +40498,17 @@ func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the review found and who acts on it.",
+			); err != nil {
+				return err
+			}
 		case "skeptic_view":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.",
-			); err != nil {
-				return err
-			}
-		case "status":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Finding classification: needs_decision requires a Decision resolution or explicit user dismissal before Agreement; model_reviewed records an examined area that passed review (never compiler_verified).",
 			); err != nil {
 				return err
 			}
@@ -39364,10 +40528,86 @@ func validateSubmitDesignReviewPayloadSkepticFindingInputTransportJSONValue(path
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"kind",
 				"skeptic_view",
-				"status",
 				"target_key",
 				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewPayloadRootRechecksJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadRootRechecksJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateSubmitDesignReviewPayloadSkepticRecheckInputTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSubmitDesignReviewPayloadSkepticRecheckInputTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSubmitDesignReviewPayloadSkepticRecheckInputTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "finding_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-assigned ID of the open defect check.",
+			); err != nil {
+				return err
+			}
+		case "observation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the Skeptic checked and what still fails, if anything.",
+			); err != nil {
+				return err
+			}
+		case "outcome":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the repair addresses the defect.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"finding_id",
+				"observation",
+				"outcome",
 			})
 		}
 	}
@@ -39428,6 +40668,66 @@ func validateSubmitDesignReviewResultJSONValue(path string, value any, descripti
 				"findings",
 				"request_revision",
 				"skeptic_status",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordDissentResponsePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordDissentResponsePayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card whose proposal was reviewed.",
+			); err != nil {
+				return err
+			}
+		case "finding_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ID of the review finding classified as dissent.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Give the reason in terms the person who requested the change can understand.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact current proposal revision the Architect is keeping.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"finding_id",
+				"reason",
+				"request_revision",
 			})
 		}
 	}
@@ -39687,12 +40987,40 @@ func decodeSkepticFindingItemTransportToSkepticFindingItem(v *toolhttp.SkepticFi
 	res := &SkepticFindingItem{
 		ID:                     *v.ID,
 		TargetKey:              *v.TargetKey,
-		Status:                 *v.Status,
+		Kind:                   SkepticFindingKind(*v.Kind),
 		Title:                  *v.Title,
 		SkepticView:            *v.SkepticView,
 		ReviewedRevision:       *v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            *v.StaleTarget,
+	}
+	res.Rechecks = make([]*SkepticRecheckItem, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = decodeSkepticRecheckItemTransportToSkepticRecheckItem(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = decodeSkepticDissentResponseTransportToSkepticDissentResponse(v.KeptAsDesigned)
+	}
+
+	return res
+}
+func decodeSkepticRecheckItemTransportToSkepticRecheckItem(v *toolhttp.SkepticRecheckItemTransport) *SkepticRecheckItem {
+	res := &SkepticRecheckItem{
+		ReviewedRevision: *v.ReviewedRevision,
+		Outcome:          SkepticRecheckOutcome(*v.Outcome),
+		Observation:      *v.Observation,
+	}
+
+	return res
+}
+func decodeSkepticDissentResponseTransportToSkepticDissentResponse(v *toolhttp.SkepticDissentResponseTransport) *SkepticDissentResponse {
+	res := &SkepticDissentResponse{
+		RequestRevision: *v.RequestRevision,
+		Reason:          *v.Reason,
 	}
 
 	return res
@@ -39950,12 +41278,42 @@ func encodeSkepticFindingItemToSkepticFindingItemTransport(v *SkepticFindingItem
 	res := &toolhttp.SkepticFindingItemTransport{
 		ID:                     &v.ID,
 		TargetKey:              &v.TargetKey,
-		Status:                 &v.Status,
 		Title:                  &v.Title,
 		SkepticView:            &v.SkepticView,
 		ReviewedRevision:       &v.ReviewedRevision,
 		AddressedByDecisionKey: v.AddressedByDecisionKey,
 		StaleTarget:            &v.StaleTarget,
+	}
+	kind := toolhttp.SkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*toolhttp.SkepticRecheckItemTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckItemToSkepticRecheckItemTransport(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToSkepticDissentResponseTransport(v.KeptAsDesigned)
+	}
+
+	return res
+}
+func encodeSkepticRecheckItemToSkepticRecheckItemTransport(v *SkepticRecheckItem) *toolhttp.SkepticRecheckItemTransport {
+	res := &toolhttp.SkepticRecheckItemTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	outcome := toolhttp.SkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+func encodeSkepticDissentResponseToSkepticDissentResponseTransport(v *SkepticDissentResponse) *toolhttp.SkepticDissentResponseTransport {
+	res := &toolhttp.SkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
 	}
 
 	return res
@@ -43315,9 +44673,18 @@ func encodeCP1RevisionAnalysisExampleToCP1RevisionAnalysisExampleTransport(v *CP
 func decodeSkepticFindingInputTransportToSkepticFindingInput(v *toolhttp.SkepticFindingInputTransport) *SkepticFindingInput {
 	res := &SkepticFindingInput{
 		TargetKey:   *v.TargetKey,
-		Status:      *v.Status,
+		Kind:        SkepticFindingKind(*v.Kind),
 		Title:       *v.Title,
 		SkepticView: *v.SkepticView,
+	}
+
+	return res
+}
+func decodeSkepticRecheckInputTransportToSkepticRecheckInput(v *toolhttp.SkepticRecheckInputTransport) *SkepticRecheckInput {
+	res := &SkepticRecheckInput{
+		FindingID:   *v.FindingID,
+		Outcome:     SkepticRecheckOutcome(*v.Outcome),
+		Observation: *v.Observation,
 	}
 
 	return res
@@ -43325,10 +44692,21 @@ func decodeSkepticFindingInputTransportToSkepticFindingInput(v *toolhttp.Skeptic
 func encodeSkepticFindingInputToSkepticFindingInputTransport(v *SkepticFindingInput) *toolhttp.SkepticFindingInputTransport {
 	res := &toolhttp.SkepticFindingInputTransport{
 		TargetKey:   &v.TargetKey,
-		Status:      &v.Status,
 		Title:       &v.Title,
 		SkepticView: &v.SkepticView,
 	}
+	kind := toolhttp.SkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+func encodeSkepticRecheckInputToSkepticRecheckInputTransport(v *SkepticRecheckInput) *toolhttp.SkepticRecheckInputTransport {
+	res := &toolhttp.SkepticRecheckInputTransport{
+		FindingID:   &v.FindingID,
+		Observation: &v.Observation,
+	}
+	outcome := toolhttp.SkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
 
 	return res
 }

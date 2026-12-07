@@ -277,6 +277,8 @@ type TeamRoleState struct {
 	Assignment string
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *RoleAgentChoice
+	// Coding-agent client observed for a session the person attached, when known.
+	AttachedClient *string
 	// Options used to start this live managed terminal, when observed. Absent for
 	// a user-attached session.
 	Launched *ManagedAgentLaunch
@@ -754,6 +756,8 @@ type jsonTeamRoleStateTransport struct {
 	Assignment *string `json:"assignment"`
 	// Configured coding-agent CLI selection for this role when saved.
 	Choice *jsonRoleAgentChoiceTransport `json:"choice,omitempty"`
+	// Coding-agent client observed for a session the person attached, when known.
+	AttachedClient *string `json:"attached_client,omitempty"`
 	// Options used to start this live managed terminal, when observed. Absent for
 	// a user-attached session.
 	Launched *jsonManagedAgentLaunchTransport `json:"launched,omitempty"`
@@ -817,6 +821,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.Choice != nil {
 		if err2 := validatejsonRoleAgentChoiceTransport(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.AttachedClient != nil {
+		if !(*value.AttachedClient == "claude" || *value.AttachedClient == "codex" || *value.AttachedClient == "antigravity" || *value.AttachedClient == "cursor" || *value.AttachedClient == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attached_client", *value.AttachedClient, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if value.Launched != nil {
@@ -1020,6 +1029,11 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if value.Choice != nil {
 		if err2 := validateRoleAgentChoiceOriginal(value.Choice); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.AttachedClient != nil {
+		if !(*value.AttachedClient == "claude" || *value.AttachedClient == "codex" || *value.AttachedClient == "antigravity" || *value.AttachedClient == "cursor" || *value.AttachedClient == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attached_client", *value.AttachedClient, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
 		}
 	}
 	if value.Launched != nil {
@@ -1907,6 +1921,7 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			State:           &in.State,
 			Attention:       &in.Attention,
 			Assignment:      &in.Assignment,
+			AttachedClient:  in.AttachedClient,
 			ActiveChangeID:  in.ActiveChangeID,
 			Activity:        in.Activity,
 		}
@@ -1953,6 +1968,7 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			State:           &in.State,
 			Attention:       &in.Attention,
 			Assignment:      &in.Assignment,
+			AttachedClient:  in.AttachedClient,
 			ActiveChangeID:  in.ActiveChangeID,
 			Activity:        in.Activity,
 		}
@@ -2003,6 +2019,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			State:           *body.State,
 			Attention:       *body.Attention,
 			Assignment:      *body.Assignment,
+			AttachedClient:  body.AttachedClient,
 			ActiveChangeID:  body.ActiveChangeID,
 			Activity:        body.Activity,
 		}
@@ -2245,6 +2262,7 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		State:           *v.State,
 		Attention:       *v.Attention,
 		Assignment:      *v.Assignment,
+		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
@@ -2303,6 +2321,7 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		State:           &v.State,
 		Attention:       &v.Attention,
 		Assignment:      &v.Assignment,
+		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
@@ -2740,6 +2759,13 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "attached_client":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Coding-agent client observed for a session the person attached, when known.",
+			); err != nil {
+				return err
+			}
 		case "attention":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -2808,6 +2834,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				"active_change_id",
 				"activity",
 				"assignment",
+				"attached_client",
 				"attention",
 				"choice",
 				"handle",
@@ -3561,6 +3588,11 @@ func checkProjectStatusTeamRoleStateValue(in *TeamRoleState, field string, activ
 		}
 		if err := checkProjectStatusRoleAgentChoiceValue(in.Choice, generatedJSONChildPath(field, "choice", false), active); err != nil {
 			return err
+		}
+		if in.AttachedClient != nil {
+			if !utf8.ValidString(string(*in.AttachedClient)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attached_client", false))
+			}
 		}
 		if err := checkManagedAgentLaunchManagedAgentLaunchValue(in.Launched, generatedJSONChildPath(field, "launched", false), active); err != nil {
 			return err

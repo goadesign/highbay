@@ -354,6 +354,11 @@ func SubmitDesignReviewHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-review", changeID)
 }
 
+// RecordDissentResponseHighbayPath returns the URL path to the highbay service record_dissent_response HTTP endpoint.
+func RecordDissentResponseHighbayPath(changeID string, findingID string) string {
+	return fmt.Sprintf("/changes/%v/design-review/%v/response", changeID, findingID)
+}
+
 // SaveDiagramLayoutHighbayPath returns the URL path to the highbay service save_diagram_layout HTTP endpoint.
 func SaveDiagramLayoutHighbayPath() string {
 	return "/studio/layout"

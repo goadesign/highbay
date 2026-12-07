@@ -537,6 +537,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		snapBefore, err := server.ReadTeam(t.Context())
 		require.NoError(t, err)
+		require.NoError(t, genhighbay.ValidateTeamSnapshotValue(snapBefore))
 		require.NotNil(t, snapBefore.SavedChoices["guide"])
 		assert.Equal(t, "codex", snapBefore.SavedChoices["guide"].Client, "saved guide preference must remain untouched")
 		var guideRole *genhighbay.TeamRoleState
@@ -547,7 +548,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		}
 		require.NotNil(t, guideRole)
 		require.NotNil(t, guideRole.Choice)
-		assert.Equal(t, "claude", guideRole.Choice.Client)
+		assert.Equal(t, snapBefore.SavedChoices["guide"], guideRole.Choice)
+		assert.Equal(t, &claudeClient, guideRole.AttachedClient)
 
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
 		require.Len(t, fakes.core.runs, 1)
@@ -591,8 +593,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		posts := fakes.chorus.posted()
 		require.Len(t, posts, 1)
-		assert.Contains(t, posts[0].Text, "@"+skepticHandle+" Highbay: a Studio design revision is ready for independent Skeptic review.")
-		assert.Contains(t, posts[0].Text, "find every Change Card revision whose skeptic_status is pending or running")
+		assert.Contains(t, posts[0].Text, "@"+skepticHandle+" Highbay: a proposal is ready for independent review.")
+		assert.Contains(t, posts[0].Text, "When defects_to_recheck names issues, check those repairs.")
 		assert.Contains(t, posts[0].Text, "submit_design_review")
 		assert.Contains(t, posts[0].Text, "wait on `chorus watch` once none remain")
 	})

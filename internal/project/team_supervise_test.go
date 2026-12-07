@@ -225,13 +225,13 @@ func TestSuperviseNotifiesArchitectOfSkepticNotes(t *testing.T) {
 		assert.Equal(t, highbayHandle(record), posts[0].Sender)
 		assert.Equal(t, "service", posts[0].Kind)
 		assert.Equal(t, channel, posts[0].To)
-		assert.Contains(t, posts[0].Text, "@"+architect+" Highbay: Skeptic review notes need a decision and have no linked Decision yet.")
+		assert.Contains(t, posts[0].Text, "@"+architect+" Highbay: The Skeptic's review needs your attention.")
 		assert.Contains(t, posts[0].Text, "get_change with change_id \"alerts-\\u0040team\"")
 		assert.NotContains(t, posts[0].Text, "@team")
 		assert.Contains(t, posts[0].Text, "get_studio_snapshot")
 		assert.Contains(t, posts[0].Text, "proposed_revision.request_revision when present, otherwise request_revision")
-		assert.Contains(t, posts[0].Text, "stale_target is false")
-		assert.Contains(t, posts[0].Text, "ask the user before changing the reviewed design")
+		assert.Contains(t, posts[0].Text, "Repair open defects, then save a revised proposal for the Skeptic to recheck.")
+		assert.Contains(t, posts[0].Text, "For a needs_decision finding whose stale_target is false and that has no addressed_by_decision_key, link a Decision and ask the person to answer it.")
 	})
 }
 
