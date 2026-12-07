@@ -38,6 +38,7 @@ export function BriefView({
         <h1>{proposal !== undefined
           ? agreed ? "Design agreed." : proposalReady ? "Proposal ready." : "Proposal"
           : read ? "Reading your brief." : "Brief saved."}</h1>
+        {agreed ? <p>{proposal?.summary}</p> : null}
         {proposal === undefined && read ? (
           <ol className="brief-stages" aria-label="Design stages">
             {designStages.map((stage, index) => (

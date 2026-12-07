@@ -125,6 +125,64 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	assert.Nil(t, replaced.EarlyAgreementReview)
 }
 
+// TestEarlyAgreementReviewStaysOffAReplacementAgreement checks that a later
+// agreement and its passing build do not inherit the earlier waived review.
+func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
+	t.Parallel()
+	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
+	guide := asCaller(studioOwner, CallerGuide)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	user := asCaller(studioOwner, CallerUser)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	design.Flows[0].Steps[1].Summary = "The mitigation service checks approval again before dispatching the queued rollback."
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("b", 32), "dispatch", design)
+	analysis := studioCP1RevisionAnalysis(agreed.Examples)
+	analysis.Summary = "Check approvals again immediately before dispatch."
+	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+		StoryRefreshOpID: &op, RevisionNote: analysis.Summary, Analysis: analysis,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, next.ProposedRevision)
+	report := &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: agreed.ChangeID, ReviewedRevision: next.ProposedRevision.RequestRevision,
+		Findings: []*genhighbay.SkepticFindingInput{}, Rechecks: []*genhighbay.SkepticRecheckInput{},
+	}
+	_, err = cp.SubmitDesignReview(skeptic, report)
+	require.NoError(t, err)
+	replacement, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: next.ProposedRevision.RequestRevision,
+		Examples: next.ProposedRevision.Examples, Answers: map[string]string{},
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, agreed.RequestRevision, replacement.RequestRevision)
+	assert.Nil(t, replacement.EarlyAgreementReview)
+
+	// The late report may inform a future proposal. It cannot become review
+	// evidence for the different agreement now in force.
+	report.ReviewedRevision = proposal.RequestRevision
+	report.Findings = []*genhighbay.SkepticFindingInput{{
+		TargetKey: "autonomous_mitigation", Kind: "defect", Title: "Queued approval might expire",
+		SkepticView: "The earlier design checked before queueing and did not check again before dispatch.",
+	}}
+	_, err = cp.SubmitDesignReview(skeptic, report)
+	require.NoError(t, err)
+	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: replacement.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, replacement.RequestRevision, current.RequestRevision)
+	assert.Nil(t, current.EarlyAgreementReview)
+	assert.Empty(t, current.SkepticFindings)
+
+	record := loadMetadataRecord(t, cp, replacement.ChangeID)
+	file := buildFile{ChangeID: replacement.ChangeID, RequestRevision: replacement.RequestRevision, StartedAt: time.Now()}
+	view, err := startedBuild(heldBuild{file: file, record: record, inForce: buildInForce(file, record)},
+		genhighbay.NewBuildTakingPassed(&genhighbay.BuildPassed{RunID: "replacement-passed"}))
+	require.NoError(t, err)
+	require.True(t, view.InForce)
+	assert.Nil(t, view.EarlyAgreementReview)
+}
+
 // TestEarlyAgreementEmptyReviewReportsCompletion proves an accepted empty
 // report has a receipt and can never be replaced by a different report.
 func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {

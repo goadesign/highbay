@@ -63,6 +63,14 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			}},
 			want: "The receiver checks expiry on receipt and then queues the command.",
 		},
+		{
+			name: "dissent",
+			findings: []*genhighbay.SkepticFindingInput{{
+				TargetKey: "commander", Kind: "dissent", Title: "Approval history would be easier to audit in one place",
+				SkepticView: "The design works, but a single history would make approvals easier to trace.",
+			}},
+			want: "The design works, but a single history would make approvals easier to trace.",
+		},
 	} {
 		t.Run(check.name, func(t *testing.T) {
 			cp, proposal, agreed := agreementBeforeReviewFixture(t, pageOwner)
@@ -95,6 +103,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			})
 			runPageScript(t, ps, map[string]any{
 				"change": agreed.ChangeID, "want": check.want, "nextRevision": nextRevision, "agreedRevision": agreed.RequestRevision,
+				"agreedSummary": agreed.Summary,
 			}, `
 const page = await openPage(origin, { link: input.link });
 const review = () => page.$('section[aria-labelledby="review-after-agreement-title"]');
@@ -122,9 +131,10 @@ if (input.nextRevision) {
   await until(() => review()?.textContent.includes(input.want), "back did not recover the same verdict");
 }
 const original = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.agreedRevision + '"]');
-expect(original?.textContent.trim() === "Read the original brief", "the verified result lost the link to the agreed brief");
+expect(original?.textContent.trim() === "Read what you agreed to", "the verified result lost the link to the agreement");
 original.click();
 await until(() => page.text("main h1") === "Design agreed." && page.$(".brief-original"), "the old agreement did not reopen");
+expect(page.text("main").includes(input.agreedSummary), "the page did not show what the user agreed to");
 page.win.history.back();
 await until(() => review()?.textContent.includes(input.want), "back did not recover the verification result");
 page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=another-run");

@@ -11,7 +11,7 @@ export function VerdictView({ verdict, nextProposal, onNavigate }: {
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   const review = verdict.early_agreement_review;
-  const issues = review?.late_findings.filter((item) => item.kind === "defect" || item.kind === "needs_decision") ?? [];
+  const issues = review?.late_findings.filter((item) => item.kind !== "reviewed") ?? [];
   return (
     <main className="workspace-main workspace-project">
       <h1>Verification passed.</h1>
@@ -42,7 +42,7 @@ export function VerdictView({ verdict, nextProposal, onNavigate }: {
       <WorkspaceLink address={{
         kind: "change", id: verdict.change_id, proposal: { revision: verdict.request_revision },
       }} onNavigate={onNavigate}>
-        Read the original brief <Icon name="arrow" />
+        Read what you agreed to <Icon name="arrow" />
       </WorkspaceLink>
     </main>
   );
