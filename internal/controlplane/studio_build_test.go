@@ -709,6 +709,11 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
 	assert.Contains(t, err.Error(), "No service contracts, specifications, flows, or examples changed")
+	_, err = cp.SetAsideChange(userCtx, &genhighbay.SetAsideChangePayload{
+		Agreement: &genhighbay.BuildAgreement{ChangeID: zeroCard.ChangeID, RequestRevision: zeroCard.RequestRevision},
+		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	})
+	require.NoError(t, err)
 
 	// 2. |S| == 0 Flow-step refinement (no service contract, doc, or service-bound Example change) starts a TestWriterOnly build!
 	flowOnlyFiles := maps.Clone(twoFiles)
@@ -744,6 +749,29 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	twList, err := cp.ListTestWriterAssignments(testsCtx)
 	require.NoError(t, err)
 	require.Len(t, twList.Assignments, 1)
+	testBranch := testwriter.TestsRole.Branch(1)
+	originalTestTip := productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testBranch)
+	_, err = cp.PauseBuild(userCtx, &genhighbay.PauseBuildPayload{TargetID: twRes.Progress.Target.ID})
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "advance the project\n"})
+	productionBuildGit(t, repo, "add", "later.txt")
+	productionBuildGit(t, repo, "commit", "-m", "Advance the project while paused")
+	updated, err := cp.ResumeBuild(userCtx, &genhighbay.ResumeBuildPayload{TargetID: twRes.Progress.Target.ID})
+	require.NoError(t, err)
+	assert.NotEqual(t, twRes.Progress.Target.ID, updated.Target.ID)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		view, err := cp.GetWorkspace(userCtx)
+		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) {
+			return
+		}
+		assert.Equal(c, updated.Target, view.OpenBuild.TargetProgress.Target)
+		assert.Equal(c, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind())
+	}, time.Minute, 100*time.Millisecond)
+	current := mustOpenBuildFile(t, cp)
+	assert.True(t, current.TestWriterOnly)
+	assert.Equal(t, current.CurrentBaseCommit(), current.AssembledCommit)
+	assert.Equal(t, current.AssembledCommit, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BuilderRole.Branch(1)))
+	assert.Equal(t, originalTestTip, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testBranch))
 
 	// Drop Tester-only build so we can start the 1-service Day-2 Small Change build.
 	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
@@ -763,7 +791,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	)
 	smallEval, err := cp.evaluator.EvaluateSystem(t.Context(), smallFiles, baseManifests)
 	require.NoError(t, err)
-	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", day1Head, smallFiles, goMod, twoDeps, smallEval)
+	smallCard := confirmStudioChange(t, cp, "chg-small-alpha", updated.Target.ProjectCommit, smallFiles, goMod, twoDeps, smallEval)
 
 	smallRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        smallCard.ChangeID,

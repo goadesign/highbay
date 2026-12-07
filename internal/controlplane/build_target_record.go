@@ -42,6 +42,8 @@ type (
 		// BaseCommit and Services are saved before publishing the generated ref.
 		BaseCommit string   `json:"base_commit,omitempty"`
 		Services   []string `json:"services,omitempty"`
+		// CandidateCommit pins the assembled result before the branch moves.
+		CandidateCommit string `json:"candidate_commit,omitempty"`
 		// RecheckingService is the carried slice currently undergoing a check.
 		RecheckingService string `json:"rechecking_service,omitempty"`
 	}
@@ -205,7 +207,8 @@ func validateBuildTargets(build buildFile) error {
 			return err
 		}
 		if target.BaseCommit != "" && !commitIDPattern.MatchString(target.BaseCommit) ||
-			target.BaseCommit == "" && len(target.Services) != 0 {
+			target.BaseCommit == "" && (len(target.Services) != 0 || target.CandidateCommit != "") ||
+			target.CandidateCommit != "" && !commitIDPattern.MatchString(target.CandidateCommit) {
 			return errors.New("a pending build target records invalid generated inputs")
 		}
 		predecessor = target.ID

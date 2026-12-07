@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"go.opentelemetry.io/otel/codes"
 
@@ -190,10 +191,32 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 
 	step = "prepare_workers"
 	updated := transitionBuild(saved, next, revision, generation, carry)
+	if next.CandidateCommit != "" && !updated.TestWriterOnly && !allSlicesCheckedAt(updated) {
+		next.CandidateCommit = ""
+		if err := c.saveGeneratedTarget(next); err != nil {
+			return err
+		}
+	} else if next.CandidateCommit == "" {
+		switch {
+		case updated.TestWriterOnly:
+			next.CandidateCommit = next.BaseCommit
+		case allSlicesCheckedAt(updated):
+			next.CandidateCommit, err = createStudioCandidateCommit(ctx, repo, updated)
+			if err != nil {
+				return fmt.Errorf("assemble the carried service slices: %w", err)
+			}
+		}
+		if next.CandidateCommit != "" {
+			if err := c.saveGeneratedTarget(next); err != nil {
+				return err
+			}
+		}
+	}
+	updated.AssembledCommit = next.CandidateCommit
 	if err := c.prepareTransitionRoles(ctx, team, saved, updated, next, workspace, prefix); err != nil {
 		return err
 	}
-	return c.publishTargetRecord(ctx, next, updated)
+	return c.publishTargetRecord(ctx, repo, next, updated)
 }
 
 // holdTargetCopies reserves the worker copies in the same order as build
@@ -321,7 +344,7 @@ func transitionBuild(
 	updated.LastRepairedRunID = ""
 	updated.TestWriterOnly = len(next.Services) == 0
 	if updated.TestWriterOnly {
-		updated.Roles, updated.AssembledCommit = buildRolesTestWriterOnly, next.BaseCommit
+		updated.Roles = buildRolesTestWriterOnly
 	} else if updated.Roles == buildRolesTestWriterOnly {
 		updated.Roles = buildRolesBuilderAndTestWriter
 	}
@@ -390,7 +413,9 @@ func (c *ControlPlane) prepareTransitionRoles(
 
 // publishTargetRecord installs the target and its assignments together. An
 // owner may have paused the build or accepted another successor meanwhile.
-func (c *ControlPlane) publishTargetRecord(ctx context.Context, next buildTargetTransition, updated buildFile) error {
+func (c *ControlPlane) publishTargetRecord(
+	ctx context.Context, repo string, next buildTargetTransition, updated buildFile,
+) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, err := c.pendingTargetBuild(next.ID)
@@ -399,6 +424,22 @@ func (c *ControlPlane) publishTargetRecord(ctx context.Context, next buildTarget
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if next.CandidateCommit != "" {
+		branch := testwriter.BuilderRole.Branch(saved.Number)
+		_, held, err := worktreeHoldingBranch(ctx, repo, branch)
+		if err != nil {
+			return err
+		}
+		if held {
+			return fmt.Errorf("branch %s is checked out in a working copy. Check out another branch there and finish setup again", branch)
+		}
+		if tip, err := runGitRead(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err != nil ||
+			next.CandidateCommit != strings.TrimSpace(string(tip)) {
+			if err := publishStudioCandidateRef(ctx, repo, saved, next.CandidateCommit); err != nil {
+				return err
+			}
+		}
 	}
 	updated.Paused = saved.Paused
 	updated.PendingTargets = saved.PendingTargets[1:]
